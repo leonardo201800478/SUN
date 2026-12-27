@@ -410,19 +410,23 @@ impl SmsRuntime {
     /// helper only samples the current VDP state; it does not advance time or
     /// infer pixel/raster timing.
     fn render_mode4_rgb8_scanline(
-        &self,
+        machine: &mut SmsMachine,
         scanline_index: u16,
         display_height: sun_sms_vdp::DisplayHeight,
         latched_vertical_scroll: u8,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<VdpRgbScanline, VdpRenderError> {
-        let composed = self.machine.vdp().render_mode4_scanline_with_sprite_limit(
+        let composed = machine.vdp().render_mode4_scanline_with_sprite_limit(
             scanline_index,
             display_height,
             latched_vertical_scroll,
             sprite_limit_mode,
         )?;
-        let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
+        machine.latch_vdp_sprite_scanline_status(
+            composed.sprite_collision,
+            composed.sprite_overflow,
+        );
+        let palette = sms1_cram_palette_to_rgb(machine.vdp().cram());
         Ok(VdpRgbScanline {
             pixels: core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]),
             backdrop: composed.backdrop,
@@ -480,7 +484,7 @@ mod tests {
     use super::{
         SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
         SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
-        SmsRuntimeLineOutcome, SmsRuntimeResetError,
+        SmsRuntimeLineOutcome, SmsRuntimeResetError, SmsRuntimeSoftwareFrameOutcome,
     };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
@@ -502,6 +506,28 @@ mod tests {
     use sun_z80_core::Z80Registers;
 
     fn sms1_runtime_machine_and_authority() -> (SmsMachine, SmsMachineContextAuthority) {
+        let vdp_initial_state = SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0x16, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        };
+        sms1_runtime_machine_and_authority_with_vdp(vdp_initial_state)
+    }
+
+    fn sms1_runtime_machine_and_authority_with_vdp(
+        vdp_initial_state: SmsVdpInitialState,
+    ) -> (SmsMachine, SmsMachineContextAuthority) {
         let mut authority = SmsMachineContextAuthority::new(9).unwrap();
         let profile = SMS1_NTSC_JAPAN.profile_identity().unwrap();
         let context = authority
@@ -523,23 +549,7 @@ mod tests {
             MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         );
-        let vdp = SmsVdp::new(SmsVdpInitialState {
-            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
-            registers: [0x16, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            vram: Box::new([0; VRAM_BYTES]),
-            cram: [0; CRAM_BYTES],
-            address: 0,
-            code: 0,
-            read_buffer: 0,
-            control_pending: false,
-            first_control_byte: 0,
-            frame_interrupt_pending: false,
-            line_interrupt_pending: false,
-            sprite_overflow: false,
-            sprite_collision: false,
-            line_counter: 0,
-        })
-        .unwrap();
+        let vdp = SmsVdp::new(vdp_initial_state).unwrap();
         let psg = SmsPsg::new(SmsPsgSnapshotV1 {
             tone_periods: [2; 3],
             attenuation: [15; 4],
@@ -613,6 +623,59 @@ mod tests {
         })
         .unwrap();
         SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg)
+    }
+
+    #[test]
+    fn runtime_latches_sprite_collision_and_overflow_into_vdp_status() {
+        let mut vdp_state = SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0x16, 0x40, 0, 0, 0, 0xFF, 0xFB, 0, 0, 0, 0xFF],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0xFF,
+        };
+        // Nine sprites intersect line 0 at the same X coordinate and use an
+        // opaque tile. The ninth entry sets overflow; overlapping opaque
+        // pixels among the first eight set collision.
+        for index in 0..9 {
+            vdp_state.vram[0x3F00 + index] = 0xFF;
+            vdp_state.vram[0x3F80 + index * 2] = 0;
+            vdp_state.vram[0x3F81 + index * 2] = 0;
+        }
+        vdp_state.vram[0x3F09] = 0xD0;
+        vdp_state.vram[0] = 0xFF;
+
+        let (machine, _) = sms1_runtime_machine_and_authority_with_vdp(vdp_state);
+        let cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity { owner: 9, id: 7, generation: 1 },
+            SMS1_NTSC_JAPAN.video_region(),
+            SMS1_NTSC_JAPAN.display_height(),
+            0,
+            0,
+        )
+        .unwrap();
+        let mut runtime = SmsRuntime::new(machine, cursor).unwrap();
+        runtime.enable_software_modeled_raster().unwrap();
+
+        let outcome = runtime
+            .run_software_modeled_frame(0, |_| None)
+            .unwrap();
+        assert!(matches!(
+            outcome,
+            SmsRuntimeSoftwareFrameOutcome::FrameComplete { .. }
+        ));
+        let status = runtime.machine().vdp().snapshot();
+        assert!(status.sprite_collision);
+        assert!(status.sprite_overflow);
     }
 
     #[test]
@@ -1970,28 +2033,13 @@ impl SmsRuntime {
                 dispatched @ SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
                         let display_height = cursor.display_height();
-                        let scanline_result = self
-                            .machine
-                            .vdp()
-                            .render_mode4_scanline_with_sprite_limit(
-                                scanline_index,
-                                display_height,
-                                latched_vertical_scroll,
-                                self.sprite_limit_mode,
-                            )
-                            .map(|composed| {
-                                let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
-                                VdpRgbScanline {
-                                    pixels: core::array::from_fn(|x| {
-                                        palette[usize::from(composed.palette_indices[x])]
-                                    }),
-                                    backdrop: composed.backdrop,
-                                    sprite_indices: composed.sprite_indices,
-                                    sprite_collision: composed.sprite_collision,
-                                    sprite_overflow: composed.sprite_overflow,
-                                    sprites_on_line: composed.sprites_on_line,
-                                }
-                            });
+                        let scanline_result = Self::render_mode4_rgb8_scanline(
+                            &mut self.machine,
+                            scanline_index,
+                            display_height,
+                            latched_vertical_scroll,
+                            self.sprite_limit_mode,
+                        );
                         let scanline = match scanline_result {
                             Ok(scanline) => scanline,
                             Err(error) => {
@@ -2207,38 +2255,23 @@ impl SmsRuntime {
                 dispatched @ SmsVdpBoundaryCaptureRunOutcome::Dispatched { .. } => {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
                         let scanline_result = if assembler.unconfigured_lines() > 0 {
-                            match self.machine.vdp().render_mode4_scanline_with_sprite_limit(
+                            Self::render_mode4_rgb8_scanline(
+                                &mut self.machine,
                                 scanline_index,
                                 cursor.display_height(),
                                 latched_vertical_scroll,
                                 self.sprite_limit_mode,
-                            ) {
-                                Ok(_) => Ok(None),
-                                Err(error) => Err(error),
-                            }
+                            )
+                            .map(|_| None)
                         } else {
-                            self.machine
-                                .vdp()
-                                .render_mode4_scanline_with_sprite_limit(
-                                    scanline_index,
-                                    cursor.display_height(),
-                                    latched_vertical_scroll,
-                                    self.sprite_limit_mode,
-                                )
-                                .map(|composed| {
-                                    let palette =
-                                        sms1_cram_palette_to_rgb(self.machine.vdp().cram());
-                                    Some(VdpRgbScanline {
-                                        pixels: core::array::from_fn(|x| {
-                                            palette[usize::from(composed.palette_indices[x])]
-                                        }),
-                                        backdrop: composed.backdrop,
-                                        sprite_indices: composed.sprite_indices,
-                                        sprite_collision: composed.sprite_collision,
-                                        sprite_overflow: composed.sprite_overflow,
-                                        sprites_on_line: composed.sprites_on_line,
-                                    })
-                                })
+                            Self::render_mode4_rgb8_scanline(
+                                &mut self.machine,
+                                scanline_index,
+                                cursor.display_height(),
+                                latched_vertical_scroll,
+                                self.sprite_limit_mode,
+                            )
+                            .map(Some)
                         };
                         match scanline_result {
                             Ok(Some(scanline)) => {
