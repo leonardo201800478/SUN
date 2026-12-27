@@ -157,3 +157,159 @@ pub(super) fn register_transfer_fields(opcode: u8) -> Option<(Z80Register8, Z80R
     let source = Z80Register8::from_opcode_field(opcode & 0x07)?;
     Some((destination, source))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
+        alu8_indirect_hl_operation, alu8_register_operation, inc_dec_register_operation,
+        inc_dec_register_pair_operation, index_add_register_pair_operation,
+        jump_condition, jump_condition_matches, register_transfer_fields,
+        relative_jump_condition,
+    };
+    use crate::{Alu8Operation, Z80Register8, Z80RegisterPair};
+
+    #[test]
+    fn conditional_control_flow_classifiers_cover_all_conditions() {
+        let conditions = [
+            (0x40, false),
+            (0x40, true),
+            (0x01, false),
+            (0x01, true),
+            (0x04, false),
+            (0x04, true),
+            (0x80, false),
+            (0x80, true),
+        ];
+        for (condition, (mask, set_means_true)) in conditions.into_iter().enumerate() {
+            let flags = if set_means_true { mask } else { 0 };
+            let expected = !set_means_true;
+            for base in [0xC2, 0xC0, 0xC4] {
+                let opcode = base | ((condition as u8) << 3);
+                assert_eq!(jump_condition(opcode, flags), Some(expected), "{opcode:02X}");
+                assert_eq!(
+                    jump_condition(opcode, flags | mask),
+                    Some(set_means_true),
+                    "{opcode:02X}"
+                );
+            }
+            let relative_opcode = 0x20 | ((condition as u8) << 3);
+            if condition < 4 {
+                assert_eq!(
+                    relative_jump_condition(relative_opcode, flags),
+                    Some(expected),
+                    "{relative_opcode:02X}"
+                );
+                assert_eq!(
+                    relative_jump_condition(relative_opcode, flags | mask),
+                    Some(set_means_true),
+                    "{relative_opcode:02X}"
+                );
+            } else {
+                assert_eq!(relative_jump_condition(relative_opcode, flags), None);
+            }
+        }
+        assert_eq!(jump_condition(0xC3, 0), None);
+        assert!(jump_condition_matches(0xC3, 0, true));
+        assert!(!jump_condition_matches(0xC3, 0, false));
+        assert_eq!(relative_jump_condition(0x18, 0), None);
+    }
+
+    #[test]
+    fn alu8_opcode_classifiers_cover_register_indirect_and_immediate_forms() {
+        let operations = [
+            Alu8Operation::Add,
+            Alu8Operation::Adc,
+            Alu8Operation::Sub,
+            Alu8Operation::Sbc,
+            Alu8Operation::And,
+            Alu8Operation::Xor,
+            Alu8Operation::Or,
+            Alu8Operation::Compare,
+        ];
+        let immediate = [0xC6, 0xCE, 0xD6, 0xDE, 0xE6, 0xEE, 0xF6, 0xFE];
+        let indirect = [0x86, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE];
+        for index in 0..operations.len() {
+            assert_eq!(alu8_immediate_operation(immediate[index]), Some(operations[index]));
+            assert_eq!(alu8_indirect_hl_operation(indirect[index]), Some(operations[index]));
+            for field in 0..8 {
+                let opcode = 0x80 | ((index as u8) << 3) | field;
+                let expected = Z80Register8::from_opcode_field(field)
+                    .map(|register| (operations[index], register));
+                assert_eq!(alu8_register_operation(opcode), expected, "{opcode:02X}");
+            }
+        }
+        assert_eq!(alu8_immediate_operation(0xC7), None);
+        assert_eq!(alu8_indirect_hl_operation(0x87), None);
+        assert_eq!(alu8_register_operation(0xC0), None);
+    }
+
+    #[test]
+    fn register_and_pair_classifiers_reject_memory_and_unsupported_fields() {
+        let registers = [
+            Z80Register8::B,
+            Z80Register8::C,
+            Z80Register8::D,
+            Z80Register8::E,
+            Z80Register8::H,
+            Z80Register8::L,
+            Z80Register8::A,
+        ];
+        for (field, register) in [0_u8, 1, 2, 3, 4, 5, 7].into_iter().zip(registers) {
+            assert_eq!(
+                inc_dec_register_operation(0x04 | (field << 3)),
+                Some((register, true))
+            );
+            assert_eq!(
+                inc_dec_register_operation(0x05 | (field << 3)),
+                Some((register, false))
+            );
+        }
+        assert_eq!(inc_dec_register_operation(0x34), None);
+        assert_eq!(inc_dec_register_operation(0x35), None);
+
+        for opcode in 0x40_u8..=0x7F {
+            let destination = Z80Register8::from_opcode_field((opcode >> 3) & 7);
+            let source = Z80Register8::from_opcode_field(opcode & 7);
+            let expected = if opcode == 0x76 {
+                None
+            } else {
+                destination.zip(source)
+            };
+            assert_eq!(register_transfer_fields(opcode), expected, "{opcode:02X}");
+        }
+
+        let pairs = [
+            (0x03, Z80RegisterPair::BC, true),
+            (0x13, Z80RegisterPair::DE, true),
+            (0x23, Z80RegisterPair::HL, true),
+            (0x33, Z80RegisterPair::SP, true),
+            (0x0B, Z80RegisterPair::BC, false),
+            (0x1B, Z80RegisterPair::DE, false),
+            (0x2B, Z80RegisterPair::HL, false),
+            (0x3B, Z80RegisterPair::SP, false),
+        ];
+        for (opcode, pair, increment) in pairs {
+            assert_eq!(inc_dec_register_pair_operation(opcode), Some((pair, increment)));
+        }
+        for (opcode, pair) in [
+            (0x09, Z80RegisterPair::BC),
+            (0x19, Z80RegisterPair::DE),
+            (0x29, Z80RegisterPair::HL),
+            (0x39, Z80RegisterPair::SP),
+        ] {
+            assert_eq!(add_hl_register_pair_operation(opcode), Some(pair));
+            assert_eq!(index_add_register_pair_operation(opcode), Some(pair));
+        }
+        assert_eq!(inc_dec_register_pair_operation(0x02), None);
+        assert_eq!(add_hl_register_pair_operation(0x08), None);
+        assert_eq!(index_add_register_pair_operation(0x08), None);
+    }
+
+    #[test]
+    fn add_hl_flags_preserve_unaffected_bits_and_set_half_and_full_carry() {
+        assert_eq!(add_hl_flags(0xFF, 0x0FFF, 0x0001), 0xFE);
+        assert_eq!(add_hl_flags(0xFF, 0xFFFF, 0x0001), 0xFD);
+        assert_eq!(add_hl_flags(0x00, 0x0001, 0x0001), 0x00);
+    }
+}
