@@ -1,7 +1,7 @@
 #![deny(unsafe_code)]
 
 pub mod audio_output;
-mod backend;
+pub(crate) mod backend;
 mod commands;
 mod firmware_manager;
 mod input;
