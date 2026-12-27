@@ -12628,6 +12628,8 @@ impl Z80 {
                     || opcode == 0x74
                     || opcode == 0x75
                     || opcode == 0x77
+                    || opcode & 0xC7 == 0x06
+                    || matches!(opcode, 0x27 | 0x2F | 0x34 | 0x35 | 0x37 | 0x3F | 0xF3 | 0xFB)
                     || opcode == 0x36
                     || opcode == 0x46
                     || opcode == 0x4E
