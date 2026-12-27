@@ -147,7 +147,7 @@ A revisão da implementação candidata encontrou mapeamento incorreto dos quatr
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
 | VDP status | `$BF` core destrutivo existe, mas produção bloqueia; bus mask unresolved | PENDENTE / UNKNOWN elétrico |
 | VDP counters | `$7E/$7F` não integrados; `$7F` depende de TH latch e `$7E` muda em HCounter F4 | PENDENTE; investigação de contrato em curso |
-| VDP render | desktop passava zero constante em vez de R9; flags de sprite não eram propagados ao VDP | PR #2184 R9 MERGED; PR #2185 sprite flags rebaseada, CI pendente |
+| VDP render | desktop passava zero constante em vez de R9; flags de sprite não eram propagados ao VDP | PR #2184 R9 MERGED; PR #2185 sprite flags MERGED; CI pós-merge SUCCESS |
 | PSG | Noise Rate 3 permanece unresolved | BLOCKED por evidência/contrato |
 | GUI/video | publicação sustentada de frames e apresentação Vulkan precisam de prova de execução | NOT VALIDATED |
 | Audio host | CPAL 0.18.2 e host WASAPI precisam de reconciliação | PENDENTE |
