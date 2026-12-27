@@ -5,7 +5,6 @@
 //! assembler and pending completed frame; it does not invent a coordinator log.
 
 use super::*;
-use sun_chronos_coordinator::TemporalIdentity;
 use sun_sms_machine::{
     SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV1,
     SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION,
@@ -16,7 +15,7 @@ pub const SMS_RUNTIME_SNAPSHOT_VERSION: u16 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SmsRuntimeFrameAssemblerSnapshot {
-    temporal_identity: TemporalIdentity,
+    temporal_identity: (u64, u64, u64),
     next_frame_index: Option<u64>,
     next_scanline_index: u16,
     scanlines: Vec<VdpRgbScanline>,
@@ -43,9 +42,9 @@ impl From<&SmsRuntimeFrameAssembler> for SmsRuntimeFrameAssemblerSnapshot {
 
 impl SmsRuntimeFrameAssemblerSnapshot {
     fn validate(&self) -> Result<(), SmsRuntimeSnapshotError> {
-        if self.temporal_identity.owner == 0
-            || self.temporal_identity.id == 0
-            || self.temporal_identity.generation == 0
+        if self.temporal_identity.0 == 0
+            || self.temporal_identity.1 == 0
+            || self.temporal_identity.2 == 0
             || self.next_scanline_index > VDP_MODE4_STATIC_FRAME_LINES as u16
             || self.mode4_lines.saturating_add(self.unconfigured_lines)
                 != self.next_scanline_index
@@ -193,7 +192,8 @@ impl SmsRuntime {
             let Some(cursor) = snapshot.machine.vdp_raster_cursor() else {
                 return Err(SmsRuntimeSnapshotError::RasterCursorMismatch);
             };
-            if assembler.temporal_identity != cursor.identity() {
+            let identity = cursor.identity();
+            if assembler.temporal_identity != (identity.owner, identity.id, identity.generation) {
                 return Err(SmsRuntimeSnapshotError::RasterCursorMismatch);
             }
             if !assembler.poisoned
