@@ -1,6 +1,6 @@
 # Z80-INT-001 — plano histórico de integração Z80/CHRONOS/adapter
 
-**Status:** SUPERSEDED — plano de interface de 2026-11; não é estado operacional vigente.  
+**Status:** SUPERSEDED — plano de interface de 2026-11; não é estado operacional vigente.
 **Implementação atual:** bridge/adapter, aceitação INT, INTACK, serviço IM0/IM1/IM2 genérico, RESET V2 e snapshots integrados.
 
 Este documento registrava o plano inicial de integração M1/NOP, LD A,n e LD (HL),A. Seu escopo e status foram supersedidos pelas implementações posteriores e pelos contratos atuais:
