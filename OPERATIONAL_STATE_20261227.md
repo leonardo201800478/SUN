@@ -1,35 +1,54 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Main:** bfd76da3e8d66e6ec0c7e144baae9d6671f02a5a.
-**CI pós-merge PR #2156:** #52131835798 — SUCCESS no SHA exato.
+**Main:** `d4d9b86f2d4b86cf79154fe560b80d1011be8ba6`.
+**PR #2157:** MERGED; PR HEAD `b8075a0afd6544f82362430846c3ca7a2a8adc9a`.
+**CI pós-merge:** #52134070611 — SUCCESS no merge SHA exato.
 
-## PRs de produção integradas
+## Z80 — estado reconciliado
 
-- #2153 — snapshot composto SMS Machine + Runtime; MERGED.
-- #2155 — classificação fail-closed dos 178 ED reservados; MERGED/VALIDATED.
-- #2156 — harness E8 CPU-only ZEXDOC/ZEXALL v0.21; MERGED. Execução NOT RUN até ROMs locais SHA-1 verificadas.
+| Espaço | Encodings implementados | Estado adicional |
+|---|---:|---|
+| BASE | 252 | 2 partial-prefix; 2 missing-prefix |
+| CB | 256 | 256 implementados |
+| ED | 78 | 178 undefined/reserved = EXPECTED_UNSUPPORTED |
+| DD | 252 | 3 partial-prefix; 1 missing |
+| FD | 252 | 3 partial-prefix; 1 missing |
+| DDCB | 256 | 256 implementados; workload probes PENDING |
+| FDCB | 256 | 256 implementados; workload probes PENDING |
 
-## Z80
+A matriz combinada contém **92/92 sequências VALIDATED**. `opcode_matrix_inventory.rs` exige 92 sequências classificadas e zero PENDING. As 12 regressões combinadas da PR #2157 estão integradas. A matriz de opcodes contém 1.792 linhas (256 por espaço); os 178 ED reservados permanecem fail-closed. BASE registra 253 probes PASS e 3 FAIL correspondentes especificamente aos bytes de prefixo DD/ED/FD, conforme esperado pelo inventário. DDCB/FDCB têm implementação classificada, mas as 512 probes diferenciais ainda estão PENDING.
 
-E7 CLOSED somente para o perfil de software SMS1_NTSC_JAPAN. Contagem: BASE 252, CB 256, ED 78, DD 252, FD 252, DDCB 256, FDCB 256. Os 178 ED restantes são undefined/reserved e EXPECTED_UNSUPPORTED; não são backlog de instruções.
+**E7:** CLOSED somente para `SMS1_NTSC_JAPAN`; isso não equivale a conformance integral ou gameplay.
+**E8:** harness ZEXDOC/ZEXALL v0.21 IMPLEMENTED/MERGED; execução externa NOT RUN até ROMs locais e SHA-1 conferido. Não versionar ROMs.
 
-A matriz de prefixos mantém 92 sequências. PR #2157 adiciona 12 regressões diretas para prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL ignorado, HALT prefixado e NOP após prefixos repetidos. Estado: IMPLEMENTED + VALIDATED no CI #52132931593; merge pendente.
+## Runtime SMS — estado real
 
-## E8
-
-Harness em crates/z80-core/tests/workload_fixture.rs. Testes ignored exigem Release, arquivos externos de 64 KiB e SHA-1 oficial: ZEXDOC 23e895db089b03d11ea7b448e3f61c4b427279b1; ZEXALL 3cdb58bfe62d5374fd8d7cd3df35c2b4f806924c. Captura SDSC Debug Console e verifica 79 grupos CRC/SCF/CCF. CPU-only: não valida VDP, mapper, BIOS, barramento SMS completo, CHRONOS de produção, runtime ou áudio. Não versionar ROMs.
+- PR #2088 integrou a composição desktop do runtime, worker, avanço serial CPU/PSG até fronteiras VDP, captura de frame/PSG, DSP/PCM, host WASAPI e presenter Slint/WGPU.
+- O runtime usa explicitamente `SMS1_NTSC_JAPAN` e o caminho de boot `ExplicitCompatibilityFirmwareBypass`; a seleção de firmware da GUI ainda não é consumida pela composição da sessão.
+- A linha INT combinada do VDP é propagada ao latch INT do Z80 no despacho de fronteira de scanline. A leitura de status `$BF` e leituras de contadores H/V permanecem bloqueadas/não admitidas; não declarar a cadeia completa de acknowledge/clear validada.
+- A GUI recebe eventos de teclado e atualiza o indicador visual, mas o snapshot de teclado ainda não é enviado à máquina. Leituras de controles `$DC/$DD` não estão implementadas.
+- A PR #2159 implementa o decode/authorization PSG de `$40-$7F`, incluindo `$7E/$7F`, com commit CHRONOS; o N02 físico permanece separado. Noise rate 3 (clock Tone 2) continua `BlockUnresolved` até admissão da relação de fase; rates 0-2 e demais writes PSG seguem operacionais.
+- O host de áudio atualmente integrado é WASAPI. CPAL 0.18.2 ainda precisa ser reconciliado com a arquitetura-alvo antes do aceite final.
+- Não há ainda demonstração documentada de gameplay com ROM comercial. A sessão aberta pela GUI e a janela renderizada, isoladamente, não são critério de aceite.
 
 ## Snapshot e gates
 
-SmsMachineSnapshotV1 e SmsRuntimeSnapshotV1 são process-local/in-memory. Não incluem codec persistente, rewind, snapshot global completo do coordenador CHRONOS, filas externas, PCM/CPAL, WGPU/Slint ou estado do SO. G5 PARTIAL/OPEN.
+`SmsMachineSnapshotV1` e `SmsRuntimeSnapshotV1` são process-local/in-memory. Não incluem codec persistente, rewind, ledger global CHRONOS, filas externas, PCM/host, WGPU/Slint ou estado do SO. **G5 PARTIAL/OPEN**.
 
-## Próxima sequência
+## Unidade de produção em andamento
 
-1. Fechar CI/merge da PR #2157 e confirmar CI pós-merge.
-2. Reconciliar cobertura diferencial dos sete espaços sem duplicar testes.
-3. Desbloquear runtime SMS no perfil autorizado e avançar para a primeira sessão executável com PSG.
-4. Integrar input, VDP/IRQ, áudio, frames, presenter, firmware e GUI.
+PR #2159 OPEN — branch: `feat/sms1-psg-software-io-compat-20261227`.
+Escopo: admissão software-profile do PSG SN76489 na janela de escrita SMS1, roteamento pela transação existente e testes de decode, autorização, WAIT, CHRONOS e chunk invariance.
+Estado antes do CI: IMPLEMENTED candidate; VALIDATED NOT RUN; MERGED NOT RUN.
+
+## Próximas unidades
+
+1. Validar/merge a unidade PSG acima e confirmar CI pós-merge.
+2. Conectar teclado/controles ao backend; implementar reads $DC/$DD e estado ativo-baixo no snapshot.
+3. Integrar firmware selecionado e resolver CPAL 0.18.2 como host de áudio-alvo.
+4. Completar testes de integração de VDP/IRQ, frame atômico, presenter e saída de áudio. Manter $BF e H/V counters fail-closed até contrato/evidência próprios.
+5. Executar teste manual somente quando ROM/BIOS locais autorizados estiverem disponíveis.
 
 ## Restrições
 
-CHRONOS é autoridade temporal única; execução serial/determinística. Sem JIT, frame skipping, timing hacks ou clocks independentes. Preservar UNKNOWNs e BlockUnresolved seletivamente. PR #2050 HOLD; YM2413 não bloqueia PSG. Não executar ROM comercial antes do marco manual autorizado.
+CHRONOS é autoridade temporal única; execução serial/determinística. Sem JIT, frame skipping, timing hacks, clocks independentes ou floats no núcleo temporal. Backend Rust contém toda a emulação; GUI apenas input/apresentação/SO. Perfil de software separado da identidade física; UNKNOWN e BlockUnresolved seletivos. PR #2050 HOLD. Não versionar ROMs/BIOS. SKIPPED nunca é PASS.

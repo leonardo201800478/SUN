@@ -1,9 +1,9 @@
-//! Narrow, side-effect-free decoders for the accepted SMS1 PSG fixture and the
-//! owner-authorized software-modeled VDP and system-RAM-control ports.
+//! Narrow, side-effect-free decoders for the N02 PSG fixture and the admitted
+//! SMS1 software-compatibility PSG, VDP and system-RAM-control operations.
 //!
-//! This is not a general SMS I/O map and does not grant bus authorization.
-//! It recognizes only the complete 16-bit port addresses and data bytes covered
-//! by the N02 fixture plus the canonical low-byte software I/O operations.
+//! Decoding does not grant bus authorization. The software PSG path models the
+//! SMS write window selected by A7:A6 = 01; its separate opaque authorization
+//! is still required before a CPU grant or device effect.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum N02PsgWrite {
@@ -41,7 +41,10 @@ pub(crate) const fn decode_n02_psg_write(port: u16, data: u8) -> Option<N02PsgWr
 /// a separate opaque authorization is still required before the CPU grant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SmsIoWriteTarget {
+    /// Exact physical-hardware N02 fixture retained independently.
     Psg(N02PsgWrite),
+    /// SMS1 software-compatibility PSG write window ($40-$7F, mirrored).
+    PsgSoftwareCompatibility,
     VdpData,
     VdpControl,
     MemoryControlSystemRamEnable,
@@ -51,6 +54,7 @@ impl SmsIoWriteTarget {
     pub(crate) const fn operation_id(self) -> &'static str {
         match self {
             Self::Psg(operation) => operation.operation_id(),
+            Self::PsgSoftwareCompatibility => "sms1.psg.data-write",
             Self::VdpData => "sms1.vdp.data-write",
             Self::VdpControl => "sms1.vdp.control-write",
             Self::MemoryControlSystemRamEnable => "sms1.memory-control.system-ram-enable",
@@ -60,18 +64,24 @@ impl SmsIoWriteTarget {
     pub(crate) const fn is_software_compatibility(self) -> bool {
         matches!(
             self,
-            Self::VdpData | Self::VdpControl | Self::MemoryControlSystemRamEnable
+            Self::PsgSoftwareCompatibility
+                | Self::VdpData
+                | Self::VdpControl
+                | Self::MemoryControlSystemRamEnable
         )
     }
 }
 
-/// Decode the exact admitted operation class without authorizing it.
-/// PSG retains its existing exact 16-bit N02 fixture. VDP and RAM-control
-/// ports use the canonical low byte only; high-byte ignore is a software
-/// compatibility choice.
+/// Decode the admitted operation class without authorizing it.
+/// The exact N02 fixture keeps precedence. For the SMS1 software profile, PSG
+/// writes decode on A7:A6 = 01 (low-byte $40-$7F), including $7E/$7F mirrors;
+/// the data byte is the SN76489 latch/data protocol and is not pre-filtered.
 pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWriteTarget> {
     if let Some(psg) = decode_n02_psg_write(port, data) {
         return Some(SmsIoWriteTarget::Psg(psg));
+    }
+    if (port as u8) & 0xC0 == 0x40 {
+        return Some(SmsIoWriteTarget::PsgSoftwareCompatibility);
     }
     match port as u8 {
         0xBE => Some(SmsIoWriteTarget::VdpData),
@@ -175,7 +185,35 @@ mod tests {
         );
         assert_eq!(decode_sms_io_write(0x1280, 0xA5), None);
         assert_eq!(decode_sms_io_write(0xA13F, 0xBB), None);
-        assert_eq!(decode_sms_io_write(0x127E, 0x9F), None);
+        assert_eq!(
+            decode_sms_io_write(0x127E, 0x9F),
+            Some(SmsIoWriteTarget::PsgSoftwareCompatibility)
+        );
+        for low_port in 0x40_u8..=0x7F {
+            for data in [0x00, 0x7F, 0x80, 0x9F, 0xFF] {
+                assert_eq!(
+                    decode_sms_io_write(0xAB00 | u16::from(low_port), data),
+                    Some(SmsIoWriteTarget::PsgSoftwareCompatibility),
+                    "port={:#06X} data={data:#04X}",
+                    0xAB00 | u16::from(low_port)
+                );
+            }
+        }
+        for low_port in [0x3F_u8, 0x80, 0xC0, 0xFF] {
+            assert_eq!(
+                decode_sms_io_write(0xAB00 | u16::from(low_port), 0x9F),
+                None,
+                "low port={low_port:#04X}"
+            );
+        }
+        assert_eq!(
+            decode_sms_io_write(0xABBE, 0x00),
+            Some(SmsIoWriteTarget::VdpData)
+        );
+        assert_eq!(
+            decode_sms_io_write(0xABBF, 0x00),
+            Some(SmsIoWriteTarget::VdpControl)
+        );
         assert_eq!(decode_sms_io_read(0xAABE), Some(SmsIoReadTarget::VdpData));
         assert_eq!(decode_sms_io_read(0x00BF), Some(SmsIoReadTarget::VdpStatus));
         assert_eq!(decode_sms_io_read(0xA880), None);

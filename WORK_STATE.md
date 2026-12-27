@@ -1,37 +1,38 @@
 # SUN V2 — estado de trabalho
 
 **Atualizado:** 27/12/2026
-**Main:** bfd76da3e8d66e6ec0c7e144baae9d6671f02a5a
-**CI pós-merge #2156:** #52131835798 SUCCESS.
+**Main:** `d4d9b86f2d4b86cf79154fe560b80d1011be8ba6`
+**CI pós-merge #2157:** #52134070611 SUCCESS.
 
 ## Marcos integrados
 
 - PR #2153: snapshot composto SMS Machine + Runtime MERGED; process-local/in-memory.
-- PR #2155: regressão ED MERGED; 78 implementados, 178 reservados EXPECTED_UNSUPPORTED; nenhum OtherError.
-- PR #2156: harness E8 ZEXDOC/ZEXALL MERGED; CPU-only, hashes v0.21 fixados, ROMs externas.
+- PR #2155: classificação ED MERGED; 78 implementados, 178 reservados EXPECTED_UNSUPPORTED; fail-closed.
+- PR #2156: harness E8 ZEXDOC/ZEXALL MERGED; execução externa NOT RUN até ROMs locais com hashes confirmados.
+- PR #2157: 12 regressões combinadas de prefixos MERGED; CI pós-merge SUCCESS.
 
 ## Z80
 
-| Espaço | Implemented | Limite |
+| Espaço | Implemented | Estado diferencial |
 |---|---:|---|
-| BASE | 252 | 2 partial-prefix, 2 missing-prefix |
-| CB | 256 | inclui RMW (HL) |
-| ED | 78 | 178 reserved fail-closed |
-| DD | 252 | 3 partial-prefix, 1 missing |
-| FD | 252 | 3 partial-prefix, 1 missing |
-| DDCB | 256 | diferencial adicional não fechado |
-| FDCB | 256 | diferencial adicional não fechado |
+| BASE | 252 | 2 partial-prefix; 2 missing-prefix |
+| CB | 256 | implementado |
+| ED | 78 | 178 EXPECTED_UNSUPPORTED |
+| DD | 252 | 3 partial-prefix; 1 missing |
+| FD | 252 | 3 partial-prefix; 1 missing |
+| DDCB | 256 | probes de workload PENDING |
+| FDCB | 256 | probes de workload PENDING |
 
-E7 CLOSED somente para SMS1_NTSC_JAPAN. E8 harness IMPLEMENTED/MERGED; execução ZEXDOC/ZEXALL NOT RUN até os arquivos locais serem fornecidos e os SHA-1 conferidos. A matriz de prefixos contém 92 sequências; PR #2157 implementa 12 testes compostos, VALIDATED no CI #52132931593; merge pendente.
+Matriz de prefixos: 92/92 VALIDATED; inventário exige 92 sequências e zero PENDING. A matriz de opcodes cobre 7×256 encodings. BASE 253 PASS/3 FAIL corresponde às entradas prefix DD/ED/FD, não a três instruções BASE ordinárias falhando. DDCB/FDCB estão implementados, mas as 512 probes de workload permanecem PENDING. E7 CLOSED somente para `SMS1_NTSC_JAPAN`; não declarar conformance integral. E8 harness IMPLEMENTED/MERGED; execução NOT RUN.
 
-## SMS runtime e gates
+## Runtime SMS
 
-Prioridade após Z80: runtime autorizado, input, VDP/IRQ, PSG e host audio, frames/presenter, firmware e GUI. A primeira meta é uma sessão SMS1 NTSC Japan com PSG; FM não bloqueia. G5 PARTIAL/OPEN: snapshot composto ainda não captura o estado global CHRONOS/replay e host.
+A composição desktop/runtime, worker, raster por CHRONOS, captura de frames/PSG, DSP/PCM, host WASAPI e presenter Slint/WGPU está integrada. A escrita geral do PSG está em implementação na PR #2159 (branch `feat/sms1-psg-software-io-compat-20261227`). Noise rate 3 (clock Tone 2) permanece `BlockUnresolved`; rates 0-2 e demais writes PSG não são bloqueados por essa limitação. A GUI recebe teclas, mas ainda não transmite o estado ao backend; reads $DC/$DD pendentes. VDP INT é propagado ao Z80 no despacho de scanline; status $BF e H/V counter reads continuam bloqueados. Seleção de firmware ainda não chega ao runtime. CPAL 0.18.2 ainda não substitui o host WASAPI existente.
 
-## Evidências e limites
+## Snapshot
 
-IMPLEMENTED != VALIDATED != MERGED. Classificar resultados como FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN. Nenhum resultado Z80 atual declara gameplay ou compatibilidade comercial. ROMs/BIOS nunca versionadas.
+G5 PARTIAL/OPEN. Snapshot atual é process-local; não é persistência, rewind nem captura global do coordenador CHRONOS, filas externas, PCM/host, WGPU/Slint ou SO.
 
-## Processo por PR
+## Evidências e processo
 
-Uma PR de produção por vez. Confirmar origin/main, implementar menor unidade completa, adicionar testes discriminantes, atualizar docs/matrizes, validar fmt/Clippy/test/workspace Release/diff no SHA exato, squash merge e confirmar CI pós-merge. SKIPPED não é PASS.
+`IMPLEMENTED != VALIDATED != MERGED`. Classificar FACT, OBSERVATION, HYPOTHESIS/INFERENCE e UNKNOWN. Uma PR de produção por vez; nunca commitar diretamente em main. Validar fmt, Clippy `-D warnings`, testes workspace, Release e diff no SHA exato. SKIPPED nunca é PASS. ROMs/BIOS nunca versionadas.

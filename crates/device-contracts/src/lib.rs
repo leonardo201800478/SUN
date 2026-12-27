@@ -1229,6 +1229,21 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
     ),
 };
 
+/// Dedicated evidence for the admitted SMS1 PSG output decode window.
+const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        32, 8, 133, 144, 216, 4, 174, 88, 209, 196, 155, 145, 205, 206, 237, 84, 135, 197, 21, 179,
+        184, 64, 251, 120, 234, 204, 162, 230, 93, 132, 176, 223,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS1_PSG_IO_COMPATIBILITY_20261227.md",
+    source_revision: "SMS1-PSG-IO-20261227-r2",
+    observation_scenario: Some(
+        "SMS1 NTSC Japan software PSG writes on A7:A6=01, including $7E/$7F mirrors",
+    ),
+};
+
 const SMS1_COMPATIBILITY_PROFILE: ProfileIdentity = ProfileIdentity {
     id: "sms1-ntsc-japan",
     revision: 1,
@@ -1251,6 +1266,10 @@ const SMS1_VDP_CONTROL_PORT: PortMatch = PortMatch {
     value: 0x00BF,
     mask: 0x00FF,
 };
+const SMS1_PSG_PORT_WINDOW: PortMatch = PortMatch {
+    value: 0x0040,
+    mask: 0x00C0,
+};
 const SMS1_MEMORY_CONTROL_PORT: PortMatch = PortMatch {
     value: 0x003E,
     mask: 0x00FF,
@@ -1259,6 +1278,21 @@ const SMS1_MEMORY_CONTROL_PORT: PortMatch = PortMatch {
 /// Separate software-only registry; the physical nine-field registry above
 /// remains empty and unchanged.
 const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.psg.data-write"),
+            port: SMS1_PSG_PORT_WINDOW,
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
     AuthorizationRecord {
         selector: IoCommitAuthorizationSelector {
             profile: SMS1_COMPATIBILITY_PROFILE,
@@ -2347,6 +2381,63 @@ mod tests {
         );
         assert_eq!(
             resolve_software_compatibility_io_commit_authorization(wrong_port, runtime),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn software_compatibility_psg_write_authorization_covers_only_a7_a6_window() {
+        let selector = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.psg.data-write").unwrap(),
+            PortMatch::new(0x0040, 0x00C0).unwrap(),
+            IoDirection::Write,
+        );
+        let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
+        let authorization =
+            resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
+
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
+        assert_eq!(
+            authorization.evidence_digest(),
+            [
+                32, 8, 133, 144, 216, 4, 174, 88, 209, 196, 155, 145, 205, 206, 237, 84, 135, 197,
+                21, 179, 184, 64, 251, 120, 234, 204, 162, 230, 93, 132, 176, 223,
+            ]
+        );
+        assert_eq!(authorization.sms_hardware_profile(), None);
+        assert_eq!(authorization.hardware_requirements(), None);
+        assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
+        for port in [0x0040, 0x007E, 0x007F, 0x1240, 0xAB7F] {
+            assert!(
+                authorization.authorizes_port_write(port),
+                "port={port:#06X}"
+            );
+        }
+        for port in [0x003F, 0x0080, 0x00BE, 0x00BF, 0x00DC] {
+            assert!(
+                !authorization.authorizes_port_write(port),
+                "port={port:#06X}"
+            );
+        }
+
+        let wrong_window = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.psg.data-write").unwrap(),
+            PortMatch::new(0x007F, 0x00FF).unwrap(),
+            IoDirection::Write,
+        );
+        assert_eq!(
+            resolve_software_compatibility_io_commit_authorization(wrong_window, runtime),
             Err(AuthorizationError::Blocked)
         );
     }

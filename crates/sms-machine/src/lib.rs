@@ -295,9 +295,9 @@ impl SmsMachineContext {
 /// enabled system-RAM writes at the existing transaction-completion boundary.
 /// Under the explicit `sms1-ntsc-japan` software-compatibility profile, Standard
 /// Sega mapper writes (`FFFD–FFFF` under slot preconditions and `FFFC` only with
-/// value `0`), canonical VDP `$BE` R/W, and `$BF` W are admitted; `$BF` read and
-/// all other device I/O remain fail-closed/blocked. Physical identity remains
-/// `UNKNOWN`.
+/// value `0`), PSG writes on low-byte `$40-$7F` (A7:A6 = 01), canonical VDP
+/// `$BE` R/W, and `$BF` W are admitted; `$BF` read and all other device I/O
+/// remain fail-closed/blocked. Physical identity remains `UNKNOWN`.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -395,9 +395,10 @@ impl SmsMachine {
     /// operation.
     ///
     /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. This policy never runs for
-    /// unadmitted I/O (`$BF` read, `$7E`/`$7F`, `$DC`/`$DD`, `$3E`/`$3F`),
-    /// `FFFC != 0`, unmapped memory, unsupported VDP register writes, or non-
-    /// compatibility machine contexts; those remain fail-closed (`None`).
+    /// unadmitted I/O (VDP status read `$BF`, counter reads `$7E/$7F`, controller
+    /// reads `$DC/$DD`, port `$3F` writes), `FFFC != 0`, unmapped memory,
+    /// unsupported VDP register writes, or non-compatibility contexts; those
+    /// remain fail-closed (`None`).
     pub fn software_modeled_wait_sample(&self, action: Z80Action) -> Option<WaitSampleInput> {
         if !self.is_sms1_software_compatibility_context() {
             return None;
@@ -467,7 +468,7 @@ impl SmsMachine {
                     .map(|_| inactive)
             }
             Z80Action::IoWrite(pins) if pins.wait_sample => {
-                let decoded = decode_sms_io_write(pins.port_address, pins.data)?;
+                let decoded = self.decode_io_write(pins.port_address, pins.data)?;
                 if !decoded.is_software_compatibility() {
                     return None;
                 }
@@ -477,7 +478,7 @@ impl SmsMachine {
                             && self.io_write_is_authorized(pins, pending.authorization)
                     }
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let port = PortMatch::new(u16::from(pins.port_address as u8), 0x00FF)?;
+                        let port = Self::io_write_port_match(decoded, pins.port_address)?;
                         let operation = IoOperationId::new(decoded.operation_id())?;
                         let Ok(authorization) =
                             self.resolve_io_write_authorization(operation, port)
@@ -735,7 +736,8 @@ impl SmsMachine {
     /// unsupported mapper and port `$3E` effects remain fail-closed. The profile does not infer
     /// physical identity or timing. Autonomous raster dispatch and frame/PCM output remain
     /// outside this CPU/PSG stepping method. Raster events and VDP-to-Z80 INT publication use the
-    /// separate CHRONOS line-boundary path.
+    /// separate CHRONOS line-boundary path. The SMS1 software profile admits the documented
+    /// PSG write window plus the selected VDP/RAM-control operations; other I/O remains fail-closed.
     pub fn run_sms_until<F>(
         &mut self,
         constraints: AdvanceConstraints,
@@ -1442,7 +1444,7 @@ impl SmsMachine {
                 }
             }
             Z80Action::IoWrite(pins) => {
-                let Some(decoded) = decode_sms_io_write(pins.port_address, pins.data) else {
+                let Some(decoded) = self.decode_io_write(pins.port_address, pins.data) else {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
                     });
@@ -1455,12 +1457,8 @@ impl SmsMachine {
                 let pending = match self.pending_io_write_authorization {
                     Some(pending) => pending,
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let port = if decoded.is_software_compatibility() {
-                            PortMatch::new(u16::from(pins.port_address as u8), 0x00FF)
-                        } else {
-                            PortMatch::new(pins.port_address, u16::MAX)
-                        }
-                        .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
+                        let port = Self::io_write_port_match(decoded, pins.port_address)
+                            .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
                         #[cfg(test)]
                         let authorization = if decoded.is_software_compatibility() {
                             self.resolve_io_write_authorization(
@@ -1812,16 +1810,16 @@ impl SmsMachine {
             input.io_sample = Some(sample);
         }
 
-        // The software-visible N02 completion order is explicit: first publish
+        // The software-visible SMS1 completion order is explicit: first publish
         // the PSG input clock for this CHRONOS-confirmed T-state, then apply the
-        // authorized write at CompletedIoWriteOperation. This orders SUN's
+        // authorized PSG write at CompletedIoWriteOperation. This orders SUN's
         // deterministic model only; it does not infer a physical edge or setup time.
         if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
             let (bridge, vdp, memory) = (&mut self.bridge, &mut self.vdp, &mut self.memory);
             let receipt = match target {
-                SmsIoWriteTarget::Psg(_) => bridge
+                SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => bridge
                     .commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
@@ -1877,7 +1875,10 @@ impl SmsMachine {
             };
             input.io_commit = Some(receipt);
             io_write_committed = true;
-            psg_write_committed = matches!(target, SmsIoWriteTarget::Psg(_));
+            psg_write_committed = matches!(
+                target,
+                SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility
+            );
             #[cfg(test)]
             {
                 self.io_commit_authorization = None;
@@ -2025,6 +2026,7 @@ impl SmsMachine {
                     && authorization.sms_hardware_profile().is_none()
                     && authorization.hardware_requirements().is_none()
                     && [
+                        PortMatch::new(0x0040, 0x00C0).unwrap(),
                         PortMatch::new(0x00BE, 0x00FF).unwrap(),
                         PortMatch::new(0x00BF, 0x00FF).unwrap(),
                         PortMatch::new(0x003E, 0x00FF).unwrap(),
@@ -2032,11 +2034,33 @@ impl SmsMachine {
                     .contains(&authorization.port())
                     && matches!(
                         authorization.operation().as_str(),
-                        "sms1.vdp.data-write"
+                        "sms1.psg.data-write"
+                            | "sms1.vdp.data-write"
                             | "sms1.vdp.control-write"
                             | "sms1.memory-control.system-ram-enable"
                     )
             }
+        }
+    }
+
+    fn decode_io_write(&self, port_address: u16, data: u8) -> Option<SmsIoWriteTarget> {
+        // The exact N02 physical fixture remains available to hardware-backed
+        // contexts. The admitted software profile uses the broader documented
+        // PSG write window, including bytes that overlap that fixture's values.
+        if self.is_sms1_software_compatibility_context() && (port_address as u8) & 0xC0 == 0x40 {
+            Some(SmsIoWriteTarget::PsgSoftwareCompatibility)
+        } else {
+            decode_sms_io_write(port_address, data)
+        }
+    }
+
+    fn io_write_port_match(decoded: SmsIoWriteTarget, port_address: u16) -> Option<PortMatch> {
+        match decoded {
+            SmsIoWriteTarget::PsgSoftwareCompatibility => PortMatch::new(0x0040, 0x00C0),
+            _ if decoded.is_software_compatibility() => {
+                PortMatch::new(u16::from(port_address as u8), 0x00FF)
+            }
+            _ => PortMatch::new(port_address, u16::MAX),
         }
     }
 
@@ -2050,13 +2074,16 @@ impl SmsMachine {
         {
             return false;
         }
-        let Some(decoded) = decode_sms_io_write(pins.port_address, pins.data) else {
+        let Some(decoded) = self.decode_io_write(pins.port_address, pins.data) else {
             return false;
         };
         if decoded.operation_id() != authorization.operation().as_str() {
             return false;
         }
         match decoded {
+            SmsIoWriteTarget::PsgSoftwareCompatibility => {
+                authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
+            }
             SmsIoWriteTarget::Psg(io_decode::N02PsgWrite::Tone0VolumeLatch) => {
                 authorization.basis() == IoAuthorizationBasis::PhysicalHardware
             }
@@ -7385,7 +7412,7 @@ mod tests {
     }
 
     #[test]
-    fn software_profile_resolves_vdp_and_ram_control_io_without_physical_identity() {
+    fn software_profile_resolves_vdp_ram_control_and_psg_io_without_physical_identity() {
         let machine = synthetic_machine_with_context(
             vec![0x00],
             0,
@@ -7426,6 +7453,19 @@ mod tests {
             Err(AuthorizationError::Blocked)
         );
 
+        let psg = machine
+            .resolve_io_write_authorization(
+                IoOperationId::new("sms1.psg.data-write").unwrap(),
+                PortMatch::new(0x0040, 0x00C0).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(psg.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(psg.sms_hardware_profile(), None);
+        assert_eq!(psg.hardware_requirements(), None);
+        assert!(psg.authorizes_port_write(0x907E));
+        assert!(psg.authorizes_port_write(0x017F));
+        assert!(!psg.authorizes_port_write(0x90BE));
+
         let read = machine
             .resolve_io_read_authorization(
                 IoOperationId::new("sms1.vdp.data-read").unwrap(),
@@ -7445,6 +7485,115 @@ mod tests {
             ),
             Err(AuthorizationError::Blocked)
         );
+    }
+
+    #[test]
+    fn sms1_software_psg_writes_commit_latch_data_and_volume_through_chronos() {
+        let program = [
+            0x3E, 0x9F, // LD A,$9F: volume-0 latch, mute
+            0xD3, 0x7E, // OUT ($7E),A: mirror; overlaps the exact N02 fixture
+            0x3E, 0x80, // LD A,$80: latch tone 0, low nibble 0
+            0xD3, 0x7F, // OUT ($7F),A: canonical PSG write
+            0x3E, 0x01, // LD A,$01: tone 0 high six bits
+            0xD3, 0x7F, // OUT ($7F),A
+            0x3E, 0x90, // LD A,$90: latch tone 0 volume, attenuation 0
+            0xD3, 0x7F, // OUT ($7F),A
+            0x00,
+        ];
+        let make_machine = || {
+            synthetic_machine_with_context(
+                program.to_vec(),
+                0,
+                Z80Registers::default(),
+                software_compatibility_context(),
+            )
+        };
+        let run_profiled = |machine: &mut SmsMachine, max_tstates| {
+            let mut capture_written = 0usize;
+            machine
+                .run_until_internal_with_wait_mode::<_, false, true>(
+                    AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
+                    max_tstates,
+                    |_| None,
+                    true,
+                    None,
+                    &mut capture_written,
+                )
+                .unwrap()
+        };
+
+        let mut whole = make_machine();
+        let whole_report = run_profiled(&mut whole, 72);
+
+        let mut chunked = make_machine();
+        let first = run_profiled(&mut chunked, 17);
+        let second = run_profiled(&mut chunked, 55);
+
+        assert!(whole_report.tstates_completed >= 72);
+        assert_eq!(
+            first.tstates_completed + second.tstates_completed,
+            whole_report.tstates_completed
+        );
+        assert_eq!(whole.current_time(), chunked.current_time());
+        assert_eq!(
+            whole.bridge().cpu().registers(),
+            chunked.bridge().cpu().registers()
+        );
+        assert_eq!(
+            whole.bridge().cpu().architectural_state(),
+            chunked.bridge().cpu().architectural_state()
+        );
+        assert_eq!(
+            whole.bridge().adapter().snapshot(),
+            chunked.bridge().adapter().snapshot()
+        );
+        assert_eq!(whole.psg().snapshot(), chunked.psg().snapshot());
+        assert_eq!(whole.psg().snapshot().tone_periods[0], 0x10);
+        assert_eq!(whole.psg().attenuation()[0], 0);
+        assert_eq!(
+            whole.psg().input_divider_phase(),
+            (whole_report.tstates_completed % 16) as u8
+        );
+        assert!(whole.pending_io_write_authorization.is_none());
+        assert!(chunked.pending_io_write_authorization.is_none());
+        assert_eq!(
+            whole.context().hardware().revision(),
+            DeviceRevision::Unknown
+        );
+    }
+
+    #[test]
+    fn sms1_software_profile_keeps_non_psg_output_windows_fail_closed() {
+        let program = [0xD3, 0x80];
+        let mut machine = synthetic_machine_with_context(
+            program.to_vec(),
+            0,
+            Z80Registers {
+                a: 0x80,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let mut capture_written = 0usize;
+        let report = machine
+            .run_until_internal_with_wait_mode::<_, false, true>(
+                AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                32,
+                |_| None,
+                true,
+                None,
+                &mut capture_written,
+            )
+            .unwrap();
+
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteDecodeUnresolved
+            }
+        ));
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+        assert!(machine.pending_io_write_authorization.is_none());
     }
 
     #[test]
@@ -7974,7 +8123,19 @@ mod tests {
             expected
         );
 
-        for blocked_port in [0x9F7E_u16, 0x9F7F, 0x00DC, 0x00DD, 0x003E, 0x003F] {
+        let psg_write = Z80Action::IoWrite(IoWritePins {
+            transaction_id: 9,
+            phase: IoCyclePhase::T1,
+            port_address: 0x9F7E,
+            data: 0x9F,
+            iorq_n: false,
+            wr_n: false,
+            wait_sample: true,
+            device_commit_pending: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(psg_write), expected);
+
+        for blocked_port in [0x9F80_u16, 0x9F81, 0x00DC, 0x00DD, 0x003E, 0x003F] {
             let blocked = Z80Action::IoWrite(IoWritePins {
                 transaction_id: 9,
                 phase: IoCyclePhase::T1,
