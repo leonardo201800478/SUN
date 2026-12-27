@@ -501,7 +501,7 @@ mod tests {
     #[test]
     fn pending_mapper_write_is_reauthorized_after_restore_and_commits_once() {
         let mut rom = vec![0; 8 * 0x4000];
-        rom[0..4].copy_from_slice(&[0x32, 0xFD, 0xFF, 0x00]); // LD (0xFFFD),A
+        rom[0..5].copy_from_slice(&[0x3E, 0x03, 0x32, 0xFD, 0xFF]); // LD A,3; LD (0xFFFD),A
         let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
         let memory = SmsMemory::new(
             cartridge,
@@ -509,10 +509,6 @@ mod tests {
             [0; SYSTEM_RAM_BYTES],
         );
         let mut machine = machine(software_context(7, 3), memory);
-        machine.bridge.cpu_mut_for_test().set_registers(Z80Registers {
-            af: 0x0300,
-            ..Z80Registers::default()
-        });
         let constraints = AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX));
         for _ in 0..64 {
             machine.step_tstate(constraints, None).unwrap();
