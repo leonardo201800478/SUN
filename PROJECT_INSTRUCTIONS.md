@@ -1,12 +1,13 @@
 > **Checkpoint operacional — 27/12/2026:** `main` = `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`; PR #2151 (DD/FD index classifiers) MERGED; CI pós-merge #52061086717 SUCCESS no SHA exato.
 > **Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; RESET V2 e modularizações BASE/CB/ED/DD/FD integradas. Próximos marcos: snapshot composto Z80/SMS (Z80-08A), reconciliação dos sete espaços, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK conforme dependências.
-> **Produção atual:** snapshot/restore versionado de `SmsMemory` em implementação na branch `feat/sms-memory-snapshot-v1-20261227`. O snapshot v1 vincula RAM/MemoryControl/mapper states a hashes e metadados imutáveis de BIOS/cartucho; restore faz preflight completo e avança fencing de gerações. Validação CI pendente; não declarar concluído antes do workflow no SHA exato.
+> **Produção atual:** PR #2152 — snapshot/restore versionado de `SmsMemory`. Implementação validada no code HEAD `75d097a23d8d8c40e1dbfc670f4060a79ddc82ba` pelo workflow #52063122394 SUCCESS (Windows workspace fmt/Clippy/tests, targeted SMS tests e Release build PASS). Este commit apenas consolida a documentação operacional; validação documental do HEAD atualizado pendente.
 > **Sequência SMS:** integrar SmsMemory snapshot → snapshot composto Z80/SMS → desbloqueio seletivo do runtime autorizado → controles/teclado → firmware validado → consolidação GUI/runtime e sessão executável.
 > **Restrições:** #2050 HOLD; #2134 YM2413 fora do caminho crítico; sem ROM/BIOS versionadas ou execução manual antes do marco autorizado. CHRONOS permanece autoridade temporal única; UNKNOWNs e `BlockUnresolved` preservados.
 > Estado detalhado: [OPERATIONAL_STATE_20261226.md](OPERATIONAL_STATE_20261226.md).
 >
 > ---
 >
+
 
 > **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.
 >

@@ -1,8 +1,8 @@
-# SUN V2 — Operational State — 27/12/2026 (SmsMemory snapshot v1 in progress)
+# SUN V2 — Operational State — 27/12/2026 (SmsMemory snapshot v1 validated; merge pending)
 
 **Current main:** `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`
 **Current production branch:** `feat/sms-memory-snapshot-v1-20261227`
-**Current PR:** #2152 — snapshot/restore versionado de `SmsMemory` (OPEN; validação CI pendente no HEAD atual).
+**Current PR:** #2152 — snapshot/restore versionado de `SmsMemory` (OPEN; CI #52063122394 SUCCESS no code HEAD `75d097a23d8d8c40e1dbfc670f4060a79ddc82ba`; consolidação documental deste commit aguardando higiene CI).
 **Main workflow:** `52061086717` — SUCCESS no SHA `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`.
 
 ## Última integração Z80
@@ -17,7 +17,8 @@ PR #2151 foi squash-merged em `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`. O CI p
 - **IMPLEMENTED:** restore valida versão, presença/identidade das imagens e compatibilidade de mapeamento antes de mutar.
 - **IMPLEMENTED:** fencing monotônico: nova geração é `max(geração atual, geração salva) + 1`; overflow rejeita atomicamente e invalida autorizações pendentes.
 - **TESTS ADDED:** round-trip RAM/MemoryControl, Sega Standard, BankShift512K, BIOS/cartucho independentes, incompatibilidade de imagem/revisão, autorização stale, overflow e leituras antes/depois.
-- **VALIDATED:** PENDING — acompanhar o workflow `SUN V2 CI` no HEAD exato da PR #2152.
+- **VALIDATED:** PASS — workflow #52063122394 SUCCESS no code HEAD `75d097a23d8d8c40e1dbfc670f4060a79ddc82ba`; change classification, docs hygiene, Linux A08-5, R3 exact-source, Windows workspace fmt/Clippy/tests, targeted SMS component regression e Windows Release build PASS.
+- **MERGED:** PENDING — aguardar validação do commit documental final e squash merge da PR #2152.
 - **MERGED:** NOT YET.
 
 Contrato detalhado: [SMS_MEMORY_SNAPSHOT_V1.md](docs/sms/SMS_MEMORY_SNAPSHOT_V1.md).
