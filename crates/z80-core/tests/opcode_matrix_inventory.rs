@@ -747,7 +747,11 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             _ => ("", "VALIDATED"),
         };
         if !expected_test.is_empty() {
-            assert_eq!(columns[10], expected_test, "traceability for {}", columns[0]);
+            assert_eq!(
+                columns[10], expected_test,
+                "traceability for {}",
+                columns[0]
+            );
         }
         assert_eq!(
             columns[11], expected_validation,
@@ -757,7 +761,10 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         rows += 1;
     }
 
-    assert_eq!(rows, 92, "prefix matrix must retain all 92 classified sequences");
+    assert_eq!(
+        rows, 92,
+        "prefix matrix must retain all 92 classified sequences"
+    );
     assert_eq!(
         PREFIX_MATRIX
             .lines()
