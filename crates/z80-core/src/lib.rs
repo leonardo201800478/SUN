@@ -8,19 +8,20 @@
 mod alu8;
 mod cb_decode;
 mod ed_decode;
-use ed_decode::{
-    ed_adc_sbc_hl_operation, ed_adc_sbc_hl_result, ed_block_io_direction,
-    ed_block_io_is_input, ed_block_io_is_repeat, ed_in_register, ed_interrupt_mode,
-    ed_load_special_register_target, ed_neg_alias, ed_nibble_rotate_result,
-};
-pub use ed_decode::EdLoadSpecialRegisterTarget;
+mod architectural_state;
+mod index_prefix;
+
 use cb_decode::{
     CbBitResSetOperation, apply_cb_bit_res_set, apply_cb_rotate_shift, cb_bit_res_set_operation,
     cb_memory_result_and_flags, cb_parity_even, cb_rotate_shift_flags, cb_rotate_shift_operation,
     indexed_cb_destination, indexed_cb_result_and_flags,
 };
-mod architectural_state;
-mod index_prefix;
+pub use ed_decode::EdLoadSpecialRegisterTarget;
+use ed_decode::{
+    ed_adc_sbc_hl_operation, ed_adc_sbc_hl_result, ed_block_io_direction, ed_block_io_is_input,
+    ed_block_io_is_repeat, ed_in_register, ed_interrupt_mode, ed_load_special_register_target,
+    ed_neg_alias, ed_nibble_rotate_result,
+};
 
 pub use architectural_state::{
     Z80_SNAPSHOT_VERSION, Z80AlternateRegisters, Z80ArchitecturalState, Z80InterruptLines,
@@ -1173,8 +1174,6 @@ impl IoReadSource {
     }
 }
 
-
-
 /// Return the RRD/RLD result and flags. Documented flags follow ZiLOG; F3/F5
 /// are retained as an explicit V1 compatibility observation.
 
@@ -1250,8 +1249,6 @@ struct EdBlockCompareOperands {
 
 /// Compute ED block-I/O register and flag state from the V1 behavioral oracle.
 /// Direction/count behavior follows ZiLOG; undocumented flags and MEMPTR are OBSERVATION.
-
-
 
 fn ed_block_io_repeat_phase(remaining_tstates: u8) -> Option<InternalTStatePhase> {
     match remaining_tstates {
@@ -1600,9 +1597,6 @@ fn ed_block_transfer_internal_state_valid(
         }
     }
 }
-
-
-
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IoWriteSource {
@@ -13005,8 +12999,6 @@ fn index_add_register_pair_operation(opcode: u8) -> Option<Z80RegisterPair> {
         _ => None,
     }
 }
-
-
 
 fn add_hl_flags(previous_flags: u8, lhs: u16, rhs: u16) -> u8 {
     let sum = u32::from(lhs) + u32::from(rhs);
