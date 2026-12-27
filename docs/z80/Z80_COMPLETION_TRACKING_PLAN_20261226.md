@@ -1,8 +1,8 @@
 # Z80 V2 — estado consolidado e próximos gates
 
-**Atualizado:** 27/12/2026  
-**Main:** `7bae1c6d96201fe186d1c8823490d45b684fde56`  
-**CI pós-merge:** #52097172726 — SUCCESS no SHA exato.  
+**Atualizado:** 27/12/2026
+**Main:** `7bae1c6d96201fe186d1c8823490d45b684fde56`
+**CI pós-merge:** #52097172726 — SUCCESS no SHA exato.
 **Escopo:** perfil de compatibilidade de software `SMS1_NTSC_JAPAN`; não é declaração de identidade física nem de compatibilidade comercial.
 
 ## 1. Estado executivo
