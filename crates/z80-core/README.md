@@ -24,7 +24,7 @@ O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede T-state
 
 ED: PR #2155 MERGED/VALIDATED; conjunto positivo 78, complemento 178 EXPECTED_UNSUPPORTED e ed_other vazio. Não inferir semântica para encodings reservados.
 
-A matriz de prefixos possui 92 sequências. PR #2157 adiciona as 12 regressões combinadas T-state a T-state; validação CI PENDING. A classificação IMPLEMENTED permanece separada da validação de sequência.
+A matriz de prefixos possui 92 sequências. PR #2157 adiciona as 12 regressões combinadas T-state a T-state; as 92 sequências estão VALIDATED no CI #52132931593; merge pendente. A classificação IMPLEMENTED permanece separada da validação de sequência.
 
 ## E8 — harness externo
 
