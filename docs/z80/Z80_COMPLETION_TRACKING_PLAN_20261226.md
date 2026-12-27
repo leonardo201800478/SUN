@@ -950,3 +950,8 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **Validação:** pendente no HEAD da PR; não declarar IMPLEMENTED/VALIDATED/MERGED antes do CI exato concluir.
 
 - **Cobertura discriminante adicionada:** testes unitários em `base_decode.rs` exercitam as oito condições de salto (incluindo JR e famílias JP/CALL/RET), todas as classes ALU8 e rejeição de `(HL)` no decoder de registradores, campos de transferência (incluindo HALT/memória), INC/DEC de registradores e pares, ADD HL/indexado e preservação de flags/carry. Expectativas foram revisadas antes da nova execução; CI do HEAD atualizado ainda pendente.
+
+### Correção de CI — PR #2150
+
+- Primeiro ciclo completo de qualidade no HEAD `c49bcadff11e7fc45cef8b048631f508d039d63b`: **FAIL** em `cargo fmt --all -- --check`, exclusivamente por quebras de linha/ordenação de imports nos testes novos de `base_decode.rs`. A execução não indicou falha semântica; Clippy e testes dependentes foram bloqueados pelo gate de formatação. A08-5, R3, documentação e classificação de impacto passaram.
+- Correção aplicada na mesma branch: alinhamento exato das quatro diferenças reportadas pelo rustfmt. O CI do novo HEAD será a evidência válida; a execução anterior permanece FAIL.
