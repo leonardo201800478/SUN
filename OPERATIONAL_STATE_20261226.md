@@ -1,3 +1,46 @@
+# SUN V2 — Operational State — 27/12/2026 (SmsMemory snapshot v1 validated; merge pending)
+
+**Current main:** `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`
+**Current production branch:** `feat/sms-memory-snapshot-v1-20261227`
+**Current PR:** #2152 — snapshot/restore versionado de `SmsMemory` (OPEN; CI #52063506289 SUCCESS no HEAD `789f9b2c56479cb3d6222d95183cbcccc74174b1`).
+**Main workflow:** `52061086717` — SUCCESS no SHA `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`.
+
+## Última integração Z80
+
+PR #2151 foi squash-merged em `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`. O CI pós-merge #52061086717 terminou SUCCESS: change-impact, documentation hygiene, Linux A08-5, Windows Rust workspace, Windows Release, R3 exact-source, SMS component regression e Rust quality/unit regression PASS. Jobs condicionais SKIPPED não são contabilizados como PASS.
+
+## Snapshot de memória SMS v1 — estado desta branch
+
+- **IMPLEMENTED:** `SmsMemorySnapshot` tipado e versionado, schema v1.
+- **IMPLEMENTED:** RAM, MemoryControl, SlotArbitration, estado efetivo dos mappers BIOS/cartucho e geração de escrita capturados.
+- **IMPLEMENTED:** BIOS/cartucho permanecem imagens imutáveis externas ao snapshot; identidade SHA-256 + tamanho + tipo/revisão de mapeamento.
+- **IMPLEMENTED:** restore valida versão, presença/identidade das imagens e compatibilidade de mapeamento antes de mutar.
+- **IMPLEMENTED:** fencing monotônico: nova geração é `max(geração atual, geração salva) + 1`; overflow rejeita atomicamente e invalida autorizações pendentes.
+- **TESTS ADDED:** round-trip RAM/MemoryControl, Sega Standard, BankShift512K, BIOS/cartucho independentes, incompatibilidade de imagem/revisão, autorização stale, overflow e leituras antes/depois.
+- **VALIDATED:** PASS — workflow #52063506289 SUCCESS no HEAD exato `789f9b2c56479cb3d6222d95183cbcccc74174b1`; change classification, docs hygiene, Linux A08-5, R3 exact-source, Windows workspace fmt/Clippy/tests, targeted SMS component regression e Windows Release build PASS.
+- **MERGED:** PENDING — squash merge da PR #2152 e confirmação do CI pós-merge.
+
+Contrato detalhado: [SMS_MEMORY_SNAPSHOT_V1.md](docs/sms/SMS_MEMORY_SNAPSHOT_V1.md).
+
+## Próxima sequência
+
+1. Fazer squash merge da PR #2152 e confirmar CI pós-merge no SHA resultante.
+2. Implementar snapshot composto Z80/SMS e fechar Z80-08A apenas após safe points, atomicidade, replay e partições equivalentes.
+3. Desbloquear somente operações autorizadas do runtime SMS1 NTSC Japan.
+4. Conectar teclado/controles pelo worker determinístico.
+5. Consumir firmware selecionado apenas após validação do catálogo.
+6. Consolidar GUI/runtime, áudio/vídeo e sessão SMS executável.
+
+## Limites preservados
+
+- CHRONOS continua como autoridade temporal única; execução serial.
+- Perfil de software `SMS1_NTSC_JAPAN` separado da identidade física.
+- UNKNOWNs físicos e operações sem autorização continuam fail-closed.
+- Não versionar nem executar ROM/BIOS em testes automatizados.
+- PR #2050 permanece HOLD; PR #2134 YM2413 permanece fora do caminho crítico.
+
+---
+
 # SUN V2 — Operational State — 26/12/2026
 
 **Current main:** `a25ac9e99ba2dbd016648072c7f5c75dac4b4921`
