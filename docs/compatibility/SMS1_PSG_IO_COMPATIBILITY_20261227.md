@@ -29,6 +29,7 @@ The references describe PSG output at `$7F`, the `$7E` write mirror, and the SMS
 - Reads from `$40-$7F` (VCounter/HCounter or gun-related reads) are not admitted by this record.
 - No port mirrors outside the low-byte `$40-$7F` write window are admitted.
 - This record does not admit controller reads (`$DC/$DD`), I/O control writes (`$3F`), VDP status reads (`$BF`), H/V counter reads, FM/YM2413, or any other peripheral.
+- Noise-control rate 3 (Tone 2 as the noise clock) remains `BlockUnresolved` under the existing PSG clock contract until its phase relation is admitted for this software profile; this does not block other PSG writes or noise rates 0-2.
 - Physical board, I/O ASIC, PSG part/revision, clock phase and electrical write timing remain `UNKNOWN`.
 - Other software profiles and physical-hardware authorization paths are unchanged.
 
