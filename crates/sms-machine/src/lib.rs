@@ -511,19 +511,40 @@ impl SmsMachine {
                 None
             }
             Z80Action::IoRead(pins) if pins.wait_sample => {
-                if decode_sms_io_read(pins.port_address) != Some(SmsIoReadTarget::VdpData) {
-                    return None;
-                }
+                let decoded = decode_sms_io_read(pins.port_address)?;
+                let (operation_name, port_value, port_mask, effect_disposition) = match decoded {
+                    SmsIoReadTarget::VdpData => (
+                        "sms1.vdp.data-read",
+                        0x00BE,
+                        0x00FF,
+                        IoReadEffectDisposition::StatefulSample {
+                            effect: IoReadEffectId::new("sms1.vdp.data-read")?,
+                        },
+                    ),
+                    SmsIoReadTarget::ControllerPortA => (
+                        "sms1.controller.port-a-read",
+                        0x00C0,
+                        0x00C1,
+                        IoReadEffectDisposition::NoStateMutation,
+                    ),
+                    SmsIoReadTarget::ControllerPortB => (
+                        "sms1.controller.port-b-read",
+                        0x00C1,
+                        0x00C1,
+                        IoReadEffectDisposition::NoStateMutation,
+                    ),
+                    SmsIoReadTarget::VdpStatus => return None,
+                };
                 let admitted = match self.pending_io_read_authorization {
                     Some(pending) => pending.matches(pins),
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let operation = IoOperationId::new("sms1.vdp.data-read")?;
-                        let port = PortMatch::new(0x00BE, 0x00FF)?;
-                        let effect_disposition = IoReadEffectDisposition::StatefulSample {
-                            effect: IoReadEffectId::new("sms1.vdp.data-read")?,
-                        };
-                        let Ok(authorization) = self.resolve_io_read_authorization(operation, port)
-                        else {
+                        let operation = IoOperationId::new(operation_name)?;
+                        let port = PortMatch::new(port_value, port_mask)?;
+                        let Ok(authorization) = self.resolve_io_read_authorization_with_effect(
+                            operation,
+                            port,
+                            effect_disposition,
+                        ) else {
                             return None;
                         };
                         self.io_read_authorization_matches_context(
@@ -8378,6 +8399,31 @@ mod tests {
             data_sample: false,
         });
         assert_eq!(machine.software_modeled_wait_sample(vdp_status_read), None);
+
+        // Controller reads use the same accepted read capability at WAIT
+        // sampling and at the later data-sample phase. Both documented mirror
+        // families are covered; status reads remain blocked above.
+        for (transaction_id, port_address) in [
+            (11, 0x12C0),
+            (12, 0x12C2),
+            (13, 0x12C1),
+            (14, 0x12C3),
+        ] {
+            let controller_read = Z80Action::IoRead(IoReadPins {
+                transaction_id,
+                phase: IoCyclePhase::T1,
+                port_address,
+                iorq_n: false,
+                rd_n: false,
+                wait_sample: true,
+                data_sample: false,
+            });
+            assert_eq!(
+                machine.software_modeled_wait_sample(controller_read),
+                expected,
+                "controller port {port_address:#06X} must use its accepted WAIT authorization"
+            );
+        }
 
         let vdp_data_write = Z80Action::IoWrite(IoWritePins {
             transaction_id: 7,
