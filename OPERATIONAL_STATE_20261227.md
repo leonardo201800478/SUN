@@ -37,7 +37,7 @@ A matriz combinada contém **92/92 sequências VALIDATED**. `opcode_matrix_inven
 
 ## Unidade de produção em andamento
 
-Branch: `feat/sms1-psg-software-io-compat-20261227`.
+PR #2159 OPEN — branch: `feat/sms1-psg-software-io-compat-20261227`.
 Escopo: admissão software-profile do PSG SN76489 na janela de escrita SMS1, roteamento pela transação existente e testes de decode, autorização, WAIT, CHRONOS e chunk invariance.
 Estado antes do CI: IMPLEMENTED candidate; VALIDATED NOT RUN; MERGED NOT RUN.
 
