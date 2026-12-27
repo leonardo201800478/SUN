@@ -94,7 +94,12 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         assert!(
             matches!(
                 columns[15],
-                "PASS" | "FAIL" | "EXPECTED_UNSUPPORTED" | "PENDING" | "not-in-base-fixture"
+                "PASS"
+                    | "FAIL"
+                    | "EXPECTED_UNSUPPORTED"
+                    | "PENDING"
+                    | "PREFIX_PENDING"
+                    | "not-in-base-fixture"
             ),
             "invalid workload status at row {}",
             line_number + 1
@@ -151,8 +156,8 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         .count();
     assert_eq!(ed_undefined, 178);
     assert_eq!(ed_expected_unsupported, 178);
-    assert_eq!(implemented.get("DD"), Some(&252));
-    assert_eq!(implemented.get("FD"), Some(&252));
+    assert_eq!(implemented.get("DD"), Some(&253));
+    assert_eq!(implemented.get("FD"), Some(&253));
     assert_eq!(implemented.get("DDCB"), Some(&256));
     assert_eq!(implemented.get("FDCB"), Some(&256));
 
@@ -167,7 +172,36 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         .filter(|line| line.starts_with("BASE\t") && line.split('\t').nth(15) == Some("FAIL"))
         .count();
     assert_eq!(base_pass, 253);
-    assert_eq!(base_fail, 3);
+    assert_eq!(base_fail, 0);
+
+    let base_prefix_pending = OPCODE_MATRIX
+        .lines()
+        .skip(1)
+        .filter(|line| {
+            line.starts_with("BASE\t") && line.split('\t').nth(15) == Some("PREFIX_PENDING")
+        })
+        .count();
+    let base_expected_unsupported = OPCODE_MATRIX
+        .lines()
+        .skip(1)
+        .filter(|line| {
+            line.starts_with("BASE\t") && line.split('\t').nth(15) == Some("EXPECTED_UNSUPPORTED")
+        })
+        .count();
+    assert_eq!(base_prefix_pending, 2);
+    assert_eq!(base_expected_unsupported, 1);
+    let missing = OPCODE_MATRIX
+        .lines()
+        .skip(1)
+        .filter(|line| {
+            let columns: Vec<_> = line.split('\t').collect();
+            matches!(columns[11], "missing" | "missing-prefix")
+        })
+        .count();
+    assert_eq!(
+        missing, 0,
+        "all formerly missing DD/FD prefix routes are implemented"
+    );
 }
 
 #[test]
@@ -841,4 +875,59 @@ fn e4d_register_only_half_register_ld_rows_are_implemented_and_traceable() {
             ));
         }
     }
+}
+
+#[test]
+fn dd_fd_prefix_dispatch_and_fallback_matrix_are_traceable() {
+    let dd_prefix = matrix_row("BASE", "0xDD");
+    let fd_prefix = matrix_row("BASE", "0xFD");
+    let ed_prefix = matrix_row("BASE", "0xED");
+    assert_eq!(dd_prefix[11], "partial-prefix");
+    assert_eq!(fd_prefix[11], "partial-prefix");
+    assert_eq!(dd_prefix[15], "PREFIX_PENDING");
+    assert_eq!(fd_prefix[15], "PREFIX_PENDING");
+    assert_eq!(ed_prefix[11], "partial-prefix");
+    assert_eq!(ed_prefix[15], "EXPECTED_UNSUPPORTED");
+
+    let ddcb = matrix_row("DD", "0xCB");
+    let fdcb = matrix_row("FD", "0xCB");
+    for row in [ddcb, fdcb] {
+        assert_eq!(row[11], "implemented");
+        assert_eq!(row[15], "not-in-base-fixture");
+        assert!(
+            row[14].contains("dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy")
+        );
+    }
+
+    for space in ["DD", "FD"] {
+        let fallback_count = OPCODE_MATRIX
+            .lines()
+            .skip(1)
+            .filter(|line| {
+                let columns: Vec<_> = line.split('\t').collect();
+                columns[0] == space
+                    && columns[14]
+                        == "dd_fd_base_fallback_matrix_matches_base_semantics_with_one_prefix_m1"
+            })
+            .count();
+        assert_eq!(fallback_count, 165, "{space} generic BASE fallback rows");
+
+        let halt = matrix_row(space, "0x76");
+        assert_eq!(
+            halt[14],
+            "dd_fd_prefixed_halt_regressions_enter_halt_after_the_prefix"
+        );
+        let ex_de_hl = matrix_row(space, "0xEB");
+        assert_eq!(
+            ex_de_hl[14],
+            "dd_fd_ignored_ex_de_hl_regressions_keep_base_semantics"
+        );
+    }
+
+    let failed_workload_probes = OPCODE_MATRIX
+        .lines()
+        .skip(1)
+        .filter(|line| line.split('\t').nth(15) == Some("FAIL"))
+        .count();
+    assert_eq!(failed_workload_probes, 0);
 }
