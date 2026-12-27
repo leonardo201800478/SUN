@@ -2264,7 +2264,7 @@ impl SmsRuntime {
                             )
                             .map(|_| None)
                         } else {
-                            self.render_mode4_rgb8_scanline(
+                            Self::render_mode4_rgb8_scanline(&mut self.machine, 
                                 scanline_index,
                                 cursor.display_height(),
                                 latched_vertical_scroll,
@@ -2393,7 +2393,7 @@ impl SmsRuntime {
                         )),
                     ))?
                     .display_height();
-                let scanline = match self.render_mode4_rgb8_scanline(
+                let scanline = match Self::render_mode4_rgb8_scanline(&mut self.machine, 
                     boundary.position().1,
                     display_height,
                     latched_vertical_scroll,
