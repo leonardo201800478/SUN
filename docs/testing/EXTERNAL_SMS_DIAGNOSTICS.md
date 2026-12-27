@@ -1,10 +1,10 @@
-> **Estado Z80 — 27/12/2026:** E7 está CLOSED somente para `SMS1_NTSC_JAPAN`. E8/ZEXDOC/ZEXALL não foi executado; permanece BLOCKED até a regressão fail-closed ED e a verificação de proveniência do binário/harness. Não versionar ROMs de diagnóstico.
+> **Estado Z80 — 27/12/2026:** E7 CLOSED para `SMS1_NTSC_JAPAN`; regressão ED dos 178 reservados MERGED/VALIDATED; harness E8 IMPLEMENTED. Execução ZEXDOC/ZEXALL NOT RUN até fornecer as ROMs v0.21 e confirmar SHA-1. Não versionar ROMs de diagnóstico.
 
 # Catálogo de diagnósticos externos — SMS / Z80 / VDP / PSG
 
 **Escopo:** SUN V2, Sega Master System primeiro.
-**Status:** catálogo incorporado; execução e integração automatizada ainda NOT RUN.
-**Política de uso (27/12/2026):** SingleStepTests foi a suíte autorizada durante a reconstrução do Z80. E7 está CLOSED para `SMS1_NTSC_JAPAN`; a regressão ED reserved-opcode está IMPLEMENTED na PR #2155, com CI validation pending. E8 (ZEXDOC → ZEXALL) ainda não foi executado e permanece BLOCKED até o merge dessa regressão, seleção do subconjunto, proveniência do binário e harness isolado. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
+**Status:** catálogo e harness E8 incorporados; execução ZEXDOC/ZEXALL ainda NOT RUN.
+**Política de uso (27/12/2026):** SingleStepTests foi a suíte autorizada durante a reconstrução do Z80. E7 está CLOSED para `SMS1_NTSC_JAPAN`; a regressão ED reserved-opcode está MERGED na PR #2155; o harness E8 CPU-only foi IMPLEMENTED na PR #2156. E8 permanece NOT RUN até os binários locais serem fornecidos e conferirem com os SHA-1 v0.21. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
 **Critério:** priorizar programas escritos para exercitar comportamento de consoles reais, com resultados publicados/observados em hardware, e não testes criados para reproduzir peculiaridades de um emulador específico.
 
 ## 1. Interpretação da evidência
@@ -57,8 +57,8 @@ Os arquivos abaixo foram recebidos nesta conversa. Os hashes identificam exatame
 
 | Arquivo local | Tamanho | SHA-256 | Proveniência/licença | Distribuição no Git |
 |---|---:|---|---|---|
-| `zexall.sms` | 64 KiB | `f7272c50a45d1881492a95276161581fd26f82c94a801b00da8232071df4a28e` | Strings internas creditam FluBBa, Maxim, Eric R. Quinn, Brett K., asynchronous e outros; baseado no ZEXALL de Frank Cringle. Compatível com a família do repositório GPL-2.0, mas release exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
-| `zexdoc.sms` | 64 KiB | `ec8bcc754fc177ec5ab57adba13c69c1ed45c7b1bce0efa07a9e014a695e339f` | Strings internas identificam a mesma família ZEXALL-SMS. README do projeto distingue ZEXDOC (ignora bits não documentados) de ZEXALL. Versão exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
+| `zexall.sms` | 64 KiB | `f7272c50a45d1881492a95276161581fd26f82c94a801b00da8232071df4a28e` | Strings internas creditam FluBBa, Maxim, Eric R. Quinn, Brett K., asynchronous e outros; baseado no ZEXALL de Frank Cringle. Compatível com a família do repositório GPL-2.0, mas release exata não confirmada. | **BLOCKED até SHA-1 corresponder ao release v0.21 e a execução completar os 79 grupos.** |
+| `zexdoc.sms` | 64 KiB | `ec8bcc754fc177ec5ab57adba13c69c1ed45c7b1bce0efa07a9e014a695e339f` | Strings internas identificam a mesma família ZEXALL-SMS. README do projeto distingue ZEXDOC (ignora bits não documentados) de ZEXALL. Versão exata não confirmada. | **BLOCKED até SHA-1 corresponder ao release v0.21 e a execução completar os 79 grupos.** |
 | `SMSVDPTest.sms` | 32 KiB | `2b64b55ded7406aecf60a85547639dd4a0ab9f9c212a04676b79e15e8711f3a0` | Nome sugere SMSVDPTest; o hash ainda não foi comparado ao ZIP oficial v1.31. Sem licença explícita localizada. | **Não redistribuir.** |
 | `SMS Test Suite  V038.sms` | 32 KiB | `edbe62071e94cbd10faa51f9035159f36b1b2fae8e3e4bec2a0f20848d877ebb` | Strings internas: devkitSMS e versão 0.38; compatível com o projeto sverx/SMSTestSuite. Sem licença explícita localizada. | **Não redistribuir.** |
 
@@ -83,7 +83,7 @@ Os arquivos abaixo foram recebidos nesta conversa. Os hashes identificam exatame
 
 Os demais recursos deste catálogo constituem uma bateria de aceitação e regressão funcional. Devem ser executados somente depois que o subsistema correspondente estiver concluído e integrado. O objetivo é detectar e localizar classes de falha sem depender de gameplay prolongado; não se presume que todo programa apresente uma descrição precisa da instrução defeituosa. A saída bruta, o teste/subteste, o estado e o ponto da falha devem ser preservados para reduzir o caso e identificar a causa.
 
-**Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; E8 ainda NOT RUN. Após a regressão ED reserved-opcode e confirmação da proveniência dos binários, executar ZEXDOC primeiro e ZEXALL depois, em grupos identificados e com cobertura declarada.
+**Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; regressão ED MERGED; harness E8 IMPLEMENTED, mas execução NOT RUN. Quando os binários locais forem disponibilizados e validados pelo SHA-1 v0.21, executar ZEXDOC primeiro e ZEXALL depois.
 **VDP:** SMSVDPTest e SMS 240 Tester após VDP, contadores, IRQ e apresentação implementados.
 **PSG/áudio:** SMS Sound Test e a parte de áudio da SMS Test Suite após o PSG integrado.
 **Sistema/input/vídeo:** SMS Test Suite após os recursos correspondentes estarem implementados.
@@ -92,7 +92,7 @@ Os demais recursos deste catálogo constituem uma bateria de aceitação e regre
 
 | Etapa | Diagnóstico | Pré-requisito | Estado inicial |
 |---|---|---|---|
-| Z80 semântico | ZEXDOC subset | E7 fechado no perfil SMS1; regressão ED dos 178 reserved bytes validada/merged; subconjunto documentado; binário correlacionado ao source/release; harness isolado sem relógio alternativo | BLOCKED / NOT RUN — E8 ainda não iniciado |
+| Z80 semântico | ZEXDOC | E7 fechado; ED reserved MERGED; harness disponível; confirmar SHA-1 v0.21 no arquivo local; executar em Release e aprovar os 79 grupos CRC | BLOCKED / NOT RUN — aguardando ROM local e execução |
 | Z80 ampliado | ZEXALL subset | ZEXDOC subset PASS; grupos adicionais selecionados; política de flags não documentados por perfil; proveniência do binário confirmada | BLOCKED / NOT RUN — depende do ZEXDOC |
 | VDP | SMSVDPTest | Máquina SMS integrada, I/O, VDP, contadores, IRQ e raster correspondentes ao teste | BLOCKED / NOT RUN |
 | Modos verticais | SMS 240 Tester | VDP integrado e renderização dos modos 192/224/240 implementada | BLOCKED / NOT RUN |
@@ -136,3 +136,25 @@ Para testes visuais/sonoros, não depender apenas de screenshot ou audição sub
 - SMS Sound Test: https://github.com/maxim-zhao/sms-sound-test
 - SMS 240 Tester: https://github.com/maxim-zhao/sms-240-tester
 - Z80Bench: https://github.com/maxim-zhao/z80bench
+
+
+## E8 — proveniência fixada e harness disponível (27/12/2026)
+
+**Fonte oficial:** [maxim-zhao/zexall-sms, release v0.21](https://github.com/maxim-zhao/zexall-sms/releases/tag/v0.21), tag commit `8bfcd2ca594fa95c8dd7be33da64043b706e5480`. O ZIP oficial `ZEXALL-SMS-0.21.zip` tem SHA-256 `704e39402516fba832b923395c7579b617896e1f00d2f036696342ab4b5fde7c`. Licença GPL-2.0: executar, nunca versionar as ROMs.
+
+**Hashes individuais de referência (cross-check independente em [emuforge/sgemu docs](https://github.com/emuforge/sgemu/blob/main/docs/development.md)):**
+- `zexdoc.sms`: SHA-1 `23e895db089b03d11ea7b448e3f61c4b427279b1` — build sem `UndocumentedFlags`.
+- `zexall.sms`: SHA-1 `3cdb58bfe62d5374fd8d7cd3df35c2b4f806924c` — build com `UndocumentedFlags`.
+
+O Makefile no tag v0.21 confirma a distinção de build: ZEXDOC é montado sem a definição `UndocumentedFlags`; ZEXALL com ela. Cada imagem tem 64 KiB; o harness mapeia os primeiros 48 KiB e captura a saída SDSC Debug Console nos ports `$FD` (texto) e `$FC` (comando suspend `$01`). O programa reporta 79 grupos CRC e SCF/CCF counts.
+
+**Harness SUN:** `crates/z80-core/tests/workload_fixture.rs`, testes ignorados `zexdoc_v021_documented_flags_full_conformance` e `zexall_v021_undocumented_flags_full_conformance`. São CPU-only, usam o microsequenciador T-state do core e não validam VDP, mapper, BIOS ou runtime SMS. Exigem Release e arquivos externos:
+```powershell
+$env:SUN_ZEXDOC_ROM = "C:\caminho\zexdoc.sms"
+cargo test --release -p sun-z80-core --test workload_fixture zexdoc_v021_documented_flags_full_conformance -- --ignored --nocapture
+
+$env:SUN_ZEXALL_ROM = "C:\caminho\zexall.sms"
+cargo test --release -p sun-z80-core --test workload_fixture zexall_v021_undocumented_flags_full_conformance -- --ignored --nocapture
+```
+
+**Status:** harness IMPLEMENTED; execução E8 NOT RUN. Os SHA-256 das cópias locais anotados anteriormente não podem ser correlacionados ao SHA-1 oficial sem os bytes das ROMs. Os binários não estão anexados ao workspace desta sessão. Não executar nem declarar E8 PASS até fornecer as cópias locais e o harness confirmar os SHA-1 acima.

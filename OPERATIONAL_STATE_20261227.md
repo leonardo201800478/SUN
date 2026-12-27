@@ -1,9 +1,12 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Base main da PR #2155:** `5aef182489e864d27f76adc52d8a214417870a7b`.\n**CI pós-merge da PR #2154:** #52100242407 — SUCCESS no SHA exato.
-**PR #2153:** MERGED (squash).
-**Post-merge CI:** #52100242407 — SUCCESS on the exact merge SHA.
-**Open production PR:** none. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
+**Main após PR #2155:** `e1030e03e6dd2dfafdeced818a3749520014881c`.
+**CI pós-merge da PR #2155:** #52101514461 — SUCCESS no SHA exato.
+**PR #2153:** MERGED (squash); CI pós-merge #52097172726 SUCCESS.
+**PR #2154:** MERGED (squash); CI pós-merge #52100242407 SUCCESS.
+**PR #2155:** MERGED (squash); CI pós-merge #52101514461 SUCCESS.
+
+**Open production PR:** #2156 — E8 CPU-only ZEXDOC/ZEXALL harness. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe). Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
 
 ## Z80 — current milestone
 
@@ -28,7 +31,7 @@
 
 Prefix-sequence matrix: 92 entries classified; 12 combined-sequence regressions remain PENDING (repeated prefixes, ED fallback, ignored-prefix EX DE, prefixed HALT and repeated-prefix NOP fallback).
 
-ED regression (PR #2155): IMPLEMENTED, CI validation pending. The probe asserts all 256 second bytes, the exact set of 78 implemented, the complement of 178 as `EXPECTED_UNSUPPORTED` and empty `ed_other`. A dedicated test verifies each reserved encoding faults after two M1 cycles (8T), preserves the two-fetch PC/R state and produces no memory/I/O side effect or completed instruction. The 178 undefined/reserved encodings are not a request to implement undocumented instructions.
+ED regression (PR #2155): VALIDATED/MERGED; post-merge CI #52101514461 SUCCESS. The probe asserts all 256 second bytes, the exact set of 78 implemented, the complement of 178 as `EXPECTED_UNSUPPORTED` and empty `ed_other`. A dedicated test verifies each reserved encoding faults after two M1 cycles (8T), preserves the two-fetch PC/R state and produces no memory/I/O side effect or completed instruction. The 178 undefined/reserved encodings are not a request to implement undocumented instructions.
 
 ## Snapshot boundary
 
@@ -36,8 +39,8 @@ ED regression (PR #2155): IMPLEMENTED, CI validation pending. The probe asserts 
 
 ## Next production sequence
 
-1. Validate and merge the ED regression on PR #2155 at the exact HEAD.
-2. Resolve ZEXDOC-SMS binary/source/release provenance and provide an isolated harness; then execute the selected ZEXDOC subset, followed by ZEXALL. Until then E8 remains BLOCKED/NOT RUN.
+1. E8 CPU-only harness (PR #2156) IMPLEMENTED; ZEXDOC/ZEXALL ignored tests verify official SHA-1 and all 79 CRC groups.
+2. E8 execution remains NOT RUN until local v0.21 ROM files are supplied and SHA-1 verified; execute ZEXDOC first, then ZEXALL.
 3. Close 12 combined-prefix regressions in the 92-row prefix sequence matrix.
 4. Reconcile differential coverage for all seven opcode spaces, then continue the SMS runtime vertical slice only through operations authorized by `SMS1_NTSC_JAPAN`.
 
