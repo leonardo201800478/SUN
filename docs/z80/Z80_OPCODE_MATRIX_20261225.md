@@ -1,7 +1,7 @@
 # Z80 V2 — matriz consolidada de opcodes e prefixos
 
 **Estado verificado:** 27/12/2026
-**Main:** bfd76da3e8d66e6ec0c7e144baae9d6671f02a5a
+**Main:** `d4d9b86f2d4b86cf79154fe560b80d1011be8ba6` (PR #2157 MERGED; CI pós-merge #52134070611 SUCCESS)
 **Inventário:** 7 espaços × 256 bytes = 1.792 encodings.
 
 A fonte tabular de opcodes é Z80_OPCODE_MATRIX_20261225.tsv; cadeias e exceções estão em Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv. opcode_matrix_inventory.rs valida unicidade, contagens, metadados e rastreabilidade.
@@ -18,7 +18,7 @@ A fonte tabular de opcodes é Z80_OPCODE_MATRIX_20261225.tsv; cadeias e exceçõ
 | DDCB | 256 | 0 | 0 |
 | FDCB | 256 | 0 | 0 |
 
-DD/FD incluem fallbacks BASE; contagens de encoding não são contagens de operações semânticas distintas. IMPLEMENTED não significa cobertura diferencial completa.
+DD/FD incluem fallbacks BASE; contagens de encoding não são contagens de operações semânticas distintas. IMPLEMENTED não significa cobertura diferencial completa. DDCB/FDCB têm 256 encodings implementados cada, mas suas 512 workload probes continuam PENDING.
 
 ## ED — estado de conformance
 
@@ -26,7 +26,7 @@ DD/FD incluem fallbacks BASE; contagens de encoding não são contagens de opera
 
 ## Prefixos
 
-A matriz de sequências contém 92 linhas. A coluna v2_status representa classificação de implementação; validation_status separa VALIDATED de PENDING. As 92 sequências estão VALIDATED. PR #2157 adicionou as 12 regressões compostas: prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP. CI #52132931593 passou; merge da PR #2157 pendente.
+A matriz de sequências contém 92 linhas; as 92 estão VALIDATED e o inventário exige zero PENDING. A coluna v2_status representa classificação de implementação; validation_status separa VALIDATED de PENDING. PR #2157 MERGED integrou as 12 regressões compostas: prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP. CI pós-merge #52134070611 SUCCESS.
 
 ## Limites
 
