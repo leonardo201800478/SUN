@@ -1,7 +1,7 @@
 # SUN V2 — Operational State — 26/12/2026
 
-**Current main:** `a25ac9e99ba2dbd016648072c7f5c75dac4b4921`  
-**Current production branch:** `feat/z80-reset-v2-sms1-ntsc-20261226`  
+**Current main:** `a25ac9e99ba2dbd016648072c7f5c75dac4b4921`
+**Current production branch:** `feat/z80-reset-v2-sms1-ntsc-20261226`
 **Current PR:** #2146 — Z80 RESET V2 (candidate; CI/merge pending).
 
 ## Confirmed integrations
