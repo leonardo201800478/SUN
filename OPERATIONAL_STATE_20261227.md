@@ -1,10 +1,10 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Verified main:** `371e07648a7888c4db63013f4f315a9b6adb33a4` — PR #2152 squash merge.  
-**Post-merge CI:** #52064238127 — SUCCESS on that exact SHA.  
-**Active production candidate:** `feat/sms-machine-composite-snapshot-v1-20261227`.  
-**Candidate tip:** `f615ab000bf46b975c944105fb22703f23a657c8`.  
-**PR:** #2153 OPEN, DRAFT, mergeable.  
+**Verified main:** `371e07648a7888c4db63013f4f315a9b6adb33a4` — PR #2152 squash merge.
+**Post-merge CI:** #52064238127 — SUCCESS on that exact SHA.
+**Active production candidate:** `feat/sms-machine-composite-snapshot-v1-20261227`.
+**Candidate tip:** `f615ab000bf46b975c944105fb22703f23a657c8`.
+**PR:** #2153 OPEN, DRAFT, mergeable.
 **PR CI:** workflow #52091174520 queued on the exact HEAD above; no check is PASS until it completes.
 
 ## Snapshot composite — candidate state
@@ -45,4 +45,3 @@
 - PR #2050 remains HOLD; PR #2134 YM2413 remains outside the SMS+PSG critical path.
 - Never version ROMs/BIOS. No manual ROM/BIOS tests before the authorized milestone.
 - `SKIPPED`, absent and pending checks are never PASS.
-
