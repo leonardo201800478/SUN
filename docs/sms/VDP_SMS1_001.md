@@ -213,3 +213,17 @@ This addendum supersedes only the dated status statements above where explicitly
 - `crates/sms-runtime/src/lib.rs`: runtime frame pipeline and R9 latch integration.
 
 Classification: R9 latch and sprite-flag propagation are IMPLEMENTED + MERGED + CI VALIDATED; logical IRQ forwarding is IMPLEMENTED; `$BF` electrical mask and live H/V counter reads remain UNKNOWN/BLOCKED. No gameplay acceptance is implied.
+
+
+## 9. Owner-authorized software-profile extension — VDP mirrors and VCounter (2026-12-27)
+
+The 2026-12-27 sprint instruction authorizes a narrow extension for `SMS1_NTSC_JAPAN`, without changing physical device identity or closing the general G2/G0–G7 gates:
+
+- VDP Data read/write mirrors are decoded on even ports `$80-$BE` (`A7/A6/A0 = 0x80/0xC1`). VDP Control writes are decoded on odd ports `$81-$BF` (`0x81/0xC1`).
+- VDP Status reads on odd mirrors are recognized but remain `BlockUnresolved`; the electrical drive mask and atomic acknowledgement boundary are still not established. Do not return `0xE0` or another fabricated full byte.
+- VCounter reads on even ports `$40-$7E` are admitted for NTSC 192-line mode only. The value is derived from the currently active line in the CHRONOS-owned raster cursor (`next_scanline_index` plus `last_vdp_boundary_at`) and the existing `v_counter_value_for_scanline` mapping. The read is a full-byte, no-state-mutation software-compatibility sample at the existing T3 inference boundary.
+- This is a **line-level software compatibility contract / OBSERVATION**, not a physical HCounter/VCounter phase claim. It does not add sub-line timing, a new clock, or a physical ASIC revision claim. Cursor and last-boundary state are already part of `SmsMachineSnapshotV2`; the candidate adds a snapshot/restore regression.
+- HCounter reads on odd ports `$41-$7F` are recognized but remain `BlockUnresolved` until TH edge/latch behavior and the sample boundary are admitted. External TH input/lightgun transitions remain unsupported.
+- Candidate implementation: PR #2187 branch `feat/sms-vdp-mirrors-vcounter-20261227`, HEAD `b73c4cfc29840c7060d30f7aad99beeab01a25f5` at the time of this addendum; exact-HEAD CI is pending/not yet opened. No completion gate is promoted.
+
+This narrow owner authorization supersedes the earlier blanket statement in §8 that no live VCounter read was authorized. It does not authorize VDP Status reads, HCounter reads, sprite sub-line timing, IRQ delivery, or general VDP completion.
