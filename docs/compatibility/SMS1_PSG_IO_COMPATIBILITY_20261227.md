@@ -1,7 +1,7 @@
 # SMS1 NTSC Japan — PSG output I/O compatibility admission
 
 - **Status:** owner-authorized software-compatibility contract under ADR-0012.
-- **Profile:** `SMS1_NTSC_JAPAN` (`sms1-ntsc-japan`, revision 1, contract revision 1).
+- **Profile:** `SMS1_NTSC_JAPAN` (`sms1-ntsc-japan`, revision 1, contract revision 2).
 - **Scope:** Z80 writes to the SMS PSG output decode window, routed to the existing SN76489 model.
 - **Classification:** `OBSERVATION` / software-compatibility contract; not physical silicon admission.
 
