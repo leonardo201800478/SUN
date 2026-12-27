@@ -1,6 +1,6 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Main:** `c6ad9a8278167fe0df247804b9468a4cfa3046cb`.
+**Main atual na reconciliação:** `a01c075d206aca853bb3def112cfb07c49d132b2` (PR #2185). O SHA histórico abaixo descreve o estado no momento da primeira redação.
 **PR #2164:** MERGED — firmware catalogado validado integrado ao boot SMS1.
 **CI pós-merge #2164:** #52159910663 — SUCCESS no merge SHA exato.
 **PR #2163:** MERGED — teclado/controles `$DC/$DD`.
@@ -39,20 +39,37 @@ A matriz combinada contém **92/92 sequências VALIDATED**. `opcode_matrix_inven
 
 `SmsMachineSnapshotV2` e `SmsRuntimeSnapshotV2` são process-local/in-memory. Não incluem codec persistente, rewind, ledger global CHRONOS, filas externas, PCM/host, WGPU/Slint ou estado do SO. **G5 PARTIAL/OPEN**.
 
-## Unidade de produção em andamento
+## Unidade de produção em andamento — reconciliação 27/12/2026
 
-PR #2165 — branch `feat/keyboard-remapping-20261227`.
-Escopo: tornar configurável e persistente o mapeamento das seis ações de teclado P1; validação de duplicatas; liberação pressionar/soltar; atualizações para worker sem avançar CHRONOS; controles bloqueados enquanto o worker está ativo.
-Estado: IMPLEMENTED candidate; VALIDATED PENDING; MERGED PENDING.
+- PR #2165 — teclado configurável P1: MERGED em `1b748d4130144241ecafdc0c7c3e44519367fda9`.
+- PR #2182 — WAIT de leituras `$DC/$DD`: MERGED em `7fd23104ae1e89c19ff9304f3278428dcea1e8f6`.
+- PR #2184 — latch de R9 por frame: MERGED em `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4`; CI PR e pós-merge SUCCESS.
+- PR #2185 — propagação de sprite collision/overflow: MERGED em `a01c075d206aca853bb3def112cfb07c49d132b2`; CI PR e pós-merge SUCCESS.
+- PR #2186 — `$3E/$3F`: Draft, HEAD `9de08d962cc68557f54839de636007a06b249885`; CI #52186479356 em andamento. TR/TH foi corrigido após auditoria do bit mapping e teste Z80 real; não declarar concluído antes dos gates.
 
 ## Próximas unidades
 
-1. Validar/merge remapeamento de teclado e confirmar CI pós-merge.
-2. Integrar gamepad físico/hotplug/desconexão, direcional/botões e PAUSE→NMI com gate próprio.
-3. Reconciliar CPAL 0.18.2 com o host WASAPI atual, preservando DSP/resampler/SPSC e CHRONOS.
-4. Completar testes end-to-end VDP/IRQ, frame atômico, presenter e saída de áudio; manter `$BF` e H/V counters fail-closed até contrato/evidência próprios.
-5. Executar teste manual somente quando ROM/BIOS locais autorizados estiverem disponíveis.
-
+1. Concluir CI e revisão da PR #2186; validar mirrors, RAM/I/O enable, TR/TH, snapshot e determinismo.
+2. Auditar `$BF`: status lógico bits 7–5 e efeitos destrutivos estão no VDP core, mas a leitura de produção segue bloqueada porque `known_mask=0xE0` não prova drive mask elétrica de bits 4–0.
+3. Integrar VCounter `$7E` somente na fronteira de linha compatível com o modelo; o mapeamento atual é puro e não constitui leitura de porta ao vivo.
+4. HCounter `$7F` depende de latch por transição TH/lightgun; a entrada TH externa e a fase de latch não estão modeladas. Não inventar contador livre.
+5. Validar gamepad físico/hotplug/desconexão e PAUSE→NMI; reconciliar CPAL 0.18.2 com o host WASAPI atual.
+6. Completar testes end-to-end VDP/IRQ, frame atômico, presenter e saída de áudio; depois executar teste manual somente com ROM/BIOS locais autorizados.
 ## Restrições
 
 CHRONOS é autoridade temporal única; execução serial/determinística. Sem JIT, frame skipping, timing hacks, clocks independentes ou floats no núcleo temporal. Backend Rust contém toda a emulação; GUI apenas input/apresentação/SO. Perfil de software separado da identidade física; UNKNOWN e BlockUnresolved seletivos. PR #2050 HOLD. Não versionar ROMs/BIOS. SKIPPED nunca é PASS.
+
+
+## Reconciliation addendum — 27/12/2026
+
+### VDP e interrupções
+
+- O caminho lógico VDP IRQ → Z80 está implementado em crates/sms-machine/src/raster_dispatch.rs: após um boundary de linha selecionado por CHRONOS, refresh_vdp_interrupt_line() publica vdp.irq_line_asserted() no latch INT do bridge, preservando o nível NMI. Isso é integração de software; não equivale a validação de fase elétrica nem de serviço de jogo real.
+- PR #2184 integrou o latch de R9 por frame ao worker desktop; PR #2185 integrou as flags sticky de colisão/overflow do avaliador Mode 4 ao estado do VDP. Ambas têm CI pós-merge SUCCESS.
+- O software raster driver para SMS1_NTSC_JAPAN publica boundaries inteiros de 228 T-states × 3 ticks comuns por linha. É um contrato de compatibilidade de software, não medição da fase de silício, reset epoch ou HPos.
+- $BF read permanece bloqueado. O manual Mark III declara bits 4–0 “no significance”; VdpStatusRead.known_mask=0xE0 expressa somente flags logicamente definidas e não identifica quais bits o 315-5124 dirige eletricamente. A leitura também tem acknowledgement destrutivo; não retornar 0xE0 como byte completo sem contrato do barramento.
+- VCounter possui apenas função pura de sequência; decode_sms_io_read ainda não expõe $7E. HCounter não é livre: a documentação descreve latch por transição TH, e a fase/sinal externo ainda não está integrado. $7F permanece bloqueado.
+
+### Estado de aceitação
+
+Nenhuma das PRs acima demonstra gameplay real. Não há evidência de ROM comercial executando continuamente com imagem na GUI e áudio físico. F2/G5 permanecem abertos; o estado de boot e runtime ready não é aceitação funcional.
