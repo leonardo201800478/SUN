@@ -11,7 +11,7 @@ mod cartridge_image;
 pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError};
 
 mod snapshot;
-pub use snapshot::{SmsMemorySnapshot, SmsMemorySnapshotError, SMS_MEMORY_SNAPSHOT_VERSION};
+pub use snapshot::{SMS_MEMORY_SNAPSHOT_VERSION, SmsMemorySnapshot, SmsMemorySnapshotError};
 
 mod no_intro_dat;
 pub use no_intro_dat::{
