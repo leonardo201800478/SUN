@@ -4,7 +4,7 @@
 - The active candidate feat/sms-machine-composite-snapshot-v1-20261227 adds SmsMachineSnapshotV1 and SmsRuntimeSnapshotV1; it is not yet a PR and has no exact-HEAD CI validation.
 - Machine state composes bridge/Z80, memory, VDP, PSG, context, pending WAIT/I/O/mapper transaction state and raster state. Runtime state adds authority, partial frame assembly and pending completed frame.
 - Snapshot contract docs are in docs/sms/SMS_MACHINE_SNAPSHOT_V1.md and docs/sms/SMS_RUNTIME_SNAPSHOT_V1.md.
-- Candidate tests: 4 machine + 5 runtime. Explicit pending WAIT and pending I/O authorization round-trip tests remain acceptance gaps.
+- Candidate tests: 10 machine + 5 runtime, including pending WAIT and pending I/O authorization round trips and atomic mismatch rejection. Exact-HEAD CI is still pending.
 - The snapshot is not persistence, a portable codec, full replay/G5, host audio/presentation capture or gameplay evidence. G1 remains DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
 
 ---
