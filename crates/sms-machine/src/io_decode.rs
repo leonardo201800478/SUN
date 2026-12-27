@@ -95,12 +95,23 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
 pub(crate) enum SmsIoReadTarget {
     VdpData,
     VdpStatus,
+    ControllerPortA,
+    ControllerPortB,
 }
 
-/// Decode only the two canonical SMS VDP read ports. Status-port read remains
-/// separately blocked because the electrical data-bus drive is unresolved.
+/// Decode canonical VDP reads and the SMS controller-port mirror ranges.
+/// SMS1 controller A mirrors even low-byte ports $C0-$FE; controller B mirrors
+/// odd low-byte ports $C1-$FF. The high address byte is not part of this
+/// software-compatibility decode.
 pub(crate) const fn decode_sms_io_read(port: u16) -> Option<SmsIoReadTarget> {
-    match port as u8 {
+    let low = port as u8;
+    if low & 0xC1 == 0xC0 {
+        return Some(SmsIoReadTarget::ControllerPortA);
+    }
+    if low & 0xC1 == 0xC1 {
+        return Some(SmsIoReadTarget::ControllerPortB);
+    }
+    match low {
         0xBE => Some(SmsIoReadTarget::VdpData),
         0xBF => Some(SmsIoReadTarget::VdpStatus),
         _ => None,
@@ -216,6 +227,20 @@ mod tests {
         );
         assert_eq!(decode_sms_io_read(0xAABE), Some(SmsIoReadTarget::VdpData));
         assert_eq!(decode_sms_io_read(0x00BF), Some(SmsIoReadTarget::VdpStatus));
+        for low in (0xC0_u8..=0xFE).step_by(2) {
+            assert_eq!(
+                decode_sms_io_read(0xAB00 | u16::from(low)),
+                Some(SmsIoReadTarget::ControllerPortA),
+                "controller A mirror={low:#04X}"
+            );
+        }
+        for low in (0xC1_u8..=0xFF).step_by(2) {
+            assert_eq!(
+                decode_sms_io_read(0xAB00 | u16::from(low)),
+                Some(SmsIoReadTarget::ControllerPortB),
+                "controller B mirror={low:#04X}"
+            );
+        }
         assert_eq!(decode_sms_io_read(0xA880), None);
     }
 }
