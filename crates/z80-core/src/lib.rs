@@ -36,7 +36,12 @@ pub use architectural_state::{
 };
 
 use alu8::{Alu8Operation, apply_accumulator, decimal_adjust, decrement, increment};
-use index_prefix::{IndexOpcodeClass, classify_index_opcode};
+use index_prefix::{
+    IndexOpcodeClass, classify_index_opcode, indexed_half_alu_operation,
+    indexed_half_register_transfer_fields, indexed_memory_load_register,
+    indexed_memory_store_register, is_indexed_memory_alu_e4b_opcode, is_indexed_memory_e4a_opcode,
+    is_indexed_memory_inc_dec_e4c_opcode,
+};
 use sun_bus_core::{
     BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation,
     WaitSource,
@@ -266,46 +271,6 @@ fn absolute_pair_transfer_valid(transfer: AbsolutePairTransfer) -> bool {
         }
         M1Prefix::Base | M1Prefix::Cb => false,
     }
-}
-
-fn indexed_memory_load_register(opcode: u8) -> Option<Z80Register8> {
-    match opcode {
-        0x46 => Some(Z80Register8::B),
-        0x4E => Some(Z80Register8::C),
-        0x56 => Some(Z80Register8::D),
-        0x5E => Some(Z80Register8::E),
-        0x66 => Some(Z80Register8::H),
-        0x6E => Some(Z80Register8::L),
-        0x7E => Some(Z80Register8::A),
-        _ => None,
-    }
-}
-
-fn indexed_memory_store_register(opcode: u8) -> Option<Z80Register8> {
-    match opcode {
-        0x70 => Some(Z80Register8::B),
-        0x71 => Some(Z80Register8::C),
-        0x72 => Some(Z80Register8::D),
-        0x73 => Some(Z80Register8::E),
-        0x74 => Some(Z80Register8::H),
-        0x75 => Some(Z80Register8::L),
-        0x77 => Some(Z80Register8::A),
-        _ => None,
-    }
-}
-
-fn is_indexed_memory_e4a_opcode(opcode: u8) -> bool {
-    opcode == 0x36
-        || indexed_memory_load_register(opcode).is_some()
-        || indexed_memory_store_register(opcode).is_some()
-}
-
-fn is_indexed_memory_alu_e4b_opcode(opcode: u8) -> bool {
-    alu8_indirect_hl_operation(opcode).is_some()
-}
-
-fn is_indexed_memory_inc_dec_e4c_opcode(opcode: u8) -> bool {
-    matches!(opcode, 0x34 | 0x35)
 }
 
 fn indexed_cb_internal_context(state: InternalTStateState) -> Option<IndexedMemoryContext> {
@@ -12794,27 +12759,6 @@ impl Z80 {
             execution,
         })
     }
-}
-
-fn indexed_half_alu_operation(opcode: u8) -> Option<(Alu8Operation, u8)> {
-    if !(0x80..=0xBF).contains(&opcode) || !matches!(opcode & 0x07, 4 | 5) {
-        return None;
-    }
-    let (operation, _) = alu8_register_operation(opcode)?;
-    Some((operation, opcode & 0x07))
-}
-
-fn indexed_half_register_transfer_fields(opcode: u8) -> Option<(u8, u8)> {
-    if opcode & 0xC0 != 0x40 || opcode == 0x76 {
-        return None;
-    }
-    let destination = (opcode >> 3) & 0x07;
-    let source = opcode & 0x07;
-    if destination == 6 || source == 6 || !(matches!(destination, 4 | 5) || matches!(source, 4 | 5))
-    {
-        return None;
-    }
-    Some((destination, source))
 }
 
 fn read_indexed_half_register(

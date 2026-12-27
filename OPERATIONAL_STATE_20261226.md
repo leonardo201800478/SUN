@@ -4,6 +4,22 @@
 **Current production branch:** `feat/z80-reset-v2-sms1-ntsc-20261226`
 **Current PR:** #2146 — Z80 RESET V2 (candidate; CI/merge pending).
 
+# SUN V2 — Operational State — 27/12/2026
+
+**Current main:** `e5096cf178988a0d4aa779ed065393e4c5164168`
+**Current production branch:** `refactor/z80-index-prefix-decode-20261227`
+**Current PR:** #2151 — DD/FD index-prefix decode modularization (implementation in progress).
+
+## Latest confirmed integrations
+
+| PR | Scope | Merge SHA | Post-merge CI |
+|---|---|---|---|
+| #2148 | CB decode module | `f5a5893abf4afcbae8772f0cd3d9472004fe6011` | `52051781356` SUCCESS |
+| #2149 | ED decode module | `0296a01f1370798e1213a8386c5119f860a48da2` | `52055381096` SUCCESS |
+| #2150 | BASE decode module | `e5096cf178988a0d4aa779ed065393e4c5164168` | `52056890715` SUCCESS |
+
+PR #2150 validated HEAD `1b68523e897905e73a31b23b06e187ababfd72d7`; pre-merge CI `52056540567` and R4 probes `52056540560` SUCCESS. Post-merge CI ran on the exact main SHA. Workspace regression, SMS component regression, A08-5, documentation hygiene, R3 and release build PASS. Conditional SKIPPED jobs are not counted as PASS.
+
 ## Confirmed integrations
 
 | PR | Scope | Merge SHA | Post-merge CI |
@@ -19,7 +35,7 @@ PR #2145 pre-merge CI run `52026064836` and R4 run `52026064826` both completed 
 - **E7: CLOSED** for the admitted `SMS1_NTSC_JAPAN` software-compatibility profile. WZ/MEMPTR transitions from E7.2–E7.5 and global Q/flag-writer behavior from E7.6 are integrated.
 - F-023/V1-derived WZ behavior remains **OBSERVATION**, not universal physical silicon evidence. Unspecified WZ/Q values remain `None` / **UNKNOWN**.
 - E8/ZEXDOC/ZEXALL are not started. They remain sequenced after RESET V2 and remaining Z80 modularization/integration.
-- Seven-space opcode reconciliation, complete SMS machine snapshot/replay, remaining IM0 closure, BUSREQ/BUSACK and final Z80 audit remain pending.
+- Seven-space opcode reconciliation, complete SMS machine snapshot/replay, BUSREQ/BUSACK and final Z80 audit remain pending. IM0 service was integrated by PR #2139 (07E closed).
 
 ## Current production — PR #2146 RESET V2
 
