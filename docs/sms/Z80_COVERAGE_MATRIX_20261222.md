@@ -1,6 +1,6 @@
 # Z80 — matriz histórica do workload P0.1 (22/12/2026)
 
-**Status:** HISTÓRICO / SUPERSEDED como inventário de cobertura atual.  
+**Status:** HISTÓRICO / SUPERSEDED como inventário de cobertura atual.
 **Fonte vigente:** [`docs/z80/Z80_OPCODE_MATRIX_20261225.tsv`](../z80/Z80_OPCODE_MATRIX_20261225.tsv) e [`Z80_COMPLETION_TRACKING_PLAN_20261226.md`](../z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md).
 
 Este arquivo preserva somente a proveniência do harness `crates/z80-core/tests/workload_fixture.rs` introduzido pela PR #1987. Seus números BASE/ED/CB (212/21/217 implemented no snapshot de 22/12) foram supersedidos por implementações posteriores e não devem ser usados como estado de `main`.
