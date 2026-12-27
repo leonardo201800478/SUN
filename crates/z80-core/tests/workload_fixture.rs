@@ -1324,9 +1324,16 @@ fn run_zex_sms_v021(path_env: &str, expected_sha1: &str, name: &str) -> String {
     let path = std::env::var_os(path_env)
         .unwrap_or_else(|| panic!("set {path_env} to the external {name} v0.21 ROM"));
     let rom = std::fs::read(&path).unwrap_or_else(|error| {
-        panic!("cannot read {name} at {}: {error}", std::path::Path::new(&path).display())
+        panic!(
+            "cannot read {name} at {}: {error}",
+            std::path::Path::new(&path).display()
+        )
     });
-    assert_eq!(rom.len(), ZEX_ROM_SIZE, "{name} must be the 64 KiB v0.21 image");
+    assert_eq!(
+        rom.len(),
+        ZEX_ROM_SIZE,
+        "{name} must be the 64 KiB v0.21 image"
+    );
     let actual_sha1 = format!("{:x}", Sha1::digest(&rom));
     assert_eq!(
         actual_sha1, expected_sha1,
@@ -1378,12 +1385,18 @@ fn run_zex_sms_v021(path_env: &str, expected_sha1: &str, name: &str) -> String {
 }
 
 fn check_zex_sms_v021(name: &str, text: &str, version_label: &str) {
-    assert!(text.contains(version_label), "{name} version label missing:\n{text}");
+    assert!(
+        text.contains(version_label),
+        "{name} version label missing:\n{text}"
+    );
     assert!(
         text.contains("* TMS9918 Text Mode"),
         "{name} did not select the no-VDP text fallback:\n{text}"
     );
-    assert!(text.contains("Tests complete"), "{name} did not finish:\n{text}");
+    assert!(
+        text.contains("Tests complete"),
+        "{name} did not finish:\n{text}"
+    );
 
     let lines: Vec<&str> = text.lines().collect();
     let mut failed = Vec::new();
@@ -1393,7 +1406,10 @@ fn check_zex_sms_v021(name: &str, text: &str, version_label: &str) {
             tests += 1;
         } else if line.starts_with(" CRC ") {
             tests += 1;
-            let label = index.checked_sub(1).map(|at| lines[at]).unwrap_or("<missing label>");
+            let label = index
+                .checked_sub(1)
+                .map(|at| lines[at])
+                .unwrap_or("<missing label>");
             failed.push(format!("{label}:{line}"));
         }
     }
