@@ -96,7 +96,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_backend_status(backend.status().into());
     window.set_session_ready(backend.sms_session);
     window.set_status_text(
-        "Interface pronta. A sessão SMS1 pode iniciar pelo modo explícito de bypass direto de compatibilidade; boot firmware-first, mapper e I/O não admitidos permanecem bloqueados."
+        "Interface pronta. Selecione uma ROM SMS; a sessão só será marcada como pronta após a confirmação do worker."
             .into(),
     );
     window.set_input_status(keyboard.borrow().status_line().into());
@@ -428,8 +428,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         match SmsDesktopWorker::start(media, sprite_mode) {
                             Ok(worker) => {
                                 *command_worker.borrow_mut() = Some(worker);
-                                window.set_session_ready(true);
-                                window.set_can_start(true);
+                                window.set_session_ready(false);
+                                window.set_can_start(false);
                                 window.set_backend_status("Inicializando runtime SMS1 e saída WASAPI…".into());
                                 window.set_status_text("Sessão SMS1 iniciada no worker. Perfil software-modeled; identidade física permanece UNKNOWN.".into());
                             }
@@ -528,6 +528,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         while let Ok(status) = worker.try_recv_status() {
             match status {
                 WorkerStatus::Info(message) => {
+                    // The worker emits its first Info only after the runtime and audio session exist.
+                    window.set_session_ready(true);
+                    window.set_can_start(true);
                     window.set_backend_status(message.into());
                 }
                 WorkerStatus::ResetComplete => {
@@ -542,6 +545,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 WorkerStatus::InitFailed(diagnostic) => {
                     window.set_session_ready(false);
+                    window.set_can_start(!window.get_rom_path().is_empty());
                     window.set_diagnostic_error(diagnostic.error_kind.clone().into());
                     window.set_diagnostic_pc(diagnostic.pc_label().into());
                     window.set_diagnostic_operation(diagnostic.operation_label().into());
@@ -551,6 +555,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 WorkerStatus::Stopped(diagnostic)
                 | WorkerStatus::RuntimeError(diagnostic)
                 | WorkerStatus::AudioError(diagnostic) => {
+                    // The session still exists but is paused; keep Stop/Reset available.
+                    window.set_session_ready(true);
+                    window.set_can_start(true);
                     window.set_diagnostic_error(diagnostic.error_kind.clone().into());
                     window.set_diagnostic_pc(diagnostic.pc_label().into());
                     window.set_diagnostic_operation(diagnostic.operation_label().into());

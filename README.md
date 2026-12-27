@@ -4,9 +4,10 @@ SUN V2 é um emulador Sega Master System em Rust, com CHRONOS como autoridade te
 
 ## Estado atual — 27/12/2026
 
-- Main após PR #2157: `d4d9b86f2d4b86cf79154fe560b80d1011be8ba6`.
-- CI pós-merge #52134070611: SUCCESS no merge SHA exato.
-- PRs #2153, #2155, #2156 e #2157: MERGED.
+- Main de referência após PR #2158: `d787a7c0aca3f62e2011e077dcb38645357dbeb9`.
+- CI pós-merge #52146266748: SUCCESS no SHA exato.
+- PRs #2153, #2155, #2156, #2157, #2158 e #2159: MERGED.
+- Correção desktop em revisão: readiness da sessão passa a depender do primeiro evento `WorkerStatus::Info`, emitido após criação do runtime e da sessão de áudio.
 - Z80: E7 CLOSED somente para `SMS1_NTSC_JAPAN`; E8 harness CPU-only IMPLEMENTED/MERGED, execução ZEXDOC/ZEXALL NOT RUN até ROMs locais v0.21 com SHA-1 confirmado.
 - ED: 78 encodings implementados; 178 undefined/reserved classificados EXPECTED_UNSUPPORTED e fail-closed.
 - Matriz de prefixos: 92/92 VALIDATED; inventário exige zero sequências PENDING.
@@ -37,7 +38,7 @@ IMPLEMENTED, VALIDATED e MERGED são estados distintos; nenhum deles, isoladamen
 
 ## Estado do SMS
 
-A composição de sessão/worker, raster por CHRONOS, captura de frames/PSG, DSP/PCM e presenter Slint/WGPU já está integrada. O caminho geral de escrita PSG do perfil SMS1 está em implementação na PR #2159 (branch `feat/sms1-psg-software-io-compat-20261227`). Noise rate 3 (clock Tone 2) permanece `BlockUnresolved` até evidência da relação de fase; os demais writes PSG seguem autorizados. Input de teclado ainda não chega à máquina; VDP INT é propagado ao Z80, mas leituras $BF e H/V counters continuam bloqueadas. O host atualmente integrado é WASAPI; CPAL 0.18.2 ainda precisa ser reconciliado. G5 permanece PARTIAL/OPEN: snapshot process-local, não persistência nem replay global.
+A composição de sessão/worker, raster por CHRONOS, captura de frames/PSG, DSP/PCM e presenter Slint/WGPU está integrada; as escritas PSG autorizadas do perfil SMS1 foram integradas na PR #2159. Noise rate 3 (clock Tone 2) permanece `BlockUnresolved` até evidência da relação de fase; os demais writes PSG seguem autorizados. Input de teclado ainda não chega à máquina; VDP INT é propagado ao Z80, mas leituras $BF e H/V counters continuam bloqueadas. O host atualmente integrado é WASAPI; CPAL 0.18.2 ainda precisa ser reconciliado. A GUI passa a marcar a sessão pronta somente após confirmação do worker; isso confirma composição runtime/áudio, não gameplay. Input real, firmware conectado ao boot e I/O/VDP pendentes impedem declarar jogo executável. G5 permanece PARTIAL/OPEN: snapshot process-local, não persistência nem replay global.
 
 ## Governança
 
