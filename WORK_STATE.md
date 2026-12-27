@@ -610,7 +610,8 @@ Os estados PASS acima qualificam apenas o escopo explicitamente descrito. Não i
 - `crates/chronos-coordinator/README.md`
 - `docs/z80/Z80_CHRONOS_INTEGRATION_CONTRACT.md`
 - `docs/z80/Z80_BUS_ADAPTER_CONTRACT.md`
-- `docs/z80/Z80_M1_NOP_SLICE.md`
+- `docs/z80/Z80_OPCODE_MATRIX_20261225.md`
+- `docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md`
 - `docs/temporal-core/CHRONOS_COORDINATOR_FOUNDATION.md`
 - `ROADMAP.md`
 
