@@ -22,7 +22,7 @@
 | DDCB | 256 | diferencial adicional não fechado |
 | FDCB | 256 | diferencial adicional não fechado |
 
-E7 CLOSED somente para SMS1_NTSC_JAPAN. E8 harness IMPLEMENTED/MERGED; execução ZEXDOC/ZEXALL NOT RUN até os arquivos locais serem fornecidos e os SHA-1 conferidos. A matriz de prefixos contém 92 sequências; PR #2157 implementa 12 testes compostos, validação CI PENDING.
+E7 CLOSED somente para SMS1_NTSC_JAPAN. E8 harness IMPLEMENTED/MERGED; execução ZEXDOC/ZEXALL NOT RUN até os arquivos locais serem fornecidos e os SHA-1 conferidos. A matriz de prefixos contém 92 sequências; PR #2157 implementa 12 testes compostos, VALIDATED no CI #52132931593; merge pendente.
 
 ## SMS runtime e gates
 
