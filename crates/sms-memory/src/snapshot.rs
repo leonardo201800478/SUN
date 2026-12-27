@@ -603,6 +603,24 @@ mod tests {
         assert_eq!(before, after);
     }
     #[test]
+    fn restore_rejects_pending_mapper_authorization_with_unsupported_control_bits() {
+        let mut memory = cartridge_memory(standard_cartridge());
+        memory.write(0xFFFC, 0x08);
+        let unsupported_state = memory.snapshot();
+        assert_eq!(
+            memory.validate_snapshot_mapper_write(&unsupported_state, 0xFFFD, 3),
+            Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible)
+        );
+
+        let mut clean_memory = cartridge_memory(standard_cartridge());
+        let clean_state = clean_memory.snapshot();
+        assert_eq!(
+            clean_memory.validate_snapshot_mapper_write(&clean_state, 0xFFFC, 0x01),
+            Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible)
+        );
+    }
+
+    #[test]
     fn restore_reissues_pending_mapper_authorization_with_rom_write_enable_set() {
         let mut memory = cartridge_memory(standard_cartridge());
         let enable_rom_write = memory
