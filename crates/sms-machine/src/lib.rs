@@ -2526,7 +2526,7 @@ mod tests {
         machine.begin_instruction().unwrap();
         let GrantDecision::Granted(grant) = machine
             .bridge
-            .grant_next_tstate(AdvanceConstraints::unconstrained())
+            .grant_next_tstate(AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)))
             .unwrap()
         else {
             panic!("expected an admitted M1 T-state");
@@ -2579,7 +2579,7 @@ mod tests {
                 Z80Action::InternalTState { opcode: 0, phase }
             );
             machine
-                .step_tstate(AdvanceConstraints::unconstrained(), None)
+                .step_tstate(AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)), None)
                 .unwrap();
         }
         assert_eq!(
