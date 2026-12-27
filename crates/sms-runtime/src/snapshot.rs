@@ -6,8 +6,8 @@
 
 use super::*;
 use sun_sms_machine::{
-    SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV1,
-    SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION,
+    SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION, SmsMachineContextAuthoritySnapshot,
+    SmsMachineSnapshotError, SmsMachineSnapshotV1,
 };
 use sun_sms_vdp::VdpRgbScanline;
 
@@ -46,8 +46,7 @@ impl SmsRuntimeFrameAssemblerSnapshot {
             || self.temporal_identity.1 == 0
             || self.temporal_identity.2 == 0
             || self.next_scanline_index > VDP_MODE4_STATIC_FRAME_LINES as u16
-            || self.mode4_lines.saturating_add(self.unconfigured_lines)
-                != self.next_scanline_index
+            || self.mode4_lines.saturating_add(self.unconfigured_lines) != self.next_scanline_index
             || self.scanlines.len() > VDP_MODE4_STATIC_FRAME_LINES
             || (!self.scanline_buffer_available && !self.scanlines.is_empty())
             || (self.unconfigured_lines != 0 && !self.scanlines.is_empty())
@@ -197,8 +196,7 @@ impl SmsRuntime {
                 return Err(SmsRuntimeSnapshotError::RasterCursorMismatch);
             }
             if !assembler.poisoned
-                && assembler.next_position()
-                    != expected_assembler_position(cursor, assembler)
+                && assembler.next_position() != expected_assembler_position(cursor, assembler)
             {
                 return Err(SmsRuntimeSnapshotError::RasterCursorMismatch);
             }
@@ -266,17 +264,17 @@ mod tests {
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
-        SmsMachine, SmsMachineContext, SmsMachineContextAuthority, SmsVdpLineBoundary,
-        SmsVdpRasterCursor, SMS1_NTSC_JAPAN,
+        SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+        SmsVdpLineBoundary, SmsVdpRasterCursor,
     };
-    use sun_sms_memory::{Cartridge, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
+    use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
     use sun_sms_psg::{
-        NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1,
-        Tone2NoiseClockPolicy, ToneCounterWritePolicy,
+        NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+        ToneCounterWritePolicy,
     };
     use sun_sms_vdp::{
-        DisplayHeight, Sms1RgbColor, SmsVdp, SmsVdpInitialState, VdpPartNumber, VdpRegion,
-        CRAM_BYTES, REGISTER_COUNT, VDP_SCANLINE_WIDTH, VRAM_BYTES,
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, Sms1RgbColor, SmsVdp, SmsVdpInitialState,
+        VDP_SCANLINE_WIDTH, VRAM_BYTES, VdpPartNumber, VdpRegion,
     };
     use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
 
@@ -390,7 +388,11 @@ mod tests {
 
     fn line() -> VdpRgbScanline {
         VdpRgbScanline {
-            pixels: [Sms1RgbColor { red: 0, green: 0, blue: 0 }; VDP_SCANLINE_WIDTH],
+            pixels: [Sms1RgbColor {
+                red: 0,
+                green: 0,
+                blue: 0,
+            }; VDP_SCANLINE_WIDTH],
             backdrop: [true; VDP_SCANLINE_WIDTH],
             sprite_indices: [u8::MAX; VDP_SCANLINE_WIDTH],
             sprite_collision: false,
@@ -495,21 +497,20 @@ mod tests {
     fn runtime_snapshot_preserves_software_raster_driver_phase() {
         let ratio = ClockRatio::new(1, 3).unwrap();
         let raster_cursor = cursor(7, 3, 0, 0);
-        let mut source = SmsRuntime::new(
-            machine(software_context(7, 3), ratio),
-            raster_cursor,
-        )
-        .unwrap();
+        let mut source =
+            SmsRuntime::new(machine(software_context(7, 3), ratio), raster_cursor).unwrap();
         source.machine.enable_software_modeled_raster().unwrap();
         let snapshot = source.snapshot().unwrap();
 
-        let mut restored = SmsRuntime::new(
-            machine(software_context(7, 3), ratio),
-            raster_cursor,
-        )
-        .unwrap();
+        let mut restored =
+            SmsRuntime::new(machine(software_context(7, 3), ratio), raster_cursor).unwrap();
         restored.restore_snapshot(&snapshot).unwrap();
-        assert!(restored.machine.next_software_modeled_line_boundary().is_ok());
+        assert!(
+            restored
+                .machine
+                .next_software_modeled_line_boundary()
+                .is_ok()
+        );
     }
 
     #[test]
@@ -547,12 +548,8 @@ mod tests {
         let hardware = DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap();
         let context = authority.next_context(profile, model, hardware).unwrap();
         let machine = machine(context, ClockRatio::new(1, 1).unwrap());
-        let mut source = SmsRuntime::new_with_context_authority(
-            machine,
-            cursor(7, 1, 0, 0),
-            authority,
-        )
-        .unwrap();
+        let mut source =
+            SmsRuntime::new_with_context_authority(machine, cursor(7, 1, 0, 0), authority).unwrap();
         let snapshot = source.snapshot().unwrap();
 
         let authority = source.context_authority.as_mut().unwrap();
