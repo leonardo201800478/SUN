@@ -39,8 +39,8 @@ use alu8::{Alu8Operation, apply_accumulator, decimal_adjust, decrement, incremen
 use index_prefix::{
     IndexOpcodeClass, classify_index_opcode, indexed_half_alu_operation,
     indexed_half_register_transfer_fields, indexed_memory_load_register,
-    indexed_memory_store_register, is_indexed_memory_alu_e4b_opcode,
-    is_indexed_memory_e4a_opcode, is_indexed_memory_inc_dec_e4c_opcode,
+    indexed_memory_store_register, is_indexed_memory_alu_e4b_opcode, is_indexed_memory_e4a_opcode,
+    is_indexed_memory_inc_dec_e4c_opcode,
 };
 use sun_bus_core::{
     BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation,
@@ -12760,7 +12760,6 @@ impl Z80 {
         })
     }
 }
-
 
 fn read_indexed_half_register(
     field: u8,
