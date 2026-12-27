@@ -139,6 +139,10 @@ impl SmsMachineSnapshotV2 {
         &self.psg
     }
 
+    pub const fn controller_input(&self) -> SmsControllerInput {
+        self.controller_input
+    }
+
     pub const fn bridge(&self) -> Z80ChronosBridgeSnapshot {
         self.bridge
     }
