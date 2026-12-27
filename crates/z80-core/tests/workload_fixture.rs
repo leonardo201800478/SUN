@@ -36,6 +36,8 @@
 
 use std::collections::BTreeMap;
 
+use sha1::{Digest, Sha1};
+
 use sun_bus_core::{
     BusBoundary, BusOperation, CommitPlan, EvidenceClass, PendingBusTransaction, SamplePlan,
     TransactionDescriptor, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
@@ -1303,3 +1305,134 @@ fn ed_reserved_opcodes_fail_closed_without_device_side_effects() {
         );
     }
 }
+
+// E8 — conformance ROMs are external GPL-2.0 diagnostics, never repository assets.
+// The fixture has no VDP; the ROM detects TMS9918 mode and emits its result stream
+// through the SDSC debug console ($FD data, $FC command).
+const ZEX_ROM_SIZE: usize = 0x1_0000;
+const ZEX_ROM_LOAD_SIZE: usize = 0xC000;
+const ZEX_EXPECTED_TESTS: usize = 79;
+const ZEX_MAX_TSTATES: u64 = 3_579_545 * 3_600 * 28 / 10;
+
+fn run_zex_sms_v021(path_env: &str, expected_sha1: &str, name: &str) -> String {
+    assert!(
+        !cfg!(debug_assertions),
+        "{name} is a long conformance run; use cargo test --release"
+    );
+    let path = std::env::var_os(path_env)
+        .unwrap_or_else(|| panic!("set {path_env} to the external {name} v0.21 ROM"));
+    let rom = std::fs::read(&path).unwrap_or_else(|error| {
+        panic!("cannot read {name} at {}: {error}", std::path::Path::new(&path).display())
+    });
+    assert_eq!(rom.len(), ZEX_ROM_SIZE, "{name} must be the 64 KiB v0.21 image");
+    let actual_sha1 = format!("{:x}", Sha1::digest(&rom));
+    assert_eq!(
+        actual_sha1, expected_sha1,
+        "{name} does not match the pinned v0.21 diagnostic release"
+    );
+
+    let mut bus = FixtureBus::default();
+    bus.load(0x0000, &rom[..ZEX_ROM_LOAD_SIZE]);
+    let mut cpu = new_cpu(Z80Registers::default());
+    let mut text = String::new();
+    let mut done = false;
+    let mut instructions = 0u64;
+
+    while !done {
+        assert!(
+            bus.tstates < ZEX_MAX_TSTATES,
+            "{name} exceeded the 2.8-hour emulated-time safety limit after {} instructions:\n{text}",
+            instructions
+        );
+        if let Err(error) = run_one_instruction(&mut cpu, &mut bus) {
+            panic!(
+                "{name} stopped at PC={:#06x}, after {} T-states: {error:?}\n{text}",
+                cpu.registers().pc,
+                bus.tstates
+            );
+        }
+        instructions += 1;
+
+        for (port, value) in std::mem::take(&mut bus.io_writes) {
+            match (port as u8, value) {
+                (0xFD, byte) => text.push(char::from(byte)),
+                (0xFC, 0x01) => done = true,
+                _ => {}
+            }
+        }
+
+        // Each call returned at an instruction boundary; all transaction-local
+        // wait samples and boundary records can now be discarded.
+        bus.executed.clear();
+        bus.wait_samples.clear();
+    }
+
+    println!(
+        "{name}: {instructions} instructions, {} T-states\n{text}",
+        bus.tstates
+    );
+    text
+}
+
+fn check_zex_sms_v021(name: &str, text: &str, version_label: &str) {
+    assert!(text.contains(version_label), "{name} version label missing:\n{text}");
+    assert!(
+        text.contains("* TMS9918 Text Mode"),
+        "{name} did not select the no-VDP text fallback:\n{text}"
+    );
+    assert!(text.contains("Tests complete"), "{name} did not finish:\n{text}");
+
+    let lines: Vec<&str> = text.lines().collect();
+    let mut failed = Vec::new();
+    let mut tests = 0usize;
+    for (index, line) in lines.iter().enumerate() {
+        if line.trim_end().ends_with(" OK") {
+            tests += 1;
+        } else if line.starts_with(" CRC ") {
+            tests += 1;
+            let label = index.checked_sub(1).map(|at| lines[at]).unwrap_or("<missing label>");
+            failed.push(format!("{label}:{line}"));
+        }
+    }
+    assert_eq!(tests, ZEX_EXPECTED_TESTS, "{name} test count:\n{text}");
+    assert!(
+        failed.is_empty(),
+        "{name}: {} of {tests} CRC groups failed:\n{}",
+        failed.len(),
+        failed.join("\n")
+    );
+
+    let counts = text
+        .split("SCF/CCF tests:")
+        .nth(1)
+        .unwrap_or_else(|| panic!("{name} did not print SCF/CCF counts:\n{text}"));
+    let counts: Vec<&str> = counts.split_whitespace().take(24).collect();
+    assert_eq!(counts.len(), 24, "{name} SCF/CCF count vector:\n{text}");
+    assert!(
+        counts.iter().all(|count| matches!(*count, "0000" | "1fff")),
+        "{name} SCF/CCF flags were not stable: {counts:?}"
+    );
+}
+
+#[test]
+#[ignore = "requires external GPL-2.0 ZEXDOC v0.21 ROM; never commit the ROM"]
+fn zexdoc_v021_documented_flags_full_conformance() {
+    let text = run_zex_sms_v021(
+        "SUN_ZEXDOC_ROM",
+        "23e895db089b03d11ea7b448e3f61c4b427279b1",
+        "ZEXDOC",
+    );
+    check_zex_sms_v021("ZEXDOC", &text, "Documented flags version");
+}
+
+#[test]
+#[ignore = "requires external GPL-2.0 ZEXALL v0.21 ROM; never commit the ROM"]
+fn zexall_v021_undocumented_flags_full_conformance() {
+    let text = run_zex_sms_v021(
+        "SUN_ZEXALL_ROM",
+        "3cdb58bfe62d5374fd8d7cd3df35c2b4f806924c",
+        "ZEXALL",
+    );
+    check_zex_sms_v021("ZEXALL", &text, "Undocumented flags version");
+}
+
