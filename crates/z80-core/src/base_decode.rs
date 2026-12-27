@@ -229,13 +229,13 @@ mod tests {
         ];
         let immediate = [0xC6, 0xCE, 0xD6, 0xDE, 0xE6, 0xEE, 0xF6, 0xFE];
         let indirect = [0x86, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE];
-        for index in 0..operations.len() {
-            assert_eq!(alu8_immediate_operation(immediate[index]), Some(operations[index]));
-            assert_eq!(alu8_indirect_hl_operation(indirect[index]), Some(operations[index]));
+        for (index, operation) in operations.into_iter().enumerate() {
+            assert_eq!(alu8_immediate_operation(immediate[index]), Some(operation));
+            assert_eq!(alu8_indirect_hl_operation(indirect[index]), Some(operation));
             for field in 0..8 {
                 let opcode = 0x80 | ((index as u8) << 3) | field;
                 let expected = Z80Register8::from_opcode_field(field)
-                    .map(|register| (operations[index], register));
+                    .map(|register| (operation, register));
                 assert_eq!(alu8_register_operation(opcode), expected, "{opcode:02X}");
             }
         }
