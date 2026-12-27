@@ -54,7 +54,7 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 | Bridge snapshot + NOP partition | VALIDATED + MERGED (partial scopes) | PR #2138: bridge-owned clock/CPU/adapter/pending-state snapshot; NOP restore after each T-state; full SMS machine snapshot and general replay remain pending |
 | E7 — WZ/Q/flags | CLOSED — SMS1 software-compatibility model | PRs #2140–#2145 integradas; F-023 permanece OBSERVATION e UNKNOWNs físicos continuam delimitados |
 | E8 — ZEXDOC/ZEXALL | NOT STARTED — sequenciado após RESET V2 e modularização | E7 fechado; não iniciar antes dos pré-requisitos operacionais seguintes |
-| Reset contract | IN PROGRESS — PR #2146 | reset CPU-only, três T-states, adapter/CHRONOS fencing e preservação de dispositivos |
+| Reset contract | IN PROGRESS — PR #2146 | reset CPU-only, três T-states, API no SMS Machine/runtime, adapter/CHRONOS fencing e preservação de dispositivos |
 | Cobertura dos sete espaços | AUDIT REQUIRED | reconciliar matriz e estado real sem confundir encoding classificado, implementado, validado e merged |
 
 ### Cobertura de prefixos — não confundir inventário com conclusão
