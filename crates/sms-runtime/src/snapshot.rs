@@ -424,8 +424,6 @@ mod tests {
         completed
     }
 
-    #[test]
-
     fn assert_machine_snapshot_components_unchanged(
         machine: &SmsMachine,
         before: &SmsMachineSnapshotV1,
@@ -437,6 +435,7 @@ mod tests {
         assert_eq!(after.psg(), before.psg());
     }
 
+    #[test]
     fn runtime_snapshot_restores_partial_frame_assembly_and_continues_identically() {
         let mut source = runtime(1);
         let temporal_identity = identity(7, 3);
