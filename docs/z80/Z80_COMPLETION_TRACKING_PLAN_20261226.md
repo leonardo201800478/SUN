@@ -54,7 +54,8 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 - O módulo concentra a classificação DD/FD; não assume execução de opcodes não implementados e não altera a distinção entre prefixo ignorado, substituição por IX/IY e DDCB/FDCB.
 - **Preservado em `lib.rs`:** execução das instruções, validação dos contextos/microestados indexados, cálculo de endereços efetivos, fases internas, T-states, transações de barramento, WAIT e snapshots.
 - **Testes adicionados:** cobertura das famílias E4A/E4B/E4C e dos campos IXH/IXL/IYH/IYL, incluindo rejeição de campos de memória, HALT e codificações fora das famílias admitidas.
-- **PENDING:** validação automatizada no HEAD exato da PR, merge e CI pós-merge. Nenhuma mudança de opcode admitido, flags, WZ/Q, timing, ordem de transações ou contrato de snapshot é intencional.
+- **OBSERVATION — primeiro R4 run:** `52060442745` falhou na compilação porque a remoção em bloco também retirou acidentalmente os helpers operacionais `read_indexed_half_register` e `write_indexed_half_register`. A falha foi de escopo da extração, não de semântica dos classificadores; ambos foram restaurados em `lib.rs`, pois fazem leitura/escrita de estado arquitetural e não pertencem ao lote de classificadores puros.
+- **CORRECTION IN PROGRESS:** helpers operacionais permanecem em `lib.rs`; somente os sete classificadores puros são transferidos. Aguardando novo CI/R4 no HEAD atualizado. Nenhuma mudança de opcode admitido, flags, WZ/Q, timing, ordem de transações ou contrato de snapshot é intencional.
 
 ## 3. Baseline confirmado e progresso já integrado
 
