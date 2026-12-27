@@ -19,12 +19,16 @@ O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede T-state
 | ED | 78 | 178 undefined/reserved fail-closed |
 | DD | 252 | 3 partial-prefix; 1 missing |
 | FD | 252 | 3 partial-prefix; 1 missing |
-| DDCB | 256 | probes diferenciais adicionais pendentes |
-| FDCB | 256 | probes diferenciais adicionais pendentes |
+| DDCB | 256 | 256 workload probes PENDING |
+| FDCB | 256 | 256 workload probes PENDING |
 
-ED: PR #2155 MERGED/VALIDATED; conjunto positivo 78, complemento 178 EXPECTED_UNSUPPORTED e ed_other vazio. Não inferir semântica para encodings reservados.
+A matriz de opcodes possui 1.792 linhas (256 por espaço). ED: PR #2155 MERGED/VALIDATED; conjunto positivo 78, complemento 178 EXPECTED_UNSUPPORTED e `ed_other` vazio. Não inferir semântica para encodings reservados.
 
-A matriz de prefixos possui 92 sequências. PR #2157 adiciona as 12 regressões combinadas T-state a T-state; as 92 sequências estão VALIDATED no CI #52132931593; merge pendente. A classificação IMPLEMENTED permanece separada da validação de sequência.
+BASE registra 253 probes PASS e 3 FAIL correspondentes aos bytes prefix DD/ED/FD, conforme o inventário; não são três instruções BASE ordinárias falhando. DDCB/FDCB estão implementados, mas as 512 probes de workload continuam PENDING.
+
+## Prefixos combinados
+
+A matriz possui **92/92 sequências VALIDATED**. O inventário `opcode_matrix_inventory.rs` exige exatamente 92 sequências e zero PENDING. PR #2157 MERGED; CI pós-merge #52134070611 SUCCESS. As 12 regressões compostas verificam T-states, M1/R, PC, estado arquitetural, HALT/fallback e snapshot/restore. IMPLEMENTED permanece separado de VALIDATED e MERGED.
 
 ## E8 — harness externo
 
@@ -32,4 +36,4 @@ PR #2156 MERGED: testes ignored ZEXDOC/ZEXALL v0.21 em Release, SHA-1 fixado, 79
 
 ## Contratos e limites
 
-ZiLOG UM008011-0816 é autoridade para instruções documentadas e timing. V1 é referência comportamental apenas; sua arquitetura não é importada nem compilada. E7 CLOSED somente para SMS1_NTSC_JAPAN. IM0/IM1/IM2 existem no core genérico; SMS1 permanece IM1-only. WAIT, sample/commit, owner/generation, snapshot e replay pertencem ao backend. Sem JIT, timing hacks ou ciclos controlados pela GUI.
+ZiLOG UM008011-0816 é autoridade para instruções documentadas e timing. V1 é referência comportamental apenas; sua arquitetura não é importada nem compilada. E7 CLOSED somente para `SMS1_NTSC_JAPAN`. IM0/IM1/IM2 existem no core genérico; SMS1 permanece IM1-only. WAIT, sample/commit, owner/generation, snapshot e replay pertencem ao backend. Sem JIT, timing hacks ou ciclos controlados pela GUI.
