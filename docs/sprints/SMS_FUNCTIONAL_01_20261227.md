@@ -57,6 +57,13 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 - [ ] Validar framebuffer RGB/RGBA, dimensões, stride, crop, publicação atômica e ausência de frame parcial.
 - **Aceite:** suíte SMS VDP discriminante e caminho integrado CPU → VDP → frame completo aprovado.
 
+### Auditoria adicional — memória e cartridge RAM (27/12/2026)
+
+- System RAM: 8 KiB espelhada em `$C000-$FFFF` por `address & 0x1FFF`, condicionada ao bit 4 do Memory Control. Escritas em `$FFFC-$FFFF` podem atualizar o Sega Mapper e o espelho de System RAM quando habilitado.
+- Sega Mapper: slots ROM e bancos implementados; ROM permanece imutável. O bit 3 do controle do mapper seleciona cartridge RAM no Slot 2, mas não existe backing SRAM no `sms-memory`: leituras retornam `Unmapped` e a política WAIT da máquina não concede amostra para writes fora das operações admitidas. O caminho integrado permanece fail-closed; não há suporte declarado a battery saves.
+- A API de baixo nível `SmsMemory::write()` retorna `WriteOutcome` sem mutação para targets não implementados. A integração Z80 deve continuar bloqueando antes do commit qualquer write não admitido. Falta um teste de regressão específico para SRAM selecionada + write-cycle.
+- Isso é uma limitação conhecida para jogos que dependem de cartridge RAM; não se presume que Kenseiden a utilize. Phantasy Star/save support não está aceito por esta auditoria.
+
 ### S3 — Z80 e integração de gameplay
 - [ ] Auditar os sete espaços de opcode e a matriz de prefixos, sem confundir IMPLEMENTED com VALIDATED.
 - [ ] Investigar workload probes DDCB/FDCB e lacunas de instruções realmente necessárias ao boot/jogo.
