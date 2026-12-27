@@ -295,9 +295,9 @@ impl SmsMachineContext {
 /// enabled system-RAM writes at the existing transaction-completion boundary.
 /// Under the explicit `sms1-ntsc-japan` software-compatibility profile, Standard
 /// Sega mapper writes (`FFFD–FFFF` under slot preconditions and `FFFC` only with
-/// value `0`), canonical VDP `$BE` R/W, and `$BF` W are admitted; `$BF` read and
-/// all other device I/O remain fail-closed/blocked. Physical identity remains
-/// `UNKNOWN`.
+/// value `0`), PSG writes on low-byte `$40-$7F` (A7:A6 = 01), canonical VDP
+/// `$BE` R/W, and `$BF` W are admitted; `$BF` read and all other device I/O
+/// remain fail-closed/blocked. Physical identity remains `UNKNOWN`.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
