@@ -97,7 +97,7 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
     if low & 0xC0 == 0x40 {
         return Some(SmsIoWriteTarget::PsgSoftwareCompatibility);
     }
-    if (0xC0..=0xDF).contains(&low) {
+    if low >= 0xC0 && low <= 0xDF {
         return Some(SmsIoWriteTarget::HighPortWriteNoEffect);
     }
     match low & 0xC1 {
