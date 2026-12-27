@@ -1,6 +1,6 @@
 > **Operational checkpoint — 27/12/2026:** main = 371e07648a7888c4db63013f4f315a9b6adb33a4; PR #2152 merged; post-merge CI #52064238127 SUCCESS.
 > **Active candidate:** feat/sms-machine-composite-snapshot-v1-20261227 implements SmsMachineSnapshotV1 and SmsRuntimeSnapshotV1. Status: IMPLEMENTED candidate; VALIDATED PENDING; MERGED PENDING. Candidate CI has not run yet.
-> **Snapshot boundaries:** process-local/in-memory only; no disk codec, external replay/input queues, CPAL/audio queues, WGPU/Slint or OS state. Explicit composed tests for pending WAIT and pending I/O authorizations remain required.
+ > **Snapshot boundaries:** process-local/in-memory only; no disk codec, global CHRONOS deadline/watermark ledger, external replay/input queues, CPAL/audio queues, WGPU/Slint or OS state. The candidate has 10 machine and 5 runtime snapshot tests, including pending WAIT sample/cursor, I/O read/write authorization, mapper reauthorization and atomic rejection. CI #52093576114 passed on HEAD `085e44e103294d860b9a589883d382731c0bc34a`; merge is pending. This is not a complete R1/G5 replay snapshot.
 > **Contracts:** [SMS Machine Snapshot v1](docs/sms/SMS_MACHINE_SNAPSHOT_V1.md), [SMS Runtime Snapshot v1](docs/sms/SMS_RUNTIME_SNAPSHOT_V1.md), [Operational State 27/12](OPERATIONAL_STATE_20261227.md).
 >
 ---
