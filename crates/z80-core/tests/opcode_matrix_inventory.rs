@@ -39,6 +39,20 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
 
         let space = columns[0];
         let opcode = columns[1];
+        if space == "ED" && columns[11] == "undefined" {
+            assert_eq!(
+                columns[14],
+                "ed_reserved_opcodes_fail_closed_without_device_side_effects",
+                "reserved ED row {} must point to the fail-closed regression",
+                line_number + 1
+            );
+            assert_eq!(
+                columns[15],
+                "EXPECTED_UNSUPPORTED",
+                "reserved ED row {} must be explicitly expected unsupported",
+                line_number + 1
+            );
+        }
         assert!(expected.contains(&space), "unknown opcode space {space}");
         assert!(
             keys.insert((space, opcode)),
