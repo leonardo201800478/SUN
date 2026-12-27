@@ -247,3 +247,17 @@ The earlier “NOT ACCEPTED” candidate and “no implementation is authorized�
 ## 10. Gate state
 
 G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. This document promotes no gate and makes no gameplay, mapper hardware, reset, electrical-edge or microtiming claim.
+
+
+## Addendum — bounded FFFC bit-7 compatibility admission (2026-12-27)
+
+This addendum supersedes the historical zero-only `FFFC` admission wording in §§1, 3.1, 6 and 7, only for the explicitly selected `SMS1_NTSC_JAPAN` software-compatibility profile. It does not change the physical mapper identity boundary.
+
+- **OBSERVATION — technical reference:** SMS Power documents `$FFFC` bit 7 as ROM-write enable (with zero write-protecting writable ROM on development boards). Bits 6–5 are unused in the documented register; bit 4 selects RAM mapping over the console RAM window; bit 3 selects RAM in slot 2; bit 2 selects the SRAM bank; bits 1–0 select bank shift. See https://www.smspower.org/Development/Mappers.
+- **FACT — current V2 model:** `Cartridge` owns immutable ROM bytes. The current machine does not implement writable cartridge ROM; a set bit 7 is therefore retained as a mapper latch but has no ROM-storage write effect. Writes to the cartridge ROM address window remain outside the admitted machine write contract.
+- **Owner-authorized software slice:** for `SegaMapperRevision::Standard`, selected cartridge slot and the existing profile preconditions, active mapper control may be `0x00` or `0x80`. `$FFFC` accepts only `0x00` and `0x80`. `$FFFD–FFFF` bank-latch writes remain admitted under either active control value.
+- **Fail-closed boundary:** every other `$FFFC` bit remains blocked, including bank shift, SRAM selection/bank, external RAM and unspecified controls. `BankShift512K`, SRAM, writable ROM, BIOS mapper and non-Sega mapper behavior remain outside scope.
+- **Transaction/snapshot:** the bit-7 latch is included in the existing mapper receipt and memory snapshot. A pending mapper-write authorization restored from a compatible in-memory snapshot is reissued against the saved `0x00`/`0x80` control state. This is not persistent save-state or global CHRONOS replay evidence.
+- **Evidence:** SMS Power's description is an `OBSERVATION` about the documented mapper model, not physical evidence for a specific cartridge. Kenseiden's `$FFFC <- $80` is an `OBSERVATION` of software execution. The admitted behavior is a software-compatibility contract; physical mapper identity and actual writable-ROM behavior remain `UNKNOWN`.
+
+Discriminating tests cover accepted `0x80`, subsequent bank-latch writes, rejection of all other control bits before CHRONOS advances, one-effect commit, RAM mirror, and pending-write snapshot reauthorization.
