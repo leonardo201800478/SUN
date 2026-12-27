@@ -16,8 +16,8 @@ use crate::audio_output::{
 };
 use sun_sms_runtime::{
     SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsCpuRunStopReason, SmsDiagnosticSnapshot,
-    SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeCompletedFrame,
-    SmsRuntimeMedia, SpriteLimitMode,
+    SmsControllerInput, SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode,
+    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
@@ -195,6 +195,7 @@ pub struct DesktopFramePacket {
 
 enum WorkerCommand {
     ConsolePause,
+    SetControllerInput(SmsControllerInput),
     Pause,
     Resume,
     Reset,
@@ -220,6 +221,20 @@ impl SmsDesktopWorker {
         media: SmsRuntimeMedia,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<Self, String> {
+        Self::start_with_controller_input(
+            media,
+            sprite_limit_mode,
+            SmsControllerInput::default(),
+        )
+    }
+
+    /// Start a session with the current host input state already applied before
+    /// the worker executes its first emulated frame.
+    pub fn start_with_controller_input(
+        media: SmsRuntimeMedia,
+        sprite_limit_mode: SpriteLimitMode,
+        initial_controller_input: SmsControllerInput,
+    ) -> Result<Self, String> {
         let media_path = media.source().to_path_buf();
         let (command_tx, command_rx) = mpsc::channel();
         let (frame_tx, frame_rx) = mpsc::sync_channel(1);
@@ -232,6 +247,7 @@ impl SmsDesktopWorker {
                     media,
                     media_path,
                     sprite_limit_mode,
+                    initial_controller_input,
                     command_rx,
                     frame_tx,
                     status_tx,
@@ -250,6 +266,11 @@ impl SmsDesktopWorker {
     /// Request the console's physical PAUSE-button behavior (Z80 NMI).
     pub fn console_pause(&self) {
         let _ = self.commands.send(WorkerCommand::ConsolePause);
+    }
+
+    /// Publish the current logical joypad state to the emulated SMS ports.
+    pub fn set_controller_input(&self, input: SmsControllerInput) {
+        let _ = self.commands.send(WorkerCommand::SetControllerInput(input));
     }
 
     pub fn pause(&self) {
@@ -355,11 +376,12 @@ fn run_sms_worker(
     media: SmsRuntimeMedia,
     media_path: PathBuf,
     sprite_limit_mode: SpriteLimitMode,
+    initial_controller_input: SmsControllerInput,
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
     statuses: Sender<WorkerStatus>,
 ) {
-    let session = match create_session(media, sprite_limit_mode) {
+    let mut session = match create_session(media, sprite_limit_mode) {
         Ok(session) => session,
         Err(error) => {
             let _ = statuses.send(WorkerStatus::InitFailed(
@@ -371,6 +393,7 @@ fn run_sms_worker(
             return;
         }
     };
+    session.set_controller_input(initial_controller_input);
     run_sms_worker_loop(
         session,
         media_path,
@@ -404,6 +427,7 @@ fn run_sms_worker_loop<S, R>(
     ));
 
     let mut sprite_limit_mode = sprite_limit_mode;
+    let mut controller_input = session.runtime().machine().controller_input();
     let mut paused = false;
     let mut single_step = false;
     let mut produced_frames = 0_u64;
@@ -419,6 +443,10 @@ fn run_sms_worker_loop<S, R>(
                     let _ = statuses.send(WorkerStatus::Info(
                         "PAUSE do console recebido; borda NMI latched no Z80. O worker permanece no estado de transporte atual.".to_owned(),
                     ));
+                }
+                Ok(WorkerCommand::SetControllerInput(input)) => {
+                    controller_input = input;
+                    session.set_controller_input(input);
                 }
                 Ok(WorkerCommand::Pause) => {}
                 Ok(WorkerCommand::Resume) => {
@@ -457,6 +485,7 @@ fn run_sms_worker_loop<S, R>(
                 Ok(WorkerCommand::Reset) => {
                     match on_reset(&mut session, &media_path, sprite_limit_mode) {
                         Ok(()) => {
+                            session.set_controller_input(controller_input);
                             paused = false;
                             produced_frames = 0;
                             mode4_frames = 0;
@@ -497,6 +526,11 @@ fn run_sms_worker_loop<S, R>(
                 ));
                 continue;
             }
+            Ok(WorkerCommand::SetControllerInput(input)) => {
+                controller_input = input;
+                session.set_controller_input(input);
+                continue;
+            }
             Ok(WorkerCommand::Pause) => {
                 paused = true;
                 let _ = statuses.send(WorkerStatus::Info(
@@ -512,6 +546,7 @@ fn run_sms_worker_loop<S, R>(
             Ok(WorkerCommand::Reset) => {
                 match on_reset(&mut session, &media_path, sprite_limit_mode) {
                     Ok(()) => {
+                        session.set_controller_input(controller_input);
                         produced_frames = 0;
                         mode4_frames = 0;
                         unconfigured_frames = 0;
