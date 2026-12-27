@@ -614,6 +614,6 @@ Regras obrigatórias:
 Main após PR #2156: bfd76da3e8d66e6ec0c7e144baae9d6671f02a5a; CI pós-merge #52131835798 SUCCESS no SHA exato.
 PR #2153 (snapshot composto SMS machine/runtime), #2155 (classificação fail-closed ED) e #2156 (harness E8 ZEXDOC/ZEXALL) estão MERGED. E8 harness está IMPLEMENTED; execução ZEXDOC/ZEXALL permanece NOT RUN até disponibilização das ROMs locais v0.21 e confirmação dos SHA-1 fixados.
 Z80: E7 CLOSED somente para SMS1_NTSC_JAPAN; BASE 252, CB 256, ED 78, DD/FD 252 cada, DDCB/FDCB 256 cada. Os 178 encodings ED reservados permanecem EXPECTED_UNSUPPORTED e fail-closed.
-A matriz de prefixos mantém 92 sequências. A PR #2157 adiciona testes T-state a T-state para as 12 regressões combinadas; VALIDATION PENDING até os gates do HEAD exato terminarem.
+A matriz de prefixos mantém 92 sequências. A PR #2157 adiciona testes T-state a T-state para as 12 regressões combinadas; as 92 sequências estão VALIDATED no CI #52132931593; merge da PR #2157 pendente.
 Após fechamento das regressões, avançar para a primeira sessão SMS1 NTSC Japan com PSG: runtime, input, VDP/IRQ, áudio, frames, presenter, firmware e GUI. G5 permanece PARTIAL/OPEN.
 Registros de progresso anteriores foram removidos desta instrução permanente; os detalhes técnicos atuais ficam nas matrizes, contratos e WORK_STATE.md.
