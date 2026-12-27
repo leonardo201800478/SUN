@@ -25,7 +25,6 @@ pub use session::{
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
-use sun_z80_chronos_bridge::Z80BridgeResetReceipt;
 pub use sun_sms_machine::VdpRasterDispatchError;
 pub use sun_sms_machine::{
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
@@ -42,6 +41,7 @@ use sun_sms_vdp::{
     VDP_MODE4_STATIC_FRAME_LINES, VdpRenderBlockReason, VdpRenderError, VdpRgbScanline,
     VdpRgbStaticFrame, sms1_cram_palette_to_rgb,
 };
+use sun_z80_chronos_bridge::Z80BridgeResetReceipt;
 use sun_z80_core::Z80Action;
 
 /// One SMS runtime session. The machine remains the sole owner of CPU, memory,
@@ -494,11 +494,8 @@ mod tests {
                     SMS1_NTSC_JAPAN.contract_revision(),
                 )
                 .unwrap(),
-                DeviceIdentity::new(
-                    "sms-physical-identity-unresolved",
-                    DeviceRevision::Unknown,
-                )
-                .unwrap(),
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap(),
             )
             .unwrap();
         let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
@@ -542,14 +539,7 @@ mod tests {
         })
         .unwrap();
         (
-            SmsMachine::new(
-                context,
-                clock,
-                Z80Registers::default(),
-                memory,
-                vdp,
-                psg,
-            ),
+            SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg),
             authority,
         )
     }
