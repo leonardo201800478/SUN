@@ -30,8 +30,7 @@ mod snapshot;
 pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV2};
 
 pub use sun_sms_machine::{
-    SmsControllerInput,
-    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
+    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsControllerInput, SmsMachine, SmsMachineContext,
     SmsMachineContextAuthority, SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
