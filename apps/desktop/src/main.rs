@@ -130,17 +130,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 {
                     if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
                     window.set_session_ready(false);
+                    window.set_firmware_controls_enabled(true);
                     select_media(&window, &command_media, &path);
                 }
             }
             CommandId::OpenRecent(path) => {
                 if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
                 window.set_session_ready(false);
+                window.set_firmware_controls_enabled(true);
                 select_media(&window, &command_media, Path::new(&path));
             }
             CommandId::ClearMedia => {
                 if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
                 window.set_session_ready(false);
+                window.set_firmware_controls_enabled(true);
                 window.set_can_start(false);
                 command_media.borrow_mut().take();
                 window.set_rom_path("".into());
@@ -456,6 +459,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         };
                         match boot_mode {
                             Ok(boot_mode) => {
+                                window.set_firmware_controls_enabled(false);
                                 let boot_label = match &boot_mode {
                                     SmsDesktopBootMode::SelectedFirmware { .. } => "firmware catalogado",
                                     SmsDesktopBootMode::ExplicitCompatibilityBypass => "bypass explícito",
@@ -474,6 +478,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     window.set_status_text("Composição SMS1 solicitada; o worker revalidará firmware e ROM antes de publicar a sessão. Identidade física permanece UNKNOWN.".into());
                                 }
                                 Err(error) => {
+                                    window.set_firmware_controls_enabled(true);
                                     window.set_session_ready(false);
                                     window.set_can_start(true);
                                     window.set_status_text(format!("Falha ao iniciar sessão SMS1: {error}").into());
@@ -481,6 +486,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                             },
                             Err(error) => {
+                                window.set_firmware_controls_enabled(true);
                                 window.set_session_ready(false);
                                 window.set_can_start(true);
                                 window.set_status_text(format!("Boot SMS1 não autorizado: {error}").into());
@@ -508,6 +514,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::Stop => {
                 if let Some(worker) = command_worker.borrow().as_ref() {
                     worker.stop();
+                    window.set_firmware_controls_enabled(true);
                     window.set_session_ready(false);
                     window.set_can_start(false);
                     window.set_status_text(
@@ -619,6 +626,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
                 WorkerStatus::InitFailed(diagnostic) => {
+                    window.set_firmware_controls_enabled(true);
                     window.set_session_ready(false);
                     window.set_can_start(!window.get_rom_path().is_empty());
                     window.set_diagnostic_error(diagnostic.error_kind.clone().into());
