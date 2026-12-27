@@ -28,7 +28,7 @@ Consulte [matriz Z80](../../docs/z80/Z80_OPCODE_MATRIX_20261225.md) e [plano/est
 | DDCB | 256 | — |
 | FDCB | 256 | — |
 
-ED: o probe atual confirma o conjunto positivo de 78. A asserção explícita do complemento exato de 178 Unsupported e ausência de OtherError é a próxima regressão. A matriz de 92 sequências de prefixo mantém 12 regressões combinadas PENDING. Não implementar encodings undefined/reserved por analogia.
+ED: PR #2155 implementa a asserção do conjunto positivo de 78, complemento de 178 `EXPECTED_UNSUPPORTED`, `ed_other` vazio e teste dedicado de fault persistente sem efeitos de memória/I/O; CI validation pending. A matriz de 92 sequências de prefixo mantém 12 regressões combinadas PENDING. Não implementar encodings undefined/reserved por analogia.
 
 ## Contratos e limites
 

@@ -1,8 +1,8 @@
 # Z80 V2 — estado consolidado e próximos gates
 
 **Atualizado:** 27/12/2026
-**Main:** `7bae1c6d96201fe186d1c8823490d45b684fde56`
-**CI pós-merge:** #52097172726 — SUCCESS no SHA exato.
+**Main:** `5aef182489e864d27f76adc52d8a214417870a7b`
+**CI pós-merge:** #52100242407 — SUCCESS no SHA exato.
 **Escopo:** perfil de compatibilidade de software `SMS1_NTSC_JAPAN`; não é declaração de identidade física nem de compatibilidade comercial.
 
 ## 1. Estado executivo
@@ -36,7 +36,7 @@ A matriz contém 1.792 linhas (7 espaços × 256). Contagem de encoding não é 
 
 **178 encodings restantes:** classificados como undefined/reserved pela matriz e rejeitados pelo core. Não são backlog de implementação automática. O manual ZiLOG não documenta semântica portátil para preenchê-los; não inferir comportamento físico nem converter UNKNOWN em NOP.
 
-**Lacuna de validação identificada:** o probe compara o conjunto positivo de 78, mas ainda não afirma explicitamente que o complemento exato de 178 é o conjunto Unsupported e que `ed_other` está vazio. A matriz marca esses casos como FAIL/Unsupported observado; o próximo lote deve tornar a rejeição esperada explícita e discriminante, sem implementar os opcodes reservados.
+**Regressão ED — IMPLEMENTED na PR #2155; validação CI pendente:** o probe afirma o conjunto positivo de 78, o complemento exato de 178 como Unsupported e `ed_other` vazio. Um teste separado percorre os 178 bytes e verifica fault persistente após os dois M1, 8 T-states, PC/R esperados e ausência de escrita em memória, I/O ou fronteira concluída. A matriz usa `EXPECTED_UNSUPPORTED`; nenhum opcode reservado recebe semântica inventada.
 
 ## 3. Marcos integrados
 
@@ -48,10 +48,10 @@ A matriz contém 1.792 linhas (7 espaços × 256). Contagem de encoding não é 
 
 ## 4. Próxima sequência
 
-1. **ED reserved-opcode fail-closed regression:** afirmar os 178 bytes não implementados, ausência de OtherError, estado de falha explícito e ausência de transação/efeito de dispositivo adicional.
-2. Atualizar TSV e inventário de sete espaços no mesmo lote.
-3. Executar E8 (ZEXDOC/ZEXALL) somente após a regressão ED e verificar a disponibilidade/integração do harness; registrar resultados por SHA. Nenhum resultado é presumido.
-4. Fechar reconciliação diferencial BASE/CB/ED/DD/FD/DDCB/FDCB. A matriz de cadeias de prefixo possui 92 sequências classificadas; 12 ainda aguardam regressões diretas de sequência combinada (prefixos repetidos/fallback ED/EX DE,HL/HALT/NOP).
+1. **Validar e integrar a regressão ED** da PR #2155; estados IMPLEMENTED até os workflows do SHA exato passarem, depois VALIDATED/MERGED.
+2. E8: confirmar source/release do binário ZEXDOC, harness isolado e seleção do subconjunto; executar ZEXDOC primeiro, depois ZEXALL. Enquanto a proveniência dos binários não estiver resolvida, manter BLOCKED/NOT RUN.
+3. Fechar 12 regressões diretas de sequência combinada na matriz de prefixos (92 sequências classificadas): prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP.
+4. Fechar reconciliação diferencial BASE/CB/ED/DD/FD/DDCB/FDCB, sem confundir IMPLEMENTED com cobertura de conformance.
 5. Tratar BUSREQ/BUSACK e snapshot/replay global somente conforme contratos e evidência próprios.
 
 ## 5. Regras de evidência e arquitetura
