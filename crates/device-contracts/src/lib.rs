@@ -1446,12 +1446,12 @@ const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
             sms_hardware_profile: None,
             hardware_requirements: None,
             operation: IoOperationId("sms1.vdp.v-counter-read"),
-        },
-        port: SMS1_VCOUNTER_PORT,
-        contract: IoReadOperationContract {
-            sample_boundary: IoReadSampleBoundary::T3Inference,
-            effect_disposition: IoReadEffectDisposition::NoStateMutation,
-            drive_disposition: IoReadDriveDisposition::FullByteDriven,
+            port: SMS1_VCOUNTER_PORT,
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition: IoReadEffectDisposition::NoStateMutation,
+                drive_disposition: IoReadDriveDisposition::FullByteDriven,
+            },
         },
         evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
     },
