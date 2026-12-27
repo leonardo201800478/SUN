@@ -223,21 +223,6 @@ pub struct SmsDesktopWorker {
 }
 
 impl SmsDesktopWorker {
-    /// Start a session with the current host input state already applied before
-    /// the worker executes its first emulated frame.
-    pub fn start_with_controller_input(
-        media: SmsRuntimeMedia,
-        sprite_limit_mode: SpriteLimitMode,
-        initial_controller_input: SmsControllerInput,
-    ) -> Result<Self, String> {
-        Self::start_with_boot_mode(
-            media,
-            sprite_limit_mode,
-            initial_controller_input,
-            SmsDesktopBootMode::ExplicitCompatibilityBypass,
-        )
-    }
-
     /// Start a session with an explicit firmware-backed or compatibility-bypass boot path.
     pub fn start_with_boot_mode(
         media: SmsRuntimeMedia,
