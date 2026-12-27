@@ -199,13 +199,21 @@ mod tests {
                 );
             }
         }
-        for low_port in [0x3F_u8, 0x80, 0xBF, 0xC0, 0xFF] {
+        for low_port in [0x3F_u8, 0x80, 0xC0, 0xFF] {
             assert_eq!(
                 decode_sms_io_write(0xAB00 | u16::from(low_port), 0x9F),
                 None,
                 "low port={low_port:#04X}"
             );
         }
+        assert_eq!(
+            decode_sms_io_write(0xABBE, 0x00),
+            Some(SmsIoWriteTarget::VdpData)
+        );
+        assert_eq!(
+            decode_sms_io_write(0xABBF, 0x00),
+            Some(SmsIoWriteTarget::VdpControl)
+        );
         assert_eq!(decode_sms_io_read(0xAABE), Some(SmsIoReadTarget::VdpData));
         assert_eq!(decode_sms_io_read(0x00BF), Some(SmsIoReadTarget::VdpStatus));
         assert_eq!(decode_sms_io_read(0xA880), None);
