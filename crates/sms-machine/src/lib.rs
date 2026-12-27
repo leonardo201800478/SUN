@@ -341,7 +341,7 @@ impl SmsControllerInput {
     /// Active-low value presented by SMS I/O port $DD.
     /// Reset, cartridge CONT and TH inputs remain released/high in this slice.
     pub const fn port_dd_value(self) -> u8 {
-        let mut value = 0xF0;
+        let mut value = 0xFF;
         if self.player2_left {
             value &= !0x01;
         }
