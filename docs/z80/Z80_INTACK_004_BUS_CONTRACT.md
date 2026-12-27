@@ -1,6 +1,6 @@
 # Z80-07C — contrato do ciclo Interrupt Acknowledge (INTACK)
 
-**Estado:** IMPLEMENTED, VALIDATED e MERGED pela PR #2138; serviço genérico IM0/IM1/IM2 integrado posteriormente.  
+**Estado:** IMPLEMENTED, VALIDATED e MERGED pela PR #2138; serviço genérico IM0/IM1/IM2 integrado posteriormente.
 **SMS1_NTSC_JAPAN:** IM1-only. A implementação genérica IM0/IM2 não concede autorização ao dispositivo SMS1.
 
 ## Fontes
