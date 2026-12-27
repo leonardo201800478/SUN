@@ -4,8 +4,9 @@
 //!
 //! This crate owns the coarse-grained runtime session around the V2 machine.
 //! The admitted SMS1 software-modeled raster driver generates integer line
-//! boundaries which CHRONOS selects and commits. It does not infer physical
-//! raster phase, reset state, bus permissions, or host presentation.
+//! boundaries which CHRONOS selects and commits. Reset requests use an explicit
+//! software-compatibility policy; this crate does not infer physical reset contents
+//! or raster phase, own bus permissions, or perform host presentation.
 
 mod media;
 pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
