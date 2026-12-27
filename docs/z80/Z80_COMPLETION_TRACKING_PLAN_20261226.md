@@ -2,7 +2,7 @@
 
 **Atualizado:** 27/12/2026
 **Base main desta etapa:** `e1030e03e6dd2dfafdeced818a3749520014881c`
-**CI pós-merge:** #52100242407 — SUCCESS no SHA exato.
+**CI pós-merge da PR #2155:** #52101514461 — SUCCESS no SHA exato.
 **Escopo:** perfil de compatibilidade de software `SMS1_NTSC_JAPAN`; não é declaração de identidade física nem de compatibilidade comercial.
 
 ## 1. Estado executivo
