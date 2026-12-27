@@ -1255,7 +1255,7 @@ const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdent
     source_locator: "docs/compatibility/SMS1_PSG_IO_COMPATIBILITY_20261227.md",
     source_revision: "SMS1-PSG-IO-20261227-r2",
     observation_scenario: Some(
-        "SMS1 NTSC Japan software PSG writes on A7:A6=01, including $7E/$7F mirrors",
+        "SMS1 NTSC Japan software I/O A7/A6/A0 decode: VDP mirrors, VCounter read, PSG writes, controller and memory-control mirrors",
     ),
 };
 
@@ -1274,12 +1274,16 @@ const SMS_PHYSICAL_IDENTITY_UNRESOLVED: DeviceIdentity = DeviceIdentity {
     revision: DeviceRevision::Unknown,
 };
 const SMS1_VDP_DATA_PORT: PortMatch = PortMatch {
-    value: 0x00BE,
-    mask: 0x00FF,
+    value: 0x0080,
+    mask: 0x00C1,
 };
 const SMS1_VDP_CONTROL_PORT: PortMatch = PortMatch {
-    value: 0x00BF,
-    mask: 0x00FF,
+    value: 0x0081,
+    mask: 0x00C1,
+};
+const SMS1_VCOUNTER_PORT: PortMatch = PortMatch {
+    value: 0x0040,
+    mask: 0x00C1,
 };
 const SMS1_PSG_PORT_WINDOW: PortMatch = PortMatch {
     value: 0x0040,
@@ -1431,6 +1435,23 @@ const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
                 },
                 drive_disposition: IoReadDriveDisposition::FullByteDriven,
             },
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    },
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.vdp.v-counter-read"),
+        },
+        port: SMS1_VCOUNTER_PORT,
+        contract: IoReadOperationContract {
+            sample_boundary: IoReadSampleBoundary::T3Inference,
+            effect_disposition: IoReadEffectDisposition::NoStateMutation,
+            drive_disposition: IoReadDriveDisposition::FullByteDriven,
         },
         evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
     },
