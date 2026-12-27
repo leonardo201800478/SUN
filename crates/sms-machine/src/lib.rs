@@ -7949,12 +7949,12 @@ mod tests {
 
     #[test]
     fn sms1_software_profile_keeps_unadmitted_output_windows_fail_closed() {
-        let program = [0xD3, 0x80];
+        let program = [0xD3, 0xE0];
         let mut machine = synthetic_machine_with_context(
             program.to_vec(),
             0,
             Z80Registers {
-                a: 0x80,
+                a: 0xE0,
                 ..Z80Registers::default()
             },
             software_compatibility_context(),
@@ -8958,7 +8958,7 @@ mod tests {
         });
         assert_eq!(machine.software_modeled_wait_sample(psg_write), expected);
 
-        for blocked_port in [0x9F80_u16, 0x9F81, 0x0080, 0x0081] {
+        for blocked_port in [0x9FE0_u16, 0x9FE1, 0x00E0, 0x00E1] {
             let blocked = Z80Action::IoWrite(IoWritePins {
                 transaction_id: 9,
                 phase: IoCyclePhase::T1,
