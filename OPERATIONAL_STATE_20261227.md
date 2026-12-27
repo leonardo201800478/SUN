@@ -6,7 +6,7 @@
 **PR #2154:** MERGED (squash); CI pós-merge #52100242407 SUCCESS.
 **PR #2155:** MERGED (squash); CI pós-merge #52101514461 SUCCESS.
 
-**Open production PR:** none yet; candidate branch `test/z80-e8-zexdoc-harness-20261227` is being prepared. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe). Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
+**Open production PR:** #2156 — E8 CPU-only ZEXDOC/ZEXALL harness. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe). Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
 
 ## Z80 — current milestone
 
