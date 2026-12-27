@@ -1,7 +1,7 @@
 # Z80-ARCH-001 — preservação de WZ/Q opcional
 
-**Estado:** E7 IMPLEMENTATION CLOSED para `SMS1_NTSC_JAPAN` (PR #2145 integrada).  
-**Snapshot atual:** Z80 schema v48.  
+**Estado:** E7 IMPLEMENTATION CLOSED para `SMS1_NTSC_JAPAN` (PR #2145 integrada).
+**Snapshot atual:** Z80 schema v48.
 **Classificação:** FACT para estado/documentação ZiLOG; OBSERVATION para transições V1/F-023; UNKNOWN para comportamento físico não estabelecido.
 
 ## Contrato de estado
