@@ -284,7 +284,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 window.set_status_text(format!("Seleção alterada, mas não foi possível salvar: {error}").into());
                             } else {
                                 window.set_selected_firmware(name.into());
-                            window.set_status_text("Firmware e arquivo selecionados para o próximo carregamento; o runtime ainda não consome esta seleção.".into());
+                            window.set_status_text("Firmware e arquivo selecionados. O worker revalidará tamanho, SHA-256 e mapeamento no próximo boot.".into());
                             }
                         } else {
                             window.set_status_text("Seleção recusada: arquivo não está mais disponível no resultado do scan.".into());
