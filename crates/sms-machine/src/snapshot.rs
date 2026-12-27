@@ -6,7 +6,7 @@
 
 use super::*;
 use sun_bus_core::BusOperation;
-use sun_sms_memory::{SegaMapperWriteAuthorization, SmsMemorySnapshot, SmsMemorySnapshotError};
+use sun_sms_memory::{SmsMemorySnapshot, SmsMemorySnapshotError};
 use sun_sms_psg::SmsPsgSnapshotV1;
 use sun_sms_vdp::SmsVdpSnapshotV2;
 use sun_z80_chronos_bridge::Z80ChronosBridgeSnapshot;
@@ -255,7 +255,7 @@ impl SmsMachine {
 
         if let Some(pending) = snapshot.pending_io_write_authorization
             && !adapter_matches(
-                bridge_state.adapter(),
+                &bridge_state.adapter(),
                 pending.transaction_id,
                 BusOperation::IoWrite,
                 u16::from(pending.port_address),
@@ -266,7 +266,7 @@ impl SmsMachine {
         }
         if let Some(pending) = snapshot.pending_io_read_authorization
             && !adapter_matches(
-                bridge_state.adapter(),
+                &bridge_state.adapter(),
                 pending.transaction_id,
                 BusOperation::IoRead,
                 u16::from(pending.port_address),
