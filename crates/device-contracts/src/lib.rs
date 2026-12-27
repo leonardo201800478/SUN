@@ -1229,6 +1229,21 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
     ),
 };
 
+/// Dedicated evidence for the admitted SMS1 high-port no-effect write window.
+const SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        122, 224, 24, 136, 78, 185, 70, 143, 116, 17, 55, 103, 212, 151, 87, 74,
+        155, 227, 14, 50, 232, 100, 126, 216, 127, 31, 147, 114, 56, 94, 232, 78,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS1_IO_HIGH_PORT_WRITE_NO_EFFECT_20261227.md",
+    source_revision: "SMS1-IO-HIGH-WRITE-NOEFFECT-20261227-r1",
+    observation_scenario: Some(
+        "SMS1 NTSC Japan writes to low-byte $C0-$EF complete without a peripheral state effect",
+    ),
+};
+
 /// Dedicated evidence for the admitted SMS1 PSG output decode window.
 const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
@@ -1274,6 +1289,10 @@ const SMS1_MEMORY_CONTROL_PORT: PortMatch = PortMatch {
     value: 0x003E,
     mask: 0x00FF,
 };
+const SMS1_HIGH_PORT_NO_EFFECT_WINDOW: PortMatch = PortMatch {
+    value: 0x00C0,
+    mask: 0x00F0,
+};
 const SMS1_CONTROLLER_PORT_A: PortMatch = PortMatch {
     value: 0x00C0,
     mask: 0x00C1,
@@ -1298,6 +1317,21 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             direction: IoDirection::Write,
         },
         evidence: SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.io.high-port-write-no-effect"),
+            port: SMS1_HIGH_PORT_NO_EFFECT_WINDOW,
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
         boundary: CompatibilityBoundary::CompletedIoWriteOperation,
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     },
