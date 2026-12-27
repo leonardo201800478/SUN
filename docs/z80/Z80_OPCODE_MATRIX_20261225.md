@@ -27,6 +27,10 @@ A fonte tabular é [`Z80_OPCODE_MATRIX_20261225.tsv`](Z80_OPCODE_MATRIX_20261225
 - O teste de workload ainda precisa afirmar explicitamente o complemento de 178 bytes e que nenhum deles termina em `OtherError`. Essa é a próxima regressão ED, não a implementação dos encodings reservados.
 - ED70/ED71, aliases NEG/RETN/RETI/IM, e flags/WZ/Q derivados da V1 são OBSERVATION de compatibilidade, não FACT de silício.
 
+## Cadeias de prefixo
+
+A matriz de sequências possui 92 casos classificados como IMPLEMENTED. Doze ainda têm regressão direta combinada marcada PENDING: prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP após prefixos repetidos. IMPLEMENTED aqui descreve a rota/classificação; não elimina a pendência de teste composto.
+
 ## Evidência e limites
 
 - ZiLOG UM008011-0816 é a fonte para instruções e temporização documentadas.
