@@ -371,12 +371,8 @@ mod tests {
     };
     use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
 
-    fn machine(
-        program: &[u8],
-        context: SmsMachineContext,
-        memory: SmsMemory,
-    ) -> SmsMachine {
-        let mut vdp = SmsVdp::new(SmsVdpInitialState {
+    fn machine(context: SmsMachineContext, memory: SmsMemory) -> SmsMachine {
+        let vdp = SmsVdp::new(SmsVdpInitialState {
             part_number: VdpPartNumber::Sms3155124,
             registers: [0; REGISTER_COUNT],
             vram: Box::new([0; VRAM_BYTES]),
@@ -410,7 +406,6 @@ mod tests {
             tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
         })
         .unwrap();
-        let _ = &mut vdp;
         SmsMachine::new_with_architectural_state(
             context,
             ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO),
@@ -433,6 +428,18 @@ mod tests {
         .unwrap()
     }
 
+    fn software_context(owner: u64, generation: u64) -> SmsMachineContext {
+        SmsMachineContext::new(
+            SMS1_NTSC_JAPAN.profile_identity().unwrap(),
+            DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            owner,
+            generation,
+        )
+        .unwrap()
+    }
+
     fn linear_memory(program: &[u8]) -> SmsMemory {
         let mut rom = vec![0; 0x8000];
         rom[..program.len()].copy_from_slice(program);
@@ -445,7 +452,7 @@ mod tests {
 
     #[test]
     fn machine_snapshot_round_trips_all_local_devices_and_controller_state() {
-        let mut machine = machine(&[0x00], context(7, 3), linear_memory(&[0x00]));
+        let mut machine = machine(context(7, 3), linear_memory(&[0x00]));
         machine.controller_port_3f = 0x5A;
         machine.memory.write(0xC123, 0x34);
         let snapshot = machine.snapshot().unwrap();
@@ -461,9 +468,9 @@ mod tests {
 
     #[test]
     fn incompatible_context_or_media_rejects_machine_restore_without_mutation() {
-        let source = machine(&[0x00], context(7, 3), linear_memory(&[0x00]));
+        let source = machine(context(7, 3), linear_memory(&[0x00]));
         let snapshot = source.snapshot().unwrap();
-        let mut target = machine(&[0x00], context(7, 4), linear_memory(&[0x00]));
+        let mut target = machine(context(7, 4), linear_memory(&[0x00]));
         let before = target.snapshot().unwrap();
         assert_eq!(
             target.restore_snapshot(&snapshot),
@@ -474,7 +481,6 @@ mod tests {
         let mut different_rom = vec![0; 0x8000];
         different_rom[0] = 0xAA;
         let mut media_target = machine(
-            &[0x00],
             context(7, 3),
             SmsMemory::new(
                 Cartridge::new_linear(different_rom).unwrap(),
@@ -502,42 +508,38 @@ mod tests {
             MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         );
-        let mut machine = machine(
-            &[0x32, 0xFD, 0xFF, 0x00],
-            context(7, 3),
-            memory,
-        );
+        let mut machine = machine(software_context(7, 3), memory);
         machine.bridge.cpu_mut_for_test().set_registers(Z80Registers {
             af: 0x0300,
             ..Z80Registers::default()
         });
-        // Capture a valid pending mapper authorization at a T1 cut using the
-        // same private transaction ledger the machine uses during execution.
-        let authorization = machine
-            .memory
-            .authorize_software_compatibility_mapper_write(0xFFFD, 3)
-            .unwrap();
-        let key = machine
-            .bridge
-            .adapter_mut_for_test()
-            .begin_transaction_for_test(BusOperation::MemoryWrite, 0xFFFD, Some(3))
-            .unwrap();
-        machine.pending_mapper_write_authorization = Some(PendingMapperWriteAuthorization {
-            transaction_id: key.id,
-            address: 0xFFFD,
-            value: 3,
-            effect_id: EffectId::new(1).unwrap(),
-            authorization,
-        });
+        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX));
+        for _ in 0..64 {
+            machine.step_tstate(constraints, None).unwrap();
+            if machine.pending_mapper_write_authorization.is_some() {
+                break;
+            }
+        }
+        let pending_before = machine.pending_mapper_write_authorization.unwrap();
+        assert_eq!(pending_before.address, 0xFFFD);
+        assert_eq!(pending_before.value, 3);
+
         let snapshot = machine.snapshot().unwrap();
         machine.restore_snapshot(&snapshot).unwrap();
-        let pending = machine.pending_mapper_write_authorization.unwrap();
-        assert!(pending.authorization.generation() > snapshot.memory.mapper_write_generation());
-        let receipt = machine
-            .memory
-            .commit_software_compatibility_mapper_write(pending.authorization)
-            .unwrap();
-        assert_eq!(receipt.next_banks()[0], 3);
+        let pending_after = machine.pending_mapper_write_authorization.unwrap();
+        assert!(pending_after.authorization.generation() > pending_before.authorization.generation());
+
+        for _ in 0..8 {
+            machine.step_tstate(constraints, None).unwrap();
+            if machine.pending_mapper_write_authorization.is_none() {
+                break;
+            }
+        }
+        assert!(machine.pending_mapper_write_authorization.is_none());
         assert_eq!(machine.memory.cartridge().sega_bank(0), Some(3));
+        assert_eq!(
+            machine.last_mapper_write_receipt.unwrap().next_banks()[0],
+            3
+        );
     }
 }
