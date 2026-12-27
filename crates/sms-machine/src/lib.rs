@@ -469,11 +469,12 @@ impl SmsMachine {
     /// operation.
     ///
     /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. This policy never runs for
-    /// unadmitted I/O (VDP status read `$BF`, counter reads `$7E/$7F`, other unknown
-    /// ports), unsupported `FFFC` control bits, unmapped memory, unsupported VDP
-    /// register writes, or non-compatibility contexts; those remain fail-closed
-    /// (`None`). `$DC/$DD` reads, `$3E` RAM/I/O control and `$3F` controller-port
-    /// writes have separate profile-scoped authorizations.
+    /// unadmitted I/O (VDP status reads `$BF` and mirrors, HCounter reads `$7F`
+    /// and mirrors, other unknown ports), unsupported `FFFC` control bits,
+    /// unmapped memory, unsupported VDP register writes, or non-compatibility
+    /// contexts; those remain fail-closed (`None`). `$7E` VCounter reads,
+    /// `$DC/$DD` reads, `$3E` RAM/I/O control and `$3F` controller-port writes
+    /// have separate profile-scoped authorizations.
     pub fn software_modeled_wait_sample(&self, action: Z80Action) -> Option<WaitSampleInput> {
         if !self.is_sms1_software_compatibility_context() {
             return None;
