@@ -48,6 +48,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 - [ ] Integrar VCounter `$7E` e HCounter `$7F` com fase/valores fundamentados e testes discriminantes.
 - [ ] Validar latch de controle, escrita de um byte, endereço de leitura/escrita, read-ahead e wrap de 14 bits.
 - [ ] Auditar R0–R10, valores iniciais, mirrors, scroll horizontal/vertical e latch por scanline.
+- [x] Corrigir passagem constante de zero para o scroll vertical na sessão desktop; PR #2173 implementa latch de R9 por frame, CI pendente.
 - [ ] Corrigir colisão/overflow de sprites, sprites fora da área visível, prioridade, masking e limites de linha.
 - [ ] Validar VINT/HINT, status, propagação de IRQ até Z80 e comportamento de leitura/acknowledgement.
 - [ ] Validar NTSC 192 linhas do perfil admitido; não inferir PAL/240 linhas ou outros modelos sem contrato.
@@ -125,6 +126,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 |---|---|---|---|---|
 | 2026-12-27 | S0 | IN PROGRESS | PR #2170; HEAD anterior `de09fa286c4be51ef1b33b36c9acd58695a42b23`; correção fmt HEAD `fe1f65a5512bf4e86dd19e276bab7dbf1c429737`; CI #52181129598 FAIL no HEAD anterior; CI #52181846957 QUEUED no HEAD corrigido | Corrigido `snapshot.rs:643` (chaves finais). Release e A08-5 PASS no HEAD anterior; Clippy/testes dependentes NOT RUN após falha fmt. Revalidar tudo no novo HEAD. |
 | 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; tracker HEAD atualizado por commit subsequente | Draft aberto; checklist será atualizado em cada avanço. |
+| 2026-12-27 | S2 — R9 vertical-scroll latch | IMPLEMENTED CANDIDATE / CI QUEUED | PR #2173; HEAD `62806f3b0a990bb8c5ed2ac66d1e7052c630ca7c`; CI #52182314627 QUEUED | Descoberta transversal: desktop passava `0` como scroll vertical a cada frame, ignorando R9. A sessão agora lê R9 e preserva a latch por frame/retry. Evidência: SMS Power documenta R9 latched in VBlank. |
 | 2026-12-27 | S1 — controller WAIT sample | IMPLEMENTED CANDIDATE / CI PENDING | PR #2172; HEAD `932db1e2ebbd0c9319bb6ea4dcaeb78da2d1b569` | Corrige divergência entre decode/autorização de `$DC/$DD` e `software_modeled_wait_sample`; testes cobrem A/B e mirrors. Não altera registry nem libera operações não autorizadas.
 
 ## Inventário inicial de defeitos confirmados/relatados
@@ -137,7 +139,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
 | VDP status | `$BF` core destrutivo existe, mas produção bloqueia; bus mask unresolved | PENDENTE / UNKNOWN elétrico |
 | VDP counters | `$7E/$7F` não integrados no caminho de leitura da CPU | PENDENTE |
-| VDP render | scroll R9 e flags de sprite exigem auditoria | PENDENTE |
+| VDP render | desktop passava zero constante em vez de R9; flags de sprite ainda precisam ser auditadas | R9 PR #2173 em CI; flags PENDENTE |
 | PSG | Noise Rate 3 permanece unresolved | BLOCKED por evidência/contrato |
 | GUI/video | publicação sustentada de frames e apresentação Vulkan precisam de prova de execução | NOT VALIDATED |
 | Audio host | CPAL 0.18.2 e host WASAPI precisam de reconciliação | PENDENTE |
