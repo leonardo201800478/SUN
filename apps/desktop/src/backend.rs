@@ -30,7 +30,7 @@ pub type DesktopAudioSession =
     SmsAudioSession<WasapiPcmSink, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SmsDesktopBootMode {
+pub(crate) enum SmsDesktopBootMode {
     SelectedFirmware { id: SmsFirmwareId, path: PathBuf },
     ExplicitCompatibilityBypass,
 }
