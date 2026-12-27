@@ -14,7 +14,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 ## Estado inicial confirmado
 
-**Atualização de execução — 27/12/2026, 20:xx BRT:** `main` avançou para `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4` após squash da PR #2184. O CI de PR #2184 (`52184795910`) concluiu SUCCESS nos gates aplicáveis; o workflow pós-merge `52185575701` ainda estava IN_PROGRESS na última consulta. PR #2185 foi rebaseada sobre esse SHA e aguarda nova CI no HEAD `66e4b70a8b3f78231b894ba3f6483f41b610d901`. O branch de `$3E/$3F` foi rebaseado sobre o mesmo main e permanece sem PR aberta/CI; auditoria ainda pendente.
+**Atualização de execução — 27/12/2026:** `main` avançou para `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4` após squash da PR #2184. O CI de PR #2184 (`52184795910`) concluiu SUCCESS nos gates aplicáveis; o workflow pós-merge `52185575701` ainda estava IN_PROGRESS na última consulta. PR #2185 foi rebaseada sobre esse SHA e aguarda nova CI no HEAD `66e4b70a8b3f78231b894ba3f6483f41b610d901`. O branch de `$3E/$3F` foi rebaseado sobre o mesmo main e permanece sem PR aberta/CI; auditoria ainda pendente.
 
 - PR #2170 — admissão delimitada de `$FFFC=0x80` — **MERGED** por squash em `ae6573eb762ef0dc8988f68a3644a88fc35d2762`.
 - HEAD validado da PR #2170: `1457b5710556dac6e6fc5b84de6f838bbaf13a60`; CI #52182080484: PASS nos gates aplicáveis (workspace, targeted SMS, Release, Clippy/unit quality, A08-5, docs hygiene, change impact e R3 package). Jobs opcionais SKIPPED.
