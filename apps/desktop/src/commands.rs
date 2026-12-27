@@ -10,6 +10,7 @@ pub enum CommandId {
     ScanFirmware,
     SetFirmwareRegion(String),
     SetFirmwareConsole(String),
+    SetFirmwareBootMode(String),
     SelectFirmware(String),
     SelectRendererVulkan,
     SelectRendererOpenGl,
@@ -51,6 +52,10 @@ impl CommandId {
                 _ => return None,
             };
             return Some(Self::SetFirmwareConsole(key.to_owned()));
+        }
+        if let Some(mode) = value.strip_prefix("firmware.boot-mode:") {
+            return matches!(mode, "selected_firmware" | "compatibility_bypass")
+                .then(|| Self::SetFirmwareBootMode(mode.to_owned()));
         }
         if let Some(name) = value.strip_prefix("firmware.select:") {
             return (!name.is_empty()).then(|| Self::SelectFirmware(name.to_owned()));
@@ -113,6 +118,11 @@ mod tests {
             CommandId::parse("firmware.console:Master System II (SMS2)"),
             Some(CommandId::SetFirmwareConsole("sms2".to_owned()))
         );
+        assert_eq!(
+            CommandId::parse("firmware.boot-mode:compatibility_bypass"),
+            Some(CommandId::SetFirmwareBootMode("compatibility_bypass".to_owned()))
+        );
+        assert_eq!(CommandId::parse("firmware.boot-mode:unknown"), None);
         assert_eq!(
             CommandId::parse("firmware.select:Master System Japan v2.1"),
             Some(CommandId::SelectFirmware(
