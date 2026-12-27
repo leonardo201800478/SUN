@@ -24,6 +24,7 @@ pub enum SmsMemorySnapshotError {
     BiosMappingMismatch,
     CartridgeMappingMismatch,
     GenerationExhausted,
+    PendingMapperWriteIncompatible,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -174,15 +175,12 @@ impl SmsMemory {
         }
     }
 
-    /// Restore a compatible snapshot atomically.
-    ///
-    /// The saved generation is never reinstated. The target generation is
-    /// advanced beyond both the current and saved generations, invalidating
-    /// every outstanding authorization from either timeline.
-    pub fn restore_snapshot(
-        &mut self,
+    /// Validate compatibility and calculate the monotonic post-restore generation
+    /// without mutating the target memory.
+    pub fn validate_snapshot(
+        &self,
         snapshot: &SmsMemorySnapshot,
-    ) -> Result<(), SmsMemorySnapshotError> {
+    ) -> Result<u64, SmsMemorySnapshotError> {
         if snapshot.version != SMS_MEMORY_SNAPSHOT_VERSION {
             return Err(SmsMemorySnapshotError::UnsupportedVersion {
                 found: snapshot.version,
@@ -233,13 +231,88 @@ impl SmsMemory {
             _ => return Err(SmsMemorySnapshotError::CartridgePresenceMismatch),
         }
 
-        let next_generation = self
-            .mapper_write_generation
+        self.mapper_write_generation
             .max(snapshot.mapper_write_generation)
             .checked_add(1)
-            .ok_or(SmsMemorySnapshotError::GenerationExhausted)?;
+            .ok_or(SmsMemorySnapshotError::GenerationExhausted)
+    }
 
-        // All fallible compatibility and overflow checks are complete.
+    /// Validate that a pending software-compatible mapper write can be issued
+    /// again after restore fencing. The returned generation is the one the
+    /// reissued authorization will carry.
+    pub fn validate_snapshot_mapper_write(
+        &self,
+        snapshot: &SmsMemorySnapshot,
+        address: u16,
+        value: u8,
+    ) -> Result<u64, SmsMemorySnapshotError> {
+        let next_generation = self.validate_snapshot(snapshot)?;
+        if next_generation == u64::MAX || !(0xFFFC..=0xFFFF).contains(&address) {
+            return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
+        }
+        let memory_control = MemoryControl::from_port_value(snapshot.memory_control);
+        if memory_control.expansion_enabled()
+            || !memory_control.cartridge_slot_selected()
+            || memory_control.bios_slot_selected()
+        {
+            return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
+        }
+        let Some(cartridge) = snapshot.cartridge else {
+            return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
+        };
+        let (
+            CartridgeMappingIdentity::Sega {
+                revision: SegaMapperRevision::Standard,
+            },
+            CartridgeMapperSnapshot::Sega { control: 0, banks },
+        ) = (cartridge.mapping, cartridge.mapper)
+        else {
+            return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
+        };
+        if address == 0xFFFC && value != 0 {
+            return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
+        }
+        let _ = banks;
+        Ok(next_generation)
+    }
+
+    /// Restore a compatible snapshot atomically. If a mapper write was pending
+    /// at the captured cut, return a fresh authorization fenced to the new
+    /// generation instead of reviving the old opaque token.
+    pub fn restore_snapshot_with_mapper_write(
+        &mut self,
+        snapshot: &SmsMemorySnapshot,
+        pending_mapper_write: Option<(u16, u8)>,
+    ) -> Result<Option<SegaMapperWriteAuthorization>, SmsMemorySnapshotError> {
+        let next_generation = match pending_mapper_write {
+            Some((address, value)) => {
+                self.validate_snapshot_mapper_write(snapshot, address, value)?
+            }
+            None => self.validate_snapshot(snapshot)?,
+        };
+
+        let reissued_authorization = if let Some((address, value)) = pending_mapper_write {
+            let saved = snapshot
+                .cartridge
+                .ok_or(SmsMemorySnapshotError::PendingMapperWriteIncompatible)?;
+            let CartridgeMapperSnapshot::Sega { banks, control } = saved.mapper else {
+                return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
+            };
+            Some(SegaMapperWriteAuthorization {
+                address,
+                value,
+                rom_sha256: saved.sha256,
+                memory_control: snapshot.memory_control,
+                expected_banks: banks,
+                expected_control: control,
+                generation: next_generation,
+            })
+        } else {
+            None
+        };
+
+        // All fallible compatibility, reauthorization and overflow checks are
+        // complete. The following state application cannot fail.
         if let (Some(bios), Some(saved)) = (&mut self.bios, snapshot.bios)
             && let (BiosMapper::Sega(mapper), BiosMapperSnapshot::Sega { control, banks, .. }) =
                 (&mut bios.mapper, saved.mapper)
@@ -261,7 +334,17 @@ impl SmsMemory {
         self.memory_control = MemoryControl::from_port_value(snapshot.memory_control);
         self.slot_arbitration = snapshot.slot_arbitration;
         self.mapper_write_generation = next_generation;
-        Ok(())
+        Ok(reissued_authorization)
+    }
+
+    /// Restore a compatible snapshot atomically, invalidating all old
+    /// mapper-write authorizations.
+    pub fn restore_snapshot(
+        &mut self,
+        snapshot: &SmsMemorySnapshot,
+    ) -> Result<(), SmsMemorySnapshotError> {
+        self.restore_snapshot_with_mapper_write(snapshot, None)
+            .map(|_| ())
     }
 }
 
