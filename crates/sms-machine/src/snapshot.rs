@@ -173,15 +173,15 @@ impl SmsMachine {
     /// Capture all machine-owned state. The returned value is versioned and
     /// process-local; immutable ROM/BIOS images remain external and media-bound.
     pub fn snapshot(&self) -> Result<SmsMachineSnapshotV1, SmsMachineSnapshotError> {
-        let pending_mapper_write = self.pending_mapper_write_authorization.map(|pending| {
-            PendingMapperWriteSnapshot {
+        let pending_mapper_write = self
+            .pending_mapper_write_authorization
+            .map(|pending| PendingMapperWriteSnapshot {
                 transaction_id: pending.transaction_id,
                 address: pending.address,
                 value: pending.value,
                 effect_id: pending.effect_id,
                 authorization_generation: pending.authorization.generation(),
-            }
-        });
+            });
         let snapshot = SmsMachineSnapshotV1 {
             version: SMS_MACHINE_SNAPSHOT_VERSION,
             context: SmsMachineContextSnapshot::from(&self.context),
@@ -367,7 +367,9 @@ fn adapter_matches(
     address: u16,
     write_data: Option<u8>,
 ) -> bool {
-    adapter.pending_key.is_some_and(|key| key.id == transaction_id)
+    adapter
+        .pending_key
+        .is_some_and(|key| key.id == transaction_id)
         && adapter.pending_operation == Some(operation)
         && adapter.pending_address == Some(address)
         && adapter.pending_write_data == write_data
@@ -382,9 +384,7 @@ mod tests {
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, Tone2NoiseClockPolicy, ToneCounterWritePolicy,
     };
-    use sun_sms_vdp::{
-        CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VdpPartNumber, VRAM_BYTES,
-    };
+    use sun_sms_vdp::{CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES, VdpPartNumber};
     use sun_z80_core::{M1Prefix, Z80ArchitecturalState, Z80ExecutionSnapshot, Z80Registers};
 
     fn machine(context: SmsMachineContext, memory: SmsMemory) -> SmsMachine {
@@ -466,11 +466,7 @@ mod tests {
         )
     }
 
-
-    fn assert_machine_matches_snapshot(
-        machine: &SmsMachine,
-        snapshot: &SmsMachineSnapshotV1,
-    ) {
+    fn assert_machine_matches_snapshot(machine: &SmsMachine, snapshot: &SmsMachineSnapshotV1) {
         assert_eq!(
             SmsMachineContextSnapshot::from(&machine.context),
             snapshot.context
@@ -480,7 +476,10 @@ mod tests {
         assert_eq!(machine.vdp.snapshot(), snapshot.vdp);
         assert_eq!(machine.psg.snapshot(), snapshot.psg);
         assert_eq!(machine.controller_port_3f, snapshot.controller_port_3f);
-        assert_eq!(machine.active_instruction_id, snapshot.active_instruction_id);
+        assert_eq!(
+            machine.active_instruction_id,
+            snapshot.active_instruction_id
+        );
         assert_eq!(machine.pending_wait_sample, snapshot.pending_wait_sample);
         assert_eq!(machine.wait_sample_cursor, snapshot.wait_sample_cursor);
         assert_eq!(machine.vdp_raster_cursor, snapshot.vdp_raster_cursor);
@@ -580,7 +579,10 @@ mod tests {
                 break;
             }
         }
-        assert!(prefix_cut_reached, "Z80 did not expose the expected DD-prefix continuation");
+        assert!(
+            prefix_cut_reached,
+            "Z80 did not expose the expected DD-prefix continuation"
+        );
 
         let snapshot = machine.snapshot().unwrap();
         assert!(matches!(
@@ -655,7 +657,9 @@ mod tests {
         let snapshot = machine.snapshot().unwrap();
         machine.restore_snapshot(&snapshot).unwrap();
         let pending_after = machine.pending_mapper_write_authorization.unwrap();
-        assert!(pending_after.authorization.generation() > pending_before.authorization.generation());
+        assert!(
+            pending_after.authorization.generation() > pending_before.authorization.generation()
+        );
 
         for _ in 0..8 {
             snapshot_fixture_step(&mut machine);
@@ -710,7 +714,10 @@ mod tests {
                 MachineStepOutcome::TStateCompleted { .. } => {}
                 MachineStepOutcome::InstructionBoundary { opcode } => {
                     assert_eq!(opcode, expected_opcode);
-                    assert_eq!(machine.acknowledge_instruction_boundary(), Ok(expected_opcode));
+                    assert_eq!(
+                        machine.acknowledge_instruction_boundary(),
+                        Ok(expected_opcode)
+                    );
                     return;
                 }
                 other => panic!("snapshot fixture instruction did not complete: {other:?}"),
@@ -724,10 +731,7 @@ mod tests {
         let mut source = machine(software_context(7, 3), linear_memory(&[0x00, 0x00]));
         source.begin_instruction().unwrap();
         assert!(matches!(
-            source.step_tstate(
-                AdvanceConstraints::new(MachineTime::from_ticks(1)),
-                None,
-            ),
+            source.step_tstate(AdvanceConstraints::new(MachineTime::from_ticks(1)), None),
             Ok(MachineStepOutcome::TStateCompleted { .. })
         ));
 
@@ -799,7 +803,9 @@ mod tests {
             ),
             Ok(MachineStepOutcome::TStateCompleted { .. })
         ));
-        let cursor = source.wait_sample_cursor.expect("sample cursor must be retained");
+        let cursor = source
+            .wait_sample_cursor
+            .expect("sample cursor must be retained");
         assert_eq!(cursor.source, WaitSource::Fixture);
         assert_eq!(cursor.next_sample_id, 1);
 
@@ -847,7 +853,9 @@ mod tests {
         let mut restored = machine(software_context(7, 3), linear_memory(&[0xD3, 0xBE]));
         restored.restore_snapshot(&snapshot).unwrap();
         assert_eq!(
-            restored.pending_io_write_authorization.map(|value| value.transaction_id),
+            restored
+                .pending_io_write_authorization
+                .map(|value| value.transaction_id),
             Some(pending.transaction_id)
         );
         assert_eq!(restored.bridge.snapshot(), source.bridge.snapshot());
@@ -877,7 +885,9 @@ mod tests {
         let mut restored = machine(software_context(7, 3), linear_memory(&[0xDB, 0xBE]));
         restored.restore_snapshot(&snapshot).unwrap();
         assert_eq!(
-            restored.pending_io_read_authorization.map(|value| value.transaction_id),
+            restored
+                .pending_io_read_authorization
+                .map(|value| value.transaction_id),
             Some(pending.transaction_id)
         );
         assert_eq!(restored.bridge.snapshot(), source.bridge.snapshot());
@@ -886,7 +896,10 @@ mod tests {
         finish_snapshot_fixture_instruction(&mut restored, 0xDB);
         assert_eq!(source.vdp.snapshot(), restored.vdp.snapshot());
         assert_eq!(source.bridge.snapshot(), restored.bridge.snapshot());
-        assert_eq!(source.bridge.cpu().registers(), restored.bridge.cpu().registers());
+        assert_eq!(
+            source.bridge.cpu().registers(),
+            restored.bridge.cpu().registers()
+        );
     }
 
 
@@ -950,5 +963,4 @@ mod tests {
         );
         assert_machine_matches_snapshot(&target, &before);
     }
-
 }
