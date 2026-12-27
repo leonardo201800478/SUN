@@ -930,3 +930,10 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **Próxima fatia — ED decode module: IMPLEMENTATION IN PROGRESS.** Extração estrutural de classificadores de opcode ED e cálculos puros associados (carga de registradores especiais, NEG aliases, modo de interrupção, IN register, block-I/O direction/repeat e ADC/SBC HL). Não mover sequenciador ED, validação de microestado, fases internas, transações, WAIT, snapshots ou efeitos de barramento.
 - **Contrato de preservação:** nenhuma alteração intencional de opcode suportado, resultado de flags, WZ/MEMPTR, Q, timing, ordem de transações, API pública ou serialização. F3/F5 e comportamentos derivados de V1 continuam classificados conforme os comentários/evidências existentes; a extração não eleva OBSERVATION/UNKNOWN a FACT.
 - **Estado do workspace:** `main` baseline `f5a5893abf4afcbae8772f0cd3d9472004fe6011`. PR #2134 permanece draft/pausada (FM) e PR #2054 permanece pesquisa; nenhuma delas é PR funcional de produção concorrente.
+
+
+### Correção de CI — PR #2149 (27/12/2026)
+
+- Primeiro ciclo de CI no HEAD `5ed0b3fd493cbcd653c0b86c33a7d454df5a35c6`: **FAIL** exclusivamente por formatação Rust detectada por `cargo fmt --all -- --check`, reproduzida nos jobs de workspace e SMS component. Não houve evidência de falha semântica de testes ou compilação; Release build, A08-5, R3, documentação, classificação de impacto e R4 probes passaram.
+- Correção aplicada na mesma branch: ordenação/agrupamento de imports e módulos conforme rustfmt, quebra de linha da assinatura longa em `ed_decode.rs` e remoção de linhas vazias excedentes deixadas pela extração.
+- Novo HEAD após correção: aguarda CI integral no SHA exato. O resultado anterior permanece FAIL e não é promovido a PASS; merge bloqueado até a nova execução concluir com sucesso.
