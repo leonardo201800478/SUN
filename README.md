@@ -2,10 +2,13 @@
 
 SUN V2 é um emulador Sega Master System em Rust, com CHRONOS como autoridade temporal única. O workspace ativo está na raiz do repositório; `legacy/v1/` é apenas referência histórica e não participa da compilação nem da arquitetura V2.
 
-## Estado atual — 27/12/2026
+## Estado atual — 28/12/2026
 
-- Main de referência após PR #2164: `c6ad9a8278167fe0df247804b9468a4cfa3046cb`.
-- CI pós-merge #52159910663: SUCCESS no SHA exato.
+- Main após PR #2189: `b0d98070c287cba4acbfe1e97ed6e0f00ce4fa47`.
+- PR #2189 restaurou a paridade V1 dos writes `$F0-$F2` sem YM2413; CI da PR #52198599252 e pós-merge #52200797797: SUCCESS nos SHAs exatos.
+- PR #2188 adiciona regressões Z80/snapshot para SRAM/ROM fail-closed; CI #52201040472 SUCCESS no HEAD `d292fa70b1cf497ff5b6ae258357cc0dfc10cd7e`; merge pendente de atualização da branch-base.
+- PR #2187 integrou mirrors VDP por A7/A6/A0 e leitura de VCounter no perfil SMS1 NTSC 192; HCounter e status read/ack continuam fail-closed.
+- Auditoria S1 de mapper/memória em andamento: SRAM de cartucho permanece fora do contrato e fail-closed; a ROM permanece imutável.
 - PRs #2153, #2155, #2156, #2157, #2158, #2159, #2161, #2162, #2163 e #2164: MERGED.
 - PR #2163 integrou teclado às portas `$DC/$DD`; PR #2164 conectou firmware catalogado validado ao boot SMS1. PR #2165 implementa remapeamento persistente das seis ações de teclado P1.
 - Z80: E7 CLOSED somente para `SMS1_NTSC_JAPAN`; E8 harness CPU-only IMPLEMENTED/MERGED, execução ZEXDOC/ZEXALL NOT RUN até ROMs locais v0.21 com SHA-1 confirmado.

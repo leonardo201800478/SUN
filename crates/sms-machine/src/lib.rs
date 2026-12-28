@@ -2822,6 +2822,27 @@ mod tests {
         )
     }
 
+    fn software_mapper_machine_with_mapper_control(
+        program: &[u8],
+        registers: Z80Registers,
+        mapper_control: u8,
+    ) -> SmsMachine {
+        let mut rom = vec![0; 8 * 0x4000];
+        rom[..program.len()].copy_from_slice(program);
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], mapper_control).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            registers,
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        )
+    }
+
     fn unknown_sms_hardware_profile() -> SmsHardwareProfileIdentity {
         SmsHardwareProfileIdentity::new(
             HardwareFieldValue::unknown(),
@@ -8128,31 +8149,39 @@ mod tests {
 
     #[test]
     fn unsupported_fffc_control_bits_block_before_chronos_advances() {
-        let mut machine = software_mapper_machine(
-            &[0x32, 0xFC, 0xFF], // LD ($FFFC),A
-            Z80Registers {
-                a: 0x01,
-                ..Z80Registers::default()
-            },
-            0xA9,
-        );
-        machine.begin_instruction().unwrap();
-        for _ in 0..10 {
-            assert!(matches!(
-                fixture_step_supported(&mut machine),
-                MachineStepOutcome::TStateCompleted { .. }
-            ));
-        }
-        let before = machine.current_time();
-        assert_eq!(
-            fixture_step_supported(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+        for value in [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x7F] {
+            let mut machine = software_mapper_machine(
+                &[0x32, 0xFC, 0xFF], // LD ($FFFC),A
+                Z80Registers {
+                    a: value,
+                    ..Z80Registers::default()
+                },
+                0xA9,
+            );
+            machine.begin_instruction().unwrap();
+            for _ in 0..10 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
             }
-        );
-        assert_eq!(machine.current_time(), before);
-        assert_eq!(machine.last_mapper_write_receipt(), None);
-        assert_eq!(machine.memory().cartridge().sega_control(), Some(0));
+            let before_time = machine.current_time();
+            let before_cpu = machine.bridge().cpu().snapshot();
+            let before_adapter = machine.bridge().adapter().snapshot();
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                },
+                "unsupported FFFC value {value:#04X} must fail closed"
+            );
+            assert_eq!(machine.current_time(), before_time);
+            assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+            assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+            assert_eq!(machine.last_mapper_write_receipt(), None);
+            assert_eq!(machine.memory().cartridge().sega_control(), Some(0));
+            assert_eq!(machine.memory().read(0xFFFC), BusRead::Driven(0));
+        }
     }
 
     #[test]
@@ -8194,6 +8223,118 @@ mod tests {
             machine.last_mapper_write_receipt().unwrap().next_banks(),
             [3, 1, 2]
         );
+    }
+
+    #[test]
+    fn sram_selected_slot_two_read_blocks_before_cpu_grant() {
+        let mut machine = software_mapper_machine_with_mapper_control(
+            &[0x7E], // LD A,(HL)
+            Z80Registers {
+                a: 0x5A,
+                hl: 0x8000,
+                ..Z80Registers::default()
+            },
+            0x08,
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+
+        let before_time = machine.current_time();
+        let before_cpu = machine.bridge().cpu().snapshot();
+        let before_adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::UnmappedMemory { address: 0x8000 },
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+        assert_eq!(machine.bridge().cpu().registers().a, 0x5A);
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x08));
+        assert_eq!(machine.memory().cartridge().sega_bank(2), Some(2));
+        assert_eq!(machine.memory().read(0x8000), BusRead::Unmapped);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn sram_selected_slot_two_write_blocks_before_cpu_grant() {
+        let mut machine = software_mapper_machine_with_mapper_control(
+            &[0x77], // LD (HL),A
+            Z80Registers {
+                a: 0xA5,
+                hl: 0x8000,
+                ..Z80Registers::default()
+            },
+            0x08,
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+
+        let before_time = machine.current_time();
+        let before_cpu = machine.bridge().cpu().snapshot();
+        let before_adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x08));
+        assert_eq!(machine.memory().cartridge().sega_bank(2), Some(2));
+        assert_eq!(machine.memory().read(0x8000), BusRead::Unmapped);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn rom_write_enable_latch_does_not_authorize_rom_window_writes() {
+        let mut machine = software_mapper_machine_with_mapper_control(
+            &[0x77], // LD (HL),A
+            Z80Registers {
+                a: 0xA5,
+                hl: 0x0400,
+                ..Z80Registers::default()
+            },
+            0x80,
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+
+        let before_time = machine.current_time();
+        let before_cpu = machine.bridge().cpu().snapshot();
+        let before_adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x80));
+        assert_eq!(machine.memory().read(0x0400), BusRead::Driven(0));
+        assert_eq!(machine.last_mapper_write_receipt(), None);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
     }
 
     #[test]

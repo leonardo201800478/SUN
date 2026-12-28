@@ -1,4 +1,4 @@
-# SUN V2 — Operational State — 27/12/2026
+# SUN V2 — Operational State — 28/12/2026
 
 **Main:** `c6ad9a8278167fe0df247804b9468a4cfa3046cb`.
 **PR #2164:** MERGED — firmware catalogado validado integrado ao boot SMS1.
@@ -56,3 +56,41 @@ Estado: IMPLEMENTED candidate; VALIDATED PENDING; MERGED PENDING.
 ## Restrições
 
 CHRONOS é autoridade temporal única; execução serial/determinística. Sem JIT, frame skipping, timing hacks, clocks independentes ou floats no núcleo temporal. Backend Rust contém toda a emulação; GUI apenas input/apresentação/SO. Perfil de software separado da identidade física; UNKNOWN e BlockUnresolved seletivos. PR #2050 HOLD. Não versionar ROMs/BIOS. SKIPPED nunca é PASS.
+
+
+## Atualização operacional — 28/12/2026 — pós-PR #2187
+
+- **Main:** `13e300946f7bf11fec486923eada1ed2b133f637`.
+- **PR #2187:** MERGED por squash; PR HEAD validado `f9093f5b10625d904f4d05165ec7c3b2f1b5898e`.
+- **CI da PR:** #52194264039 — SUCCESS no HEAD exato.
+- **CI pós-merge:** #52194728866 — SUCCESS no merge SHA exato.
+- **Validações PASS:** V2 change-impact; `git diff --check`; Windows workspace format, Clippy e testes; componentes SMS direcionados (incluindo Z80, VDP, PSG, DSP, FM, memória, firmware, CHRONOS bridge e SMS integration); Linux A08-5; Windows Release workspace.
+- **SKIPPED:** somente jobs condicionais sem escopo de execução nesta mudança; não contabilizados como PASS.
+
+### VDP — estado após PR #2187
+
+A decodificação VDP por A7/A6/A0 agora reconhece mirrors de data/control; a leitura de VCounter está ligada ao cursor raster CHRONOS-owned para o perfil de software SMS1 NTSC 192. HCounter e status read/ack permanecem fail-closed. O resultado é software-compatibility contract/OBSERVATION, não prova de decode elétrico, fase física ou identidade de silício. Nenhum gate de gameplay foi promovido.
+
+### S1 — Mapper/memória: auditoria em andamento
+
+**FACT — código no merge SHA `13e3009...`:**
+- Sega mapper implementa três slots ROM de 16 KiB, com os primeiros 1 KiB do slot 0 fixos.
+- System RAM: 8 KiB espelhada em `$C000-$FFFF`, condicionada ao bit 4 do Memory Control.
+- Snapshot `SmsMemorySnapshot` inclui Memory Control, System RAM, mapper control e bancos; a ROM imutável é vinculada por SHA-256 e tamanho.
+- O bit 3 do controle do mapper seleciona SRAM no slot 2 no modelo do componente, mas não existe backing SRAM admitido: leitura retorna `Unmapped`, e a máquina bloqueia operações de leitura/escrita não suportadas antes do grant/commit.
+- O bit 7 de `$FFFC` é um latch admitido no perfil, não uma autorização para modificar a imagem ROM. A ROM continua imutável.
+- SRAM, SRAM bank select, external RAM, ROM-write effect e revisões não admitidas permanecem fora do contrato atual.
+
+**Próxima regressão:** PR #2188 adiciona testes integrados Z80 para SRAM selecionada, write-protect/ROM imutável, matriz de valores não admitidos de `$FFFC` e preservação do estado no snapshot/restore. Nenhuma SRAM é implementada nesta unidade.
+
+**Estado:** S1 IN PROGRESS; gameplay NÃO VALIDATED; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+
+
+## Atualização operacional — 28/12/2026 — recuperação de paridade V1
+
+- **PR #2189:** squash-merged em `b0d98070c287cba4acbfe1e97ed6e0f00ce4fa47`.
+- **HEAD validado da PR:** `59a1ba94ce25e97110cd178ad33f4ee89edea0fb`; CI #52198599252 SUCCESS.
+- **Correção de paridade:** no perfil SMS1 PSG-only sem YM2413, writes em `$F0-$F2` agora completam como no-effect no boundary de commit CHRONOS. `$E0-$EF` e `$F3-$FF` continuam fail-closed.
+- **CI pós-merge:** #52200797797 SUCCESS no merge SHA `b0d98070c287cba4acbfe1e97ed6e0f00ce4fa47`; workspace, Clippy, testes, SMS components, Release e A08-5 PASS.
+- **PR #2188:** HEAD validado `d292fa70b1cf497ff5b6ae258357cc0dfc10cd7e`; CI #52201040472 SUCCESS. Format, Clippy, workspace tests, SMS component tests, Release, A08-5, source package, docs hygiene e quality status PASS; jobs condicionais SKIPPED permanecem fora do PASS. A branch-base está sendo reconciliada com `main` antes do squash merge.
+- **Sprint ativa:** `docs/sprints/SUN_V1_BEHAVIOR_PARITY_20261228.md` e `docs/sprints/V1_V2_PARITY_MATRIX_20261228.md`. Primeiro caso de paridade implementado; mapper/memória e gameplay permanecem em auditoria, sem alegação de sessão funcional.

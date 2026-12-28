@@ -603,6 +603,30 @@ mod tests {
         assert_eq!(before, after);
     }
     #[test]
+    fn round_trip_preserves_sram_selected_slot_two_as_unmapped() {
+        let mut rom = vec![0; 8 * ROM_BANK_BYTES];
+        rom[0x8000] = 0xA5;
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0x08).unwrap();
+        let mut memory = cartridge_memory(cartridge);
+
+        assert_eq!(memory.read(0x8000), BusRead::Unmapped);
+        let snapshot = memory.snapshot();
+
+        let write = memory.write(0x8000, 0x5A);
+        assert!(!write.system_ram_written);
+        assert!(!write.mapper_register_written);
+        assert_eq!(memory.read(0x8000), BusRead::Unmapped);
+
+        memory.write(0xFFFC, 0);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xA5));
+        memory.restore_snapshot(&snapshot).unwrap();
+
+        assert_eq!(memory.cartridge().sega_control(), Some(0x08));
+        assert_eq!(memory.cartridge().sega_bank(2), Some(2));
+        assert_eq!(memory.read(0x8000), BusRead::Unmapped);
+    }
+
+    #[test]
     fn restore_rejects_pending_mapper_authorization_with_unsupported_control_bits() {
         let mut memory = cartridge_memory(standard_cartridge());
         memory.write(0xFFFC, 0x08);
