@@ -1366,7 +1366,10 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             sms_hardware_profile: None,
             hardware_requirements: None,
             operation: IoOperationId("sms1.fm.port-write-no-effect-without-ym2413"),
-            port: PortMatch { value: 0x00F0, mask: 0x00FF },
+            port: PortMatch {
+                value: 0x00F0,
+                mask: 0x00FF,
+            },
             direction: IoDirection::Write,
         },
         evidence: SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
@@ -1381,7 +1384,10 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             sms_hardware_profile: None,
             hardware_requirements: None,
             operation: IoOperationId("sms1.fm.port-write-no-effect-without-ym2413"),
-            port: PortMatch { value: 0x00F1, mask: 0x00FF },
+            port: PortMatch {
+                value: 0x00F1,
+                mask: 0x00FF,
+            },
             direction: IoDirection::Write,
         },
         evidence: SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
@@ -1396,7 +1402,10 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             sms_hardware_profile: None,
             hardware_requirements: None,
             operation: IoOperationId("sms1.fm.port-write-no-effect-without-ym2413"),
-            port: PortMatch { value: 0x00F2, mask: 0x00FF },
+            port: PortMatch {
+                value: 0x00F2,
+                mask: 0x00FF,
+            },
             direction: IoDirection::Write,
         },
         evidence: SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
@@ -2578,7 +2587,10 @@ mod tests {
                 resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
             assert!(authorization.authorizes_port_write(port));
             assert!(authorization.authorizes_port_write(0x1200 | port));
-            assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+            assert_eq!(
+                authorization.basis(),
+                IoAuthorizationBasis::SoftwareCompatibility
+            );
             assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
         }
         for port in [0x00EF_u16, 0x00F3] {
