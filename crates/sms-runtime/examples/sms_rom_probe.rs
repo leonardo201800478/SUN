@@ -31,13 +31,19 @@ const CAPTURE_SCRATCH_SAMPLES: usize = 64;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut strict = false;
+    let mut acceptance = false;
+    let mut require_psg = false;
     let mut positional = Vec::new();
     for argument in env::args().skip(1) {
-        if argument == "--strict" {
-            strict = true;
-        } else {
-            positional.push(argument);
+        match argument.as_str() {
+            "--strict" => strict = true,
+            "--acceptance" => acceptance = true,
+            "--require-psg" => require_psg = true,
+            _ => positional.push(argument),
         }
+    }
+    if strict && acceptance {
+        return Err("--strict and --acceptance are mutually exclusive".into());
     }
     let mut args = positional.into_iter();
     let Some(rom_path) = args.next() else {
@@ -100,6 +106,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     ];
     let mut captured_samples = Vec::new();
     let mut completed_frames = 0_u64;
+    let mut mode4_frames = 0_u64;
+    let mut distinct_frame_digests = HashSet::new();
+    let mut max_unique_colors = 0_usize;
+    let mut max_non_black_pixels = 0_usize;
+    let mut total_psg_samples = 0_usize;
+    let mut total_psg_active_samples = 0_usize;
     let mut strict_success = false;
 
     for request_index in 0..frame_limit {
@@ -127,12 +139,18 @@ fn main() -> Result<(), Box<dyn Error>> {
                 match &frame {
                     SmsRuntimeCompletedFrame::Mode4(frame) => {
                         let (digest, unique_colors, non_black_pixels) = frame_metrics(frame);
+                        mode4_frames += 1;
+                        distinct_frame_digests.insert(digest);
+                        max_unique_colors = max_unique_colors.max(unique_colors);
+                        max_non_black_pixels = max_non_black_pixels.max(non_black_pixels);
                         let marker = marker_color(frame);
                         let registers = runtime.machine().bridge().cpu().registers();
                         let failure_code = (registers.de >> 8) as u8;
                         let failure_detail = registers.de as u8;
                         let (psg_active_samples, psg_logic_levels) =
-                            psg_channel_zero_metrics(&captured_samples);
+                            psg_active_metrics(&captured_samples);
+                        total_psg_samples += samples_written;
+                        total_psg_active_samples += psg_active_samples;
                         let should_save = request_index == 0
                             || request_index == 1
                             || request_index % 30 == 0
@@ -281,6 +299,45 @@ fn main() -> Result<(), Box<dyn Error>> {
         )
         .into());
     }
+    if acceptance {
+        println!(
+            "ACCEPTANCE rom={} requested_frames={} completed_frames={} mode4_frames={} distinct_frames={} max_colors={} max_non_black_pixels={} psg_samples={} psg_active_channel_samples={}",
+            rom_path,
+            frame_limit,
+            completed_frames,
+            mode4_frames,
+            distinct_frame_digests.len(),
+            max_unique_colors,
+            max_non_black_pixels,
+            total_psg_samples,
+            total_psg_active_samples,
+        );
+        if mode4_frames < frame_limit {
+            return Err(format!(
+                "acceptance failed: Mode 4 frames {mode4_frames} < requested {frame_limit}"
+            ).into());
+        }
+        if max_unique_colors < 2 || max_non_black_pixels < 512 {
+            return Err(format!(
+                "acceptance failed: insufficient rendered pixels/colors (colors={max_unique_colors}, non_black={max_non_black_pixels})"
+            ).into());
+        }
+        if distinct_frame_digests.len() < 2 {
+            return Err("acceptance failed: framebuffer did not change across the run".into());
+        }
+        if require_psg && total_psg_active_samples == 0 {
+            return Err("acceptance failed: ROM required PSG activity but no active channel samples were captured".into());
+        }
+        println!(
+            "ACCEPTANCE PASS rom={} frames={} distinct_frames={} colors={} non_black_pixels={} psg_active_channel_samples={}",
+            rom_path,
+            mode4_frames,
+            distinct_frame_digests.len(),
+            max_unique_colors,
+            max_non_black_pixels,
+            total_psg_active_samples,
+        );
+    }
     Ok(())
 }
 
@@ -347,20 +404,22 @@ fn marker_color(frame: &sun_sms_runtime::SmsRuntimeFrame) -> &'static str {
     }
 }
 
-fn psg_channel_zero_metrics(samples: &[SmsPsgCaptureSample]) -> (usize, u8) {
-    let mut active_samples = 0_usize;
+fn psg_active_metrics(samples: &[SmsPsgCaptureSample]) -> (usize, u8) {
+    let mut active_channel_samples = 0_usize;
     let mut logic_levels = 0_u8;
     for sample in samples {
-        if sample.output.attenuation[0] < 15 {
-            active_samples += 1;
-            logic_levels |= if sample.output.channel_logic_levels[0] {
-                0b10
-            } else {
-                0b01
-            };
+        for channel in 0..4 {
+            if sample.output.attenuation[channel] < 15 {
+                active_channel_samples += 1;
+                logic_levels |= if sample.output.channel_logic_levels[channel] {
+                    0b10
+                } else {
+                    0b01
+                };
+            }
         }
     }
-    (active_samples, logic_levels)
+    (active_channel_samples, logic_levels)
 }
 
 fn frame_metrics(frame: &sun_sms_runtime::SmsRuntimeFrame) -> (u64, usize, usize) {
