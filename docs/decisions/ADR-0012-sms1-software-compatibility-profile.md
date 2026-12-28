@@ -123,4 +123,3 @@ No-Intro and other ROM databases are **identification metadata, never execution 
 - CI's `runtime_acceptance` flag selects which diagnostic ROM is a required acceptance gate. It does not authorize or deny execution. Exploratory ROMs must still be executed and their logs/artifacts retained, but their incomplete acceptance criteria must not fail the primary acceptance gate.
 
 **Required regression:** an image with a fingerprint absent from the pinned No-Intro DAT must still compose through the supported Sega Standard runtime path. The DAT lookup result is informational only.
-
