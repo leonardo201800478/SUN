@@ -562,7 +562,7 @@ impl SmsMachine {
                             IoReadDriveDisposition::FullByteDriven,
                         ),
                     };
-                    let admitted = match self.pending_io_read_authorization {
+                let admitted = match self.pending_io_read_authorization {
                     Some(pending) => pending.matches(pins),
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
                         let operation = IoOperationId::new(operation_name)?;
