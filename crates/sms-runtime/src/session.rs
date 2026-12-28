@@ -1,8 +1,10 @@
 //! Explicit SMS media-to-runtime composition.
 //!
-//! This module does not implement BIOS boot, reset defaults, automatic mapper
-//! detection, physical clock selection, or console I/O. Every machine/device
-//! initial state and every mapping choice is supplied by the caller.
+//! This module does not implement BIOS boot, reset defaults, physical mapper
+//! identification, physical clock selection, or console I/O. The high-level
+//! media path classifies software mapper behavior with the V1 algorithm and
+//! admits only the implemented Sega Standard mapping; explicit low-level
+//! session configuration continues to require caller-supplied mapping state.
 
 use core::fmt;
 
@@ -18,7 +20,8 @@ use sun_sms_machine::{
 };
 use sun_sms_memory::{
     BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError,
-    FirmwareMappingError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory,
+    FirmwareMappingError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMapperDetection,
+    SmsMemory, SmsSoftwareMapper,
 };
 use sun_sms_psg::{PsgError, SmsPsg, SmsPsgSnapshotV1};
 use sun_sms_vdp::{SmsVdp, SmsVdpInitialState, VdpError};
@@ -106,6 +109,7 @@ pub enum SmsRuntimeSessionError {
     Clock(ClockError),
     Context(sun_sms_machine::ContextError),
     UnsupportedSoftwareProfile(&'static str),
+    UnsupportedMapper(SmsMapperDetection),
     FirmwareModelMismatch(SmsFirmwareModel),
     FirmwareMapping(FirmwareMappingError),
     FirmwareBuild(BiosBuildError),
@@ -131,7 +135,9 @@ impl std::error::Error for SmsRuntimeSessionError {
             Self::FirmwareMapping(error) => Some(error),
             Self::FirmwareBuild(error) => Some(error),
             Self::MissingCartridge => None,
-            Self::UnsupportedSoftwareProfile(_) | Self::FirmwareModelMismatch(_) => None,
+            Self::UnsupportedSoftwareProfile(_)
+            | Self::UnsupportedMapper(_)
+            | Self::FirmwareModelMismatch(_) => None,
         }
     }
 }
@@ -228,6 +234,12 @@ impl SmsRuntime {
             return Err(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
                 profile.id(),
             ));
+        }
+        if let Some(media) = media.as_ref() {
+            let detection = media.mapper_detection();
+            if detection.mapper() != SmsSoftwareMapper::SegaStandard {
+                return Err(SmsRuntimeSessionError::UnsupportedMapper(detection));
+            }
         }
 
         let profile_identity = profile.profile_identity().ok_or(
@@ -444,7 +456,10 @@ mod tests {
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpRasterCursor};
-    use sun_sms_memory::{CartridgeError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision};
+    use sun_sms_memory::{
+        CartridgeError, MemoryControl, SMS_HEADER_MAGIC, SYSTEM_RAM_BYTES, SegaMapperRevision,
+        SmsSoftwareMapper,
+    };
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
         ToneCounterWritePolicy,
@@ -454,6 +469,52 @@ mod tests {
         VdpRegion,
     };
     use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
+
+    fn codemasters_test_rom() -> Vec<u8> {
+        let mut bytes = vec![0; 0x8000];
+        bytes[0x7FF0..0x7FF8].copy_from_slice(b"TMR SEGA");
+        let header = &mut bytes[0x7FE0..0x7FF0];
+        header[0] = 2;
+        header[1] = 0x01;
+        header[2] = 0x01;
+        header[3] = 0x24;
+        header[4] = 0x12;
+        header[5] = 0x34;
+        let checksum = 0x1234_u16;
+        header[6..8].copy_from_slice(&checksum.to_le_bytes());
+        header[8..10].copy_from_slice(&checksum.wrapping_neg().to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn codemasters_mapper_is_detected_but_rejected_before_runtime_composition() {
+        let media = SmsRuntimeMedia::from_bytes("codemasters.sms", codemasters_test_rom()).unwrap();
+        assert_eq!(
+            media.mapper_detection().mapper(),
+            SmsSoftwareMapper::Codemasters
+        );
+        assert!(matches!(
+            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 97),
+            Err(SmsRuntimeSessionError::UnsupportedMapper(detection))
+                if detection.mapper() == SmsSoftwareMapper::Codemasters
+        ));
+    }
+
+    #[test]
+    fn extended_sega_mapper_is_detected_but_rejected_before_runtime_composition() {
+        let mut bytes = vec![0xFF; 0x10_4000];
+        bytes[0x7FF0..0x7FF8].copy_from_slice(SMS_HEADER_MAGIC);
+        let media = SmsRuntimeMedia::from_bytes("extended-sega.sms", bytes).unwrap();
+        assert_eq!(
+            media.mapper_detection().mapper(),
+            SmsSoftwareMapper::SegaExtended
+        );
+        assert!(matches!(
+            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 98),
+            Err(SmsRuntimeSessionError::UnsupportedMapper(detection))
+                if detection.mapper() == SmsSoftwareMapper::SegaExtended
+        ));
+    }
 
     fn session_config(cartridge_mapping: SmsCartridgeMapping) -> SmsRuntimeSessionConfig {
         // Synthetic fixture identities and 1:1 clock are test-only; no hardware

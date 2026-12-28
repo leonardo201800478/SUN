@@ -4,9 +4,10 @@ SUN V2 é um emulador Sega Master System em Rust, com CHRONOS como autoridade te
 
 ## Estado atual — 28/12/2026
 
-- Main após PR #2189: `b0d98070c287cba4acbfe1e97ed6e0f00ce4fa47`.
-- PR #2189 restaurou a paridade V1 dos writes `$F0-$F2` sem YM2413; CI da PR #52198599252 e pós-merge #52200797797: SUCCESS nos SHAs exatos.
-- PR #2188 adiciona regressões Z80/snapshot para SRAM/ROM fail-closed; CI #52201040472 SUCCESS no HEAD `d292fa70b1cf497ff5b6ae258357cc0dfc10cd7e`; merge pendente de atualização da branch-base.
+- Main após PR #2188: `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`.
+- PR #2189 recuperou a paridade V1 dos writes `$F0-$F2` sem YM2413; CI da PR #52198599252 e pós-merge #52200797797: SUCCESS.
+- PR #2188 integrou regressões Z80/snapshot para SRAM/ROM fail-closed; CI da PR #52201727169 e pós-merge #52202102786: SUCCESS no SHA exato.
+- Nova etapa ativa: classificador V1 de mapper em `sms-memory` e `sms-runtime`. Sega Standard é admitido; Codemasters/Sega Extended são detectados e rejeitados antes da sessão até haver implementação completa.
 - PR #2187 integrou mirrors VDP por A7/A6/A0 e leitura de VCounter no perfil SMS1 NTSC 192; HCounter e status read/ack continuam fail-closed.
 - Auditoria S1 de mapper/memória em andamento: SRAM de cartucho permanece fora do contrato e fail-closed; a ROM permanece imutável.
 - PRs #2153, #2155, #2156, #2157, #2158, #2159, #2161, #2162, #2163 e #2164: MERGED.

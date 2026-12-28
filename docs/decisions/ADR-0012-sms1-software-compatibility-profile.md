@@ -15,11 +15,11 @@ O perfil autorizado é `SMS1_NTSC_JAPAN`: Master System I, mercado Japão, NTSC,
 
 ## Contrato de compatibilidade
 
-1. O perfil permanece explícito e selecionado; não é inferido de ROM, cabeçalho, nome de arquivo ou identidade física.
+1. O perfil de compatibilidade de software permanece explícito e não é inferido de ROM, cabeçalho, nome de arquivo ou identidade física. A classificação de mapper software é uma decisão separada e restrita: pode inspecionar o conteúdo imutável da ROM pelo algoritmo V1 para identificar comportamento de mapper, mas nunca infere placa, ASIC, revisão ou identidade física.
 2. O contrato temporal de software usa aritmética inteira e CHRONOS como autoridade única. A implementação da primeira fatia NTSC pode usar a razão nominal de referência de 10.738.635 Hz, com 3 ticks por Z80 T-state, 2 ticks por pixel, 228 T-states / 342 pixels / 684 ticks por linha e 262 linhas por frame, conforme o contrato temporal implementado na PR de runtime. Esses valores são **OBSERVATION / software-compatibility contract**, não prova de clock ou fase elétrica de toda placa SMS1.
 3. Reset, estado inicial, máscaras, decodificação de portas, commits, raster, IRQ e comportamento PSG definidos para o perfil são igualmente **OBSERVATION / software-compatibility contract**. Devem ser determinísticos e testáveis; não devem ser rotulados como FACT de silício sem evidência documental específica.
 4. Na sessão de produto SMS1 NTSC Japão, o caminho padrão é firmware catalogado selecionado, validado por identidade de conteúdo (tamanho + SHA-256) e mapeamento catalogado não `Unresolved`. `ExplicitCompatibilityFirmwareBypass`/`DirectCartridge` é somente opção explícita do usuário, nunca fallback automático. Este caminho é um **software-compatibility boot contract / OBSERVATION** separado de `BootProfile` físico: não declara BIOS boot-verified, não aceita perfil físico nem preenche identidade de nove campos. Evidência `IdentityOnly` ou `MappingDocumentedBootUnverified` permanece visível como não verificada; operações de mapeamento `Unresolved` continuam bloqueadas. Nenhum caminho pode inventar estado físico ou pular firmware exigido por perfil físico de fidelidade.
-5. Mapper, I/O, IRQ e VDP operam apenas dentro das capacidades implementadas para este perfil. Revisões, bits, periféricos e operações fora do contrato permanecem bloqueados.
+5. Mapper, I/O, IRQ e VDP operam apenas dentro das capacidades implementadas para este perfil. O classificador V1 pode identificar Sega Standard, Sega Extended e Codemasters como categorias de software; nesta etapa somente Sega Standard é admitido para execução. Sega Extended e Codemasters são reconhecidos e rejeitados antes da composição da sessão até que seus mappers sejam implementados e autorizados. Revisões, bits, periféricos e operações fora do contrato permanecem bloqueados.
 6. Autorizações opacas de dispositivo e transação continuam sendo exigidas onde os contratos de `device-contracts`, `bus-core` e adapters as definem. Esta ADR autoriza a compatibilidade SMS1; não permite contornar validação estrutural, atomicidade, exactly-once, snapshot/replay ou limites do CHRONOS.
 
 ## Raster autônomo modelado por software
@@ -42,7 +42,7 @@ A PR 2 admite, sob o mesmo perfil `SMS1_NTSC_JAPAN`, um caminho software-modeled
 
 ### Mapper Sega
 
-- Somente `CartridgeMapper::Sega` explicitamente selecionado com `SegaMapperRevision::Standard` é admitido.
+- A sessão de alto nível classifica a ROM com o algoritmo V1 e admite somente `SmsSoftwareMapper::SegaStandard`, mapeado para `CartridgeMapper::Sega` com `SegaMapperRevision::Standard`. O caminho de composição de baixo nível (`SmsRuntimeSessionConfig`) continua exigindo seleção explícita do mapper e dos registradores iniciais.
 - Os slots de expansão e BIOS devem estar desabilitados, o slot de card desabilitado e o slot de cartridge selecionado; o controle atual do mapper deve ser zero.
 - `FFFD–FFFF` atualiza os três bank latches do modelo Standard.
 - `FFFC` só admite escrita do valor zero. Valores não zero permanecem `BlockUnresolved`, preservando os bits de bank shift, SRAM, RAM externa e write-protect sem contrato admitido.
@@ -81,3 +81,16 @@ A definição operacional e a evidência imutável desta fatia estão em `docs/c
 - **FACT:** `SMS1_NTSC_JAPAN` já existe no código como perfil de software com modelo Master System I, mercado Japão, NTSC e 192 linhas; seu comentário separa explicitamente identidade física.
 - **OBSERVATION / software-compatibility contract:** o conjunto de clocks, reset, máscaras, decode e efeitos operacionais especificados nesta decisão e nas implementações SMS1 que a seguem.
 - **UNKNOWN:** qualquer atributo físico de uma unidade/placa/ASIC que não tenha evidência específica. Esta ADR não converte UNKNOWN em FACT.
+
+
+## Classificação de mapper por paridade com V1
+
+A sessão de alto nível usa o classificador congelado da baseline V1 (`207ccc4cebbc4f8c0aed45c68262eae963491689`) sobre bytes imutáveis da ROM. A ordem é deliberada:
+
+1. Assinatura Codemasters estrita em `$7FE0`, exigindo marcador `TMR SEGA` em `$7FF0`, contagem de bancos coerente, timestamp BCD válido, bytes reservados zerados e par checksum/complemento válido.
+2. Sega Extended quando a imagem excede 1 MiB, é múltipla de 16 KiB e contém `TMR SEGA` em `$7FF0`.
+3. Fallback V1 para Sega Standard quando nenhuma assinatura especial corresponde; ausência de cabeçalho não rejeita a imagem.
+
+O resultado é OBSERVATION / software mapper classification, não FACT de hardware. O tipo de mapper detectado descreve somente a estratégia de endereçamento que o software espera. Nenhum valor do classificador preenche os nove campos de identidade física.
+
+Nesta etapa, `SmsRuntimeMedia` retém o resultado. A sessão principal só compõe Sega Standard. Codemasters e Sega Extended geram `UnsupportedMapper` antes da criação da máquina; não são executados incorretamente como Sega Standard. A API de configuração explícita permanece explícita. A execução completa desses dois mappers fica fora desta unidade e continua fail-closed.

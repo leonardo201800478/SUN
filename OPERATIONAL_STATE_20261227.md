@@ -94,3 +94,12 @@ A decodificação VDP por A7/A6/A0 agora reconhece mirrors de data/control; a le
 - **CI pós-merge:** #52200797797 SUCCESS no merge SHA `b0d98070c287cba4acbfe1e97ed6e0f00ce4fa47`; workspace, Clippy, testes, SMS components, Release e A08-5 PASS.
 - **PR #2188:** HEAD validado `d292fa70b1cf497ff5b6ae258357cc0dfc10cd7e`; CI #52201040472 SUCCESS. Format, Clippy, workspace tests, SMS component tests, Release, A08-5, source package, docs hygiene e quality status PASS; jobs condicionais SKIPPED permanecem fora do PASS. A branch-base está sendo reconciliada com `main` antes do squash merge.
 - **Sprint ativa:** `docs/sprints/SUN_V1_BEHAVIOR_PARITY_20261228.md` e `docs/sprints/V1_V2_PARITY_MATRIX_20261228.md`. Primeiro caso de paridade implementado; mapper/memória e gameplay permanecem em auditoria, sem alegação de sessão funcional.
+
+
+## Atualização operacional — 28/12/2026 — PR #2188 e mapper V1
+
+- **PR #2188:** squash-merged em `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`.
+- **CI pré-merge:** #52201727169 SUCCESS no HEAD validado da PR.
+- **CI pós-merge:** #52202102786 SUCCESS no merge SHA exato; workspace Windows, Clippy, testes, SMS components, Release, A08-5, R3 source package, docs hygiene e quality status PASS.
+- Jobs condicionais SKIPPED permanecem fora do PASS.
+- **Nova etapa:** classificador V1 de mapper portado na branch `feat/sms-mapper-detection-v1-parity-20261228`; Sega Standard admitido, Codemasters/Sega Extended identificados e rejeitados antes da sessão. Nenhuma identidade física é inferida.
