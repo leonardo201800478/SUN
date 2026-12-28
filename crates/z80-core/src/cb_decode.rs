@@ -151,7 +151,12 @@ pub(super) fn cb_memory_result_and_flags(
         }
         2 | 3 => {
             let operation = cb_bit_res_set_kind(subopcode)?;
-            Some(apply_cb_bit_res_set(operation, value, previous_flags, value))
+            Some(apply_cb_bit_res_set(
+                operation,
+                value,
+                previous_flags,
+                value,
+            ))
         }
         _ => None,
     }
@@ -188,34 +193,29 @@ pub(super) fn indexed_cb_destination(subopcode: u8) -> Option<Z80Register8> {
     Z80Register8::from_opcode_field(subopcode & 0x07)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn bit_register_sources_undocumented_xy_from_operand() {
-        let (result, flags) =
-            apply_cb_bit_res_set(CbBitResSetOperation::Bit(3), 0x28, 0x01, 0x28);
+        let (result, flags) = apply_cb_bit_res_set(CbBitResSetOperation::Bit(3), 0x28, 0x01, 0x28);
         assert_eq!(result, 0x28);
         assert_eq!(flags, 0x39);
     }
 
     #[test]
     fn bit_hl_sources_undocumented_xy_from_wz_high_byte() {
-        let (_, flags) =
-            apply_cb_bit_res_set(CbBitResSetOperation::Bit(3), 0x00, 0x01, 0x28);
+        let (_, flags) = apply_cb_bit_res_set(CbBitResSetOperation::Bit(3), 0x00, 0x01, 0x28);
         assert_eq!(flags, 0x7D);
     }
 
     #[test]
     fn bit_sign_and_zero_parity_follow_tested_bit() {
-        let (_, set_flags) =
-            apply_cb_bit_res_set(CbBitResSetOperation::Bit(7), 0x80, 0x01, 0x80);
+        let (_, set_flags) = apply_cb_bit_res_set(CbBitResSetOperation::Bit(7), 0x80, 0x01, 0x80);
         assert_eq!(set_flags, 0x91);
 
-        let (_, clear_flags) =
-            apply_cb_bit_res_set(CbBitResSetOperation::Bit(7), 0x00, 0x80, 0x00);
+        let (_, clear_flags) = apply_cb_bit_res_set(CbBitResSetOperation::Bit(7), 0x00, 0x80, 0x00);
         assert_eq!(clear_flags, 0x54);
     }
 
