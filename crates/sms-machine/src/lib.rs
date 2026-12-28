@@ -1201,7 +1201,7 @@ impl SmsMachine {
                             let output = psg_capture
                                 .as_deref_mut()
                                 .expect("capture specialization requires caller-owned output storage");
-                            let end = capture_written
+                            let end = (*capture_written)
                                 .checked_add(sample_count)
                                 .ok_or(SmsMachineError::PsgClockUnresolved)?;
                             output[*capture_written..end]
