@@ -1562,17 +1562,15 @@ impl SmsMachine {
                                 0x0080,
                                 0x00C1,
                                 IoReadEffectDisposition::StatefulSample {
-                                    effect: IoReadEffectId::new("sms1.vdp.data-read").ok_or(
-                                        SmsMachineError::IoAuthorizationContextMismatch,
-                                    )?,
+                                    effect: IoReadEffectId::new("sms1.vdp.data-read")
+                                        .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
                                 },
                                 IoReadDriveDisposition::FullByteDriven,
                             ),
                             SmsIoReadTarget::VdpVCounter => {
                                 if self.current_v_counter_value().is_err() {
                                     return Ok(MachineStepOutcome::BlockUnresolved {
-                                        reason:
-                                            MachineStepBlockReason::IoReadAuthorizationMissing,
+                                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                                     });
                                 }
                                 (
@@ -1588,9 +1586,8 @@ impl SmsMachine {
                                 0x0081,
                                 0x00C1,
                                 IoReadEffectDisposition::StatefulSample {
-                                    effect: IoReadEffectId::new("sms1.vdp.status-read").ok_or(
-                                        SmsMachineError::IoAuthorizationContextMismatch,
-                                    )?,
+                                    effect: IoReadEffectId::new("sms1.vdp.status-read")
+                                        .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
                                 },
                                 IoReadDriveDisposition::SoftwareCompatibilityByte,
                             ),
