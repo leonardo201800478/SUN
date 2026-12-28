@@ -2,7 +2,7 @@
 
 **Substitui integralmente:** SMS-FUNCTIONAL-01 (plano anterior em `SMS_FUNCTIONAL_01_20261227.md`).  
 **Data da revisão:** 2026-12-28  
-**PR tracker:** #2195 — acompanhamento e governança.  
+**PR tracker:** #2198 — acompanhamento e governança.  
 **Escopo de produção:** Z80 V2 → CHRONOS/Bus → máquina SMS1 NTSC Japão → VDP/PSG → áudio/vídeo → gameplay real.  
 **Estado inicial:** arquitetura nova especificada; implementação de produção ainda NÃO iniciada por este plano.  
 **Regra:** IMPLEMENTED, VALIDATED, MERGED e GAMEPLAY-VALIDATED são estados distintos.
@@ -276,7 +276,7 @@ Cada benchmark deve declarar: SHA, CPU/ambiente, perfil, workload, ROM/hash quan
 
 - Uma PR de produção por vez; nunca commit direto em `main`.
 - Confirmar `origin/main` e PR conflitante antes de abrir trabalho de produção; criar branch `feat/...` ou `perf/...`.
-- PR #2195 é tracker/documentação; não deve conter implementação de produção.
+- PR #2198 é tracker/documentação; não deve conter implementação de produção.
 - Pequenas unidades completas, testes discriminantes e atualização deste tracker na mesma unidade documental.
 - Gates no SHA exato: `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets --locked -- -D warnings`; `cargo test --workspace --all-targets --locked`; `cargo build --release --workspace --locked`; `git diff --check`.
 - Classificar PASS/FAIL/BLOCKED/NOT RUN; SKIPPED nunca é PASS.
