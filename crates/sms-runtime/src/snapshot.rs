@@ -396,6 +396,7 @@ mod tests {
             sprite_indices: [u8::MAX; VDP_SCANLINE_WIDTH],
             sprite_collision: false,
             sprite_overflow: false,
+            sprite_overflow_index: None,
             sprites_on_line: 0,
         }
     }
