@@ -258,3 +258,46 @@ A sprint só estará concluída quando a mesma ROM executar com imagem real, spr
 Se um teste falhar, corrigir o defeito na menor PR possível e continuar. Parar apenas diante de falha real de CI não resolvida após tentativa concreta, conflito técnico não resolvido ou etapa manual que dependa de ROM/BIOS/dispositivo local.
 
 **Prioridade absoluta: primeira sessão SMS funcional.** Tudo que não contribui diretamente para esse resultado fica congelado.
+
+
+---
+
+## 9. Execução e estado incremental
+
+### S0 — baseline
+
+- **PASS (documental):** main V2 confirmado em `13e300946f7bf11fec486923eada1ed2b133f637`; baseline V1 congelada em `207ccc4cebbc4f8c0aed45c68262eae963491689`.
+- **PASS (inventário consultado):** `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md`, `AGENTS.md`, `docs/architecture/V1_TO_V2_INVENTORY.md`, auditoria V2 e governança proporcional.
+- **OBSERVATION:** V1 `SmsTemporalBus::write_port` encaminha `$F0-$F2` ao YM2413 apenas quando a instância opcional existe. Sem YM2413, a escrita cai no caminho genérico sem efeito de dispositivo.
+- **IMPLEMENTED / VALIDATION PENDING:** V2 agora classifica `$F0-$F2` como operação software-compatibility sem efeito, apenas no perfil SMS1 PSG-only e sem YM2413 selecionado; autorização é explícita por porta e commit ocorre no boundary CHRONOS. `$E0-$EF` e `$F3-$FF` continuam fail-closed. A faixa antiga `$C0-$DF` mantém seu contrato separado.
+- **Tests added:** decode boundaries, authorization por `$F0/$F1/$F2`, mirrors do byte alto, exclusão de `$EF/$F3`, commit exactly-once e ausência de mutação de VDP/PSG/memory-control.
+- **NOT RUN:** fmt, Clippy, testes Cargo, build Release e CI para este HEAD. Não considerar a etapa validada até a execução.
+
+### Evidência de proveniência do primeiro port
+
+A implementação não importa nem referencia crate V1. A lógica foi reexpressa em V2 a partir do comportamento da função `SmsTemporalBus::write_port` na baseline congelada. O contrato novo está em `docs/compatibility/SMS1_FM_PORTS_WITHOUT_YM2413_20261228.md`; a identidade física do console continua UNKNOWN. Se o YM2413 for selecionado em uma etapa futura, essa autorização deve ser desativada e substituída pelo contrato de escrita FM.
+
+---
+
+## 10. Prompt de continuidade — execução autônoma da sprint
+
+> Continue o SUN V2 na PR #2189 e na branch `sprint/v1-behavior-parity-chronos-20261228`, usando `main` como base e a baseline V1 congelada `207ccc4cebbc4f8c0aed45c68262eae963491689` como referência.
+>
+> **Objetivo:** recuperar o comportamento funcional da V1 para entregar a primeira sessão jogável de Sega Master System 1 NTSC Japão com PSG, mantendo CHRONOS (R5 / Modelo F) como autoridade temporal única.
+>
+> **Reutilização máxima da V1:** portar/adaptar o máximo de lógica comportamental útil possível — algoritmos, tabelas, decodificadores, sequências de transação, regras de mapper, lógica de VDP/sprites, PSG/LFSR, DSP/mixer, input e lifecycle — desde que cada parte seja reexpressa nos contratos V2, tenha proveniência e teste discriminante. Não copiar arquitetura, dependências, scheduler, runtime ou ownership V1; não compilar/importar `legacy/v1/`; não copiar cegamente hipóteses físicas.
+>
+> **Preservar sempre:** CHRONOS como único tempo virtual; execução serial/determinística; backend Rust dono de hardware; GUI sem ciclos; sem JIT, frame skipping, clocks paralelos, floats temporais ou timing hacks; fail-closed para operações realmente UNKNOWN/não autorizadas; não versionar ROMs/BIOS.
+>
+> **Ordem de execução:**
+> 1. Fechar S0 com matriz V1→V2 ligada a símbolos, testes, evidências e estado MATCH/DIVERGENT/MISSING/UNTESTED/UNKNOWN.
+> 2. Continuar S1/S2 a partir da primeira divergência observada em execução real, com foco no Z80, transações, mapper, RAM e I/O. Não assumir que o primeiro bloqueio é o único.
+> 3. Desbloquear apenas as operações cuja semântica esteja demonstrada para `SMS1_NTSC_JAPAN`; cada operação precisa de autorização, boundary de commit, teste de sucesso, teste de exclusão e exatamente-uma aplicação de efeito quando aplicável.
+> 4. Fechar o caminho VDP completo até frame real não vazio e publicação atômica na GUI.
+> 5. Fechar PSG até PCM contínuo e sink host; validar tom e ruído.
+> 6. Integrar input, PAUSE físico, reset e lifecycle.
+> 7. Executar os gates no SHA exato, corrigir falhas e atualizar esta sprint continuamente.
+>
+> **Processo:** confirmar main e PRs abertas antes de cada branch/merge; não commitar em main; manter uma única PR de produção ativa por vez; não integrar mudanças só porque CI está verde; SKIPPED/NOT RUN não são PASS; fazer squash merge e confirmar CI pós-merge quando todos os gates aplicáveis passarem.
+>
+> **Regra de continuidade:** não parar após produzir planejamento, matriz ou testes isolados. Avançar até a primeira sessão real: ROM local executando, frame contínuo com sprites, tom e ruído audíveis, controles básicos e PAUSE do console. Parar somente diante de falha real não resolvida após tentativa concreta, conflito técnico não resolvido ou teste manual que exija ROM/BIOS/dispositivo local.
