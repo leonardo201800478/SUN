@@ -12913,6 +12913,7 @@ fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
             !matches!(
                 read.purpose,
                 MemoryReadPurpose::IncDecIndirectHl { .. }
+                    | MemoryReadPurpose::IndexedIncDec { .. }
                     | MemoryReadPurpose::CallAddressHigh { .. }
                     | MemoryReadPurpose::ExSpHlHigh { .. }
                     | MemoryReadPurpose::CbBit { .. }
