@@ -7,8 +7,8 @@ use crate::{
 /// Dispatch one sampled CB subopcode at the end of its second M1 cycle.
 ///
 /// The opcode has already crossed its authorized M1 SAMPLE boundary. This
-/// function performs only the CPU-local register effects or allocates the
-/// typed memory transaction that must continue through the existing bus path.
+/// function performs only CPU-local register effects or creates the typed
+/// memory continuation that must proceed through the existing bus path.
 pub(crate) fn dispatch_m1_t4(
     cpu: &mut Z80,
     m1: M1State,
