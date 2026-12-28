@@ -79,6 +79,8 @@ foreach ($rom in $catalog.roms) {
         archive_sha256 = $archiveHash
         archive_sha256_pinned = [bool]$rom.archive_sha256
         require_psg = [bool]$rom.require_psg
+        runtime_acceptance = [bool]$rom.runtime_acceptance
+        runtime_acceptance_reason = $rom.runtime_acceptance_reason
         focus = @($rom.focus)
     }
     Remove-Item -LiteralPath $work -Recurse -Force
