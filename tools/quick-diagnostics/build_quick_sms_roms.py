@@ -202,6 +202,7 @@ def build_zexall() -> tuple[bytes, dict[str, object]]:
     z.emit(0xDD, 0x21, 0x00, 0xC1, 0xDD, 0xCB, 0x00, 0x46)  # LD IX,C100; BIT 0,(IX+0)
     z.emit(0xF5, 0xC1, 0x79, 0xE6, 0x40)  # inspect Z in F after indexed BIT
     z.expect_a(0x40, 2, "DD-CB indexed BIT Z flag")
+    z.emit(0x01, 0x38, 0x28)  # LD BC,2838: deterministic ED readback payload
     z.emit(0xED, 0x43, 0x02, 0xC1)  # LD (C102),BC
     z.emit(0x3A, 0x02, 0xC1)  # read back C102
     z.expect_a(0x38, 3, "ED LD (nn),BC low-byte readback")
