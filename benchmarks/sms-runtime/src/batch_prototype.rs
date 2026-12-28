@@ -279,7 +279,7 @@ pub fn run() -> Result<String, Box<dyn Error>> {
             "Z80 batch prototype: BENCHMARK ONLY; NOT A PRODUCTION EXECUTOR\n",
             "workload=generated 32KiB ROM; VDP Mode 4/display enabled; PSG Tone 0 writes; ROM-window reads; VDP data-port reads\n",
             "scope=instruction interpreter + deterministic port fixture + CHRONOS horizon plan/validation; no production bus, authorization, device clocks, WAIT, IRQ/NMI, snapshots, renderer or PCM\n",
-            "frame_tstates={} warmup={} measured={}\n",
+            "frame_master_ticks={} master_ticks_per_tstate={} frame_tstates={} warmup={} measured={}\n",
             "tstates_total={} instructions={} io_reads={} io_writes={} vdp_data_reads={} digest={:016x}\n",
             "mean_ns={} p50_ns={} p95_ns={} p99_ns={} fps_p50={:.1} fps_p95={:.1}\n",
             "p95_under_500us={}\n"
