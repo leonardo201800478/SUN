@@ -90,6 +90,14 @@ impl Z80BusAdapter {
         }
     }
 
+    /// Return the immutable transaction identity without copying the ledger state.
+    ///
+    /// This projection is intended for hot-path authorization checks that need
+    /// only the adapter owner and generation, not a complete snapshot.
+    pub const fn identity(&self) -> (u64, u64) {
+        (self.owner, self.generation)
+    }
+
     pub const fn has_pending_transaction(&self) -> bool {
         self.pending.is_some()
     }
@@ -940,6 +948,15 @@ mod tests {
             IoCommitRuntimeIdentity::new(owner_id, generation).unwrap(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn identity_returns_only_owner_and_generation() {
+        let adapter = Z80BusAdapter::new(0x41, 2);
+        let snapshot = adapter.snapshot();
+
+        assert_eq!(adapter.identity(), (0x41, 2));
+        assert_eq!(adapter.identity(), (snapshot.owner, snapshot.generation));
     }
 
     #[test]
