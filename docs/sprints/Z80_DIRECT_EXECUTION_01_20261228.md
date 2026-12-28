@@ -293,7 +293,7 @@ Cada benchmark deve declarar: SHA, CPU/ambiente, perfil, workload, ROM/hash quan
 | Fase | Estado | Evidência/critério para fechar |
 |---|---|---|
 | F0 — ADR e baseline | PASS | ADR-0011 integrada na PR #2198; baseline original `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; docs merge `4dc0ac663a29cb917afaaab59470c96dcd818a53`; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS; workflow pós-merge documental NOT RUN |
-| F1 — engine direto | IN PROGRESS | PR #2199, candidate HEAD `f608ae7b367d2e5fefc8bac9db8d4090352dce1a`: batch interno em `z80-core` + preview/commit CHRONOS + integração SMS/PSG; CI e equivalência pendentes |
+| F1 — engine direto | IN PROGRESS | PR #2199: batch interno em `z80-core` + preview/commit CHRONOS + integração SMS/PSG; CI e equivalência pendentes |
 | F2 — Z80 completo | NOT STARTED | sete espaços, prefixos, diferenciais, E7/E8 |
 | F3 — bus/memória/mapper | NOT STARTED | execução real sem portas fictícias |
 | F4 — VDP/PSG | NOT STARTED | timeline CHRONOS, IRQ, áudio digital e testes |
@@ -306,7 +306,8 @@ Atualizar esta tabela apenas com evidência do SHA e do ambiente correspondentes
 
 ## Baseline reconciliado — 28/12/2026
 
-- **Main confirmado:** `b2302debdb121a9b7368a514b983ef5e7bf79cbd` (commit `perf(bench): prototype instruction-batch Z80 execution`).
+- **Main confirmado antes da reconciliação documental:** `b2302debdb121a9b7368a514b983ef5e7bf79cbd` (commit `perf(bench): prototype instruction-batch Z80 execution`).
+- **Main após PR documental #2198:** `4dc0ac663a29cb917afaaab59470c96dcd818a53`; ADR-0011 e sprint substituta integradas.
 - **CI do baseline:** workflow `SUN V2 CI` run `52359380634` = SUCCESS; status `Rust quality and unit regression` = SUCCESS. Isso valida somente os checks reportados para esse commit, não gameplay.
 - **PR #2197:** protótipo CPU-only já integrado em main. Continua benchmark-only: workload ROM sintética, portas determinísticas e subset limitado; não usa o bus de produção, WAIT, IRQ/NMI, VDP/PSG reais, renderer ou PCM.
 - **PR #2191 / diagnósticos externos:** a validação de ROMs sintéticas e externas permanece ferramenta de diagnóstico. Harness e artefatos não substituem validação de gameplay sustentado.
