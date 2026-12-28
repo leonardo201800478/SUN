@@ -3429,10 +3429,7 @@ mod tests {
         bridge.begin_instruction().unwrap();
         execute_m1(&mut bridge, 0x03);
         let batch = bridge
-            .preview_internal_tstate_batch(
-                2,
-                AdvanceConstraints::new(MachineTime::from_ticks(6)),
-            )
+            .preview_internal_tstate_batch(2, AdvanceConstraints::new(MachineTime::from_ticks(6)))
             .unwrap()
             .unwrap();
 
@@ -3502,8 +3499,6 @@ mod tests {
             assert_eq!(bridge.current_time(), MachineTime::from_ticks(4));
         }
     }
-
-
 }
 
 #[cfg(test)]
@@ -3576,6 +3571,4 @@ mod reset_tests {
         );
         assert_eq!(bridge.snapshot(), before);
     }
-
-
 }
