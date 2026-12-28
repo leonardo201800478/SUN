@@ -1098,10 +1098,7 @@ impl SmsMachine {
             // pending adapter state, deadline, external boundary or causal limit.
             // The PSG candidate/capture is staged first so a blocked PSG model or
             // full capture buffer cannot leave CPU time partially advanced.
-            if !wait_required
-                && wait_input.is_none()
-                && matches!(action, Z80Action::InternalTState { .. })
-            {
+            if !wait_required && wait_input.is_none() && matches!(action, Z80Action::InternalTState { .. }) {
                 let remaining = max_tstates - tstates_completed;
                 let max_batch = remaining.min(16) as u8;
                 if let Some(batch) = self
