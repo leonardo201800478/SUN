@@ -173,4 +173,3 @@ A partir da PR #2191, a CI baixa ROMs externas apenas para o diretório temporá
 O harness `sms_rom_probe --acceptance` não exige marcadores artificiais verdes. Exige frames Mode 4 completos, pixels não triviais, pelo menos duas imagens distintas e, nas ROMs marcadas, amostras PSG ativas em qualquer canal. Isso é uma prova de execução e produção digital dentro do `SmsRuntime`; não equivale, por si só, a prova de áudio audível no dispositivo físico do usuário.
 
 O catálogo separado de [YM2413-TestRom](https://github.com/JoppyFurr/YM2413-TestRom) tem licença MIT confirmada e fica reservado para a trilha FM japonesa, após a primeira fatia SMS com PSG. [Binary Gunner](https://github.com/haroldo-ok/binary-gunner) também declara MIT e será candidato adicional de estresse de sprites/controles após estabilizar os quatro primeiros casos.
-
