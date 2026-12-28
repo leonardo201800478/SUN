@@ -417,13 +417,14 @@ impl Z80ChronosBridge {
             return Ok(None);
         }
 
-        let available = self
+        let Some(candidate_batch) = self
             .cpu
-            .max_contiguous_internal_tstates(max_tstates)
-            .map_err(BridgeError::Z80)?;
-        if available == 0 {
+            .preview_internal_tstate_batch(max_tstates)
+            .map_err(BridgeError::Z80)?
+        else {
             return Ok(None);
-        }
+        };
+        let available = candidate_batch.tstates();
 
         let current = self.clock.current_time();
         for tstates in (1..=available).rev() {
@@ -438,11 +439,15 @@ impl Z80ChronosBridge {
                 continue;
             }
 
-            let cpu_batch = self
-                .cpu
-                .preview_internal_tstate_batch(tstates)
-                .map_err(BridgeError::Z80)?
-                .ok_or(BridgeError::Outcome)?;
+            let cpu_batch = if tstates == available {
+                candidate_batch
+            } else {
+                self.cpu
+                    .preview_internal_tstate_batch(tstates)
+                    .map_err(BridgeError::Z80)?
+                    .filter(|batch| batch.tstates() == tstates)
+                    .ok_or(BridgeError::Outcome)?
+            };
             let clock_advance = self
                 .clock
                 .preview_advance_to(target)
