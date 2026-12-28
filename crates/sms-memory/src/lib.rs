@@ -73,6 +73,25 @@ pub enum SegaMapperRevision {
     BankShift512K,
 }
 
+/// Explicit cartridge SRAM capacity supplied by cartridge metadata.
+/// This is a software compatibility choice, not a physical mapper identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CartridgeSramSize {
+    KiB8,
+    KiB16,
+    KiB32,
+}
+
+impl CartridgeSramSize {
+    pub const fn bytes(self) -> usize {
+        match self {
+            Self::KiB8 => 0x2000,
+            Self::KiB16 => 0x4000,
+            Self::KiB32 => 0x8000,
+        }
+    }
+}
+
 #[derive(Debug)]
 struct SegaMapper {
     control: u8,
@@ -169,6 +188,8 @@ pub struct Cartridge {
     rom_sha1: [u8; 20],
     rom_crc32: u32,
     mapper: CartridgeMapper,
+    cartridge_sram_size: Option<CartridgeSramSize>,
+    cartridge_sram: Option<Box<[u8]>>,
 }
 
 impl fmt::Debug for Cartridge {
@@ -223,6 +244,8 @@ impl Cartridge {
             rom_sha1,
             rom_crc32,
             mapper: CartridgeMapper::Linear,
+            cartridge_sram_size: None,
+            cartridge_sram: None,
         })
     }
 
@@ -282,7 +305,42 @@ impl Cartridge {
                 initial_control,
                 revision,
             )),
+            cartridge_sram_size: None,
+            cartridge_sram: None,
         })
+    }
+
+    /// Construct a Sega mapper cartridge with explicitly declared SRAM.
+    /// Capacity is never inferred from ROM size, title or mapper family.
+    pub fn new_sega_image_with_sram(
+        image: CartridgeImage,
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        revision: SegaMapperRevision,
+        sram_size: CartridgeSramSize,
+    ) -> Result<Self, CartridgeError> {
+        let mut cartridge =
+            Self::new_sega_image(image, initial_banks, initial_control, revision)?;
+        cartridge.cartridge_sram_size = Some(sram_size);
+        cartridge.cartridge_sram = Some(vec![0; sram_size.bytes()].into_boxed_slice());
+        Ok(cartridge)
+    }
+
+    /// Convenience constructor for a standard Sega mapper with explicit SRAM.
+    pub fn new_sega_with_sram(
+        rom: Vec<u8>,
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        sram_size: CartridgeSramSize,
+    ) -> Result<Self, CartridgeError> {
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_sega_image_with_sram(
+            image,
+            initial_banks,
+            initial_control,
+            SegaMapperRevision::Standard,
+            sram_size,
+        )
     }
 
     /// Explicit host-side file load with caller-supplied mapper identity/state.
@@ -365,9 +423,90 @@ impl Cartridge {
         }
     }
 
+    pub const fn cartridge_sram_size(&self) -> Option<CartridgeSramSize> {
+        self.cartridge_sram_size
+    }
+
+    pub fn cartridge_sram(&self) -> Option<&[u8]> {
+        self.cartridge_sram.as_deref()
+    }
+
+    /// Load battery-backed contents for the explicitly configured capacity.
+    pub fn load_cartridge_sram(&mut self, contents: &[u8]) -> Result<(), CartridgeError> {
+        let Some(sram) = self.cartridge_sram.as_mut() else {
+            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+        };
+        if contents.len() != sram.len() {
+            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+        }
+        sram.copy_from_slice(contents);
+        Ok(())
+    }
+
+    fn read_external_sram(&self, address: u16) -> Option<u8> {
+        if address < SYSTEM_RAM_START {
+            return None;
+        }
+        let CartridgeMapper::Sega(mapper) = &self.mapper else {
+            return None;
+        };
+        if mapper.control & 0x10 == 0 {
+            return None;
+        }
+        let sram = self.cartridge_sram.as_deref()?;
+        let index = usize::from(address - SYSTEM_RAM_START) % sram.len();
+        sram.get(index).copied()
+    }
+
+    fn write_slot_two_sram(&mut self, address: u16, value: u8) -> bool {
+        if !(0x8000..=0xBFFF).contains(&address) {
+            return false;
+        }
+        let CartridgeMapper::Sega(mapper) = &self.mapper else {
+            return false;
+        };
+        if mapper.control & 0x08 == 0 {
+            return false;
+        }
+        let bank_offset = usize::from((mapper.control >> 2) & 1) * ROM_BANK_BYTES;
+        let offset = usize::from(address - 0x8000);
+        let Some(sram) = self.cartridge_sram.as_mut() else {
+            return false;
+        };
+        let index = (bank_offset + offset) % sram.len();
+        sram[index] = value;
+        true
+    }
+
+    fn write_external_sram(&mut self, address: u16, value: u8) -> bool {
+        if address < SYSTEM_RAM_START {
+            return false;
+        }
+        let CartridgeMapper::Sega(mapper) = &self.mapper else {
+            return false;
+        };
+        if mapper.control & 0x10 == 0 {
+            return false;
+        }
+        let Some(sram) = self.cartridge_sram.as_mut() else {
+            return false;
+        };
+        let index = usize::from(address - SYSTEM_RAM_START) % sram.len();
+        sram[index] = value;
+        true
+    }
+
     fn read(&self, address: u16) -> Option<u8> {
         match &self.mapper {
             CartridgeMapper::Linear => self.rom.get(usize::from(address)).copied(),
+            CartridgeMapper::Sega(mapper)
+                if (0x8000..=0xBFFF).contains(&address) && mapper.control & 0x08 != 0 =>
+            {
+                let sram = self.cartridge_sram.as_deref()?;
+                let bank_offset = usize::from((mapper.control >> 2) & 1) * ROM_BANK_BYTES;
+                let offset = usize::from(address - 0x8000);
+                sram.get((bank_offset + offset) % sram.len()).copied()
+            }
             CartridgeMapper::Sega(mapper) => mapper.read_rom(&self.rom, address),
         }
     }
@@ -458,6 +597,8 @@ impl BusRead {
 pub struct WriteOutcome {
     pub system_ram_written: bool,
     pub mapper_register_written: bool,
+    pub cartridge_sram_written: bool,
+    pub external_ram_written: bool,
 }
 
 /// Opaque preflight authorization for one exact software-modeled Sega
@@ -941,6 +1082,15 @@ impl SmsMemory {
             return BusRead::OpenBus;
         }
         if !self.memory_control.system_ram_enabled() {
+            if self.memory_control.cartridge_slot_selected() {
+                if let Some(value) = self
+                    .cartridge
+                    .as_ref()
+                    .and_then(|cart| cart.read_external_sram(address))
+                {
+                    return BusRead::Driven(value);
+                }
+            }
             return BusRead::Unmapped;
         }
         let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
@@ -948,6 +1098,16 @@ impl SmsMemory {
     }
 
     pub fn write(&mut self, address: u16, value: u8) -> WriteOutcome {
+        let cartridge_sram_written = if (0x8000..=0xBFFF).contains(&address)
+            && self.memory_control.cartridge_slot_selected()
+        {
+            self.cartridge
+                .as_mut()
+                .is_some_and(|cart| cart.write_slot_two_sram(address, value))
+        } else {
+            false
+        };
+
         let mapper_register_written = if address >= SEGA_MAPPER_REGISTER_START {
             if self.memory_control.cartridge_slot_selected() {
                 self.cartridge
@@ -973,12 +1133,25 @@ impl SmsMemory {
                 false
             };
 
-        if mapper_register_written {
+        // The external SRAM window is selected only while internal system RAM
+        // is disabled and FFFC.D4 is set. Mapper writes are applied first, so
+        // writes to FFFC-FFFF observe the newly committed latch as in V1.
+        let external_ram_written = address >= SYSTEM_RAM_START
+            && !self.memory_control.system_ram_enabled()
+            && self.memory_control.cartridge_slot_selected()
+            && self
+                .cartridge
+                .as_mut()
+                .is_some_and(|cart| cart.write_external_sram(address, value));
+
+        if mapper_register_written || cartridge_sram_written || external_ram_written {
             self.mapper_write_generation = self.mapper_write_generation.saturating_add(1);
         }
         WriteOutcome {
             system_ram_written,
             mapper_register_written,
+            cartridge_sram_written,
+            external_ram_written,
         }
     }
 }
