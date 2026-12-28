@@ -2417,13 +2417,11 @@ impl SmsMachine {
     /// Latch sprite collision/overflow observations produced by the trusted
     /// Mode 4 scanline evaluator. False inputs never clear previously latched
     /// status; the VDP status-read operation owns acknowledgement.
-    pub fn latch_vdp_sprite_scanline_status(&mut self, collision: bool, overflow: bool) {
-        if collision {
-            self.vdp.signal_sprite_collision();
-        }
-        if overflow {
-            self.vdp.signal_sprite_overflow();
-        }
+    pub fn latch_vdp_sprite_scanline_status(
+        &mut self,
+        observation: &sun_sms_vdp::VdpComposedScanline,
+    ) {
+        self.vdp.latch_sprite_scanline_status(observation);
     }
     pub const fn psg(&self) -> &SmsPsg {
         &self.psg
