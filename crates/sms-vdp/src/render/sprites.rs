@@ -49,6 +49,7 @@ impl VdpSpriteScanline {
             sprite_indices: [NO_SPRITE; 256],
             collision: false,
             overflow: false,
+            overflow_index: None,
             sprites_on_line: 0,
         }
     }
