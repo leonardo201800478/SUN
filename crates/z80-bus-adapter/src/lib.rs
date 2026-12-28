@@ -277,6 +277,10 @@ impl Z80BusAdapter {
         // admitted M-cycle. Repeated T-state actions must compare against the
         // retained descriptor, not rebuild/copy its marker arrays and
         // authorization payloads on every phase.
+        if operation == BusOperation::Refresh {
+            return Err(AdapterError::WrongOperation);
+        }
+
         if let Some(pending) = self.pending.as_ref() {
             let pending_descriptor = pending.descriptor();
             if pending_descriptor.key() != key {
