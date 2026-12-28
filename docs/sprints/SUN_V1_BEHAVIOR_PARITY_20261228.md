@@ -2,8 +2,8 @@
 
 **ID:** SUN-V1-PARITY-01
 **Data:** 28/12/2026
-**Status:** DRAFT — sprint autorizada, implementação ainda não iniciada
-**Base V2:** `main` = `13e300946f7bf11fec486923eada1ed2b133f637`
+**Status:** IN PROGRESS — primeiro caso de paridade V1 implementado e integrado; mapper/memória em recuperação
+**Base V2:** `main` = `b0d98070c287cba4acbfe1e97ed6e0f00ce4fa47`
 **Baseline histórica V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689` (2026-11-23)
 **Alvo funcional:** Sega Master System 1 NTSC Japão, ROM local legalmente obtida, PSG, primeiro frame e áudio audível
 **Autoridade temporal preservada:** CHRONOS (R5 / Modelo F), execução serial e determinística
@@ -269,9 +269,10 @@ Se um teste falhar, corrigir o defeito na menor PR possível e continuar. Parar 
 - **PASS (documental):** main V2 confirmado em `13e300946f7bf11fec486923eada1ed2b133f637`; baseline V1 congelada em `207ccc4cebbc4f8c0aed45c68262eae963491689`.
 - **PASS (inventário consultado):** `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md`, `AGENTS.md`, `docs/architecture/V1_TO_V2_INVENTORY.md`, auditoria V2 e governança proporcional.
 - **OBSERVATION:** V1 `SmsTemporalBus::write_port` encaminha `$F0-$F2` ao YM2413 apenas quando a instância opcional existe. Sem YM2413, a escrita cai no caminho genérico sem efeito de dispositivo.
-- **IMPLEMENTED / VALIDATION PENDING:** V2 agora classifica `$F0-$F2` como operação software-compatibility sem efeito, apenas no perfil SMS1 PSG-only e sem YM2413 selecionado; autorização é explícita por porta e commit ocorre no boundary CHRONOS. `$E0-$EF` e `$F3-$FF` continuam fail-closed. A faixa antiga `$C0-$DF` mantém seu contrato separado.
-- **Tests added:** decode boundaries, authorization por `$F0/$F1/$F2`, mirrors do byte alto, exclusão de `$EF/$F3`, commit exactly-once e ausência de mutação de VDP/PSG/memory-control.
-- **NOT RUN:** fmt, Clippy, testes Cargo, build Release e CI para este HEAD. Não considerar a etapa validada até a execução.
+- **MERGED / VALIDATED:** PR #2189, squash SHA `b0d98070c287cba4acbfe1e97ed6e0f00ce4fa47`; CI PR #52198599252 SUCCESS e pós-merge #52200797797 SUCCESS.
+- V2 classifica `$F0-$F2` como operação software-compatibility sem efeito, apenas no perfil SMS1 PSG-only e sem YM2413 selecionado; autorização é explícita por porta e commit ocorre no boundary CHRONOS. `$E0-$EF` e `$F3-$FF` continuam fail-closed. A faixa antiga `$C0-$DF` mantém seu contrato separado.
+- **Tests PASS:** decode boundaries, autorização por `$F0/$F1/$F2`, mirrors do byte alto, exclusão de `$EF/$F3`, commit exactly-once e ausência de mutação de VDP/PSG/memory-control.
+- **Gates PASS:** Windows workspace fmt/Clippy/tests, Release, SMS components, A08-5, change-impact, R3 package e post-merge CI. Jobs condicionais SKIPPED não foram contabilizados como PASS.
 
 ### Evidência de proveniência do primeiro port
 
@@ -301,3 +302,11 @@ A implementação não importa nem referencia crate V1. A lógica foi reexpressa
 > **Processo:** confirmar main e PRs abertas antes de cada branch/merge; não commitar em main; manter uma única PR de produção ativa por vez; não integrar mudanças só porque CI está verde; SKIPPED/NOT RUN não são PASS; fazer squash merge e confirmar CI pós-merge quando todos os gates aplicáveis passarem.
 >
 > **Regra de continuidade:** não parar após produzir planejamento, matriz ou testes isolados. Avançar até a primeira sessão real: ROM local executando, frame contínuo com sprites, tom e ruído audíveis, controles básicos e PAUSE do console. Parar somente diante de falha real não resolvida após tentativa concreta, conflito técnico não resolvido ou teste manual que exija ROM/BIOS/dispositivo local.
+
+
+### Continuidade — regressão fail-closed do mapper/memória
+
+- PR #2188 adiciona testes integrados Z80 para leitura/escrita com SRAM selecionada em `$8000-$BFFF`, bloqueio antes do grant, proteção de ROM mesmo com bit 7 e matriz de bits não admitidos de `$FFFC`.
+- Snapshot/restore preserva o slot 2 SRAM-selecionado como `Unmapped`; não existe backing SRAM nesta etapa.
+- HEAD validado da PR: `d292fa70b1cf497ff5b6ae258357cc0dfc10cd7e`; CI #52201040472 SUCCESS: workspace fmt/Clippy/tests, SMS component fmt/Clippy/tests, Release, A08-5, R3 package e documentação. SKIPPED condicional não é PASS.
+- **Próxima divergência real:** V1 classifica automaticamente Sega, Sega Extended e Codemasters; a sessão V2 atual seleciona Sega Standard sem classificação automática. Separar mapper software detectado de identidade física e manter mappers não suportados fail-closed até port completo.
