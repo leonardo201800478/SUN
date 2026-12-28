@@ -118,6 +118,7 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
 
     def test_sms_test_suite_mapper_controller_vcounter_and_psg_smoke_rom(self):
         rom, manifest = self.build("smstestsuite")
+        program = rom[BUILDER.ENTRY:0x7FF0]
         self.assertEqual(len(rom), 0x10000)
         self.assertEqual(rom[0x8000], 0x52)
         self.assertEqual(rom[0xC000], 0xA7)
