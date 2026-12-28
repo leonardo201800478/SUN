@@ -840,7 +840,6 @@ impl Z80BusAdapter {
         if self.pending_key != Some(key) {
             // Error-only diagnostics: capture the exact caller and both sides of
             // the identity comparison without adding work to successful T-states.
-            #[cfg(debug_assertions)]
             eprintln!(
                 "Z80_BUS_ADAPTER_STALE_KEY caller={} attempted={:?} pending={:?} operation={:?} address={:?} terminal_through={:?} terminal={:?}",
                 std::panic::Location::caller(),
