@@ -273,90 +273,90 @@ impl Z80BusAdapter {
             return Err(AdapterError::UnexpectedInterruptAcknowledgeAuthorization);
         }
 
-        let io_read_descriptor = if operation == BusOperation::IoRead {
-            Some(
-                TransactionDescriptor::io_read_authorized(
-                    key,
-                    address,
-                    io_read_authorization.ok_or(AdapterError::MissingIoReadAuthorization)?,
-                )
-                .map_err(AdapterError::Ledger)?,
-            )
-        } else {
-            None
-        };
-        let interrupt_ack_descriptor = if operation == BusOperation::InterruptAcknowledge {
-            Some(
-                TransactionDescriptor::interrupt_acknowledge_authorized(
-                    key,
-                    address,
-                    interrupt_mode.ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?,
-                    interrupt_ack_authorization
-                        .ok_or(AdapterError::MissingInterruptAcknowledgeAuthorization)?,
-                )
-                .map_err(AdapterError::Ledger)?,
-            )
-        } else {
-            None
-        };
-
-        if operation == BusOperation::IoWrite
-            && let Some(pending) = self.pending
-        {
-            if pending.descriptor().key() != key {
-                return Err(AdapterError::PendingTransactionActive);
-            }
-            if io_write_commit_plan.is_some() {
-                return Err(AdapterError::UnexpectedIoWriteCommitPlan);
-            }
-            return if pending.descriptor().operation() == BusOperation::IoWrite
-                && pending.descriptor().address() == address
-                && pending.descriptor().write_data() == write_data
-            {
-                Ok(key)
-            } else {
-                Err(AdapterError::DescriptorMismatch)
-            };
+        // A transaction descriptor is immutable for the lifetime of one
+        // admitted M-cycle. Repeated T-state actions must compare against the
+        // retained descriptor, not rebuild/copy its marker arrays and
+        // authorization payloads on every phase.
+        if operation == BusOperation::Refresh {
+            return Err(AdapterError::WrongOperation);
         }
 
-        let descriptor = match operation {
-            BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
-            BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
-            BusOperation::MemoryWrite => TransactionDescriptor::memory_write(
-                key,
-                address,
-                write_data.ok_or(AdapterError::WrongOperation)?,
-            ),
-            BusOperation::IoRead => io_read_descriptor.ok_or(TransactionError::Blocked),
-            BusOperation::IoWrite => {
-                let plan = io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
-                if !plan.authorizes_io_write(key, address) {
-                    return Err(AdapterError::InvalidIoWriteCommitPlan);
-                }
-                TransactionDescriptor::io_write(
+        let build_descriptor = || -> Result<TransactionDescriptor, AdapterError> {
+            let io_read_descriptor = if operation == BusOperation::IoRead {
+                Some(
+                    TransactionDescriptor::io_read_authorized(
+                        key,
+                        address,
+                        io_read_authorization.ok_or(AdapterError::MissingIoReadAuthorization)?,
+                    )
+                    .map_err(AdapterError::Ledger)?,
+                )
+            } else {
+                None
+            };
+            let interrupt_ack_descriptor = if operation == BusOperation::InterruptAcknowledge {
+                Some(
+                    TransactionDescriptor::interrupt_acknowledge_authorized(
+                        key,
+                        address,
+                        interrupt_mode
+                            .ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?,
+                        interrupt_ack_authorization
+                            .ok_or(AdapterError::MissingInterruptAcknowledgeAuthorization)?,
+                    )
+                    .map_err(AdapterError::Ledger)?,
+                )
+            } else {
+                None
+            };
+
+            match operation {
+                BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
+                BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
+                BusOperation::MemoryWrite => TransactionDescriptor::memory_write(
                     key,
                     address,
                     write_data.ok_or(AdapterError::WrongOperation)?,
-                    plan,
-                )
+                ),
+                BusOperation::IoRead => io_read_descriptor.ok_or(TransactionError::Blocked),
+                BusOperation::IoWrite => {
+                    let plan =
+                        io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
+                    if !plan.authorizes_io_write(key, address) {
+                        return Err(AdapterError::InvalidIoWriteCommitPlan);
+                    }
+                    TransactionDescriptor::io_write(
+                        key,
+                        address,
+                        write_data.ok_or(AdapterError::WrongOperation)?,
+                        plan,
+                    )
+                }
+                BusOperation::InterruptAcknowledge => {
+                    interrupt_ack_descriptor.ok_or(TransactionError::Blocked)
+                }
+                BusOperation::Refresh => return Err(AdapterError::WrongOperation),
             }
-            BusOperation::InterruptAcknowledge => {
-                interrupt_ack_descriptor.ok_or(TransactionError::Blocked)
-            }
-            BusOperation::Refresh => return Err(AdapterError::WrongOperation),
-        }
-        .map_err(AdapterError::Ledger)?;
+            .map_err(AdapterError::Ledger)
+        };
 
-        if let Some(terminal) = self.terminal
-            && terminal.key() == key
-        {
-            if m1_refresh {
+        // A terminal retry is idempotent even while a newer transaction is
+        // pending. Preserve that precedence without constructing descriptors
+        // for ordinary pending T-state repetitions.
+        if m1_refresh {
+            if let Some(terminal) = self.terminal.as_ref()
+                && terminal.key() == key
+            {
                 return if terminal.operation() == BusOperation::OpcodeFetch {
                     Ok(key)
                 } else {
                     Err(AdapterError::InvalidInput)
                 };
             }
+        } else if let Some(terminal) = self.terminal.as_ref()
+            && terminal.key() == key
+        {
+            let descriptor = build_descriptor()?;
             return if terminal.descriptor() == &descriptor {
                 Ok(key)
             } else {
@@ -364,23 +364,73 @@ impl Z80BusAdapter {
             };
         }
 
-        if let Some(pending) = self.pending {
-            if pending.descriptor().key() != key {
+        // A transaction descriptor is immutable for the lifetime of one
+        // admitted M-cycle. Repeated T-state actions compare against the
+        // retained descriptor, not a newly built/copy of its marker arrays
+        // and authorization payloads.
+        if let Some(pending) = self.pending.as_ref() {
+            let pending_descriptor = pending.descriptor();
+            if pending_descriptor.key() != key {
                 return Err(AdapterError::PendingTransactionActive);
             }
             if m1_refresh {
-                return if pending.descriptor().operation() == BusOperation::OpcodeFetch
-                    && pending.descriptor().write_data() == write_data
+                return if pending_descriptor.operation() == BusOperation::OpcodeFetch
+                    && pending_descriptor.write_data() == write_data
                 {
                     Ok(key)
                 } else {
                     Err(AdapterError::DescriptorMismatch)
                 };
             }
-            if pending.descriptor() == &descriptor {
-                return Ok(key);
+            if operation == BusOperation::IoWrite {
+                if io_write_commit_plan.is_some() {
+                    return Err(AdapterError::UnexpectedIoWriteCommitPlan);
+                }
+                return if pending_descriptor.operation() == BusOperation::IoWrite
+                    && pending_descriptor.address() == address
+                    && pending_descriptor.write_data() == write_data
+                {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::DescriptorMismatch)
+                };
             }
-            return Err(AdapterError::DescriptorMismatch);
+            if operation == BusOperation::IoRead {
+                let authorization =
+                    io_read_authorization.ok_or(AdapterError::MissingIoReadAuthorization)?;
+                TransactionDescriptor::validate_io_read_authorization(key, address, authorization)
+                    .map_err(AdapterError::Ledger)?;
+            }
+
+            let matches_pending = match operation {
+                BusOperation::OpcodeFetch
+                | BusOperation::MemoryRead
+                | BusOperation::MemoryWrite => {
+                    pending_descriptor.operation() == operation
+                        && pending_descriptor.address() == address
+                        && pending_descriptor.write_data() == write_data
+                }
+                BusOperation::IoRead => {
+                    pending_descriptor.operation() == operation
+                        && pending_descriptor.address() == address
+                        && pending_descriptor.write_data() == write_data
+                        && pending_descriptor.io_read_authorization() == io_read_authorization
+                }
+                BusOperation::InterruptAcknowledge => {
+                    pending_descriptor.operation() == operation
+                        && pending_descriptor.address() == address
+                        && pending_descriptor.write_data() == write_data
+                        && pending_descriptor.interrupt_ack_authorization()
+                            == interrupt_ack_authorization
+                        && pending_descriptor.interrupt_ack_mode() == interrupt_mode
+                }
+                BusOperation::IoWrite | BusOperation::Refresh => false,
+            };
+            return if matches_pending {
+                Ok(key)
+            } else {
+                Err(AdapterError::DescriptorMismatch)
+            };
         }
 
         if m1_refresh {
@@ -392,6 +442,8 @@ impl Z80BusAdapter {
             }
             return Err(AdapterError::NoPendingTransaction);
         }
+
+        let descriptor = build_descriptor()?;
         if self
             .terminal_through
             .is_some_and(|terminal| transaction_id <= terminal)
@@ -960,6 +1012,33 @@ mod tests {
     }
 
     #[test]
+    fn pending_memory_read_reuses_descriptor_and_rejects_address_change() {
+        let read = |address| {
+            Z80Action::MemoryRead(sun_z80_core::MemoryReadPins {
+                transaction_id: 7,
+                phase: sun_z80_core::MemoryReadPhase::T1,
+                address,
+                m1_n: true,
+                mreq_n: false,
+                rd_n: false,
+                rfsh_n: true,
+                wait_sample: false,
+                data_sample: false,
+                transaction_complete: false,
+            })
+        };
+        let mut adapter = Z80BusAdapter::new(0x41, 2);
+        let key = adapter.admit_action(read(0xC000)).unwrap();
+
+        assert_eq!(adapter.admit_action(read(0xC000)), Ok(key));
+        assert_eq!(
+            adapter.admit_action(read(0xC001)),
+            Err(AdapterError::DescriptorMismatch)
+        );
+        assert!(adapter.has_pending_transaction());
+    }
+
+    #[test]
     fn m1_actions_reuse_one_ledger_and_complete_after_opcode_sample() {
         let mut cpu = Z80::new(Z80Registers::default());
         cpu.begin_instruction().unwrap();
@@ -1094,6 +1173,50 @@ mod tests {
         );
         assert_eq!(adapter.snapshot(), before);
         assert!(!adapter.has_pending_transaction());
+    }
+
+    #[test]
+    fn pending_io_read_reuses_only_the_exact_authorization() {
+        let action = Z80Action::IoRead(IoReadPins {
+            transaction_id: 32,
+            phase: IoCyclePhase::T1,
+            port_address: 0xA5BE,
+            iorq_n: true,
+            rd_n: true,
+            wait_sample: false,
+            data_sample: false,
+        });
+        let mut adapter = Z80BusAdapter::new(0x71, 4);
+        let authorization =
+            io_read_authorization(0x71, 4, 0xA5BE, IoReadEffectDisposition::NoStateMutation);
+        let key = adapter
+            .admit_action_with_io_read_authorization(action, Some(authorization))
+            .unwrap();
+
+        assert_eq!(
+            adapter.admit_action_with_io_read_authorization(action, Some(authorization)),
+            Ok(key)
+        );
+        let changed_authorization = io_read_authorization(
+            0x71,
+            4,
+            0xA5BE,
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new("alternate-read-effect").unwrap(),
+            },
+        );
+        assert_eq!(
+            adapter.admit_action_with_io_read_authorization(action, Some(changed_authorization)),
+            Err(AdapterError::DescriptorMismatch)
+        );
+        assert!(adapter.has_pending_transaction());
+
+        let invalid_authorization =
+            io_read_authorization(0x71, 4, 0xA5BF, IoReadEffectDisposition::NoStateMutation);
+        assert_eq!(
+            adapter.admit_action_with_io_read_authorization(action, Some(invalid_authorization)),
+            Err(AdapterError::Ledger(TransactionError::InvalidDescriptor))
+        );
     }
 
     #[test]
@@ -1608,6 +1731,10 @@ mod tests {
         let key = adapter
             .admit_action_with_interrupt_ack_authorization(action, Some(authorization))
             .unwrap();
+        assert_eq!(
+            adapter.admit_action_with_interrupt_ack_authorization(action, Some(authorization)),
+            Ok(key)
+        );
         assert_eq!(
             key,
             TransactionKey {
