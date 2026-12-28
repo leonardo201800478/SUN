@@ -8,6 +8,8 @@ O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede T-state
 - alu8.rs: operações ALU de 8 bits e flags.
 - base_decode.rs / cb_decode.rs / ed_decode.rs: classificadores e helpers de famílias.
 - index_prefix.rs: classificadores DD/FD e operações IX/IY.
+- execute/cb.rs: dispatch estático da família CB após o SAMPLE autorizado do segundo M1; operações de registrador são CPU-local e operações em (HL) criam continuação tipada de memória.
+- execute/mod.rs: módulos especializados do caminho de execução.
 - lib.rs: sequenciador, estados suspensos, transações, WAIT, snapshots e integração dos decoders.
 
 ## Cobertura — 28/12/2026
@@ -25,6 +27,10 @@ O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede T-state
 A matriz de opcodes possui 1.792 linhas (256 por espaço). ED: PR #2155 MERGED/VALIDATED; conjunto positivo 78, complemento 178 EXPECTED_UNSUPPORTED e `ed_other` vazio. Não inferir semântica para encodings reservados.
 
 BASE registra 253 probes PASS, dois PREFIX_PENDING (DD/FD) e um ED prefix EXPECTED_UNSUPPORTED; os prefix bytes não são instruções BASE ordinárias. DD/FD possuem 253 encodings implementados cada, com repetição de prefixos e fallback ED explicitamente classificados. DDCB/FDCB possuem 512 probes PASS: modelo de referência test-only independente dos helpers de produção, estado/flags/WZ/R/PC, leituras/escritas, timing, WAIT, snapshot/restore, replay e prefix replacement. Isso valida a política de software V2, não o silício físico.
+
+## Execução direta — estado incremental
+
+A extração `execute/cb.rs` separa o dispatch CB do método de orquestração M1 T4. Ela não cria um segundo core, não altera os contratos Bus/CHRONOS e não declara ganho de performance. BASE, ED, DD, FD, DDCB e FDCB ainda precisam ser migradas/organizadas no caminho direto, com equivalência temporal e snapshot/replay.
 
 ## Prefixos combinados
 

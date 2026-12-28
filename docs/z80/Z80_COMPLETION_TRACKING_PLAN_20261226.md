@@ -1,8 +1,8 @@
 # Z80 V2 — estado consolidado e gates remanescentes
 
 **Atualizado:** 28/12/2026
-**Main:** `2b718d1291eda38d10a45f7ddcce94108a75cc7b`
-**PR #2200:** MERGED; CI PR run `52375570342` SUCCESS no HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; pós-merge NOT RUN.
+**Main:** `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d`
+**PR #2200:** MERGED; CI PR run `52375570342` SUCCESS no HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; CI pós-merge `52376311951` SUCCESS no SHA `2b718d1291eda38d10a45f7ddcce94108a75cc7b`.
 **Escopo:** perfil de compatibilidade de software `SMS1_NTSC_JAPAN`; não é declaração de identidade física ou compatibilidade comercial.
 
 ## Estado executivo

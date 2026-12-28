@@ -1,15 +1,15 @@
 # SUN V2 — roadmap operacional
 
 **Atualizado:** 28/12/2026
-**Main de referência:** `2b718d1291eda38d10a45f7ddcce94108a75cc7b`
+**Main de referência:** `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d`
 
 ## Sprint ativa — SUN-Z80-DIRECT-01 (28/12/2026)
 
 O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
 
-Main após PR #2200: `2b718d1291eda38d10a45f7ddcce94108a75cc7b`. F0 PASS. F1 primeira fatia PASS: PR #2199 MERGED em `ed8beb0e0900265663c3ddf2c7a06b402217dce6`, CI PR PASS no HEAD `dde145354440ada577fdc3c78b69448dfb17afda`; pós-merge NOT RUN. F2 IN PROGRESS: PR #2200 MERGED em `2b718d1291eda38d10a45f7ddcce94108a75cc7b`, CI PR PASS no HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; 512 probes DDCB/FDCB PASS; pós-merge NOT RUN.
+Main atual: `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d`. PR #2199 e #2200 MERGED; CI pós-merge #52372057433 e #52376311951 SUCCESS nos SHAs resultantes. 512 probes DDCB/FDCB PASS no sequenciador atual.
 
-F1 — primeira fatia PASS: lote de T-states internos em `z80-core`, preview/commit CHRONOS e integração `sms-machine`/PSG. Não fecha o executor completo nem comprova gameplay. F2 IN PROGRESS: 512 probes DDCB/FDCB PASS; E8/ZEXDOC/ZEXALL aguardam ROMs locais externas e hash confirmado.
+F1 — primeira fatia PASS: lote interno CHRONOS/SMS/PSG integrado por PR #2199. A branch `feat/z80-cb-dispatch-module-02` extrai o dispatch CB para módulo especializado; não declara executor direto completo ou gameplay. F2: 512 probes DDCB/FDCB PASS no sequenciador atual; migração direta das sete famílias pendente.
 ---
 
 **Atualizado:** 27/12/2026

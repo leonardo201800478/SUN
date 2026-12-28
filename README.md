@@ -6,12 +6,12 @@ SUN V2 é um emulador Sega Master System em Rust, com CHRONOS como autoridade te
 
 O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
 
-Main após PR #2200: `2b718d1291eda38d10a45f7ddcce94108a75cc7b`. F0 PASS: ADR-0011 integrada na PR #2198. F1 — primeira fatia do engine direto — PASS: PR #2199 MERGED em `ed8beb0e0900265663c3ddf2c7a06b402217dce6`, CI da PR PASS no HEAD `dde145354440ada577fdc3c78b69448dfb17afda`; workflow pós-merge NOT RUN. F2 permanece IN PROGRESS: PR #2200 MERGED em `2b718d1291eda38d10a45f7ddcce94108a75cc7b`, CI PASS no HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390` (run `52375570342`); workflow pós-merge NOT RUN.
+Main atual: `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d`. PR #2199 e #2200 MERGED; CI pós-merge #52372057433 e #52376311951 SUCCESS nos SHAs resultantes. F1 permanece em migração incremental; F2 tem 512 probes DDCB/FDCB PASS no sequenciador atual.
 
-F1 — primeira fatia PASS: cursor/token de lote para T-states internos consecutivos em `z80-core`, preview/commit temporal exato no bridge e integração real em `sms-machine`, incluindo avanço/captura PSG. M1, memória/I/O, WAIT, NMI-internal e transações pendentes continuam fora do lote; não declarar executor Z80 completo nem gameplay. F2 IN PROGRESS: 512 probes DDCB/FDCB PASS com modelo de referência test-only; E8/ZEXDOC/ZEXALL permanecem NOT RUN até ROMs locais verificadas.
+F1 — primeira fatia PASS: lote de T-states internos CHRONOS/SMS/PSG integrado por PR #2199. A branch `feat/z80-cb-dispatch-module-02` (PR de extração CB) isola o dispatch estático da família CB; isso ainda não é executor direto completo nem gameplay. F2: 512 probes DDCB/FDCB PASS no sequenciador atual; port das famílias para o executor direto ainda pendente.
 ## Estado atual — 28/12/2026
 
-- Main de referência da sprint SUN-Z80-DIRECT-01: `2b718d1291eda38d10a45f7ddcce94108a75cc7b`.
+- Main de referência da sprint SUN-Z80-DIRECT-01: `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d`.
 - PR #2189 recuperou a paridade V1 dos writes `$F0-$F2` sem YM2413; CI da PR #52198599252 e pós-merge #52200797797: SUCCESS.
 - PR #2188 integrou regressões Z80/snapshot para SRAM/ROM fail-closed; CI da PR #52201727169 e pós-merge #52202102786: SUCCESS no SHA exato.
 - Nova etapa ativa: classificador V1 de mapper em `sms-memory` e `sms-runtime`. Sega Standard é admitido; Codemasters/Sega Extended são detectados e rejeitados antes da sessão até haver implementação completa.

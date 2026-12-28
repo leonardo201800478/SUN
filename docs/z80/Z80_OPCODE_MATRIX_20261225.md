@@ -1,7 +1,7 @@
 # Z80 V2 — matriz consolidada de opcodes e prefixos
 
 **Estado verificado:** 28/12/2026
-**Main:** `2b718d1291eda38d10a45f7ddcce94108a75cc7b` (PR #2200 MERGED; CI PR run `52375570342` SUCCESS no HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; pós-merge NOT RUN)
+**Main:** `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d` (PR #2200 MERGED; CI PR run `52375570342` SUCCESS no HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; CI pós-merge `52376311951` SUCCESS no SHA `2b718d1291eda38d10a45f7ddcce94108a75cc7b`).
 **Inventário:** 7 espaços × 256 bytes = 1.792 encodings.
 
 A fonte tabular de opcodes é Z80_OPCODE_MATRIX_20261225.tsv; cadeias e exceções estão em Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv. opcode_matrix_inventory.rs valida unicidade, contagens, metadados e rastreabilidade.

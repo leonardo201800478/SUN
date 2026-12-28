@@ -10,6 +10,7 @@ mod architectural_state;
 mod base_decode;
 mod cb_decode;
 mod ed_decode;
+mod execute;
 mod index_prefix;
 
 use base_decode::{
@@ -4454,103 +4455,7 @@ impl Z80 {
         }
 
         if m1.prefix == M1Prefix::Cb {
-            // BIT b,(HL) is the CB read-only memory form: M1+M1+4T read.
-            if opcode & 0xC7 == 0x46 {
-                let read_transaction_id = m1.operand_transaction_id;
-                if read_transaction_id.checked_add(1) != Some(self.next_transaction_id) {
-                    return Err(Z80Error::InvalidSnapshot);
-                }
-                let instruction_address = m1.address.wrapping_sub(1);
-                let original_hl = self.registers.hl;
-                self.registers.pc = next_pc;
-                self.registers.r = m1.refresh_after_m1;
-                self.execution = Execution::MemoryRead(MemoryReadState {
-                    transaction_id: read_transaction_id,
-                    address: original_hl,
-                    phase: MemoryReadPhase::T1,
-                    purpose: MemoryReadPurpose::CbBit {
-                        instruction_address,
-                        subopcode: opcode,
-                        original_hl,
-                        previous_flags: self.architectural_state.f,
-                        second_m1_transaction_id: m1.transaction_id,
-                        refresh_after_m1: m1.refresh_after_m1,
-                    },
-                });
-                return Ok(());
-            }
-            if opcode & 0x07 == 0x06 {
-                let read_transaction_id = m1.operand_transaction_id;
-                if read_transaction_id.checked_add(1) != Some(self.next_transaction_id) {
-                    return Err(Z80Error::InvalidSnapshot);
-                }
-                let write_transaction_id = self.next_transaction_id;
-                let next_transaction_id = write_transaction_id
-                    .checked_add(1)
-                    .ok_or(Z80Error::RequestIdExhausted)?;
-                self.next_transaction_id = next_transaction_id;
-                let instruction_address = m1.address.wrapping_sub(1);
-                let original_hl = self.registers.hl;
-                self.registers.pc = next_pc;
-                self.registers.r = m1.refresh_after_m1;
-                self.execution = Execution::MemoryRead(MemoryReadState {
-                    transaction_id: read_transaction_id,
-                    address: original_hl,
-                    phase: MemoryReadPhase::T1,
-                    purpose: MemoryReadPurpose::CbMemory {
-                        instruction_address,
-                        subopcode: opcode,
-                        original_hl,
-                        previous_flags: self.architectural_state.f,
-                        second_m1_transaction_id: m1.transaction_id,
-                        refresh_after_m1: m1.refresh_after_m1,
-                        write_transaction_id,
-                    },
-                });
-                return Ok(());
-            }
-            if let Some((operation, register)) = cb_rotate_shift_operation(opcode) {
-                let value = self.registers.read_register8(register);
-                let carry_in = self.architectural_state.f & 0x01;
-                let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
-                self.registers.write_register8(register, result);
-                // S/Z/PV from result, C from shifted-out bit; OBSERVATION: V1 sources F3/F5 from result.
-                let flags = cb_rotate_shift_flags(result, carry_out, self.architectural_state.f);
-                self.write_flags(flags);
-                self.registers.pc = next_pc;
-                self.registers.r = m1.refresh_after_m1;
-                self.execution = Execution::PrefixedInstructionBoundary {
-                    prefix: M1Prefix::Cb,
-                    opcode,
-                };
-                return Ok(());
-            }
-            if let Some((operation, register)) = cb_bit_res_set_operation(opcode) {
-                let value = self.registers.read_register8(register);
-                let (result, flags) =
-                    apply_cb_bit_res_set(operation, value, self.architectural_state.f, value);
-                self.registers.write_register8(register, result);
-                if matches!(operation, CbBitResSetOperation::Bit(_)) {
-                    self.write_flags(flags);
-                }
-                self.registers.pc = next_pc;
-                self.registers.r = m1.refresh_after_m1;
-                self.execution = Execution::PrefixedInstructionBoundary {
-                    prefix: M1Prefix::Cb,
-                    opcode,
-                };
-                return Ok(());
-            }
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::Fault {
-                opcode,
-                address: m1.address,
-            };
-            return Err(Z80Error::UnsupportedOpcode {
-                opcode,
-                address: m1.address,
-            });
+            return execute::cb::dispatch_m1_t4(self, m1, opcode, next_pc);
         }
 
         if m1.prefix == M1Prefix::Ed {
