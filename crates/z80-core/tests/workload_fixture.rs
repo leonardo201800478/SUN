@@ -2200,8 +2200,18 @@ fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
     // The last DD/FD prefix selects IX/IY. Both sequences must retain their
     // signed displacement and the same 4-T-state prefix replacement penalty.
     for (program, expected_address, expected_ix, expected_iy) in [
-        ([0xDD, 0xFD, 0xCB, DISPLACEMENT, SUBOPCODE], 0xB1FE, 0xA100, 0xB200),
-        ([0xFD, 0xDD, 0xCB, DISPLACEMENT, SUBOPCODE], 0xA0FE, 0xA100, 0xB200),
+        (
+            [0xDD, 0xFD, 0xCB, DISPLACEMENT, SUBOPCODE],
+            0xB1FE,
+            0xA100,
+            0xB200,
+        ),
+        (
+            [0xFD, 0xDD, 0xCB, DISPLACEMENT, SUBOPCODE],
+            0xA0FE,
+            0xA100,
+            0xB200,
+        ),
     ] {
         let mut bus = FixtureBus::default();
         bus.load(ORIGIN, &program);
