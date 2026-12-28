@@ -1,52 +1,26 @@
 use std::{cell::Cell, rc::Rc, time::Duration};
 
 use slint::{ComponentHandle, Timer, TimerMode};
-use slint::wgpu_30::{wgpu, WGPUConfiguration, WGPUSettings};
+use slint::wgpu_30::wgpu;
 use wgpu::util::DeviceExt;
 
-slint::slint! {
-    export component WgpuVulkanSmokeWindow inherits Window {
-        title: "SUN V2 — WGPU 30 / Vulkan smoke";
-        preferred-width: 720px;
-        preferred-height: 520px;
-        background: #101820;
-        in-out property <image> test-frame;
-
-        Text {
-            x: 24px;
-            y: 20px;
-            text: "SUN V2 — WGPU 30 / Vulkan";
-            color: #ffffff;
-            font-size: 24px;
-        }
-
-        Text {
-            x: 24px;
-            y: 58px;
-            text: "A textura abaixo precisa ser criada no device/queue do Slint e apresentada na janela.";
-            color: #b9c7d6;
-            font-size: 14px;
-        }
-
-        Image {
-            x: 24px;
-            y: 100px;
-            width: 640px;
-            height: 384px;
-            source: root.test-frame;
-        }
-    }
-}
+slint::include_modules!();
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut settings = WGPUSettings::default();
+    let mut settings = slint::wgpu_30::WGPUSettings::default();
     settings.backends = wgpu::Backends::VULKAN;
 
     slint::BackendSelector::new()
-        .require_wgpu_30(WGPUConfiguration::Automatic(settings))
+        .require_wgpu_30(slint::wgpu_30::WGPUConfiguration::Automatic(settings))
         .select()?;
 
-    let window = WgpuVulkanSmokeWindow::new()?;
+    let window = MainWindow::new()?;
+    window.set_graphics_backend("WGPU 30 / Vulkan — smoke test".into());
+    window.set_backend_status("Aguardando RenderingSetup do Slint…".into());
+    window.set_status_text("Teste de apresentação WGPU: quadro sintético de diagnóstico, sem runtime SMS.".into());
+    window.set_telemetry_text("GUI smoke test — não é frame emulado".into());
+    window.set_audio_status("Áudio desativado neste teste de apresentação".into());
+
     let setup_seen = Rc::new(Cell::new(false));
     let image_published = Rc::new(Cell::new(false));
     let weak_window = window.as_weak();
@@ -102,11 +76,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         match slint::Image::try_from(texture) {
             Ok(image) => {
-                window.set_test_frame(image);
+                window.set_frame_image(image);
+                window.set_has_frame(true);
+                window.set_backend_status("WGPU 30 / Vulkan inicializado; textura importada.".into());
                 image_flag.set(true);
                 eprintln!("SUN_GUI_SMOKE: WGPU30_RENDERING_SETUP=PASS; TEXTURE_IMPORT=PASS");
             }
             Err(error) => {
+                window.set_backend_status(format!("Falha ao importar textura WGPU: {error}").into());
                 eprintln!("SUN_GUI_SMOKE: TEXTURE_IMPORT=FAIL: {error}");
             }
         }
@@ -123,9 +100,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Slint never delivered RenderingSetup/WGPU30".into());
     }
     if !image_published.get() {
-        return Err("WGPU30 initialized but the test texture was not imported into Slint".into());
+        return Err("WGPU30 initialized but the test texture was not imported into MainWindow".into());
     }
 
-    println!("SUN_GUI_SMOKE: PASS — WGPU30/Vulkan window ran and published a WGPU texture.");
+    println!("SUN_GUI_SMOKE: PASS — actual MainWindow ran and published a WGPU texture.");
     Ok(())
 }
