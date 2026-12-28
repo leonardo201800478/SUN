@@ -289,7 +289,11 @@ impl SmsVdpStatusReadStage {
         self.sprite_overflow_index = 0;
         self.sprite_collision = false;
         self.control_pending = false;
-        VdpStatusRead { value, software_compatibility_value, known_mask: STATUS_KNOWN_MASK }
+        VdpStatusRead {
+            value,
+            software_compatibility_value,
+            known_mask: STATUS_KNOWN_MASK,
+        }
     }
 }
 
