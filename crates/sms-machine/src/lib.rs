@@ -9039,6 +9039,37 @@ mod tests {
     }
 
     #[test]
+    fn vdp_status_read_remains_blocked_outside_sms1_profile_before_chronos_advance() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0xBF],
+            0,
+            Z80Registers::default(),
+            context(),
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before_time = machine.current_time();
+        let before_cpu = machine.bridge().cpu().snapshot();
+        let before_vdp = machine.vdp().snapshot();
+        let before_adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.vdp().snapshot(), before_vdp);
+        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+    }
+
+    #[test]
     fn software_modeled_wait_policy_admits_only_profile_operations_and_stays_fail_closed() {
         use sun_z80_core::{
             IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePins,
