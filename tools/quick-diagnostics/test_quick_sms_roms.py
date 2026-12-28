@@ -42,6 +42,15 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
     def test_smsvdptest_vram_readback_and_status_ack_smoke_rom(self):
         _, manifest = self.build("smsvdptest")
         events = manifest["events"]
+        cram_values = {
+            e["value"] for e in events
+            if e.get("stage") == "cram_color0"
+        }
+        self.assertIn(BUILDER.CRAM_BLUE, cram_values)
+        self.assertIn(BUILDER.CRAM_GREEN, cram_values)
+        self.assertIn(BUILDER.CRAM_RED, cram_values)
+        self.assertEqual((BUILDER.CRAM_BLUE, BUILDER.CRAM_GREEN, BUILDER.CRAM_RED),
+                         (0x30, 0x0C, 0x03))
         self.assertTrue(any(e["stage"] == "vram_write_0" and e["port"] == 0xBE for e in events))
         self.assertTrue(any(e["stage"] == "vram_read_1" and e["kind"] == "IN" for e in events))
         self.assertTrue(any(e["stage"] == "vdp_status_ack" and e["port"] == 0xBF for e in events))
