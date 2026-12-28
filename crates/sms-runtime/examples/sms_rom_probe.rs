@@ -317,7 +317,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         if mode4_frames < frame_limit {
             return Err(format!(
                 "acceptance failed: Mode 4 frames {mode4_frames} < requested {frame_limit}"
-            ).into());
+            )
+            .into());
         }
         if max_unique_colors < 2 || max_non_black_pixels < 512 {
             return Err(format!(
