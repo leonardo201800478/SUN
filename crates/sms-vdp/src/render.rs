@@ -156,7 +156,8 @@ impl SmsVdp {
             backdrop: [true; VDP_SCANLINE_WIDTH],
         };
 
-        if r1 & 0x40 == 0 {
+        // SMS1 R1 D6 is display blanking: set means blank, clear means visible.
+        if r1 & 0x40 != 0 {
             return Ok(output);
         }
 
@@ -367,7 +368,7 @@ mod tests {
     fn initial_state() -> SmsVdpInitialState {
         let mut registers = [0; 11];
         registers[0] = 0x06; // Mode 4 plus R0 bit 1 set; the selector also accepts it clear.
-        registers[1] = 0x40; // Display enabled; 192-line mode.
+        registers[1] = 0x00; // Display unblanked; 192-line mode.
         registers[2] = 0xFF; // Name table at $3800; SMS1 row mask enabled.
         registers[3] = 0xFF;
         registers[4] = 0x07;
@@ -694,7 +695,7 @@ mod tests {
             for r1_selector in [0x00, 0x08, 0x10, 0x18] {
                 let mut state = initial_state();
                 state.registers[0] = 0x04 | r0_selector;
-                state.registers[1] = 0x40 | r1_selector;
+                state.registers[1] = r1_selector;
                 let vdp = SmsVdp::new(state).unwrap();
 
                 let expected = if r1_selector & 0x10 != 0 {
@@ -723,7 +724,7 @@ mod tests {
     #[test]
     fn blank_display_outputs_backdrop_without_mutating_vdp_state() {
         let mut state = initial_state();
-        state.registers[1] &= !0x40;
+        state.registers[1] |= 0x40;
         state.registers[7] = 5;
         let vdp = SmsVdp::new(state).unwrap();
         let before = vdp.snapshot();
@@ -753,7 +754,7 @@ mod tests {
     #[test]
     fn static_frame_contains_all_192_composed_scanlines_without_mutating_vdp() {
         let mut state = initial_state();
-        state.registers[1] &= !0x40;
+        state.registers[1] |= 0x40;
         state.registers[7] = 4;
         let vdp = SmsVdp::new(state).unwrap();
         let before = vdp.snapshot();
@@ -822,7 +823,7 @@ mod tests {
             priority: [false; VDP_SCANLINE_WIDTH],
             backdrop: [true; VDP_SCANLINE_WIDTH],
         };
-        if vdp.registers[1] & 0x40 == 0 {
+        if vdp.registers[1] & 0x40 != 0 {
             return output;
         }
 
@@ -935,7 +936,7 @@ mod tests {
                 | if case & 1 == 0 { 0x20 } else { 0 }
                 | if case & 2 == 0 { 0x40 } else { 0 }
                 | if case & 4 == 0 { 0x80 } else { 0 };
-            state.registers[1] = 0x40;
+            state.registers[1] = 0x00;
             state.registers[2] = case.wrapping_mul(37) as u8;
             state.registers[3] = case.wrapping_mul(19) as u8;
             state.registers[4] = case.wrapping_mul(11) as u8 & 0x07;

@@ -506,7 +506,7 @@ mod tests {
     fn sms1_runtime_machine_and_authority() -> (SmsMachine, SmsMachineContextAuthority) {
         let vdp_initial_state = SmsVdpInitialState {
             part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
-            registers: [0x16, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            registers: [0x16, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
             address: 0,
@@ -588,7 +588,7 @@ mod tests {
         );
         let vdp = SmsVdp::new(SmsVdpInitialState {
             part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
-            registers: [0x16, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            registers: [0x16, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
             address: 0,
@@ -627,7 +627,7 @@ mod tests {
     fn runtime_latches_sprite_collision_and_overflow_into_vdp_status() {
         let mut vdp_state = SmsVdpInitialState {
             part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
-            registers: [0x16, 0x40, 0, 0, 0, 0xFF, 0xFB, 0, 0, 0, 0xFF],
+            registers: [0x16, 0x00, 0, 0, 0, 0xFF, 0xFB, 0, 0, 0, 0xFF],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
             address: 0,

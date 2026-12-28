@@ -151,7 +151,8 @@ impl SmsVdp {
         }
 
         let mut output = VdpSpriteScanline::empty();
-        if r1 & 0x40 == 0 {
+        // R1 D6 suppresses visible sprites while the display is blanked.
+        if r1 & 0x40 != 0 {
             return Ok(output);
         }
 
@@ -370,7 +371,7 @@ mod tests {
     fn initial_state() -> SmsVdpInitialState {
         let mut registers = [0; 11];
         registers[0] = 0x06;
-        registers[1] = 0x40;
+        registers[1] = 0x00;
         registers[2] = 0xFF;
         registers[3] = 0xFF;
         registers[4] = 0x07;
@@ -700,7 +701,7 @@ mod tests {
             for r1_selector in [0x00, 0x08, 0x10, 0x18] {
                 let mut state = initial_state();
                 state.registers[0] = 0x04 | r0_selector;
-                state.registers[1] = 0x40 | r1_selector;
+                state.registers[1] = r1_selector;
                 let vdp = SmsVdp::new(state).unwrap();
 
                 let expected = if r1_selector & 0x10 != 0 {
@@ -729,7 +730,7 @@ mod tests {
     #[test]
     fn display_disabled_returns_an_empty_sprite_layer() {
         let mut state = initial_state();
-        state.registers[1] &= !0x40;
+        state.registers[1] |= 0x40;
         set_sprite(&mut state, 0, 0xFF, 10, 0);
         set_pattern_byte(&mut state, 0, 0, 0, 0x80);
 

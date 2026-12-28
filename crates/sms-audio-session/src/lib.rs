@@ -894,7 +894,7 @@ mod tests {
         // These tests intentionally render the complete active raster before
         // publishing any frame audio.
         vdp_registers[0] = 0x16;
-        vdp_registers[1] = 0x40;
+        vdp_registers[1] = 0x00;
         vdp_registers[10] = 0xFF;
         assert_eq!(vdp_registers[10], 0xFF);
         let mut runtime = make_runtime_with_vdp_registers(
@@ -924,7 +924,7 @@ mod tests {
     ) -> SmsAudioSession<FakeSink, 1, 1> {
         let mut vdp_registers = [0; REGISTER_COUNT];
         vdp_registers[0] = 0x16;
-        vdp_registers[1] = 0x40;
+        vdp_registers[1] = 0x00;
         vdp_registers[9] = vertical_scroll;
         vdp_registers[10] = 0xFF;
         let mut runtime = make_runtime_with_vdp_registers_and_rom(
@@ -1326,7 +1326,7 @@ mod tests {
         );
         let vdp_after_f0 = session_a.runtime().machine().vdp().snapshot();
         assert_eq!(vdp_after_f0.registers[0], 0x06);
-        assert_eq!(vdp_after_f0.registers[1], 0x40);
+        assert_eq!(vdp_after_f0.registers[1], 0x00);
         assert_eq!(vdp_after_f0.cram[0], 0x3F);
         assert_eq!(vdp_after_f0.vram[0], 0xA5);
         assert_eq!(

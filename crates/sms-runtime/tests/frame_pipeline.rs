@@ -41,7 +41,7 @@ fn synthetic_machine() -> SmsMachine {
     );
     let vdp = SmsVdp::new(SmsVdpInitialState {
         part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
-        registers: [0x16, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        registers: [0x16, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         vram: Box::new([0; VRAM_BYTES]),
         cram: [0; CRAM_BYTES],
         address: 0,
