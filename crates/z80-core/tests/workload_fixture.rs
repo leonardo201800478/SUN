@@ -19,10 +19,10 @@
 //! `record_automatic_tw` entre o sample 0 (T2) e o sample 1 (Tw) nas operações
 //! de I/O. Por isso cada helper abaixo reconstrói a sequência completa a partir
 //! do sample 0 e devolve apenas a observação do sample pedido — exatamente como
-//! `wait_for_key`/`io_write_wait_for` nos testes internos. O fixture nunca
-//! afirma WAIT externo: todas as observações são `asserted=false` no sample
-//! final (os samples intermediários usam `true` apenas para satisfazer a
-//! máquina de estados do ledger, como nos testes internos).
+//! `wait_for_key`/`io_write_wait_for` nos testes internos. O caminho padrão do
+//! fixture não afirma WAIT externo; os testes E5 de DDCB/FDCB habilitam
+//! explicitamente um WAIT por transação de memória para validar suspensão e
+//! retomada com snapshot.
 //!
 //! Duas peças:
 //! 1. `sms_boot_workload_runs_to_completion` — programa sintético em estilo de
@@ -1945,6 +1945,8 @@ fn zexall_v021_undocumented_flags_full_conformance() {
 }
 
 
+// Modelo de referência exclusivo dos testes: não chama os helpers de produção
+// de cb_decode.rs e calcula resultado/flags diretamente por grupo de opcode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct IndexedCbReference {
     result: u8,
