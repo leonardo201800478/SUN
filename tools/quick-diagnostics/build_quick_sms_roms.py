@@ -72,6 +72,10 @@ class Z80:
         self.emit(0x32, store & 0xFF, store >> 8)  # LD (nn),A
         self.events.append({"kind": "IN", "stage": label, "port": port, "store": store, "rom_offset": offset})
 
+    def compare_ram(self, address: int, expected: int) -> None:
+        self.emit(0x3A, address & 0xFF, address >> 8)  # LD A,(nn)
+        self.emit(0xFE, expected)  # CP n
+
     def vdp_address(self, address: int, write: bool, stage: str) -> None:
         if not 0 <= address <= 0x3FFF:
             raise ValueError("VDP address must be 14-bit")
@@ -173,12 +177,19 @@ def build_vdp() -> tuple[bytes, dict[str, object]]:
     z.out(0x00BE, 0x5A, "vram_write_0")
     z.out(0x00BE, 0xA5, "vram_write_1")
     z.vdp_address(0x2000, False, "vram_read")
-    z.inp(0x00BE, "vram_read_discard", 0xC000)
     z.inp(0x00BE, "vram_read_0", 0xC001)
+    z.compare_ram(0xC001, 0x5A)
+    z.jp("fail", "nz")
     z.inp(0x00BE, "vram_read_1", 0xC002)
+    z.compare_ram(0xC002, 0xA5)
+    z.jp("fail", "nz")
     # Deliberately reaches the currently blocked production status-read path.
     z.inp(0x00BF, "vdp_status_ack", 0xC003)
+    z.label("pass")
     set_result(z, True)
+    z.emit(0x76)
+    z.label("fail")
+    set_result(z, False)
     z.emit(0x76)
     return package(z, "smsvdptest-smoke", "VRAM write/read-buffer and destructive status-read path.",
                    ["VRAM write", "VRAM read-ahead", "status read/ack", "visible + audible completion marker"])
