@@ -12917,6 +12917,7 @@ fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
                     | MemoryReadPurpose::ExSpHlHigh { .. }
                     | MemoryReadPurpose::CbBit { .. }
                     | MemoryReadPurpose::CbMemory { .. }
+                    | MemoryReadPurpose::IndexedCbEffective { .. }
             ),
         ),
         MemoryReadPhase::T4 => (true, true, false, false, true),
