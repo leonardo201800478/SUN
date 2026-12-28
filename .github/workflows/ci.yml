@@ -124,6 +124,7 @@ jobs:
               - 'tools/psg-reference/**'
             vdp_tools:
               - 'tools/vdp-reference/**'
+              - 'tools/quick-diagnostics/**'
             ci:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -467,6 +468,28 @@ jobs:
             git status --short
             exit 1
           }
+      - name: Run four quick SMS diagnostic ROM artifact tests
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tools/quick-diagnostics -p "test_*.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Generate quick SMS diagnostic ROMs outside the worktree
+        shell: pwsh
+        run: |
+          python tools/quick-diagnostics/build_quick_sms_roms.py --out-dir "$env:RUNNER_TEMP\\sun-quick-sms-roms"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "Quick SMS ROM generator modified the repository worktree"
+            git status --short
+            exit 1
+          }
+      - name: Upload four quick SMS diagnostic ROMs and manifests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms-quick-diagnostics-${{ github.sha }}
+          path: ${{ runner.temp }}/sun-quick-sms-roms/
+          if-no-files-found: error
+          retention-days: 30
 
   legacy-isolation:
     name: V1 legacy isolation guard (Windows x64)
