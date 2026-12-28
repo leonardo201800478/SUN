@@ -293,8 +293,8 @@ Cada benchmark deve declarar: SHA, CPU/ambiente, perfil, workload, ROM/hash quan
 | Fase | Estado | Evidência/critério para fechar |
 |---|---|---|
 | F0 — ADR e baseline | PASS | ADR-0011 integrada na PR #2198; baseline original `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; docs merge `4dc0ac663a29cb917afaaab59470c96dcd818a53`; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS; workflow pós-merge documental NOT RUN |
-| F1 — engine direto | IN PROGRESS | PR #2199: batch interno em `z80-core` + preview/commit CHRONOS + integração SMS/PSG; CI e equivalência pendentes |
-| F2 — Z80 completo | NOT STARTED | sete espaços, prefixos, diferenciais, E7/E8 |
+| F1 — engine direto | IN PROGRESS | PR #2199 MERGED; CI pós-merge #52372057433 SUCCESS. Batch interno CHRONOS/SMS/PSG integrado. A extração inicial do dispatch CB está em andamento na branch `feat/z80-cb-dispatch-module-01`; cursor/engine direto completo e equivalência ainda pendentes. |
+| F2 — Z80 completo | NOT STARTED (executor direto) | PR #2200 MERGED; 512 probes DDCB/FDCB PASS e 92/92 prefix sequences VALIDATED no sequenciador atual. Port das sete famílias para o executor direto e equivalência completa ainda não iniciados. E7/E8 mantêm gates próprios. |
 | F3 — bus/memória/mapper | NOT STARTED | execução real sem portas fictícias |
 | F4 — VDP/PSG | NOT STARTED | timeline CHRONOS, IRQ, áudio digital e testes |
 | F5 — GUI/áudio host | NOT STARTED | frame apresentado e PCM efetivamente renderizado |
@@ -314,4 +314,7 @@ Atualizar esta tabela apenas com evidência do SHA e do ambiente correspondentes
 - **Estado funcional:** o README e o Operational State são atualizados nesta reconciliação; nenhum aceite de gameplay, áudio físico ou frame visível é promovido por este baseline.
 - **Histórico:** a PR #2171 estava baseada em `2eaae5a20a6582a0e0c512f93735fa66d7ef5151`, ancestral de main, mas seu diff documental conflita com atualizações posteriores em documentos SMS. Esta versão reaplica somente o plano substituto e a atualização de fontes de verdade sobre o main atual, sem sobrescrever evidências posteriores.
 
-O registro acima é uma reconciliação documental do baseline. O primeiro lote de produção em F1 está sendo implementado em PR própria; não confundir esta fatia com a conclusão do executor. As fases F0–F7 permanecem nos estados explicitados na tabela de execução até que existam evidências novas no SHA exato.
+- Main após PR #2199: `ed8beb0e0900265663c3ddf2c7a06b402217dce6`; CI pós-merge #52372057433 SUCCESS. PR #2199 integrou somente o primeiro lote de T-states internos, não o executor completo.
+- PR #2200 MERGED em `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; CI pré-merge #52375570342 e pós-merge #52376311951 SUCCESS; R4 bus adversarial #52375570373 SUCCESS. As 512 probes DDCB/FDCB estão PASS no inventário e no TSV.
+- A branch `feat/z80-cb-dispatch-module-01` contém a primeira extração de família: dispatch estático CB em `crates/z80-core/src/execute/cb.rs`. Ainda é uma refatoração incremental do sequenciador, não o executor direto completo. F1 permanece IN PROGRESS.
+- Não houve ROM/BIOS, gameplay, áudio físico ou validação de GUI nesta fatia. SKIPPED permanece distinto de PASS.
