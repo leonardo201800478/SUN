@@ -2,6 +2,15 @@
 
 SUN V2 é um emulador Sega Master System em Rust, com CHRONOS como autoridade temporal única. O workspace ativo está na raiz do repositório; `legacy/v1/` é apenas referência histórica e não participa da compilação nem da arquitetura V2.
 
+
+## Sprint ativa — SUN-Z80-DIRECT-01 (28/12/2026)
+
+O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração começa pelo contrato ADR-0011 e segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
+
+Baseline confirmado: `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; CI `SUN V2 CI` run `52359380634` SUCCESS e status Rust quality/unit regression SUCCESS. O protótipo #2197 permanece exclusivamente CPU-only/benchmark; não prova execução SMS.
+
+Fases F0–F7 e estados de aceite estão no documento normativo. Gameplay, frame visível, áudio físico e desempenho integrado continuam NÃO VALIDADOS até evidência correspondente. `IMPLEMENTED != VALIDATED != MERGED != GAMEPLAY-VALIDATED`.
+
 ## Estado atual — 28/12/2026
 
 - Main após PR #2188: `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`.
