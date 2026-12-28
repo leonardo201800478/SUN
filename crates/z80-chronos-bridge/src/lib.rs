@@ -3406,4 +3406,126 @@ mod reset_tests {
         );
         assert_eq!(bridge.snapshot(), before);
     }
+
+    #[test]
+    fn internal_tstate_batch_is_partition_invariant_at_safe_horizon() {
+        let registers = Z80Registers {
+            bc: 0x00FF,
+            ..Z80Registers::default()
+        };
+        let mut whole = bridge_with_registers(1, 1, registers);
+        whole.begin_instruction().unwrap();
+        execute_m1(&mut whole, 0x03); // INC BC: M1 + two CPU-local internal T-states.
+
+        let whole_batch = whole
+            .preview_internal_tstate_batch(
+                2,
+                AdvanceConstraints::new(MachineTime::from_ticks(6)),
+            )
+            .unwrap()
+            .expect("both internal T-states fit the exact safe horizon");
+        assert_eq!(whole_batch.tstates(), 2);
+        whole.commit_internal_tstate_batch(whole_batch).unwrap();
+
+        let mut partitioned = bridge_with_registers(1, 1, registers);
+        partitioned.begin_instruction().unwrap();
+        execute_m1(&mut partitioned, 0x03);
+
+        let first_batch = partitioned
+            .preview_internal_tstate_batch(
+                2,
+                AdvanceConstraints::new(MachineTime::from_ticks(5)),
+            )
+            .unwrap()
+            .expect("one internal T-state fits before the horizon");
+        assert_eq!(first_batch.tstates(), 1);
+        partitioned
+            .commit_internal_tstate_batch(first_batch)
+            .unwrap();
+        assert_eq!(partitioned.current_time(), MachineTime::from_ticks(5));
+        assert!(
+            partitioned
+                .preview_internal_tstate_batch(
+                    1,
+                    AdvanceConstraints::new(MachineTime::from_ticks(5)),
+                )
+                .unwrap()
+                .is_none(),
+            "the next T-state must remain pending beyond the closed horizon"
+        );
+        assert_eq!(
+            partitioned
+                .grant_next_tstate_with_constraints(AdvanceConstraints::new(
+                    MachineTime::from_ticks(5),
+                ))
+                .unwrap(),
+            GrantDecision::StoppedAtHorizon {
+                at: MachineTime::from_ticks(5),
+            }
+        );
+
+        let resumed = partitioned
+            .preview_internal_tstate_batch(
+                1,
+                AdvanceConstraints::new(MachineTime::from_ticks(6)),
+            )
+            .unwrap()
+            .expect("the same cursor resumes after the horizon advances");
+        assert_eq!(resumed.tstates(), 1);
+        partitioned
+            .commit_internal_tstate_batch(resumed)
+            .unwrap();
+
+        assert_eq!(whole.snapshot(), partitioned.snapshot());
+        assert_eq!(whole.cpu().registers().bc, 0x0100);
+        assert_eq!(whole.current_time(), MachineTime::from_ticks(6));
+    }
+
+    #[test]
+    fn internal_batch_never_consumes_a_memory_bus_action() {
+        let mut bridge = bridge(1, 1);
+        bridge.begin_instruction().unwrap();
+        execute_m1(&mut bridge, 0x7E); // LD A,(HL) requires a real memory-read cycle.
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::MemoryRead(_)
+        ));
+        assert!(
+            bridge
+                .preview_internal_tstate_batch(
+                    16,
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                )
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(4));
+    }
+
+    #[test]
+    fn stale_internal_batch_does_not_advance_the_common_clock() {
+        let mut bridge = bridge_with_registers(1, 1, Z80Registers::default());
+        bridge.begin_instruction().unwrap();
+        execute_m1(&mut bridge, 0x03);
+        let batch = bridge
+            .preview_internal_tstate_batch(
+                2,
+                AdvanceConstraints::new(MachineTime::from_ticks(6)),
+            )
+            .unwrap()
+            .unwrap();
+
+        // Any CPU input change invalidates the staged source continuation.
+        bridge.set_interrupt_lines(true, false);
+        assert_eq!(
+            bridge.commit_internal_tstate_batch(batch),
+            Err(BridgeError::StaleGrant)
+        );
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(4));
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::InternalTState { .. }
+        ));
+    }
+
 }
