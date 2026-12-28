@@ -1206,9 +1206,9 @@ impl SmsMachine {
                             self.psg = psg_after_batch;
                         }
                         if CAPTURE_PSG && sample_count != 0 {
-                            let output = psg_capture
-                                .as_deref_mut()
-                                .expect("capture specialization requires caller-owned output storage");
+                            let output = psg_capture.as_deref_mut().expect(
+                                "capture specialization requires caller-owned output storage",
+                            );
                             let end = (*capture_written)
                                 .checked_add(sample_count)
                                 .ok_or(SmsMachineError::PsgClockUnresolved)?;
@@ -7523,11 +7523,7 @@ mod tests {
             )
             .unwrap();
         let first = partitioned
-            .run_sms_until(
-                AdvanceConstraints::new(MachineTime::from_ticks(5)),
-                5,
-                wait,
-            )
+            .run_sms_until(AdvanceConstraints::new(MachineTime::from_ticks(5)), 5, wait)
             .unwrap();
         let second = partitioned
             .run_sms_until(
