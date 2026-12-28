@@ -2034,7 +2034,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
 
     for prefix in [0xDD, 0xFD] {
         let index_base = if prefix == 0xDD { 0xA100 } else { 0xB200 };
-        let effective_address = index_base.wrapping_add(u16::from(DISPLACEMENT as i8 as u8));
+        let effective_address = index_base.wrapping_add_signed(i16::from(DISPLACEMENT as i8));
         let other_index = if prefix == 0xDD { 0xB200 } else { 0xA100 };
 
         for opcode in 0_u8..=u8::MAX {
@@ -2203,8 +2203,9 @@ fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
     ] {
         let mut bus = FixtureBus::default();
         bus.load(ORIGIN, &program);
-        bus.ram.insert(0xA0FE, 0x40);
-        bus.ram.insert(0xB1FE, 0x81);
+        bus.ram.insert(expected_address, 0x81);
+        let decoy_address = if expected_address == 0xA0FE { 0xB1FE } else { 0xA0FE };
+        bus.ram.insert(decoy_address, 0x40);
         let mut state = Z80ArchitecturalState::synthetic_zeroed();
         state.ix = expected_ix;
         state.iy = expected_iy;
@@ -2232,7 +2233,7 @@ fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
         assert_eq!(bus.memory_reads, vec![ORIGIN + 3, ORIGIN + 4, expected_address]);
         assert_eq!(bus.memory_writes, vec![(expected_address, 0x03)]);
         assert_eq!(bus.read(expected_address), 0x03);
-        assert_eq!(bus.read(if expected_address == 0xB1FE { 0xA0FE } else { 0xB1FE }), 0x40);
+        assert_eq!(bus.read(decoy_address), 0x40);
     }
 }
 
