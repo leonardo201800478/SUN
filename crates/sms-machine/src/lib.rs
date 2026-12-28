@@ -26,7 +26,7 @@ pub use raster_dispatch::{
 };
 pub use snapshot::{
     SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION, SMS_MACHINE_SNAPSHOT_VERSION,
-    SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV2,
+    SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV3,
 };
 
 use core::{convert::Infallible, fmt};
