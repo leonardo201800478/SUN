@@ -1150,7 +1150,7 @@ impl SmsMachine {
                                         {
                                             let clock_index = first_sample_clock
                                                 .checked_add(
-                                                    u128::from(index)
+                                                    index as u128
                                                         .checked_mul(u128::from(
                                                             INPUT_CLOCK_DIVIDER,
                                                         ))
