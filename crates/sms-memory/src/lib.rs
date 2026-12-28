@@ -320,8 +320,7 @@ impl Cartridge {
         revision: SegaMapperRevision,
         sram_size: CartridgeSramSize,
     ) -> Result<Self, CartridgeError> {
-        let mut cartridge =
-            Self::new_sega_image(image, initial_banks, initial_control, revision)?;
+        let mut cartridge = Self::new_sega_image(image, initial_banks, initial_control, revision)?;
         cartridge.cartridge_sram_size = Some(sram_size);
         cartridge.cartridge_sram = Some(vec![0; sram_size.bytes()].into_boxed_slice());
         Ok(cartridge)
@@ -975,9 +974,7 @@ impl SmsMemory {
         // D7 remains a software latch only. D4/D3/D2 are admitted only when
         // this cartridge has an explicit SRAM capacity; D1-D0 bank shift and
         // D6-D5 remain fail-closed.
-        if current_control & !0x9C != 0
-            || (current_control & 0x1C != 0 && sram_size.is_none())
-        {
+        if current_control & !0x9C != 0 || (current_control & 0x1C != 0 && sram_size.is_none()) {
             return Err(SegaMapperWriteError::UnsupportedControlState);
         }
         if mapper_register {
@@ -1241,8 +1238,8 @@ mod tests {
     use super::{
         BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, BusRead, Cartridge, CartridgeError,
         CartridgeSramSize, FirmwareMappingError, MapperKind, MemoryControl, ROM_BANK_BYTES,
-        SMS_BIOS_WINDOW_BYTES,
-        SYSTEM_RAM_BYTES, SegaMapperRevision, SegaMapperWriteError, SmsMemory,
+        SMS_BIOS_WINDOW_BYTES, SYSTEM_RAM_BYTES, SegaMapperRevision, SegaMapperWriteError,
+        SmsMemory,
     };
 
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
