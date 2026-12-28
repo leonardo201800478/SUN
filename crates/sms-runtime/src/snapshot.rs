@@ -7,7 +7,7 @@
 use super::*;
 use sun_sms_machine::{
     SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION, SmsMachineContextAuthoritySnapshot,
-    SmsMachineSnapshotError, SmsMachineSnapshotV2,
+    SmsMachineSnapshotError, SmsMachineSnapshotV3,
 };
 use sun_sms_vdp::VdpRgbScanline;
 
@@ -90,7 +90,7 @@ impl SmsRuntimeFrameAssemblerSnapshot {
 #[derive(Debug, Clone)]
 pub struct SmsRuntimeSnapshotV2 {
     version: u16,
-    machine: SmsMachineSnapshotV2,
+    machine: SmsMachineSnapshotV3,
     context_authority: Option<SmsMachineContextAuthoritySnapshot>,
     sprite_limit_mode: SpriteLimitMode,
     frame_assembler: Option<SmsRuntimeFrameAssemblerSnapshot>,
@@ -102,7 +102,7 @@ impl SmsRuntimeSnapshotV2 {
         self.version
     }
 
-    pub const fn machine(&self) -> &SmsMachineSnapshotV2 {
+    pub const fn machine(&self) -> &SmsMachineSnapshotV3 {
         &self.machine
     }
 
@@ -427,7 +427,7 @@ mod tests {
 
     fn assert_machine_snapshot_components_unchanged(
         machine: &SmsMachine,
-        before: &SmsMachineSnapshotV2,
+        before: &SmsMachineSnapshotV3,
     ) {
         let after = machine.snapshot().unwrap();
         assert_eq!(after.bridge(), before.bridge());
