@@ -2276,9 +2276,22 @@ mod tests {
         assert!(token.authorizes_port_read(0x12BF));
         assert!(!token.authorizes_port_read(0x12BE));
 
-        let physical_request = selector.with_sms_hardware_profile(
+        let physical_request = IoReadAuthorizationSelector::new(
+            SMS1_COMPATIBILITY_PROFILE,
+            SMS1_COMPATIBILITY_MODEL,
+            DeviceIdentity::new("sms1-status-read-physical-test", DeviceRevision::Exact(1))
+                .unwrap(),
+            operation,
+            SMS1_VDP_CONTROL_PORT,
+            IoReadOperationContract::new(
+                IoReadSampleBoundary::T3Inference,
+                IoReadEffectDisposition::StatefulSample { effect },
+                IoReadDriveDisposition::SoftwareCompatibilityByte,
+            ),
+        )
+        .with_sms_hardware_profile(
             hardware_profile(),
-            HardwareIdentityRequirements::new([true; 9]),
+            HardwareIdentityRequirements::new([true, true, false, true, true, false, true, false, false]),
         );
         assert_eq!(
             validate_io_read_selector(physical_request),
