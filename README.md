@@ -27,7 +27,7 @@ F1 — primeira fatia PASS: cursor/token de lote para T-states internos consecut
 
 | Espaço | Implementados | Estado adicional |
 |---|---:|---|
-| BASE | 252 | 4 partial-prefix (CB, DD, ED, FD) |
+| BASE | 253 | 2 partial-prefix (DD, FD); 1 expected unsupported (ED) |
 | CB | 256 | implementado |
 | ED | 78 | 178 undefined/reserved fail-closed |
 | DD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) |
