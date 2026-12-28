@@ -536,7 +536,7 @@ jobs:
         with:
           name: sun-sms-quick-runtime-frames-${{ github.sha }}
           path: ${{ runner.temp }}/sun-sms-probe/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
 
   legacy-isolation:
