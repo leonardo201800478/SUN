@@ -120,7 +120,7 @@ R4-N02 was owner-accepted as **PASS WITH ACCEPTED LIMITATION** for its exact tes
 
 The portable reference run is workflow [#49218763768](https://github.com/leonardo201800478/SUN/actions/runs/49218763768), at the exact SUN HEAD recorded in the R4 disposition. This is emulator software-visible evidence for those exact fixtures. It is not a physical 315-5124 trace, not an exhaustive read-ahead test, and not evidence that the SUN production Z80 I/O path is enabled.
 
-Still not covered by that differential: exhaustive multi-byte read-ahead, wrap, CRAM write, and external snapshot/restore/exactly-once replay. The active-flag destructive status read and V1-compatible overflow index are implemented as a software-compatibility candidate in PR #2192; the ROM-level differential and physical sub-line timing remain unvalidated. The baseline diagnostic cadence was 29 T-states OUT-start-to-OUT-start and did not perform a controlled active-display phase sweep.
+Still not covered by that differential: exhaustive multi-byte read-ahead, wrap, CRAM write, and external snapshot/restore/exactly-once replay. The active-flag destructive status read and V1-compatible overflow index are implemented as a software-compatibility candidate in PR #2192 (ready for review); the ROM-level differential and physical sub-line timing remain unvalidated. The baseline diagnostic cadence was 29 T-states OUT-start-to-OUT-start and did not perform a controlled active-display phase sweep.
 
 See [R4-N02 software compatibility disposition](../temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md) and [VDP diagnostic fixture set](../temporal-core/R4_VDP_DIAGNOSTIC_FIXTURES_20261213.md).
 
