@@ -1,11 +1,11 @@
-mod batch_prototype;
-
 //! Deterministic SMS V2 component and integrated host-pipeline benchmark.
 //!
 //! Every timing value in this executable is host wall-time. The software clock
 //! ratio, raster boundary interval, ROM, PSG snapshot and DSP configuration are
 //! synthetic benchmark inputs only; they are not SMS hardware timing, reset,
 //! boot, PSG source-rate or analog-filter claims.
+
+mod batch_prototype;
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
