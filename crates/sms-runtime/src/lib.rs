@@ -673,9 +673,11 @@ mod tests {
         };
         assert!(scanline.sprite_collision);
         assert!(scanline.sprite_overflow);
+        assert_eq!(scanline.sprite_overflow_index, Some(8));
         let status = runtime.machine().vdp().snapshot();
         assert!(status.sprite_collision);
         assert!(status.sprite_overflow);
+        assert_eq!(status.sprite_overflow_index, 8);
     }
 
     #[test]
