@@ -3436,7 +3436,16 @@ mod tests {
             .unwrap()
             .unwrap();
 
-        // Any CPU input change invalidates the staged source continuation.
+        // The core token rejects stale CPU state directly; the bridge also
+        // rejects it before committing the paired common-time clock preview.
+        let mut cpu = *bridge.cpu();
+        let cpu_batch = cpu.preview_internal_tstate_batch(2).unwrap().unwrap();
+        cpu.set_interrupt_lines(true, false);
+        assert_eq!(
+            cpu.commit_internal_tstate_batch(cpu_batch),
+            Err(Z80Error::StaleInternalBatch)
+        );
+
         bridge.set_interrupt_lines(true, false);
         assert_eq!(
             bridge.commit_internal_tstate_batch(batch),
