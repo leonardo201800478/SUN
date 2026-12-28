@@ -9417,6 +9417,7 @@ mod tests {
         assert_eq!(bf_machine.bridge().cpu().registers().a, 0);
 
         // LD A, 8; LD ($FFFC), A fails closed because bit 3 selects unsupported SRAM.
+        let mut written = 0usize;
         let mut fffc_machine = synthetic_machine_with_context(
             vec![0x3E, 0x08, 0x32, 0xFC, 0xFF],
             0,
