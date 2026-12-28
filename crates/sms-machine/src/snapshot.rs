@@ -8,7 +8,7 @@ use super::*;
 use sun_bus_core::BusOperation;
 use sun_sms_memory::{SmsMemorySnapshot, SmsMemorySnapshotError};
 use sun_sms_psg::SmsPsgSnapshotV1;
-use sun_sms_vdp::SmsVdpSnapshotV2;
+use sun_sms_vdp::SmsVdpSnapshotV3;
 use sun_z80_chronos_bridge::Z80ChronosBridgeSnapshot;
 
 pub const SMS_MACHINE_SNAPSHOT_VERSION: u16 = 2;
@@ -88,7 +88,7 @@ pub struct SmsMachineSnapshotV2 {
     context: SmsMachineContextSnapshot,
     bridge: Z80ChronosBridgeSnapshot,
     memory: SmsMemorySnapshot,
-    vdp: SmsVdpSnapshotV2,
+    vdp: SmsVdpSnapshotV3,
     psg: SmsPsgSnapshotV1,
     controller_port_3f: u8,
     controller_input: SmsControllerInput,
@@ -131,7 +131,7 @@ impl SmsMachineSnapshotV2 {
         &self.memory
     }
 
-    pub const fn vdp(&self) -> &SmsVdpSnapshotV2 {
+    pub const fn vdp(&self) -> &SmsVdpSnapshotV3 {
         &self.vdp
     }
 
