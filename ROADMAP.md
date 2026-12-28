@@ -5,11 +5,11 @@
 
 ## Sprint ativa — SUN-Z80-DIRECT-01 (28/12/2026)
 
-O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração começa pelo contrato ADR-0011 e segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
+O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
 
-Baseline confirmado: `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; CI `SUN V2 CI` run `52359380634` SUCCESS e status Rust quality/unit regression SUCCESS. O protótipo #2197 permanece exclusivamente CPU-only/benchmark; não prova execução SMS.
+Baseline de código: `4dc0ac663a29cb917afaaab59470c96dcd818a53`. F0 PASS: ADR-0011 integrada na PR #2198; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS no SHA validado. O workflow pós-merge não foi disparado para a PR documental (NOT RUN), sem alterações de código.
 
-ADR-0011 está em `docs/adr/ADR-0011-z80-direct-instruction-execution.md`; F0 permanece IN PROGRESS até os gates documentais. Fases F0–F7 e estados de aceite estão no documento normativo. Gameplay, frame visível, áudio físico e desempenho integrado continuam NÃO VALIDADOS até evidência correspondente. `IMPLEMENTED != VALIDATED != MERGED != GAMEPLAY-VALIDATED`. Tracker: PR #2198.
+F1 IN PROGRESS: primeira fatia implementa cursor/token de lote para T-states internos consecutivos em `z80-core`, preview/commit temporal exato no bridge e integração real em `sms-machine`, incluindo avanço/captura PSG. M1, memória/I/O, WAIT, NMI-internal, transações pendentes e fronteiras causais permanecem fora do lote. Isso ainda não fecha o executor Z80 completo nem comprova gameplay.
 
 ---
 
