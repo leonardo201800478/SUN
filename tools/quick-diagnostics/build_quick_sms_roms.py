@@ -32,6 +32,7 @@ class Z80:
         self.fixups: list[tuple[int, str, str]] = []
         self.events: list[dict[str, object]] = []
         self.failure_codes: dict[str, str] = {}
+        self.check_index = 0
 
     def emit(self, *values: int) -> None:
         self.code.extend(v & 0xFF for v in values)
@@ -85,9 +86,19 @@ class Z80:
         self.emit(0x32, store & 0xFF, store >> 8)  # LD (nn),A
         self.events.append({"kind": "IN", "stage": label, "port": port, "store": store, "rom_offset": offset})
 
-    def compare_ram(self, address: int, expected: int) -> None:
-        self.emit(0x3A, address & 0xFF, address >> 8)  # LD A,(nn)
+    def expect_a(self, expected: int, code: int, description: str) -> None:
+        """Fail only when A differs; preserve the observed byte in E."""
+        success = f"check_ok_{self.check_index}"
+        self.check_index += 1
         self.emit(0xFE, expected)  # CP n
+        self.jp(success, "z")
+        self.emit(0x5F)  # LD E,A: preserve the observed value on failure.
+        self.fail_with(code, description)
+        self.label(success)
+
+    def expect_ram(self, address: int, expected: int, code: int, description: str) -> None:
+        self.emit(0x3A, address & 0xFF, address >> 8)  # LD A,(nn)
+        self.expect_a(expected, code, description)
 
     def vdp_address(self, address: int, write: bool, stage: str) -> None:
         if not 0 <= address <= 0x3FFF:
@@ -184,17 +195,18 @@ def build_zexall() -> tuple[bytes, dict[str, object]]:
     z = Z80()
     video_start(z)
     # BIT 3,A copies undocumented F3/F5 from operand bits 3/5 on NMOS Z80.
-    z.emit(0x3E, 0x28, 0xCB, 0x5F, 0xF5, 0xC1, 0x79, 0xE6, 0x28, 0xFE, 0x28)
-    z.fail_with(1, "BIT 3,A undocumented F3/F5")
+    z.emit(0x3E, 0x28, 0xCB, 0x5F, 0xF5, 0xC1, 0x79, 0xE6, 0x28)
+    z.expect_a(0x28, 1, "BIT 3,A undocumented F3/F5")
     # Indexed-CB and ED absolute register-pair transfer.
     z.emit(0x21, 0x00, 0xC1, 0x36, 0x80)  # LD HL,C100; LD (HL),80
     z.emit(0xDD, 0x21, 0x00, 0xC1, 0xDD, 0xCB, 0x00, 0x46)  # LD IX,C100; BIT 0,(IX+0)
-    z.fail_with(2, "DD-CB indexed BIT Z flag")  # bit zero is clear, therefore Z must be set
+    z.emit(0xF5, 0xC1, 0x79, 0xE6, 0x40)  # inspect Z in F after indexed BIT
+    z.expect_a(0x40, 2, "DD-CB indexed BIT Z flag")
     z.emit(0xED, 0x43, 0x02, 0xC1)  # LD (C102),BC
-    z.emit(0x3A, 0x02, 0xC1, 0xFE, 0x38)  # verify C102 = C
-    z.fail_with(3, "ED LD (nn),BC low-byte readback")
-    z.emit(0x3A, 0x03, 0xC1, 0xFE, 0x28)  # verify C103 = B
-    z.fail_with(4, "ED LD (nn),BC high-byte readback")
+    z.emit(0x3A, 0x02, 0xC1)  # read back C102
+    z.expect_a(0x38, 3, "ED LD (nn),BC low-byte readback")
+    z.emit(0x3A, 0x03, 0xC1)  # read back C103
+    z.expect_a(0x28, 4, "ED LD (nn),BC high-byte readback")
     z.events.extend([
         {"kind": "MEM_READ", "stage": "ed_abs_bc_low_readback", "address": 0xC102, "expected": 0x38},
         {"kind": "MEM_READ", "stage": "ed_abs_bc_high_readback", "address": 0xC103, "expected": 0x28},
@@ -218,15 +230,12 @@ def build_vdp() -> tuple[bytes, dict[str, object]]:
     z.out(0x00BE, 0xA5, "vram_write_1")
     z.vdp_address(0x2000, False, "vram_read")
     z.inp(0x00BE, "vram_read_0", 0xC001)
-    z.compare_ram(0xC001, 0x5A)
-    z.fail_with(1, "VRAM write/readback byte 0")
+    z.expect_ram(0xC001, 0x5A, 1, "VRAM write/readback byte 0")
     z.inp(0x00BE, "vram_read_1", 0xC002)
-    z.compare_ram(0xC002, 0xA5)
-    z.fail_with(2, "VRAM write/readback byte 1")
+    z.expect_ram(0xC002, 0xA5, 2, "VRAM write/readback byte 1")
     # Exercise SMS1 software-compatibility status read and verify its clean byte.
     z.inp(0x00BF, "vdp_status_ack", 0xC003)
-    z.compare_ram(0xC003, 0x00)
-    z.fail_with(3, "VDP status read byte")
+    z.expect_ram(0xC003, 0x00, 3, "VDP status read byte")
     z.label("pass")
     z.emit(0x16, 0x00)  # LD D,0: no failure
     set_result(z, True)
@@ -242,14 +251,14 @@ def build_system() -> tuple[bytes, dict[str, object]]:
     z = Z80()
     video_start(z)
     # Select ROM bank 3 in slot 3 ($8000-$BFFF), verify its marker, then restore bank 2.
-    z.emit(0x3E, 0x03, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80, 0xFE, 0xA7)
-    z.fail_with(1, "Sega mapper bank 3 marker")
+    z.emit(0x3E, 0x03, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80)  # select bank 3; read slot marker
+    z.expect_a(0xA7, 1, "Sega mapper bank 3 marker")
     z.events.extend([
         {"kind": "MEM_WRITE", "stage": "mapper_slot3_bank3", "address": 0xFFFF, "value": 3},
         {"kind": "MEM_READ", "stage": "mapper_bank3_marker", "address": 0x8000, "expected": 0xA7},
     ])
-    z.emit(0x3E, 0x02, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80, 0xFE, 0x52)
-    z.fail_with(2, "Sega mapper bank 2 marker")
+    z.emit(0x3E, 0x02, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80)  # select bank 2; read slot marker
+    z.expect_a(0x52, 2, "Sega mapper bank 2 marker")
     z.events.extend([
         {"kind": "MEM_WRITE", "stage": "mapper_slot3_bank2", "address": 0xFFFF, "value": 2},
         {"kind": "MEM_READ", "stage": "mapper_bank2_marker", "address": 0x8000, "expected": 0x52},
