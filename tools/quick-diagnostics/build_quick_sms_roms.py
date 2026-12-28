@@ -140,7 +140,7 @@ def video_start(z: Z80) -> None:
     z.vdp_address(0x0000, True, "clear_pattern0")
     z.out_many(0x00BE, [0] * 32, "pattern0_zero")
     z.vdp_address(0x3800, True, "clear_name_table")
-    z.out_many(0x00BE, [0] * (32 * 24), "name_table_zero")
+    z.out_many(0x00BE, [0] * (32 * 28 * 2), "name_table_zero")
     z.vdp_address(0x3F00, True, "sprite_terminator")
     z.out(0x00BE, 0xD0, "sprite_table_terminator")
     z.write_vdp_register(1, 0x00)  # unblank display after deterministic setup
