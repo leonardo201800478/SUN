@@ -177,3 +177,68 @@ A revisão da implementação candidata encontrou mapeamento incorreto dos quatr
 | Input | gamepad físico/hotplug pendente; teclado integrado | PENDENTE |
 | Gameplay | nenhuma evidência suficiente de gameplay contínuo | NOT RUN |
 
+
+
+## Auditoria de execução real — evidência do teste local (28/12/2026)
+
+**Captura enviada pelo responsável:** ROM selecionada `Kenseiden (Japan).sms`; PC `$003B`; operação `IN $BF` (porta reportada `$C0BF`); CHRONOS reportado `t=20,941,635`, frame 116, linha 225. O runtime reteve estado parcial e parou com `BlockUnresolved::IoReadAuthorizationMissing`.
+
+### Evidência direta da captura
+
+- Frames gerados: 116; frames Mode 4: 0; frames Unconfigured: 116.
+- Frames apresentados: 0; descartados: 0.
+- Linhas Mode 4: 0; linhas Unconfigured: 116 (frame de 262 linhas).
+- Tempo reportado por frame: 34,86 ms (se wall-clock, ~28,7 frames/s; abaixo de 60).
+- PSG staged no frame parcial: 3.213 amostras.
+- Contadores cumulativos visíveis: PSG 433.071/433.071; PCM 92.917/92.917; underruns WASAPI 80.684.
+- O contador `staged_frame_psg_samples` representa amostras ainda não convertidas pelo DSP nem entregues ao sink. `pcm_frames_delivered` mede aceitação na fila, não prova de renderização física pelo endpoint; o painel não expõe `rendered_frames`.
+
+### Causa-raiz confirmada — leitura do status VDP
+
+1. `decode_sms_io_read()` reconhece a porta ímpar VDP como `SmsIoReadTarget::VdpStatus`.
+2. `SmsMachine` bloqueia explicitamente `VdpStatus` durante o preflight e durante a amostragem T3; a função `SmsVdp::read_status_port()` existe, mas não está conectada ao ciclo Z80 de produção.
+3. `SOFTWARE_COMPATIBILITY_READ_REGISTRY` não contém `sms1.vdp.status-read`.
+4. `IoReadDriveDisposition` admite somente byte integralmente dirigido; `PartialDriveUnresolved` é bloqueado pelo bus-core e pelo CHRONOS bridge. `STATUS_KNOWN_MASK=0xE0` é semântica lógica, não drive mask elétrica.
+5. A captura é compatível com esse bloqueio: CPU chega a `IN $BF`, não conclui o sample, e o frame é retido antes de o software configurar o VDP. Isso explica os 116 frames Unconfigured e zero apresentações; não demonstra defeito no upload WGPU.
+
+**Paridade adicional identificada:** V1 mantém o índice do sprite que causou overflow nos bits inferiores do status (ex.: teste V1 `status_port_preserves_sprite_index_and_clears_status_flags` espera `0xEA`). V2 atualmente armazena apenas overflow booleano e colisão; ainda não preserva esse índice. A documentação oficial SMS/Mark III define bits 7/6/5 e marca 4–0 como X/sem significado; isso não prova high-impedance nem valor elétrico. O caminho de compatibilidade deverá modelar o byte software V1 explicitamente, sem declará-lo identidade/drive físico.
+
+### Vídeo: cadeia e limites
+
+- `SmsWgpuPresenter::present_sms_frame()` existe: empacota o frame RGB em RGBA8 e chama `WgpuVideoOutput::upload_rgba8()`, usando o device/queue compartilhado da GUI.
+- A captura informa WGPU 30 / Vulkan inicializado. Contudo, com zero frames Mode 4, o presenter não recebe frame apresentável; portanto o caminho de upload real ainda não foi exercitado no teste local.
+- Frames `Unconfigured` são contabilizados como produzidos, mas não constituem imagem e não são enviados ao presenter.
+- O VDP atual contém renderização estável por scanline de background + sprites e composição Mode 4. Isso não equivale a um fetcher dot-accurate completo. Zoom horizontal SMS1 permanece bloqueado (#898); status read e HCounter não estão integrados; modos/alturas fora do perfil permanecem bloqueados.
+- O teste discriminante necessário é upload + readback WGPU de frame sintético e, depois, frame Mode 4 completo vindo do runtime, com contadores de generated → queued → uploaded → presented separados.
+
+### Áudio: decisão real e estado
+
+- A saída ativa é **WASAPI**, não CPAL: `apps/desktop/src/audio_output.rs` cria `WasapiPcmSink`; `crates/sms-audio-host` submete PCM à fila SPSC do `sun-host-wasapi`.
+- CPAL não está na closure de dependências do desktop atual.
+- O caminho ativo é PSG → captura timestamped → DSP/FIR → PCM → fila WASAPI. A existência dos contadores de captura/PCM não prova som audível.
+- 80.684 underruns são uma falha grave do caminho de consumo/produção; a métrica deve ser correlacionada com `rendered_frames`, duração da janela e queued frames. O painel atual não dá dados suficientes para medir a proporção de silêncio.
+- YM2413/FM **não está integrado na main**. A PR #2134 continua Draft; os writes F0/F1/F2 no perfil PSG-only são no-effect. Nenhum contador FM deve ser apresentado como áudio FM real.
+
+### Diagnóstico de terminal
+
+- A política em `OBSERVABILITY_AND_FAILURE_DIAGNOSTICS.md` escolhe trace RAM-only e proíbe I/O contínuo de diagnóstico durante emulação. O pacote desktop não depende atualmente de `sun-observability` nem instala subscriber de console.
+- Essa escolha evita I/O no hot path, mas deixou a depuração local insuficiente: falhas críticas aparecem no HUD sem trace de terminal reproduzível.
+- Próxima correção de observabilidade: eventos estruturados e rate-limited no host (startup/profile/ROM+hash, endpoint WASAPI, primeiro frame Mode4, bloqueio com PC/operação/porta/CHRONOS, erro presenter e resumo de underruns/rendered frames), sem log por T-state e sem I/O no backend crítico.
+
+### Estado da main após últimas integrações
+
+- Main auditada: `f622015222e5a5f38b255c35c75465731328674a`.
+- PR #2188 SRAM/ROM fail-closed: MERGED em `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`; CI pré-merge #52201727169 e pós-merge #52202102786 SUCCESS.
+- PR #2190 classificador de mapper V1: MERGED em `f622015222e5a5f38b255c35c75465731328674a`; CI #52203416450 SUCCESS. Isso só classifica Sega Standard/Extended/Codemasters; não prova gameplay nem corrige o bloqueio VDP.
+
+### Próxima ordem de execução — prioridade funcional alterada
+
+1. **S2-A — status read:** fechar paridade do byte de status (incluindo sprite overflow index V1) como valor de software compatibility separado da identidade física; adicionar autorização exata, staged sample destrutivo e regressões Z80/CHRONOS/snapshot. Não converter `known_mask` em drive mask.
+2. **S2-B — boot até Mode 4:** executar o fluxo local sem bloqueios em operações admitidas; confirmar que registros/VRAM/CRAM são escritos e 192 linhas Mode 4 são produzidas.
+3. **S5-A — presenter:** teste WGPU 30/Vulkan com frame sintético, upload e readback; depois validar frame runtime e contadores de apresentação. Erro de upload deve ser fatal/visível, nunca descarte silencioso.
+4. **S4-A — WASAPI:** instrumentar queued/rendered/underrun por janela; investigar backpressure e taxa de produção. Só depois medir latência e desempenho.
+5. **S6-A — I/O/bus/memory:** seguir a próxima operação real bloqueada após `IN $BF`; fechar uma por vez, com decode → autorização → sample/commit → efeito → snapshot.
+6. **Observabilidade:** emitir logs de eventos e falhas no host/terminal com taxa limitada, preservando CHRONOS e o hot path.
+7. **FM/YM2413:** permanece fora do caminho crítico até PSG e runtime de áudio serem audíveis/estáveis.
+
+**Estado de aceitação:** gameplay NOT VALIDATED; vídeo apresentado NOT VALIDATED; áudio audível NOT VALIDATED; WASAPI underrun regression OBSERVED; status-port read BLOCKED; WGPU upload path NOT EXERCISED pela captura. Não promover nenhuma dessas condições a PASS por CI de unit tests.
