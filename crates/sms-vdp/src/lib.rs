@@ -25,8 +25,9 @@ pub const REGISTER_COUNT: usize = 11;
 pub const VRAM_ADDRESS_MASK: u16 = 0x3FFF;
 pub const SMS_VDP_PORT_WINDOW: u8 = 0x80;
 pub const SMS_VDP_PORT_MASK: u8 = 0xC0;
-/// Logical mask of status bits whose meanings are defined by the SMS1 VDP documentation.
-/// This is not an electrical data-bus drive mask; bus ownership for bits 4-0 remains UNKNOWN.
+/// Logical mask of documented status flags (bits 7–5).
+/// The separate SMS1 software-compatibility byte may carry the first overflow
+/// SAT index in bits 4–0; neither value establishes physical bus-drive ownership.
 pub const STATUS_KNOWN_MASK: u8 = 0xE0;
 pub const VDP_SNAPSHOT_VERSION: u16 = 3;
 
