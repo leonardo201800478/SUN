@@ -498,7 +498,7 @@ pub struct Z80Registers {
 }
 
 impl Z80Registers {
-    fn read_register8(&self, register: Z80Register8) -> u8 {
+    pub(crate) fn read_register8(&self, register: Z80Register8) -> u8 {
         match register {
             Z80Register8::A => self.a,
             Z80Register8::B => (self.bc >> 8) as u8,
