@@ -89,7 +89,7 @@ impl FastCpu {
     fn step(&mut self, rom: &[u8]) -> Result<u8, Box<dyn Error>> {
         let opcode = self.fetch(rom)?;
         let cycles = match opcode {
-            0x06 => { self.b = self.fetch(rom)?; 7 }
+            0x06 => { self.b = self.fetch(rom)?; 7 },
             0x10 => {
                 let displacement = self.fetch(rom)? as i8;
                 self.b = self.b.wrapping_sub(1);
