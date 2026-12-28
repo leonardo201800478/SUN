@@ -4454,7 +4454,7 @@ impl Z80 {
             if let Some((operation, register)) = cb_bit_res_set_operation(opcode) {
                 let value = self.registers.read_register8(register);
                 let (result, flags) =
-                    apply_cb_bit_res_set(operation, value, self.architectural_state.f);
+                    apply_cb_bit_res_set(operation, value, self.architectural_state.f, value);
                 self.registers.write_register8(register, result);
                 if matches!(operation, CbBitResSetOperation::Bit(_)) {
                     self.write_flags(flags);
@@ -5631,6 +5631,7 @@ impl Z80 {
                             subopcode,
                             sampled_value,
                             context.previous_flags,
+                            (context.effective_address >> 8) as u8,
                         )
                         .ok_or(Z80Error::InvalidSnapshot)?;
                         let transaction_sequence_valid = match write_transaction_id {
@@ -5701,6 +5702,7 @@ impl Z80 {
                             CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
                             sampled_value,
                             previous_flags,
+                            (original_hl >> 8) as u8,
                         );
                         if read.address != original_hl
                             || self.registers.pc != instruction_address.wrapping_add(2)
@@ -6014,6 +6016,7 @@ impl Z80 {
                             subopcode,
                             sample.value() as u8,
                             context.previous_flags,
+                            (context.effective_address >> 8) as u8,
                         )
                         .ok_or(Z80Error::InvalidSnapshot)?;
                         let write_transaction_id = if writes_memory {
@@ -6495,6 +6498,7 @@ impl Z80 {
                             CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
                             sampled_value,
                             previous_flags,
+                            (original_hl >> 8) as u8,
                         );
                         self.execution = Execution::MemoryRead(MemoryReadState {
                             transaction_id: read.transaction_id,
@@ -8143,6 +8147,7 @@ impl Z80 {
                             subopcode,
                             sampled_value,
                             context.previous_flags,
+                            (context.effective_address >> 8) as u8,
                         )
                         .ok_or(Z80Error::InvalidSnapshot)?;
                         if context.opcode != 0xCB
@@ -10255,6 +10260,7 @@ impl Z80 {
                             subopcode,
                             sampled_value,
                             context.previous_flags,
+                            (context.effective_address >> 8) as u8,
                         );
                         let transaction_valid = match write_transaction_id {
                             Some(write_id) => {
@@ -10396,6 +10402,7 @@ impl Z80 {
                             CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
                             sampled_value,
                             previous_flags,
+                            (original_hl >> 8) as u8,
                         );
                         state.address == original_hl
                             && snapshot.registers.pc == instruction_address.wrapping_add(2)
@@ -11363,6 +11370,7 @@ impl Z80 {
                             subopcode,
                             sampled_value,
                             context.previous_flags,
+                            (context.effective_address >> 8) as u8,
                         );
                         context.opcode == 0xCB
                             && indexed_memory_context_valid(
