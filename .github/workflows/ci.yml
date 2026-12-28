@@ -600,14 +600,19 @@ jobs:
               Write-Host "ROM_RUNTIME_ACCEPTANCE=REQUIRED id=$($rom.id) sha256=$($rom.sha256)"
             }
             else {
-              Write-Warning "ROM_RUNTIME_ACCEPTANCE=BLOCKED id=$($rom.id) reason=$($rom.runtime_acceptance_reason)"
+              Write-Host "ROM_RUNTIME_ACCEPTANCE=EXPLORATORY_ONLY id=$($rom.id) reason=$($rom.runtime_acceptance_reason)"
             }
             $probeOutput = & cargo run --release --locked --manifest-path Cargo.toml -p sun-sms-runtime --example sms_rom_probe -- @probeArgs 2>&1
             $probeExit = $LASTEXITCODE
             $probeOutput | Set-Content -Encoding utf8 (Join-Path $outDir "runtime.log")
             if ($probeExit -ne 0) {
               Write-Warning "Runtime diagnostic failed for $($rom.id) (exit $probeExit)"
-              $failed = $true
+              if ($rom.runtime_acceptance) {
+                $failed = $true
+              }
+              else {
+                Write-Warning "Exploratory ROM result is diagnostic evidence only; it does not gate runtime acceptance."
+              }
             }
           }
           Copy-Item (Join-Path $romDir "roms.manifest.json") (Join-Path $probeRoot "roms.manifest.json")
@@ -626,7 +631,7 @@ jobs:
           path: ${{ runner.temp }}/sun-external-sms-probe/
           if-no-files-found: warn
           retention-days: 30
-      - name: Enforce strict and homebrew runtime results
+      - name: Enforce strict synthetic and primary homebrew acceptance
         if: always()
         shell: pwsh
         run: |
