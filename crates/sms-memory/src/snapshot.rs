@@ -7,8 +7,8 @@
 use sha2::{Digest, Sha256};
 
 use crate::{
-    BiosMapper, CartridgeMapper, MemoryControl, SYSTEM_RAM_BYTES, SYSTEM_RAM_START, SegaMapperRevision,
-    SegaMapperWriteAuthorization, SlotArbitration, SmsMemory,
+    BiosMapper, CartridgeMapper, MemoryControl, SYSTEM_RAM_BYTES, SYSTEM_RAM_START,
+    SegaMapperRevision, SegaMapperWriteAuthorization, SlotArbitration, SmsMemory,
 };
 
 pub const SMS_MEMORY_SNAPSHOT_VERSION: u16 = 2;
@@ -175,10 +175,11 @@ impl SmsMemory {
             slot_arbitration: self.slot_arbitration,
             bios: self.bios.as_ref().map(bios_snapshot),
             cartridge: self.cartridge.as_ref().map(cartridge_snapshot),
-            cartridge_sram: self
-                .cartridge
-                .as_ref()
-                .and_then(|cartridge| cartridge.cartridge_sram().map(|bytes| bytes.to_vec().into_boxed_slice())),
+            cartridge_sram: self.cartridge.as_ref().and_then(|cartridge| {
+                cartridge
+                    .cartridge_sram()
+                    .map(|bytes| bytes.to_vec().into_boxed_slice())
+            }),
             mapper_write_generation: self.mapper_write_generation,
         }
     }
@@ -425,13 +426,9 @@ mod tests {
     fn round_trip_restores_cartridge_sram_contents_and_capacity() {
         let mut rom = vec![0; 8 * ROM_BANK_BYTES];
         rom[0x8000] = 0xA5;
-        let cartridge = Cartridge::new_sega_with_sram(
-            rom,
-            [0, 1, 2],
-            0x08,
-            crate::CartridgeSramSize::KiB8,
-        )
-        .unwrap();
+        let cartridge =
+            Cartridge::new_sega_with_sram(rom, [0, 1, 2], 0x08, crate::CartridgeSramSize::KiB8)
+                .unwrap();
         let mut memory = cartridge_memory(cartridge);
 
         assert_eq!(memory.read(0x8000), BusRead::Driven(0));
@@ -464,13 +461,8 @@ mod tests {
         );
         let snapshot = snapshot_source.snapshot();
         let mut target = cartridge_memory(
-            Cartridge::new_sega_with_sram(
-                rom,
-                [0, 1, 2],
-                0x08,
-                crate::CartridgeSramSize::KiB16,
-            )
-            .unwrap(),
+            Cartridge::new_sega_with_sram(rom, [0, 1, 2], 0x08, crate::CartridgeSramSize::KiB16)
+                .unwrap(),
         );
         let before = target.snapshot();
 
