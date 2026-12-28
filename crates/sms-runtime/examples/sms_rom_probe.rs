@@ -42,8 +42,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut args = positional.into_iter();
     let Some(rom_path) = args.next() else {
         return Err(
-            "usage: sms_rom_probe <ROM.sms> [frames] [optional-output-directory] [--strict]"
-                .into(),
+            "usage: sms_rom_probe <ROM.sms> [frames] [optional-output-directory] [--strict]".into(),
         );
     };
     let frame_limit = args
@@ -196,7 +195,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                                     }
                                     println!(
                                         "STRICT PASS rom={} frame={} marker=GREEN failure_code=0 psg_active_samples={} psg_logic_levels={:02b}",
-                                        rom_path, request_index, psg_active_samples, psg_logic_levels
+                                        rom_path,
+                                        request_index,
+                                        psg_active_samples,
+                                        psg_logic_levels
                                     );
                                     strict_success = true;
                                     break;
