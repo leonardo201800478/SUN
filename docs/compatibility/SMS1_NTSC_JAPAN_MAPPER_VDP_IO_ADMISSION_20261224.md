@@ -48,3 +48,10 @@ The bit-4 behavior is used as an `OBSERVATION` software-compatibility contract f
 All operations outside the exact cases above remain fail-closed. The nine-field physical identity contract and its hardware-backed authorization registry are unchanged. This record is the owner-approved software compatibility evidence for the exact software-modeled operations only.
 
 Required discriminating tests cover selected versus unselected mapper slots, Standard versus unsupported mapper revisions, `FFFC` values `0x00`/`0x80` versus unsupported control-bit combinations, all three bank latches, RAM-mirror co-effect, one-receipt/one-effect mapper commit, VDP `$BE/$BF` writes, staged `$BE` read, unsupported VDP register writes, blocked `$BF` status reads, port `$3E` RAM enable/disable, rejection of non-bit-4 changes, unrelated ports, owner/generation mismatch, no CHRONOS advance on blocked operations, and deterministic repeated execution.
+
+ 
+## Addendum — 28/12/2026: status-read compatibility supersession
+
+The historical `$BF` read block above records the prior admission boundary. It is superseded for the exact `SMS1_NTSC_JAPAN` software profile by `docs/compatibility/SMS1_VDP_STATUS_READ_COMPATIBILITY_20261228.md`.
+
+The status operation now uses `SoftwareCompatibilityByte`, a distinct software-visible result disposition. It is not `FullByteDriven`, does not consume `STATUS_KNOWN_MASK` as a drive mask, and does not populate the physical read registry. The physical nine-field identity remains UNKNOWN. Only the VDP status read and its exact existing port decode are added; HCounter and all other unresolved reads remain blocked.
