@@ -294,27 +294,24 @@ impl Z80BusAdapter {
             } else {
                 None
             };
-            let interrupt_ack_descriptor =
-                if operation == BusOperation::InterruptAcknowledge {
-                    Some(
-                        TransactionDescriptor::interrupt_acknowledge_authorized(
-                            key,
-                            address,
-                            interrupt_mode
-                                .ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?,
-                            interrupt_ack_authorization
-                                .ok_or(AdapterError::MissingInterruptAcknowledgeAuthorization)?,
-                        )
-                        .map_err(AdapterError::Ledger)?,
+            let interrupt_ack_descriptor = if operation == BusOperation::InterruptAcknowledge {
+                Some(
+                    TransactionDescriptor::interrupt_acknowledge_authorized(
+                        key,
+                        address,
+                        interrupt_mode
+                            .ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?,
+                        interrupt_ack_authorization
+                            .ok_or(AdapterError::MissingInterruptAcknowledgeAuthorization)?,
                     )
-                } else {
-                    None
-                };
+                    .map_err(AdapterError::Ledger)?,
+                )
+            } else {
+                None
+            };
 
             match operation {
-                BusOperation::OpcodeFetch => {
-                    TransactionDescriptor::opcode_fetch(key, address)
-                }
+                BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
                 BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
                 BusOperation::MemoryWrite => TransactionDescriptor::memory_write(
                     key,
@@ -323,7 +320,8 @@ impl Z80BusAdapter {
                 ),
                 BusOperation::IoRead => io_read_descriptor.ok_or(TransactionError::Blocked),
                 BusOperation::IoWrite => {
-                    let plan = io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
+                    let plan =
+                        io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
                     if !plan.authorizes_io_write(key, address) {
                         return Err(AdapterError::InvalidIoWriteCommitPlan);
                     }
