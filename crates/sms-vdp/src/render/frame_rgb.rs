@@ -146,6 +146,7 @@ mod tests {
             sprite_indices: [u8::MAX; 256],
             sprite_collision: true,
             sprite_overflow: true,
+            sprite_overflow_index: Some(8),
             sprites_on_line: 8,
         }
     }
