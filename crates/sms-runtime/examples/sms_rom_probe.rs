@@ -131,6 +131,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                         let marker = marker_color(frame);
                         let registers = runtime.machine().bridge().cpu().registers();
                         let failure_code = (registers.de >> 8) as u8;
+                        let failure_detail = registers.de as u8;
                         let (psg_active_samples, psg_logic_levels) =
                             psg_channel_zero_metrics(&captured_samples);
                         let should_save = request_index == 0
@@ -146,11 +147,13 @@ fn main() -> Result<(), Box<dyn Error>> {
                             None
                         };
                         println!(
-                            "FRAME request={} produced={} kind=Mode4 marker={} failure_code={} digest_fnv1a64={digest:016x} colors={} non_black_pixels={} psg_samples={} psg_active_samples={} psg_logic_levels={:02b} pc={:04x}->{:04x} chronos_ticks={}->{} input={} image={}",
+                            "FRAME request={} produced={} kind=Mode4 marker={} failure_code={} failure_detail={:02X} DE={:04X} digest_fnv1a64={digest:016x} colors={} non_black_pixels={} psg_samples={} psg_active_samples={} psg_logic_levels={:02b} pc={:04x}->{:04x} chronos_ticks={}->{} input={} image={}",
                             request_index,
                             completed_frames,
                             marker,
                             failure_code,
+                            failure_detail,
+                            registers.de,
                             unique_colors,
                             non_black_pixels,
                             samples_written,
@@ -169,7 +172,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                             match marker {
                                 "RED" => {
                                     return Err(format!(
-                                        "ROM reported failure code D={failure_code} at PC={:04X}",
+                                        "ROM reported failure code D={failure_code}, detail E={failure_detail:02X} (DE={:04X}) at PC={:04X}",
+                                        registers.de,
                                         after.pc
                                     )
                                     .into());
@@ -177,7 +181,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                                 "GREEN" => {
                                     if failure_code != 0 {
                                         return Err(format!(
-                                            "green marker with non-zero failure code D={failure_code}"
+                                            "green marker with non-zero failure code D={failure_code}, detail E={failure_detail:02X}"
                                         )
                                         .into());
                                     }
