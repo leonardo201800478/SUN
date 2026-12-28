@@ -4451,7 +4451,10 @@ impl Z80 {
                 prefix: M1Prefix::Ed,
                 purpose: M1Purpose::OpcodeFetch,
             });
-            return Ok(())        if m1.prefix == M1Prefix::Cb {
+            return Ok(());
+        }
+
+        if m1.prefix == M1Prefix::Cb {
             return execute::cb::dispatch_m1_t4(self, m1, opcode, next_pc);
         }
 
