@@ -1160,7 +1160,8 @@ impl SmsMemory {
 mod tests {
     use super::{
         BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, BusRead, Cartridge, CartridgeError,
-        FirmwareMappingError, MapperKind, MemoryControl, ROM_BANK_BYTES, SMS_BIOS_WINDOW_BYTES,
+        CartridgeSramSize, FirmwareMappingError, MapperKind, MemoryControl, ROM_BANK_BYTES,
+        SMS_BIOS_WINDOW_BYTES,
         SYSTEM_RAM_BYTES, SegaMapperRevision, SegaMapperWriteError, SmsMemory,
     };
 
@@ -1170,6 +1171,101 @@ mod tests {
             MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         )
+    }
+
+    #[test]
+    fn eight_kib_sram_mirrors_across_both_slot_two_halves() {
+        let cartridge = Cartridge::new_sega_with_sram(
+            vec![0; 8 * ROM_BANK_BYTES],
+            [0, 1, 2],
+            0x08,
+            CartridgeSramSize::KiB8,
+        )
+        .unwrap();
+        let mut memory = enabled_memory(cartridge);
+
+        memory.write(0x8000, 0x5A);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        assert_eq!(memory.read(0xA000), BusRead::Driven(0x5A));
+
+        memory.write(0xFFFC, 0x0C);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        memory.write(0xA000, 0xA5);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xA5));
+    }
+
+    #[test]
+    fn sixteen_kib_sram_uses_one_full_slot_two_page() {
+        let cartridge = Cartridge::new_sega_with_sram(
+            vec![0; 8 * ROM_BANK_BYTES],
+            [0, 1, 2],
+            0x08,
+            CartridgeSramSize::KiB16,
+        )
+        .unwrap();
+        let mut memory = enabled_memory(cartridge);
+
+        memory.write(0x8000, 0x5A);
+        memory.write(0xA000, 0xA5);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        assert_eq!(memory.read(0xA000), BusRead::Driven(0xA5));
+
+        memory.write(0xFFFC, 0x0C);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        assert_eq!(memory.read(0xA000), BusRead::Driven(0xA5));
+    }
+
+    #[test]
+    fn thirty_two_kib_sram_selects_two_slot_two_pages_with_fffc_bit_two() {
+        let cartridge = Cartridge::new_sega_with_sram(
+            vec![0; 8 * ROM_BANK_BYTES],
+            [0, 1, 2],
+            0x08,
+            CartridgeSramSize::KiB32,
+        )
+        .unwrap();
+        let mut memory = enabled_memory(cartridge);
+
+        memory.write(0x8000, 0x5A);
+        memory.write(0xFFFC, 0x0C);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0));
+        memory.write(0x8000, 0xA5);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xA5));
+
+        memory.write(0xFFFC, 0x08);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        memory.write(0xFFFC, 0x0C);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xA5));
+    }
+
+    #[test]
+    fn external_sram_window_obeys_fffc_bit_four_and_memory_control() {
+        let cartridge = Cartridge::new_sega_with_sram(
+            vec![0; 8 * ROM_BANK_BYTES],
+            [0, 1, 2],
+            0,
+            CartridgeSramSize::KiB8,
+        )
+        .unwrap();
+        let mut memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0xBB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+
+        memory.write(0xFFFC, 0x10);
+        memory.write(0xC000, 0x5A);
+        assert_eq!(memory.read(0xC000), BusRead::Driven(0x5A));
+
+        memory.write_memory_control_port(0xAB);
+        memory.write(0xC000, 0xA5);
+        assert_eq!(memory.read(0xC000), BusRead::Driven(0xA5));
+
+        memory.write_memory_control_port(0xBB);
+        assert_eq!(memory.read(0xC000), BusRead::Driven(0x5A));
+
+        memory.write(0xFFFC, 0x00);
+        assert_eq!(memory.read(0xC000), BusRead::Unmapped);
     }
 
     #[test]
