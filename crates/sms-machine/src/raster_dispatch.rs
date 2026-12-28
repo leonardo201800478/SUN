@@ -232,12 +232,8 @@ impl SmsMachine {
             Some(_) if next_scanline_index == 0 => cursor.region.frame_lines() - 1,
             Some(_) => next_scanline_index - 1,
         };
-        v_counter_value_for_scanline(
-            cursor.region,
-            cursor.display_height,
-            current_scanline_index,
-        )
-        .map_err(VdpRasterDispatchError::UnsupportedDisplayMode)
+        v_counter_value_for_scanline(cursor.region, cursor.display_height, current_scanline_index)
+            .map_err(VdpRasterDispatchError::UnsupportedDisplayMode)
     }
 
     /// Enable the admitted integer raster cadence for the selected SMS1 software profile.
