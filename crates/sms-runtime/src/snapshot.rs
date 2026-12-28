@@ -88,7 +88,7 @@ impl SmsRuntimeFrameAssemblerSnapshot {
 
 /// Versioned composition of machine state and runtime-owned frame assembly.
 #[derive(Debug, Clone)]
-pub struct SmsRuntimeSnapshotV2 {
+pub struct SmsRuntimeSnapshotV3 {
     version: u16,
     machine: SmsMachineSnapshotV3,
     context_authority: Option<SmsMachineContextAuthoritySnapshot>,
@@ -97,7 +97,7 @@ pub struct SmsRuntimeSnapshotV2 {
     pending_completed_frame: Option<SmsRuntimeFrame>,
 }
 
-impl SmsRuntimeSnapshotV2 {
+impl SmsRuntimeSnapshotV3 {
     pub const fn version(&self) -> u16 {
         self.version
     }
@@ -133,8 +133,8 @@ impl From<SmsMachineSnapshotError> for SmsRuntimeSnapshotError {
 
 impl SmsRuntime {
     /// Capture machine, context-authority, raster and frame-assembly state.
-    pub fn snapshot(&self) -> Result<SmsRuntimeSnapshotV2, SmsRuntimeSnapshotError> {
-        let snapshot = SmsRuntimeSnapshotV2 {
+    pub fn snapshot(&self) -> Result<SmsRuntimeSnapshotV3, SmsRuntimeSnapshotError> {
+        let snapshot = SmsRuntimeSnapshotV3 {
             version: SMS_RUNTIME_SNAPSHOT_VERSION,
             machine: self.machine.snapshot()?,
             context_authority: self
@@ -156,7 +156,7 @@ impl SmsRuntime {
     /// presentation state.
     pub fn validate_snapshot(
         &self,
-        snapshot: &SmsRuntimeSnapshotV2,
+        snapshot: &SmsRuntimeSnapshotV3,
     ) -> Result<(), SmsRuntimeSnapshotError> {
         if snapshot.version != SMS_RUNTIME_SNAPSHOT_VERSION {
             return Err(SmsRuntimeSnapshotError::UnsupportedVersion {
@@ -222,7 +222,7 @@ impl SmsRuntime {
     /// before machine mutation; machine restore itself preflights all devices.
     pub fn restore_snapshot(
         &mut self,
-        snapshot: &SmsRuntimeSnapshotV2,
+        snapshot: &SmsRuntimeSnapshotV3,
     ) -> Result<(), SmsRuntimeSnapshotError> {
         self.validate_snapshot(snapshot)?;
         let staged_assembler = snapshot
