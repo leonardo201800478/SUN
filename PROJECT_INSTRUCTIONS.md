@@ -6,7 +6,6 @@ Baseline confirmado: `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; CI `SUN V2 CI` 
 
 ADR-0011 foi criado em `docs/adr/ADR-0011-z80-direct-instruction-execution.md`; F0 está IN PROGRESS até os gates documentais. Fases F0–F7 e estados de aceite estão no documento normativo. Gameplay, frame visível, áudio físico e desempenho integrado continuam NÃO VALIDADOS até evidência correspondente. `IMPLEMENTED != VALIDATED != MERGED != GAMEPLAY-VALIDATED`.
 
-
 > **Checkpoint histórico anterior à sprint SUN-Z80-DIRECT-01 — 28/12/2026:** `main` = `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`; PR #2189 e #2188 MERGED; CI pós-merge #52200797797 e #52202102786 SUCCESS nos SHAs exatos. Paridade V1 PSG-only `$F0-$F2` sem YM2413 integrada; SRAM e ROM-write continuam fail-closed. Sprint anterior: recuperação V1→V2 (substituída pela SUN-Z80-DIRECT-01). Classificador de mapper software V1 em implementação: Sega Standard admitido; Codemasters e Sega Extended detectados, mas rejeitados antes da composição da sessão. A classificação da ROM não infere identidade física.
 >
 > **Limites atuais:** gameplay ainda NÃO VALIDATED; G1 DEFERRED, G2 PARTIAL/OPEN, G3 IN PROGRESS, G4–G7 NOT RUN. CHRONOS é autoridade temporal única; execução serial; GUI não avança ciclos. Preservar UNKNOWNs/BlockUnresolved; sem JIT, frame skipping, timing hacks, ROM/BIOS versionadas ou arquitetura V1 compilada. Validar sempre no SHA exato; SKIPPED nunca é PASS.
