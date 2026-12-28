@@ -11,6 +11,7 @@ mod base_decode;
 mod cb_decode;
 mod ed_decode;
 mod index_prefix;
+mod execute;
 
 use base_decode::{
     add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
@@ -4450,11 +4451,11 @@ impl Z80 {
                 prefix: M1Prefix::Ed,
                 purpose: M1Purpose::OpcodeFetch,
             });
-            return Ok(());
+            return Ok(())        if m1.prefix == M1Prefix::Cb {
+            return execute::cb::dispatch_m1_t4(self, m1, opcode, next_pc);
         }
 
-        if m1.prefix == M1Prefix::Cb {
-            // BIT b,(HL) is the CB read-only memory form: M1+M1+4T read.
+
             if opcode & 0xC7 == 0x46 {
                 let read_transaction_id = m1.operand_transaction_id;
                 if read_transaction_id.checked_add(1) != Some(self.next_transaction_id) {
