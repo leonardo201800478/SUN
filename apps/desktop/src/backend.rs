@@ -1122,17 +1122,17 @@ mod tests {
             }
         }
 
-        // 2) Unadmitted $BF status read must report IoReadAuthorizationMissing, not WaitObservationMissing.
-        let mut bf_rom = vec![0u8; 0x8000];
-        bf_rom[..2].copy_from_slice(&[0xDB, 0xBF]);
-        let bf_session = make_test_worker_session(11_002, bf_rom);
+        // 2) Unadmitted $7F HCounter read must report IoReadAuthorizationMissing, not WaitObservationMissing.
+        let mut hcounter_rom = vec![0u8; 0x8000];
+        hcounter_rom[..2].copy_from_slice(&[0xDB, 0x7F]);
+        let hcounter_session = make_test_worker_session(11_002, hcounter_rom);
         let (cmd_tx, cmd_rx) = mpsc::channel();
         let (frame_tx, _frame_rx) = mpsc::sync_channel(1);
         let (status_tx, status_rx) = mpsc::channel();
         let handle = std::thread::spawn(move || {
             run_sms_worker_loop(
-                bf_session,
-                std::path::PathBuf::from("worker-bf.sms"),
+                hcounter_session,
+                std::path::PathBuf::from("worker-hcounter.sms"),
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1152,13 +1152,13 @@ mod tests {
         }
         cmd_tx.send(WorkerCommand::Stop).unwrap();
         handle.join().unwrap();
-        let diag = saw_real_block.expect("expected structured stop diagnostic for IN A, ($BF)");
+        let diag = saw_real_block.expect("expected structured stop diagnostic for IN A, ($7F)");
         assert!(
             diag.error_kind.contains("IoReadAuthorizationMissing"),
             "expected IoReadAuthorizationMissing, got {diag:?}"
         );
         assert!(!diag.error_kind.contains("WaitObservationMissing"));
         assert_eq!(diag.pc, Some(0x0002));
-        assert_eq!(diag.port, Some(0x00BF));
+        assert_eq!(diag.port, Some(0x007F));
     }
 }
