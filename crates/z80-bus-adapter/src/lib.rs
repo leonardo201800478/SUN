@@ -308,16 +308,14 @@ impl Z80BusAdapter {
             if operation == BusOperation::IoRead {
                 let authorization =
                     io_read_authorization.ok_or(AdapterError::MissingIoReadAuthorization)?;
-                TransactionDescriptor::validate_io_read_authorization(
-                    key,
-                    address,
-                    authorization,
-                )
-                .map_err(AdapterError::Ledger)?;
+                TransactionDescriptor::validate_io_read_authorization(key, address, authorization)
+                    .map_err(AdapterError::Ledger)?;
             }
 
             let matches_pending = match operation {
-                BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::MemoryWrite => {
+                BusOperation::OpcodeFetch
+                | BusOperation::MemoryRead
+                | BusOperation::MemoryWrite => {
                     pending_descriptor.operation() == operation
                         && pending_descriptor.address() == address
                         && pending_descriptor.write_data() == write_data
@@ -1193,10 +1191,7 @@ mod tests {
             },
         );
         assert_eq!(
-            adapter.admit_action_with_io_read_authorization(
-                action,
-                Some(changed_authorization)
-            ),
+            adapter.admit_action_with_io_read_authorization(action, Some(changed_authorization)),
             Err(AdapterError::DescriptorMismatch)
         );
         assert!(adapter.has_pending_transaction());
