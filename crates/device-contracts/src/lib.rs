@@ -1244,6 +1244,21 @@ const SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     ),
 };
 
+/// V1-derived evidence for optional Japanese FM ports when no YM2413 is selected.
+const SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        197, 82, 149, 140, 222, 99, 206, 145, 103, 170, 92, 79, 217, 180, 202, 203, 204, 86, 243,
+        35, 206, 241, 32, 167, 179, 36, 110, 38, 209, 64, 115, 67,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS1_FM_PORTS_WITHOUT_YM2413_20261228.md",
+    source_revision: "SMS1-FM-PORT-NO-EFFECT-20261228-r1",
+    observation_scenario: Some(
+        "V1 SMS1 PSG-only software path: $F0-$F2 have no device effect when no YM2413 is attached",
+    ),
+};
+
 /// Dedicated evidence for the admitted SMS1 PSG output decode window.
 const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
@@ -1340,6 +1355,51 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             direction: IoDirection::Write,
         },
         evidence: SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.fm.port-write-no-effect-without-ym2413"),
+            port: PortMatch { value: 0x00F0, mask: 0x00FF },
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.fm.port-write-no-effect-without-ym2413"),
+            port: PortMatch { value: 0x00F1, mask: 0x00FF },
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.fm.port-write-no-effect-without-ym2413"),
+            port: PortMatch { value: 0x00F2, mask: 0x00FF },
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
         boundary: CompatibilityBoundary::CompletedIoWriteOperation,
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     },
@@ -2499,6 +2559,43 @@ mod tests {
         assert!(authorization.authorizes_port_write(0x12DF));
         assert!(!authorization.authorizes_port_write(0x00E0));
         assert!(!authorization.authorizes_port_write(0x00F0));
+    }
+
+    #[test]
+    fn software_compatibility_fm_ports_are_admitted_only_as_no_effect_without_ym2413() {
+        let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
+        for port in [0x00F0_u16, 0x00F1, 0x00F2] {
+            let selector = IoCommitAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap(),
+                IoOperationId::new("sms1.fm.port-write-no-effect-without-ym2413").unwrap(),
+                PortMatch::new(port, 0x00FF).unwrap(),
+                IoDirection::Write,
+            );
+            let authorization =
+                resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
+            assert!(authorization.authorizes_port_write(port));
+            assert!(authorization.authorizes_port_write(0x1200 | port));
+            assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+            assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
+        }
+        for port in [0x00EF_u16, 0x00F3] {
+            let selector = IoCommitAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap(),
+                IoOperationId::new("sms1.fm.port-write-no-effect-without-ym2413").unwrap(),
+                PortMatch::new(port, 0x00FF).unwrap(),
+                IoDirection::Write,
+            );
+            assert_eq!(
+                resolve_software_compatibility_io_commit_authorization(selector, runtime),
+                Err(AuthorizationError::Blocked)
+            );
+        }
     }
 
     #[test]
