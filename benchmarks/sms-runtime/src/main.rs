@@ -1440,8 +1440,8 @@ fn build_report(
     rustc_version: &str,
     profiler: &ProfileRecorder,
     stages: &mut [StageStats; ProfileMetric::COUNT],
-    total_captured_samples: u64,
-    pcm_digest: u64,
+    psg_capture: &PsgCaptureSummary,
+    audio_dsp: &AudioDspSummary,
     vdp_frame_digest: u64,
     presenter_pack_digest: u64,
     presenter: &PresenterSummary,
@@ -1461,32 +1461,74 @@ fn build_report(
     );
     let _ = writeln!(output, "# warmup_runs={WARMUP_RUNS}");
     let _ = writeln!(output, "# measured_runs={MEASURED_RUNS}");
-    let _ = writeln!(output, "# cpu_rom=48KiB all-NOP synthetic cartridge");
     let _ = writeln!(
         output,
-        "# software_clock_ratio=1:1 synthetic benchmark input only"
+        "# cpu_rom=32KiB generated SMS1 cartridge; VDP Mode 4 initialization, PSG Tone 0 setup, mapped ROM reads and VDP data-port reads"
     );
     let _ = writeln!(
         output,
-        "# raster=VdpRegion::Ntsc frame_lines={} with {} synthetic MachineTime ticks per line; not hardware timing",
-        VdpRegion::Ntsc.frame_lines(),
-        SYNTHETIC_TICKS_PER_SCANLINE
+        "# software_profile=SMS1_NTSC_JAPAN; software-compatibility profile, not physical silicon identity"
     );
     let _ = writeln!(
         output,
-        "# vdp_fixture=Mode4 patterned tile/name-table/sprite workload; r8={VDP_HORIZONTAL_SCROLL}; latched_r9={VDP_LATCHED_VERTICAL_SCROLL}"
+        "# software_clock_ratio=1:3 Z80 T-state to SMS1 NTSC master-tick ratio from the admitted software profile"
     );
     let _ = writeln!(
         output,
-        "# psg_capture_samples_total={total_captured_samples}"
+        "# raster=full {}-line SMS1 NTSC frame; {} master ticks/line; {} master ticks/frame; {} Z80 T-states/frame",
+        SMS1_NTSC_LINES_PER_FRAME,
+        SMS1_NTSC_TICKS_PER_LINE,
+        SMS1_NTSC_TICKS_PER_FRAME,
+        SMS1_NTSC_TSTATES_PER_FRAME
     );
     let _ = writeln!(
         output,
-        "# audio_dsp=1:1 synthetic rate; one-tap FIR [1.0]; Ares v1.48 transfer; no analog stage"
+        "# vdp_fixture=generated ROM configures Mode 4 through VDP ports; the separate VDP-only stage retains its patterned synthetic fixture"
     );
     let _ = writeln!(
         output,
-        "# audio_source_rate_for_wasapi=negotiated endpoint rate, explicitly synthetic 1:1 alignment; not a PSG clock claim"
+        "# mapper=profile-detected Sega Standard mapper; generated 32KiB ROM; CPU reads mapped cartridge window at $4000"
+    );
+    let _ = writeln!(
+        output,
+        "# psg_capture_samples_total={}",
+        psg_capture.total_samples
+    );
+    let _ = writeln!(
+        output,
+        "# psg_capture_samples_per_frame={}",
+        psg_capture.samples_per_frame
+    );
+    let _ = writeln!(
+        output,
+        "# psg_capture_frame_digest={:016x}",
+        psg_capture.frame_digest
+    );
+    let _ = writeln!(
+        output,
+        "# audio_dsp=32 taps x 64 phases; source_rate={}/{}; output_rate={}/1; Ares v1.48 transfer; analog stage disabled",
+        SMS1_PSG_SOURCE_RATE_NUMERATOR,
+        SMS1_PSG_SOURCE_RATE_DENOMINATOR,
+        BENCHMARK_OUTPUT_RATE
+    );
+    let _ = writeln!(
+        output,
+        "# audio_dsp_input_samples_per_frame={}",
+        audio_dsp.input_samples_per_frame
+    );
+    let _ = writeln!(
+        output,
+        "# audio_dsp_pcm_frames_per_frame={}",
+        audio_dsp.pcm_frames_per_frame
+    );
+    let _ = writeln!(
+        output,
+        "# audio_dsp_pcm_digest={:016x}",
+        audio_dsp.pcm_digest
+    );
+    let _ = writeln!(
+        output,
+        "# audio_source_rate_for_wasapi=synthetic 1:1 host-probe samples; not a PSG clock claim"
     );
     let _ = writeln!(output, "# wgpu_available={}", presenter.available);
     let _ = writeln!(
@@ -1537,13 +1579,7 @@ fn build_report(
     );
     let _ = writeln!(
         output,
-        "# integrated_host_audio_and_presenter=measured in separate stages; excluded from backend frame timing"
-    );
-    let _ = writeln!(output, "# total_pcm_digest={pcm_digest:016x}");
-    let _ = writeln!(output, "# vdp_frame_digest={vdp_frame_digest:016x}");
-    let _ = writeln!(
-        output,
-        "# presenter_pack_digest={presenter_pack_digest:016x}"
+        "# integrated_host_audio_and_presenter=physical WASAPI and WGPU probes are separate from the deterministic benchmark sink and backend throughput"
     );
     let _ = writeln!(
         output,
@@ -1553,29 +1589,165 @@ fn build_report(
     let _ = writeln!(output, "# integrated_machine_frames={}", integrated.frames);
     let _ = writeln!(
         output,
-        "# integrated_machine_frame_scope=Z80+CHRONOS+bus/memory+VDP+PSG digital advancement; excludes PSG capture, PCM/DSP, WASAPI, WGPU, GUI and host pacing"
+        "# integrated_machine_frame_scope=SmsAudioSession full frame: Z80, CHRONOS, bus/memory, mapper, VDP, PSG capture, 32x64 FIR/DSP and deterministic benchmark sink submission"
     );
     let _ = writeln!(
         output,
-        "# integrated_machine_frame_inputs=synthetic 1:1 clock and fixed 4-T-state raster intervals; not a hardware timing claim"
+        "# integrated_machine_frame_inputs=generated ROM at runtime; SMS1_NTSC_JAPAN software profile; 262-line raster; active PSG Tone 0; no external ROM or BIOS"
     );
     let _ = writeln!(
         output,
-        "# frame_buffer_recycling=completed frames return to SmsRuntimeFrameAssembler after synchronous consumption; retained presenter clone is outside frame-stage timing"
+        "# integrated_master_ticks_per_frame={}",
+        integrated.master_ticks_per_frame
     );
     let _ = writeln!(
         output,
-        "# exclusive_component_timings=not measured; SMS_PERF_BUDGET_001 is not signed off"
+        "# integrated_z80_tstates_per_frame={}",
+        integrated.cpu_tstates_per_frame
     );
     let _ = writeln!(
         output,
-        "# production_io_irq=not included; operations remain BlockUnresolved/UNKNOWN"
+        "# integrated_total_z80_tstates={}",
+        integrated.total_cpu_tstates
     );
     let _ = writeln!(
         output,
-        "# fm=not present in this benchmark; no YM2413 performance claim"
+        "# integrated_psg_samples_per_frame={}",
+        integrated.psg_samples_per_frame
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_total_psg_samples_captured={}",
+        integrated.total_psg_samples
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_total_psg_samples_consumed={}",
+        integrated.total_psg_samples_consumed
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_pcm_frames_per_frame={}",
+        integrated.pcm_frames_per_frame
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_total_pcm_frames_produced={}",
+        integrated.total_pcm_frames_produced
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_total_pcm_frames_delivered={}",
+        integrated.total_pcm_frames_delivered
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_total_pcm_frames_dropped={}",
+        integrated.total_pcm_frames_dropped
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_sink_type=deterministic BenchmarkSink no-op; 48kHz reference output; not physical WASAPI"
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_sink_submit_ns_total={}",
+        integrated.sink_submit_ns_total
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_sink_submit_calls_total={}",
+        integrated.sink_submit_calls_total
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_sink_submitted_frames={}",
+        integrated.sink_submitted_frames
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_sink_underrun_frames={}",
+        integrated.sink_underrun_frames
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_sink_overflow_frames={}",
+        integrated.sink_overflow_frames
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_nonzero_pcm_samples_observed={}",
+        integrated.nonzero_pcm_samples_observed
+    );
+    let _ = writeln!(
+        output,
+        "# frame_buffer_recycling=not exposed by SmsAudioSession; per-frame allocations remain included in the measured production path"
+    );
+    let _ = writeln!(
+        output,
+        "# exclusive_component_timings=Z80/bus/VDP/PSG per-frame exclusive timings are not instrumented; full-frame capture, DSP and session stages are measured separately"
+    );
+    let _ = writeln!(
+        output,
+        "# transaction_count=NOT_INSTRUMENTED; snapshot_count=NOT_INSTRUMENTED; bytes_copied=NOT_INSTRUMENTED"
+    );
+    let _ = writeln!(
+        output,
+        "# production_io_irq=only operations exercised by the generated ROM; unresolved operations remain fail-closed"
+    );
+    let _ = writeln!(
+        output,
+        "# fm=not present in this SMS PSG benchmark; no YM2413 performance claim"
     );
     let _ = writeln!(output, "# performance_budget_8ms=NOT_SIGNED_OFF");
+    let integrated_metric = snapshot.metric(ProfileMetric::IntegratedMachineFrame);
+    let mut integrated_durations = stages[ProfileMetric::IntegratedMachineFrame as usize]
+        .durations_ns
+        .clone();
+    let integrated_p95_ns = percentile_nearest_rank(&mut integrated_durations, 95);
+    let integrated_p99_ns = percentile_nearest_rank(&mut integrated_durations, 99);
+    let integrated_mean_ns = integrated_metric.mean_ns().unwrap_or(0);
+    let integrated_fps_mean = if integrated_mean_ns > 0.0 {
+        1_000_000_000.0 / integrated_mean_ns
+    } else {
+        0.0
+    };
+    let integrated_fps_p95 = if integrated_p95_ns > 0 {
+        1_000_000_000.0 / integrated_p95_ns as f64
+    } else {
+        0.0
+    };
+    let integrated_60fps_gate =
+        integrated_mean_ns <= 16_666_667.0 && integrated_p95_ns <= 16_666_667;
+    let _ = writeln!(
+        output,
+        "# integrated_frame_mean_ns={integrated_mean_ns:.0}"
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_frame_p95_ns={integrated_p95_ns}"
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_frame_p99_ns={integrated_p99_ns}"
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_fps_mean={integrated_fps_mean:.3}"
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_fps_p95={integrated_fps_p95:.3}"
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_60fps_gate={}",
+        if integrated_60fps_gate { "PASS" } else { "FAIL" }
+    );
+    let _ = writeln!(
+        output,
+        "# gui_physical_validation=NOT_RUN; headless WGPU upload is not Slint window/surface validation"
+    );
     let _ = writeln!(
         output,
         "# timing=host wall-time only; WGPU upload is queue submission, not GPU completion"
@@ -1584,7 +1756,7 @@ fn build_report(
         output,
         "# allocation_scope=main-thread allocations only; WGPU/WASAPI worker-thread allocations excluded"
     );
-    let _ = writeln!(output, "# fps_threshold=none; no 60-FPS pass/fail target");
+    let _ = writeln!(output, "# fps_threshold=60; p95 and mean frame time must both be <= 16.667ms");
     let _ = writeln!(
         output,
         "metric,samples,total_ns,mean_ns,p50_ns,p95_ns,p99_ns,max_ns,work_units,unit,throughput_per_sec,main_thread_allocations,main_thread_allocated_bytes"
