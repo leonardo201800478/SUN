@@ -1,10 +1,10 @@
 # SUN-Z80-DIRECT-01 — Execução direta por instrução e recuperação funcional do SMS
 
-**Substitui integralmente:** SMS-FUNCTIONAL-01 (plano anterior em `SMS_FUNCTIONAL_01_20261227.md`).  
-**Data da revisão:** 2026-12-28  
-**PR tracker:** #2198 — acompanhamento e governança.  
-**Escopo de produção:** Z80 V2 → CHRONOS/Bus → máquina SMS1 NTSC Japão → VDP/PSG → áudio/vídeo → gameplay real.  
-**Estado inicial:** arquitetura nova especificada; implementação de produção ainda NÃO iniciada por este plano.  
+**Substitui integralmente:** SMS-FUNCTIONAL-01 (plano anterior em `SMS_FUNCTIONAL_01_20261227.md`).
+**Data da revisão:** 2026-12-28
+**PR tracker:** #2198 — acompanhamento e governança.
+**Escopo de produção:** Z80 V2 → CHRONOS/Bus → máquina SMS1 NTSC Japão → VDP/PSG → áudio/vídeo → gameplay real.
+**Estado inicial:** arquitetura nova especificada; implementação de produção ainda NÃO iniciada por este plano.
 **Regra:** IMPLEMENTED, VALIDATED, MERGED e GAMEPLAY-VALIDATED são estados distintos.
 
 ## 1. Objetivo final
