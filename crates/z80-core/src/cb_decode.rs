@@ -119,8 +119,9 @@ pub(super) fn apply_cb_rotate_shift(
     }
 }
 
-pub(super) fn cb_rotate_shift_flags(result: u8, carry_out: u8, previous_flags: u8) -> u8 {
-    let mut flags = previous_flags & 0x28;
+pub(super) fn cb_rotate_shift_flags(result: u8, carry_out: u8, _previous_flags: u8) -> u8 {
+    // OBSERVATION from legacy/v1: CB rotate/shift F3/F5 follow the result.
+    let mut flags = result & 0x28;
     if result & 0x80 != 0 {
         flags |= 0x80;
     }
