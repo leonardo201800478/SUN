@@ -2142,7 +2142,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
 fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
     const ORIGIN: u16 = 0x8000;
     const DISPLACEMENT: u8 = 0xFE;
-    const SUBOPCODE: u8 = 0x06; // RLC (IX/IY+d),B
+    const SUBOPCODE: u8 = 0x00; // RLC (IX/IY+d),B
 
     // A single external WAIT is asserted at T2 and released at Tw for each
     // displacement, subopcode, effective-memory read and memory write.
