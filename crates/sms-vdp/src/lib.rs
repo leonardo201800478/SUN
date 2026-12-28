@@ -1479,6 +1479,9 @@ mod sprite_status_observation_tests {
 
         // A second observation can raise overflow without clearing collision.
         vdp.latch_sprite_scanline_status(&observation(false, true));
+        let mut later_overflow = observation(false, true);
+        later_overflow.sprite_overflow_index = Some(3);
+        vdp.latch_sprite_scanline_status(&later_overflow);
         let status = vdp.read_status_port();
         assert_eq!(status.value, 0xE0);
         assert_eq!(status.software_compatibility_value, 0xEA);
@@ -1488,6 +1491,12 @@ mod sprite_status_observation_tests {
         let cleared = vdp.read_status_port();
         assert_eq!(cleared.value, 0);
         assert_eq!(cleared.software_compatibility_value, 0);
+
+        // A new overflow after acknowledgement may latch a new first index.
+        let mut next_overflow = observation(false, true);
+        next_overflow.sprite_overflow_index = Some(3);
+        vdp.latch_sprite_scanline_status(&next_overflow);
+        assert_eq!(vdp.read_status_port().software_compatibility_value, 0x43);
     }
 
     #[test]
