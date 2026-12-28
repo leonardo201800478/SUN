@@ -1,7 +1,7 @@
 # Z80 V2 — matriz consolidada de opcodes e prefixos
 
-**Estado verificado:** 27/12/2026
-**Main:** `d4d9b86f2d4b86cf79154fe560b80d1011be8ba6` (PR #2157 MERGED; CI pós-merge #52134070611 SUCCESS)
+**Estado verificado:** 28/12/2026
+**Main:** `2b718d1291eda38d10a45f7ddcce94108a75cc7b` (PR #2200 MERGED; CI PR run `52375570342` SUCCESS no HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; pós-merge NOT RUN)
 **Inventário:** 7 espaços × 256 bytes = 1.792 encodings.
 
 A fonte tabular de opcodes é Z80_OPCODE_MATRIX_20261225.tsv; cadeias e exceções estão em Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv. opcode_matrix_inventory.rs valida unicidade, contagens, metadados e rastreabilidade.
@@ -10,15 +10,15 @@ A fonte tabular de opcodes é Z80_OPCODE_MATRIX_20261225.tsv; cadeias e exceçõ
 
 | Espaço | IMPLEMENTED | Parcial / ausente | Não implementado |
 |---|---:|---:|---|
-| BASE | 252 | 2 partial-prefix + 2 missing-prefix | — |
+| BASE | 252 | 4 partial-prefix (CB, DD, ED, FD) | — |
 | CB | 256 | 0 | 0 |
 | ED | 78 | 0 | 178 undefined/reserved EXPECTED_UNSUPPORTED |
-| DD | 252 | 3 partial-prefix + 1 missing | — |
-| FD | 252 | 3 partial-prefix + 1 missing | — |
+| DD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) | — |
+| FD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) | — |
 | DDCB | 256 | 0 | 0 |
 | FDCB | 256 | 0 | 0 |
 
-DD/FD incluem fallbacks BASE; contagens de encoding não são contagens de operações semânticas distintas. IMPLEMENTED não significa cobertura diferencial completa. DDCB/FDCB têm 256 encodings implementados cada, mas suas 512 workload probes continuam PENDING.
+DD/FD incluem fallbacks BASE; contagens de encoding não são contagens de operações semânticas distintas. IMPLEMENTED não significa cobertura diferencial completa. DDCB/FDCB têm 256 encodings implementados cada e 512 workload probes PASS pela PR #2200: modelo de referência test-only, validação de flags/registradores/WZ/R/PC, bus reads/writes, 20/23 T-states, WAIT, snapshot/restore e prefix replacement. Isso valida a política de software V2, não silício físico.
 
 ## ED — estado de conformance
 
@@ -30,4 +30,4 @@ A matriz de sequências contém 92 linhas; as 92 estão VALIDATED e o inventári
 
 ## Limites
 
-ZiLOG UM008011-0816 é autoridade para instruções documentadas. V1 fornece rastreabilidade comportamental; arquitetura V1 não é importada, compilada nem dependência. E7 é CLOSED somente para SMS1_NTSC_JAPAN. E8 harness está MERGED, mas ZEXDOC/ZEXALL continuam NOT RUN até ROMs locais v0.21 com SHA-1 confirmado. A matriz não declara Z80 integralmente validado, runtime SMS, gameplay ou compatibilidade comercial.
+ZiLOG UM008011-0816 é autoridade para instruções documentadas. V1 fornece rastreabilidade comportamental; arquitetura V1 não é importada, compilada nem dependência. E7 é CLOSED somente para SMS1_NTSC_JAPAN. E8 harness está MERGED, mas ZEXDOC/ZEXALL continuam NOT RUN até ROMs locais v0.21 com SHA-1 confirmado. A matriz não declara Z80 integralmente validado, runtime SMS, gameplay ou compatibilidade comercial. E8/ZEXDOC/ZEXALL permanecem NOT RUN até ROMs locais autorizadas e SHA-1 confirmado.
