@@ -202,7 +202,11 @@ fn io_read_authorization_valid(
         && authorization.generation() == key.generation
         && authorization.authorizes_port_read(port_address)
         && authorization.sample_boundary() == IoReadSampleBoundary::T3Inference
-        && authorization.drive_disposition() == IoReadDriveDisposition::FullByteDriven
+        && (authorization.drive_disposition() == IoReadDriveDisposition::FullByteDriven
+            || (authorization.basis()
+                == sun_device_contracts::IoAuthorizationBasis::SoftwareCompatibility
+                && authorization.drive_disposition()
+                    == IoReadDriveDisposition::SoftwareCompatibilityByte))
 }
 
 fn interrupt_ack_authorization_valid(
