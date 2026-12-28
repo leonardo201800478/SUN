@@ -19,10 +19,10 @@
 //! `record_automatic_tw` entre o sample 0 (T2) e o sample 1 (Tw) nas operações
 //! de I/O. Por isso cada helper abaixo reconstrói a sequência completa a partir
 //! do sample 0 e devolve apenas a observação do sample pedido — exatamente como
-//! `wait_for_key`/`io_write_wait_for` nos testes internos. O fixture nunca
-//! afirma WAIT externo: todas as observações são `asserted=false` no sample
-//! final (os samples intermediários usam `true` apenas para satisfazer a
-//! máquina de estados do ledger, como nos testes internos).
+//! `wait_for_key`/`io_write_wait_for` nos testes internos. O caminho padrão do
+//! fixture não afirma WAIT externo; os testes E5 de DDCB/FDCB habilitam
+//! explicitamente um WAIT por transação de memória para validar suspensão e
+//! retomada com snapshot.
 //!
 //! Duas peças:
 //! 1. `sms_boot_workload_runs_to_completion` — programa sintético em estilo de
@@ -89,6 +89,22 @@ fn wait_observation(
     sample_id: u32,
     automatic_tw: bool,
 ) -> WaitObservation {
+    wait_observation_with_final_assertion(
+        make_descriptor,
+        transaction_key,
+        sample_id,
+        automatic_tw,
+        false,
+    )
+}
+
+fn wait_observation_with_final_assertion(
+    make_descriptor: impl FnOnce() -> TransactionDescriptor,
+    transaction_key: TransactionKey,
+    sample_id: u32,
+    automatic_tw: bool,
+    final_asserted: bool,
+) -> WaitObservation {
     let mut ledger = PendingBusTransaction::new(make_descriptor()).unwrap();
     ledger.begin().unwrap();
     let mut observation = None;
@@ -107,9 +123,11 @@ fn wait_observation(
                     } else {
                         WaitBoundary::TwFalling
                     },
-                    // Intermediários afirmados apenas para satisfazer a cadeia
-                    // do ledger; o sample devolvido nunca afirma WAIT.
-                    index != sample_id,
+                    if index == sample_id {
+                        final_asserted
+                    } else {
+                        true
+                    },
                 )
                 .unwrap(),
         );
@@ -134,9 +152,36 @@ fn wait_input(
     }
 }
 
+fn wait_input_with_final_assertion(
+    make_descriptor: impl FnOnce() -> TransactionDescriptor,
+    transaction_key: TransactionKey,
+    sample_id: u32,
+    automatic_tw: bool,
+    final_asserted: bool,
+) -> Z80TStateInput {
+    Z80TStateInput {
+        wait_observation: Some(wait_observation_with_final_assertion(
+            make_descriptor,
+            transaction_key,
+            sample_id,
+            automatic_tw,
+            final_asserted,
+        )),
+        ..Z80TStateInput::default()
+    }
+}
+
 /// WAIT de M1 / leitura de memória (ledger MemoryRead, sem Tw automático).
 fn wait_input_memory(transaction_key: TransactionKey, sample_id: u32) -> Z80TStateInput {
-    wait_input(
+    wait_input_memory_with_final_assertion(transaction_key, sample_id, false)
+}
+
+fn wait_input_memory_with_final_assertion(
+    transaction_key: TransactionKey,
+    sample_id: u32,
+    final_asserted: bool,
+) -> Z80TStateInput {
+    wait_input_with_final_assertion(
         || {
             TransactionDescriptor::new(
                 transaction_key,
@@ -156,6 +201,7 @@ fn wait_input_memory(transaction_key: TransactionKey, sample_id: u32) -> Z80TSta
         transaction_key,
         sample_id,
         false,
+        final_asserted,
     )
 }
 
@@ -166,11 +212,22 @@ fn wait_input_memory_write(
     data: u8,
     sample_id: u32,
 ) -> Z80TStateInput {
-    wait_input(
+    wait_input_memory_write_with_final_assertion(transaction_key, address, data, sample_id, false)
+}
+
+fn wait_input_memory_write_with_final_assertion(
+    transaction_key: TransactionKey,
+    address: u16,
+    data: u8,
+    sample_id: u32,
+    final_asserted: bool,
+) -> Z80TStateInput {
+    wait_input_with_final_assertion(
         || TransactionDescriptor::memory_write(transaction_key, address, data).unwrap(),
         transaction_key,
         sample_id,
         false,
+        final_asserted,
     )
 }
 
@@ -406,7 +463,7 @@ fn io_write_input(transaction_key: TransactionKey, port_address: u16, data: u8) 
     }
 }
 
-/// RAM sintética + registro de escritas/leitura de I/O do fixture.
+/// RAM sintética + trilhas de leitura/escrita de memória e I/O do fixture.
 #[derive(Default)]
 struct FixtureBus {
     ram: BTreeMap<u16, u8>,
@@ -415,6 +472,8 @@ struct FixtureBus {
     tstates: u64,
     /// Próximo sample_id de WAIT por chave de transação (fases Tw).
     wait_samples: BTreeMap<(u64, u64, u64), u32>,
+    memory_reads: Vec<u16>,
+    memory_writes: Vec<(u16, u8)>,
     executed: Vec<(u16, u8)>, // (endereço, opcode) de cada instrução concluída
 }
 
@@ -443,20 +502,35 @@ impl FixtureBus {
 /// Executa UMA instrução completa do início à fronteira, respondendo a cada ação.
 /// Retorna o opcode concluído. Propaga `UnsupportedOpcode` e demais erros.
 fn run_one_instruction(cpu: &mut Z80, bus: &mut FixtureBus) -> Result<u8, Z80Error> {
-    run_one_instruction_inner(cpu, bus, false)
+    run_one_instruction_inner(cpu, bus, false, false)
 }
 
 fn run_one_instruction_with_snapshot_roundtrip(
     cpu: &mut Z80,
     bus: &mut FixtureBus,
 ) -> Result<u8, Z80Error> {
-    run_one_instruction_inner(cpu, bus, true)
+    run_one_instruction_inner(cpu, bus, true, false)
+}
+
+fn run_one_instruction_with_memory_wait(
+    cpu: &mut Z80,
+    bus: &mut FixtureBus,
+) -> Result<u8, Z80Error> {
+    run_one_instruction_inner(cpu, bus, false, true)
+}
+
+fn run_one_instruction_with_memory_wait_and_snapshot_roundtrip(
+    cpu: &mut Z80,
+    bus: &mut FixtureBus,
+) -> Result<u8, Z80Error> {
+    run_one_instruction_inner(cpu, bus, true, true)
 }
 
 fn run_one_instruction_inner(
     cpu: &mut Z80,
     bus: &mut FixtureBus,
     snapshot_roundtrip: bool,
+    wait_memory_transactions: bool,
 ) -> Result<u8, Z80Error> {
     cpu.begin_instruction()?;
     let mut guard = 0u32;
@@ -507,12 +581,20 @@ fn run_one_instruction_inner(
                 bus.tstates += 1;
                 let input = match pins.phase {
                     MemoryReadPhase::T1 | MemoryReadPhase::T4 => Z80TStateInput::default(),
-                    MemoryReadPhase::T2 => wait_input_memory(key(pins.transaction_id), 0),
+                    MemoryReadPhase::T2 => {
+                        let final_asserted = wait_memory_transactions;
+                        wait_input_memory_with_final_assertion(
+                            key(pins.transaction_id),
+                            0,
+                            final_asserted,
+                        )
+                    }
                     MemoryReadPhase::Wait => {
                         let sid = bus.next_wait_sample(key(pins.transaction_id));
-                        wait_input_memory(key(pins.transaction_id), sid)
+                        wait_input_memory_with_final_assertion(key(pins.transaction_id), sid, false)
                     }
                     MemoryReadPhase::T3 => {
+                        bus.memory_reads.push(pins.address);
                         memory_read_input(key(pins.transaction_id), bus.read(pins.address))
                     }
                 };
@@ -522,22 +604,36 @@ fn run_one_instruction_inner(
                 bus.tstates += 1;
                 let input = match pins.phase {
                     MemoryWritePhase::T1 => Z80TStateInput::default(),
-                    MemoryWritePhase::T2 => wait_input_memory_write(
-                        key(pins.transaction_id),
-                        pins.address,
-                        pins.data,
-                        0,
-                    ),
+                    MemoryWritePhase::T2 => {
+                        if wait_memory_transactions {
+                            wait_input_memory_write_with_final_assertion(
+                                key(pins.transaction_id),
+                                pins.address,
+                                pins.data,
+                                0,
+                                true,
+                            )
+                        } else {
+                            wait_input_memory_write(
+                                key(pins.transaction_id),
+                                pins.address,
+                                pins.data,
+                                0,
+                            )
+                        }
+                    }
                     MemoryWritePhase::Wait => {
                         let sid = bus.next_wait_sample(key(pins.transaction_id));
-                        wait_input_memory_write(
+                        wait_input_memory_write_with_final_assertion(
                             key(pins.transaction_id),
                             pins.address,
                             pins.data,
                             sid,
+                            false,
                         )
                     }
                     MemoryWritePhase::T3 => {
+                        bus.memory_writes.push((pins.address, pins.data));
                         bus.ram.insert(pins.address, pins.data);
                         memory_write_input(key(pins.transaction_id), pins.address, pins.data)
                     }
@@ -1836,4 +1932,375 @@ fn zexall_v021_undocumented_flags_full_conformance() {
         "ZEXALL",
     );
     check_zex_sms_v021("ZEXALL", &text, "Undocumented flags version");
+}
+
+// Modelo de referência exclusivo dos testes: não chama os helpers de produção
+// de cb_decode.rs e calcula resultado/flags diretamente por grupo de opcode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct IndexedCbReference {
+    result: u8,
+    flags: u8,
+    writes_memory: bool,
+    destination: Option<u8>,
+}
+
+fn indexed_cb_reference(
+    opcode: u8,
+    value: u8,
+    previous_flags: u8,
+    effective_address: u16,
+) -> IndexedCbReference {
+    let group = opcode >> 6;
+    let operation = (opcode >> 3) & 0x07;
+    let destination = opcode & 0x07;
+    let mask = 1_u8 << operation;
+
+    let (result, flags, writes_memory) = match group {
+        0 => {
+            let carry_in = previous_flags & 0x01;
+            let (result, carry_out) = match operation {
+                0 => (value.rotate_left(1), value & 0x80 != 0),
+                1 => (value.rotate_right(1), value & 0x01 != 0),
+                2 => ((value << 1) | carry_in, value & 0x80 != 0),
+                3 => ((value >> 1) | (carry_in << 7), value & 0x01 != 0),
+                4 => (value << 1, value & 0x80 != 0),
+                5 => ((value >> 1) | (value & 0x80), value & 0x01 != 0),
+                6 => ((value << 1) | 0x01, value & 0x80 != 0),
+                7 => (value >> 1, value & 0x01 != 0),
+                _ => unreachable!(),
+            };
+            let mut flags = result & 0xA8;
+            if result == 0 {
+                flags |= 0x40;
+            }
+            if result.count_ones() % 2 == 0 {
+                flags |= 0x04;
+            }
+            if carry_out {
+                flags |= 0x01;
+            }
+            (result, flags, true)
+        }
+        1 => {
+            let bit_set = value & mask != 0;
+            let mut flags =
+                (previous_flags & 0x01) | 0x10 | ((effective_address >> 8) as u8 & 0x28);
+            if !bit_set {
+                flags |= 0x44;
+            }
+            if operation == 7 && bit_set {
+                flags |= 0x80;
+            }
+            (value, flags, false)
+        }
+        2 => (value & !mask, previous_flags, true),
+        3 => (value | mask, previous_flags, true),
+        _ => unreachable!(),
+    };
+
+    IndexedCbReference {
+        result,
+        flags,
+        writes_memory,
+        destination: (group != 1 && destination != 6).then_some(destination),
+    }
+}
+
+fn indexed_cb_write_register(registers: &mut Z80Registers, code: u8, value: u8) {
+    match code {
+        0 => registers.bc = (u16::from(value) << 8) | (registers.bc & 0x00FF),
+        1 => registers.bc = (registers.bc & 0xFF00) | u16::from(value),
+        2 => registers.de = (u16::from(value) << 8) | (registers.de & 0x00FF),
+        3 => registers.de = (registers.de & 0xFF00) | u16::from(value),
+        4 => registers.hl = (u16::from(value) << 8) | (registers.hl & 0x00FF),
+        5 => registers.hl = (registers.hl & 0xFF00) | u16::from(value),
+        7 => registers.a = value,
+        _ => unreachable!("indexed-CB destination 6 is memory, not a register"),
+    }
+}
+
+#[test]
+fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
+    const ORIGIN: u16 = 0x8000;
+    const DISPLACEMENT: u8 = 0xFE;
+
+    for prefix in [0xDD, 0xFD] {
+        let index_base: u16 = if prefix == 0xDD { 0xA100 } else { 0xB200 };
+        let effective_address = index_base.wrapping_add_signed(i16::from(DISPLACEMENT as i8));
+        let other_index = if prefix == 0xDD { 0xB200 } else { 0xA100 };
+
+        for opcode in 0_u8..=u8::MAX {
+            let value = opcode.wrapping_mul(37).rotate_left(1) ^ prefix ^ 0x96;
+            let previous_flags = opcode.wrapping_mul(13) ^ prefix;
+            let reference = indexed_cb_reference(opcode, value, previous_flags, effective_address);
+            let initial_registers = Z80Registers {
+                pc: ORIGIN,
+                a: 0x77,
+                bc: 0x1122,
+                de: 0x3344,
+                hl: 0x5566,
+                sp: 0xD000,
+                i: 0x5A,
+                r: 0xFE,
+            };
+            let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+            architectural_state.ix = if prefix == 0xDD {
+                index_base
+            } else {
+                other_index
+            };
+            architectural_state.iy = if prefix == 0xFD {
+                index_base
+            } else {
+                other_index
+            };
+            architectural_state.f = previous_flags;
+            architectural_state.wz = Some(0xC0DE);
+
+            let mut cpu = Z80::new_with_identity_and_architectural_state(
+                initial_registers,
+                architectural_state,
+                CPU_OWNER,
+                CPU_GENERATION,
+            );
+            let mut bus = FixtureBus::default();
+            bus.load(ORIGIN, &[prefix, 0xCB, DISPLACEMENT, opcode]);
+            bus.ram.insert(effective_address, value);
+
+            run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus).unwrap_or_else(
+                |error| panic!("{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: {error:?}"),
+            );
+
+            let mut expected_registers = initial_registers;
+            expected_registers.pc = ORIGIN + 4;
+            // DD and CB are the two M1 fetches; displacement and subopcode are memory reads.
+            expected_registers.r = 0x80;
+            if let Some(destination) = reference.destination {
+                indexed_cb_write_register(&mut expected_registers, destination, reference.result);
+            }
+
+            assert_eq!(
+                cpu.registers(),
+                expected_registers,
+                "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: registers"
+            );
+            assert_eq!(
+                cpu.architectural_state().f,
+                reference.flags,
+                "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: flags"
+            );
+            assert_eq!(
+                cpu.architectural_state().wz,
+                Some(effective_address),
+                "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: WZ"
+            );
+            assert_eq!(
+                cpu.architectural_state().ix,
+                architectural_state.ix,
+                "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: IX"
+            );
+            assert_eq!(
+                cpu.architectural_state().iy,
+                architectural_state.iy,
+                "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: IY"
+            );
+            assert_eq!(
+                bus.tstates,
+                if reference.writes_memory { 23 } else { 20 },
+                "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: T-states"
+            );
+            assert_eq!(
+                bus.memory_reads,
+                vec![ORIGIN + 2, ORIGIN + 3, effective_address],
+                "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: memory reads"
+            );
+            let expected_writes = if reference.writes_memory {
+                vec![(effective_address, reference.result)]
+            } else {
+                Vec::new()
+            };
+            assert_eq!(
+                bus.memory_writes, expected_writes,
+                "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: memory writes"
+            );
+            assert_eq!(
+                bus.read(effective_address),
+                if reference.writes_memory {
+                    reference.result
+                } else {
+                    value
+                },
+                "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: effective memory"
+            );
+            assert!(bus.io_writes.is_empty());
+            assert_eq!(bus.executed.len(), 1);
+        }
+    }
+}
+
+#[test]
+fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
+    const ORIGIN: u16 = 0x8000;
+    const DISPLACEMENT: u8 = 0xFE;
+    const SUBOPCODE: u8 = 0x00; // RLC (IX/IY+d),B
+
+    // A single external WAIT is asserted at T2 and released at Tw for each
+    // displacement, subopcode, effective-memory read and memory write.
+    let mut uninterrupted_bus = FixtureBus::default();
+    uninterrupted_bus.load(ORIGIN, &[0xDD, 0xCB, DISPLACEMENT, SUBOPCODE]);
+    uninterrupted_bus.ram.insert(0xA0FE, 0x81);
+    let mut uninterrupted_state = Z80ArchitecturalState::synthetic_zeroed();
+    uninterrupted_state.ix = 0xA100;
+    let mut uninterrupted_cpu = Z80::new_with_identity_and_architectural_state(
+        Z80Registers {
+            pc: ORIGIN,
+            bc: 0x1122,
+            r: 0xFE,
+            ..Z80Registers::default()
+        },
+        uninterrupted_state,
+        CPU_OWNER,
+        CPU_GENERATION,
+    );
+    run_one_instruction_with_memory_wait(&mut uninterrupted_cpu, &mut uninterrupted_bus).unwrap();
+
+    let mut replay_bus = FixtureBus::default();
+    replay_bus.load(ORIGIN, &[0xDD, 0xCB, DISPLACEMENT, SUBOPCODE]);
+    replay_bus.ram.insert(0xA0FE, 0x81);
+    let mut replay_state = Z80ArchitecturalState::synthetic_zeroed();
+    replay_state.ix = 0xA100;
+    let mut replay_cpu = Z80::new_with_identity_and_architectural_state(
+        Z80Registers {
+            pc: ORIGIN,
+            bc: 0x1122,
+            r: 0xFE,
+            ..Z80Registers::default()
+        },
+        replay_state,
+        CPU_OWNER,
+        CPU_GENERATION,
+    );
+    run_one_instruction_with_memory_wait_and_snapshot_roundtrip(&mut replay_cpu, &mut replay_bus)
+        .unwrap();
+
+    assert_eq!(uninterrupted_cpu.snapshot(), replay_cpu.snapshot());
+    assert_eq!(uninterrupted_bus.ram, replay_bus.ram);
+    assert_eq!(uninterrupted_bus.memory_reads, replay_bus.memory_reads);
+    assert_eq!(uninterrupted_bus.memory_writes, replay_bus.memory_writes);
+    assert_eq!(uninterrupted_bus.wait_samples, replay_bus.wait_samples);
+    assert_eq!(uninterrupted_bus.tstates, 27);
+    assert_eq!(replay_bus.tstates, 27);
+    assert_eq!(uninterrupted_bus.wait_samples.len(), 4);
+    assert!(
+        uninterrupted_bus
+            .wait_samples
+            .values()
+            .all(|&samples| samples == 2)
+    );
+    assert_eq!(
+        uninterrupted_bus.memory_reads,
+        vec![ORIGIN + 2, ORIGIN + 3, 0xA0FE]
+    );
+    assert_eq!(uninterrupted_bus.memory_writes, vec![(0xA0FE, 0x03)]);
+    assert_eq!(uninterrupted_cpu.registers().bc, 0x0322);
+    assert_eq!(uninterrupted_cpu.registers().pc, ORIGIN + 4);
+    assert_eq!(uninterrupted_cpu.registers().r, 0x80);
+    assert_eq!(uninterrupted_cpu.architectural_state().wz, Some(0xA0FE));
+
+    // The last DD/FD prefix selects IX/IY. Both sequences must retain their
+    // signed displacement and the same 4-T-state prefix replacement penalty.
+    for (program, expected_address, expected_ix, expected_iy) in [
+        (
+            [0xDD, 0xFD, 0xCB, DISPLACEMENT, SUBOPCODE],
+            0xB1FE,
+            0xA100,
+            0xB200,
+        ),
+        (
+            [0xFD, 0xDD, 0xCB, DISPLACEMENT, SUBOPCODE],
+            0xA0FE,
+            0xA100,
+            0xB200,
+        ),
+    ] {
+        let mut bus = FixtureBus::default();
+        bus.load(ORIGIN, &program);
+        bus.ram.insert(expected_address, 0x81);
+        let decoy_address = if expected_address == 0xA0FE {
+            0xB1FE
+        } else {
+            0xA0FE
+        };
+        bus.ram.insert(decoy_address, 0x40);
+        let mut state = Z80ArchitecturalState::synthetic_zeroed();
+        state.ix = expected_ix;
+        state.iy = expected_iy;
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: ORIGIN,
+                bc: 0x1122,
+                r: 0xFE,
+                ..Z80Registers::default()
+            },
+            state,
+            CPU_OWNER,
+            CPU_GENERATION,
+        );
+
+        run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus).unwrap();
+
+        assert_eq!(bus.tstates, 27);
+        assert_eq!(cpu.registers().pc, ORIGIN + 5);
+        assert_eq!(cpu.registers().r, 0x81);
+        assert_eq!(cpu.registers().bc, 0x0322);
+        assert_eq!(cpu.architectural_state().ix, expected_ix);
+        assert_eq!(cpu.architectural_state().iy, expected_iy);
+        assert_eq!(cpu.architectural_state().wz, Some(expected_address));
+        assert_eq!(
+            bus.memory_reads,
+            vec![ORIGIN + 3, ORIGIN + 4, expected_address]
+        );
+        assert_eq!(bus.memory_writes, vec![(expected_address, 0x03)]);
+        assert_eq!(bus.read(expected_address), 0x03);
+        assert_eq!(bus.read(decoy_address), 0x40);
+    }
+}
+
+#[test]
+fn dd_fd_indexed_cb_e5_bit_is_read_only_and_signed_address_wraps() {
+    const ORIGIN: u16 = 0x8000;
+    const SUBOPCODE: u8 = 0x5C; // BIT 3,(IX/IY-2), z=H must not copy to H.
+
+    for prefix in [0xDD, 0xFD] {
+        let mut bus = FixtureBus::default();
+        bus.load(ORIGIN, &[prefix, 0xCB, 0xFE, SUBOPCODE]);
+        bus.ram.insert(0xFFFF, 0x08);
+        let mut state = Z80ArchitecturalState::synthetic_zeroed();
+        state.ix = if prefix == 0xDD { 0x0001 } else { 0x1234 };
+        state.iy = if prefix == 0xFD { 0x0001 } else { 0x5678 };
+        state.f = 0x01;
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: ORIGIN,
+                hl: 0x5566,
+                r: 0xFE,
+                ..Z80Registers::default()
+            },
+            state,
+            CPU_OWNER,
+            CPU_GENERATION,
+        );
+
+        run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus).unwrap();
+
+        assert_eq!(bus.tstates, 20);
+        assert_eq!(bus.memory_reads, vec![ORIGIN + 2, ORIGIN + 3, 0xFFFF]);
+        assert!(bus.memory_writes.is_empty());
+        assert_eq!(bus.read(0xFFFF), 0x08);
+        assert_eq!(cpu.registers().hl, 0x5566);
+        assert_eq!(cpu.registers().pc, ORIGIN + 4);
+        assert_eq!(cpu.registers().r, 0x80);
+        assert_eq!(cpu.architectural_state().f, 0x39);
+        assert_eq!(cpu.architectural_state().wz, Some(0xFFFF));
+    }
 }

@@ -511,12 +511,17 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
                     "6"
                 }
             );
-            assert_eq!(row[15], "PENDING", "{space} {opcode}");
-            assert!(
-                row[14].contains(
-                    "dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy"
-                )
-            );
+            assert_eq!(row[15], "PASS", "{space} {opcode}");
+            for test_name in [
+                "dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy",
+                "dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement",
+                "dd_fd_indexed_cb_e5_bit_is_read_only_and_signed_address_wraps",
+            ] {
+                assert!(
+                    row[14].contains(test_name),
+                    "{space} {opcode} is missing workload probe {test_name}"
+                );
+            }
         }
     }
 
