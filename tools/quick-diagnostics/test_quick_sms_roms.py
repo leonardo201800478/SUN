@@ -17,7 +17,7 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
     def build(self, key: str):
         rom, manifest = BUILDER.BUILDERS[key]()
         BUILDER.validate(rom, manifest)
-        self.assertEqual(len(rom), 0x8000)
+        self.assertEqual(len(rom), manifest["rom_size"])
         self.assertEqual(rom[0x7FF0:0x7FF8], b"TMR SEGA")
         self.assertEqual(manifest["profile"], "SMS1_NTSC_JAPAN")
         return rom, manifest
@@ -50,9 +50,14 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertIn(bytes((0x3A, 0x01, 0xC0, 0xFE, 0x5A)), program)
         self.assertIn(bytes((0x3A, 0x02, 0xC0, 0xFE, 0xA5)), program)
 
-    def test_sms_test_suite_controller_vcounter_and_psg_smoke_rom(self):
-        _, manifest = self.build("smstestsuite")
+    def test_sms_test_suite_mapper_controller_vcounter_and_psg_smoke_rom(self):
+        rom, manifest = self.build("smstestsuite")
+        self.assertEqual(len(rom), 0x10000)
+        self.assertEqual(rom[0x8000], 0x52)
+        self.assertEqual(rom[0xC000], 0xA7)
         events = manifest["events"]
+        self.assertTrue(any(e["kind"] == "MEM_WRITE" and e["address"] == 0xFFFF and e["value"] == 3 for e in events))
+        self.assertTrue(any(e["kind"] == "MEM_READ" and e["expected"] == 0xA7 for e in events))
         self.assertTrue(any(e["kind"] == "IN" and e["port"] == 0xDC for e in events))
         self.assertTrue(any(e["kind"] == "IN" and e["port"] == 0x7E for e in events))
         self.assertTrue(any(e["kind"] == "OUT" and e["port"] == 0x40 for e in events))
