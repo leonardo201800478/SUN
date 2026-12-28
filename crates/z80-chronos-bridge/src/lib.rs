@@ -3448,6 +3448,53 @@ mod tests {
             Z80Action::InternalTState { .. }
         ));
     }
+    #[test]
+    fn internal_batch_never_crosses_deadline_external_or_causal_endpoint() {
+        let identity = sun_chronos_coordinator::TemporalIdentity {
+            owner: 7,
+            id: 11,
+            generation: 1,
+        };
+        let boundary = MachineTime::from_ticks(5);
+        let constraints = [
+            AdvanceConstraints::new(MachineTime::from_ticks(6)).with_deadline(
+                sun_chronos_coordinator::OwnedDeadline {
+                    identity,
+                    at: boundary,
+                },
+            ),
+            AdvanceConstraints::new(MachineTime::from_ticks(6)).with_external_boundary(
+                sun_chronos_coordinator::OwnedBoundary {
+                    identity,
+                    at: boundary,
+                },
+            ),
+            AdvanceConstraints::new(MachineTime::from_ticks(6)).with_causal_limit(
+                sun_chronos_coordinator::OwnedBoundary {
+                    identity,
+                    at: boundary,
+                },
+            ),
+        ];
+
+        for constraint in constraints {
+            let mut bridge = bridge(1, 1);
+            bridge.begin_instruction().unwrap();
+            execute_m1(&mut bridge, 0x03);
+            let before = bridge.snapshot();
+            assert!(
+                bridge
+                    .preview_internal_tstate_batch(2, constraint)
+                    .unwrap()
+                    .is_none(),
+                "an owned endpoint at T5 must not be consumed by a CPU-local batch"
+            );
+            assert_eq!(bridge.snapshot(), before);
+            assert_eq!(bridge.current_time(), MachineTime::from_ticks(4));
+        }
+    }
+
+
 }
 
 #[cfg(test)]
