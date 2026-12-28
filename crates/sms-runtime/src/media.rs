@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use sun_sms_memory::{
-    detect_sms_mapper, CartridgeImage, CartridgeImageError, CartridgeImageLoadError,
-    SmsMapperDetection, SmsRomHeader,
+    CartridgeImage, CartridgeImageError, CartridgeImageLoadError, SmsMapperDetection, SmsRomHeader,
+    detect_sms_mapper,
 };
 
 /// Immutable cartridge media loaded before a machine session is created.
@@ -132,7 +132,7 @@ impl SmsRuntimeMedia {
 #[cfg(test)]
 mod tests {
     use super::{SmsRuntimeMedia, SmsRuntimeMediaError};
-    use sun_sms_memory::{SmsSoftwareMapper, SMS_HEADER_MAGIC};
+    use sun_sms_memory::{SMS_HEADER_MAGIC, SmsSoftwareMapper};
 
     #[test]
     fn loads_immutable_media_and_records_v1_default_sega_mapper_classification() {
