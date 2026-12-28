@@ -217,6 +217,12 @@ def build_system() -> tuple[bytes, dict[str, object]]:
     z.out(0x0040, 0x08, "psg_tone0_period_high")
     z.out(0x0040, 0x90, "psg_tone0_volume")
     z.set_vdp_color(0xC0)  # blue running state after successful probes
+    z.out(0x0040, 0x80, "psg_tone0_latch")
+    z.out(0x0040, 0x08, "psg_tone0_period_high")
+    z.out(0x0040, 0x90, "psg_tone0_volume")
+    z.emit(0x76)
+    z.label("fail")
+    set_result(z, False)
     z.emit(0x76)
     rom, manifest = package(z, "sms-test-suite-smoke", "Sega mapper bank probe, controller/VCounter and PSG.",
                             ["mapper slot 3 bank 3/2 readback", "controller IN $DC", "VCounter IN $7E", "PSG tone", "blue running screen"],
