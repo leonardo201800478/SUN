@@ -198,6 +198,19 @@ def build_vdp() -> tuple[bytes, dict[str, object]]:
 def build_system() -> tuple[bytes, dict[str, object]]:
     z = Z80()
     video_start(z)
+    # Select ROM bank 3 in slot 3 ($8000-$BFFF), verify its marker, then restore bank 2.
+    z.emit(0x3E, 0x03, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80, 0xFE, 0xA7)
+    z.jp("fail", "nz")
+    z.events.extend([
+        {"kind": "MEM_WRITE", "stage": "mapper_slot3_bank3", "address": 0xFFFF, "value": 3},
+        {"kind": "MEM_READ", "stage": "mapper_bank3_marker", "address": 0x8000, "expected": 0xA7},
+    ])
+    z.emit(0x3E, 0x02, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80, 0xFE, 0x52)
+    z.jp("fail", "nz")
+    z.events.extend([
+        {"kind": "MEM_WRITE", "stage": "mapper_slot3_bank2", "address": 0xFFFF, "value": 2},
+        {"kind": "MEM_READ", "stage": "mapper_bank2_marker", "address": 0x8000, "expected": 0x52},
+    ])
     z.inp(0x00DC, "controller_p1", 0xC010)
     z.inp(0x007E, "v_counter", 0xC011)
     z.out(0x0040, 0x80, "psg_tone0_latch")
@@ -205,15 +218,27 @@ def build_system() -> tuple[bytes, dict[str, object]]:
     z.out(0x0040, 0x90, "psg_tone0_volume")
     z.set_vdp_color(0xC0)  # blue running state after successful probes
     z.emit(0x76)
-    return package(z, "sms-test-suite-smoke", "Controller/VCounter/PSG and visible running marker.",
-                   ["controller IN $DC", "VCounter IN $7E", "PSG tone", "blue running screen"])
+    rom, manifest = package(z, "sms-test-suite-smoke", "Sega mapper bank probe, controller/VCounter and PSG.",
+                            ["mapper slot 3 bank 3/2 readback", "controller IN $DC", "VCounter IN $7E", "PSG tone", "blue running screen"],
+                            rom_size=0x10000, size_code=0x4E)
+    # Distinct signatures in banks 2 and 3; the Z80 reads them through slot 3.
+    image = bytearray(rom)
+    image[0x8000] = 0x52
+    image[0xC000] = 0xA7
+    checksum = sum(image[:HEADER] + image[HEADER + 16:]) & 0xFFFF
+    image[HEADER + 10] = checksum & 0xFF
+    image[HEADER + 11] = checksum >> 8
+    manifest["rom_sha256"] = hashlib.sha256(image).hexdigest()
+    manifest["bank_markers"] = {"bank2": "0x52", "bank3": "0xA7"}
+    validate(image, manifest)
+    return bytes(image), manifest
 
 
-def package(z: Z80, name: str, purpose: str, checks: list[str]) -> tuple[bytes, dict[str, object]]:
+def package(z: Z80, name: str, purpose: str, checks: list[str], rom_size: int = ROM_SIZE, size_code: int = 0x4C) -> tuple[bytes, dict[str, object]]:
     program = z.finish()
     if ENTRY + len(program) >= HEADER:
         raise ValueError("diagnostic program overlaps SMS header")
-    rom = bytearray(ROM_SIZE)
+    rom = bytearray(rom_size)
     rom[0:3] = bytes((0xC3, BOOT & 0xFF, BOOT >> 8))
     rom[BOOT:BOOT + 7] = bytes((0xF3, 0x31, 0xF0, 0xDF, 0xC3, ENTRY & 0xFF, ENTRY >> 8))
     rom[ENTRY:ENTRY + len(program)] = program
@@ -221,10 +246,10 @@ def package(z: Z80, name: str, purpose: str, checks: list[str]) -> tuple[bytes, 
     checksum = sum(rom[:HEADER] + rom[HEADER + 16:]) & 0xFFFF
     rom[HEADER + 10] = checksum & 0xFF
     rom[HEADER + 11] = checksum >> 8
-    rom[HEADER + 15] = 0x4C
+    rom[HEADER + 15] = size_code
     manifest = {
         "format": 1, "name": name, "purpose": purpose,
-        "profile": "SMS1_NTSC_JAPAN", "rom_size": len(rom),
+        "profile": "SMS1_NTSC_JAPAN", "rom_size": len(rom), "size_code": size_code,
         "rom_sha256": hashlib.sha256(rom).hexdigest(),
         "entry_pc": ENTRY, "checks": checks, "events": z.events,
         "running_indicator": "blue backdrop before result",
@@ -240,8 +265,8 @@ def package(z: Z80, name: str, purpose: str, checks: list[str]) -> tuple[bytes, 
 
 
 def validate(rom: bytes, manifest: dict[str, object]) -> None:
-    if len(rom) != ROM_SIZE or rom[HEADER:HEADER + 8] != b"TMR SEGA" or rom[HEADER + 15] != 0x4C:
-        raise ValueError("invalid SMS 32 KiB header")
+    if len(rom) != manifest["rom_size"] or rom[HEADER:HEADER + 8] != b"TMR SEGA" or rom[HEADER + 15] != manifest["size_code"]:
+        raise ValueError("invalid SMS ROM header/size")
     expected = sum(rom[:HEADER] + rom[HEADER + 16:]) & 0xFFFF
     actual = rom[HEADER + 10] | (rom[HEADER + 11] << 8)
     if expected != actual:
