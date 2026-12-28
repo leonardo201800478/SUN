@@ -4440,7 +4440,7 @@ impl Z80 {
                 let carry_in = self.architectural_state.f & 0x01;
                 let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
                 self.registers.write_register8(register, result);
-                // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
+                // S/Z/PV from result, C from shifted-out bit; OBSERVATION: V1 sources F3/F5 from result.
                 let flags = cb_rotate_shift_flags(result, carry_out, self.architectural_state.f);
                 self.write_flags(flags);
                 self.registers.pc = next_pc;
