@@ -281,6 +281,95 @@ impl Z80BusAdapter {
             return Err(AdapterError::WrongOperation);
         }
 
+        let build_descriptor = || -> Result<TransactionDescriptor, AdapterError> {
+            let io_read_descriptor = if operation == BusOperation::IoRead {
+                Some(
+                    TransactionDescriptor::io_read_authorized(
+                        key,
+                        address,
+                        io_read_authorization.ok_or(AdapterError::MissingIoReadAuthorization)?,
+                    )
+                    .map_err(AdapterError::Ledger)?,
+                )
+            } else {
+                None
+            };
+            let interrupt_ack_descriptor =
+                if operation == BusOperation::InterruptAcknowledge {
+                    Some(
+                        TransactionDescriptor::interrupt_acknowledge_authorized(
+                            key,
+                            address,
+                            interrupt_mode
+                                .ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?,
+                            interrupt_ack_authorization
+                                .ok_or(AdapterError::MissingInterruptAcknowledgeAuthorization)?,
+                        )
+                        .map_err(AdapterError::Ledger)?,
+                    )
+                } else {
+                    None
+                };
+
+            match operation {
+                BusOperation::OpcodeFetch => {
+                    TransactionDescriptor::opcode_fetch(key, address)
+                }
+                BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
+                BusOperation::MemoryWrite => TransactionDescriptor::memory_write(
+                    key,
+                    address,
+                    write_data.ok_or(AdapterError::WrongOperation)?,
+                ),
+                BusOperation::IoRead => io_read_descriptor.ok_or(TransactionError::Blocked),
+                BusOperation::IoWrite => {
+                    let plan = io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
+                    if !plan.authorizes_io_write(key, address) {
+                        return Err(AdapterError::InvalidIoWriteCommitPlan);
+                    }
+                    TransactionDescriptor::io_write(
+                        key,
+                        address,
+                        write_data.ok_or(AdapterError::WrongOperation)?,
+                        plan,
+                    )
+                }
+                BusOperation::InterruptAcknowledge => {
+                    interrupt_ack_descriptor.ok_or(TransactionError::Blocked)
+                }
+                BusOperation::Refresh => return Err(AdapterError::WrongOperation),
+            }
+            .map_err(AdapterError::Ledger)
+        };
+
+        // A terminal retry is idempotent even while a newer transaction is
+        // pending. Preserve that precedence without constructing descriptors
+        // for ordinary pending T-state repetitions.
+        if m1_refresh {
+            if let Some(terminal) = self.terminal.as_ref()
+                && terminal.key() == key
+            {
+                return if terminal.operation() == BusOperation::OpcodeFetch {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::InvalidInput)
+                };
+            }
+        } else if let Some(terminal) = self.terminal.as_ref()
+            && terminal.key() == key
+        {
+            let descriptor = build_descriptor()?;
+            return if terminal.descriptor() == &descriptor {
+                Ok(key)
+            } else {
+                Err(AdapterError::InvalidInput)
+            };
+        }
+
+        // A transaction descriptor is immutable for the lifetime of one
+        // admitted M-cycle. Repeated T-state actions compare against the
+        // retained descriptor, not a newly built/copy of its marker arrays
+        // and authorization payloads.
         if let Some(pending) = self.pending.as_ref() {
             let pending_descriptor = pending.descriptor();
             if pending_descriptor.key() != key {
@@ -308,7 +397,6 @@ impl Z80BusAdapter {
                     Err(AdapterError::DescriptorMismatch)
                 };
             }
-
             if operation == BusOperation::IoRead {
                 let authorization =
                     io_read_authorization.ok_or(AdapterError::MissingIoReadAuthorization)?;
@@ -347,18 +435,7 @@ impl Z80BusAdapter {
             };
         }
 
-        // M1 T4 is the refresh phase of the already admitted opcode fetch. It
-        // has no independent descriptor or transaction to allocate.
         if m1_refresh {
-            if let Some(terminal) = self.terminal.as_ref()
-                && terminal.key() == key
-            {
-                return if terminal.operation() == BusOperation::OpcodeFetch {
-                    Ok(key)
-                } else {
-                    Err(AdapterError::InvalidInput)
-                };
-            }
             if self
                 .terminal_through
                 .is_some_and(|terminal| transaction_id <= terminal)
@@ -368,71 +445,7 @@ impl Z80BusAdapter {
             return Err(AdapterError::NoPendingTransaction);
         }
 
-        let io_read_descriptor = if operation == BusOperation::IoRead {
-            Some(
-                TransactionDescriptor::io_read_authorized(
-                    key,
-                    address,
-                    io_read_authorization.ok_or(AdapterError::MissingIoReadAuthorization)?,
-                )
-                .map_err(AdapterError::Ledger)?,
-            )
-        } else {
-            None
-        };
-        let interrupt_ack_descriptor = if operation == BusOperation::InterruptAcknowledge {
-            Some(
-                TransactionDescriptor::interrupt_acknowledge_authorized(
-                    key,
-                    address,
-                    interrupt_mode.ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?,
-                    interrupt_ack_authorization
-                        .ok_or(AdapterError::MissingInterruptAcknowledgeAuthorization)?,
-                )
-                .map_err(AdapterError::Ledger)?,
-            )
-        } else {
-            None
-        };
-
-        let descriptor = match operation {
-            BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
-            BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
-            BusOperation::MemoryWrite => TransactionDescriptor::memory_write(
-                key,
-                address,
-                write_data.ok_or(AdapterError::WrongOperation)?,
-            ),
-            BusOperation::IoRead => io_read_descriptor.ok_or(TransactionError::Blocked),
-            BusOperation::IoWrite => {
-                let plan = io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
-                if !plan.authorizes_io_write(key, address) {
-                    return Err(AdapterError::InvalidIoWriteCommitPlan);
-                }
-                TransactionDescriptor::io_write(
-                    key,
-                    address,
-                    write_data.ok_or(AdapterError::WrongOperation)?,
-                    plan,
-                )
-            }
-            BusOperation::InterruptAcknowledge => {
-                interrupt_ack_descriptor.ok_or(TransactionError::Blocked)
-            }
-            BusOperation::Refresh => return Err(AdapterError::WrongOperation),
-        }
-        .map_err(AdapterError::Ledger)?;
-
-        if let Some(terminal) = self.terminal.as_ref()
-            && terminal.key() == key
-        {
-            return if terminal.descriptor() == &descriptor {
-                Ok(key)
-            } else {
-                Err(AdapterError::InvalidInput)
-            };
-        }
-
+        let descriptor = build_descriptor()?;
         if self
             .terminal_through
             .is_some_and(|terminal| transaction_id <= terminal)
