@@ -305,6 +305,17 @@ impl Z80BusAdapter {
                 };
             }
 
+            if operation == BusOperation::IoRead {
+                let authorization =
+                    io_read_authorization.ok_or(AdapterError::MissingIoReadAuthorization)?;
+                TransactionDescriptor::validate_io_read_authorization(
+                    key,
+                    address,
+                    authorization,
+                )
+                .map_err(AdapterError::Ledger)?;
+            }
+
             let matches_pending = match operation {
                 BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::MemoryWrite => {
                     pending_descriptor.operation() == operation
@@ -1189,6 +1200,13 @@ mod tests {
             Err(AdapterError::DescriptorMismatch)
         );
         assert!(adapter.has_pending_transaction());
+
+        let invalid_authorization =
+            io_read_authorization(0x71, 4, 0xA5BF, IoReadEffectDisposition::NoStateMutation);
+        assert_eq!(
+            adapter.admit_action_with_io_read_authorization(action, Some(invalid_authorization)),
+            Err(AdapterError::Ledger(TransactionError::InvalidDescriptor))
+        );
     }
 
     #[test]
