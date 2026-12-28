@@ -109,6 +109,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut captured_samples = Vec::new();
     let mut completed_frames = 0_u64;
     let mut mode4_frames = 0_u64;
+    let mut startup_unconfigured_frames = 0_u64;
+    let mut post_startup_unconfigured_frames = 0_u64;
     let mut distinct_frame_digests = HashSet::new();
     let mut max_unique_colors = 0_usize;
     let mut max_non_black_pixels = 0_usize;
@@ -233,6 +235,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                         mode4_lines,
                         total_lines,
                     } => {
+                        if request_index == 0 {
+                            startup_unconfigured_frames += 1;
+                        } else {
+                            post_startup_unconfigured_frames += 1;
+                        }
                         println!(
                             "FRAME request={} produced={} kind=Unconfigured index={} lines_unconfigured={} lines_mode4={} lines_total={} psg_samples={} pc={:04x}->{:04x} chronos_ticks={}->{} input={}",
                             request_index,
@@ -315,20 +322,26 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if acceptance {
         println!(
-            "ACCEPTANCE rom={} requested_frames={} completed_frames={} mode4_frames={} distinct_frames={} max_colors={} max_non_black_pixels={} psg_samples={} psg_active_channel_samples={}",
+            "ACCEPTANCE rom={} requested_frames={} completed_frames={} mode4_frames={} startup_unconfigured_frames={} post_startup_unconfigured_frames={} distinct_frames={} max_colors={} max_non_black_pixels={} psg_samples={} psg_active_channel_samples={}",
             rom_path,
             frame_limit,
             completed_frames,
             mode4_frames,
+            startup_unconfigured_frames,
+            post_startup_unconfigured_frames,
             distinct_frame_digests.len(),
             max_unique_colors,
             max_non_black_pixels,
             total_psg_samples,
             total_psg_active_samples,
         );
-        if mode4_frames < frame_limit {
+        if completed_frames != frame_limit
+            || post_startup_unconfigured_frames != 0
+            || mode4_frames + startup_unconfigured_frames != frame_limit
+            || startup_unconfigured_frames > 1
+        {
             return Err(format!(
-                "acceptance failed: Mode 4 frames {mode4_frames} < requested {frame_limit}"
+                "acceptance failed: expected one startup frame at most and Mode 4 for every remaining frame (completed={completed_frames}, mode4={mode4_frames}, startup_unconfigured={startup_unconfigured_frames}, post_startup_unconfigured={post_startup_unconfigured_frames}, requested={frame_limit})"
             )
             .into());
         }
@@ -359,29 +372,27 @@ fn main() -> Result<(), Box<dyn Error>> {
 /// The inputs are host observations applied at software-frame boundaries. This
 /// script exercises start/attack and directions; it is not cycle-accurate input.
 fn scripted_input(frame: u64) -> SmsControllerInput {
+    // Pulse controls for one software frame. Holding START/RESET for 60 frames
+    // repeatedly restarts games such as 2048-SMS and invalidates gameplay checks.
     match frame {
-        0..=59 => SmsControllerInput {
+        0 => SmsControllerInput {
             player1_button_1: true,
             ..SmsControllerInput::default()
         },
-        60..=119 => SmsControllerInput {
+        60 => SmsControllerInput {
             player1_right: true,
-            player1_button_1: true,
             ..SmsControllerInput::default()
         },
-        120..=179 => SmsControllerInput {
+        120 => SmsControllerInput {
             player1_up: true,
-            player1_button_1: true,
             ..SmsControllerInput::default()
         },
-        180..=239 => SmsControllerInput {
+        180 => SmsControllerInput {
             player1_left: true,
-            player1_button_2: true,
             ..SmsControllerInput::default()
         },
-        240..=299 => SmsControllerInput {
+        240 => SmsControllerInput {
             player1_down: true,
-            player1_button_2: true,
             ..SmsControllerInput::default()
         },
         _ => SmsControllerInput::default(),
@@ -389,7 +400,15 @@ fn scripted_input(frame: u64) -> SmsControllerInput {
 }
 
 fn input_label(input: SmsControllerInput) -> &'static str {
-    if input.player1_button_1 && input.player1_right {
+    if input.player1_right && !input.player1_button_1 {
+        "right"
+    } else if input.player1_up && !input.player1_button_1 {
+        "up"
+    } else if input.player1_left && !input.player1_button_2 {
+        "left"
+    } else if input.player1_down && !input.player1_button_2 {
+        "down"
+    } else if input.player1_button_1 && input.player1_right {
         "right+b1"
     } else if input.player1_button_1 && input.player1_up {
         "up+b1"
