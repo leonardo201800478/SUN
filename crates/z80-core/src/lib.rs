@@ -3384,17 +3384,20 @@ impl Z80 {
         Ok(transaction_id)
     }
 
-    /// Return the maximum consecutive CPU-local internal T-states available
-    /// from the current continuation, bounded by `max_tstates`.
+    /// Stage the maximal consecutive run of CPU-local internal T-states,
+    /// bounded by `max_tstates`.
     ///
-    /// This is a read-only preview. It stops before any M1, memory/I/O operation,
-    /// NMI-specific internal phase or instruction-boundary acknowledgement.
-    /// The returned count is suitable for a CHRONOS owner to constrain further
-    /// against its common-time horizon and causal boundaries.
-    pub fn max_contiguous_internal_tstates(
+    /// The preview stops before any M1, memory/I/O operation, NMI-specific
+    /// internal phase or instruction-boundary acknowledgement. It is read-only;
+    /// the token is committed separately after the temporal owner has validated
+    /// and committed the matching common-time interval.
+    pub fn preview_internal_tstate_batch(
         &self,
         max_tstates: u8,
-    ) -> Result<u8, Z80Error> {
+    ) -> Result<Option<Z80InternalTStateBatch>, Z80Error> {
+        if max_tstates == 0 {
+            return Ok(None);
+        }
         let mut staged = *self;
         let mut completed = 0_u8;
         while completed < max_tstates {
@@ -3406,32 +3409,13 @@ impl Z80 {
                 .checked_add(1)
                 .ok_or(Z80Error::InvalidSnapshot)?;
         }
-        Ok(completed)
-    }
-
-    /// Stage exactly `tstates` consecutive CPU-local internal T-states.
-    ///
-    /// Returns `None` without mutation if the requested span would cross an
-    /// externally observable action. The staged token is committed separately
-    /// after the temporal owner has validated and committed the matching interval.
-    pub fn preview_internal_tstate_batch(
-        &self,
-        tstates: u8,
-    ) -> Result<Option<Z80InternalTStateBatch>, Z80Error> {
-        if tstates == 0 {
+        if completed == 0 {
             return Ok(None);
-        }
-        let mut staged = *self;
-        for _ in 0..tstates {
-            if !matches!(staged.next_action()?, Z80Action::InternalTState { .. }) {
-                return Ok(None);
-            }
-            staged.complete_internal_tstate(Z80TStateInput::default())?;
         }
         Ok(Some(Z80InternalTStateBatch {
             source: *self,
             next: staged,
-            tstates,
+            tstates: completed,
         }))
     }
 
