@@ -439,6 +439,11 @@ jobs:
   windows-vdp-diagnostic-tests:
     name: SMS quick ROM generation and runtime execution (Windows x64)
     needs: [changes]
+    outputs:
+      vdp_generator_validation: ${{ steps.vdp_validation.outputs.result }}
+      synthetic_rom_validation: ${{ steps.strict_runtime.outcome }}
+      external_rom_download: ${{ steps.external_download.outcome }}
+      external_rom_runtime: ${{ steps.external_runtime.outcome }}
     if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true'
     runs-on: windows-latest
     timeout-minutes: 45
@@ -454,12 +459,14 @@ jobs:
         with:
           python-version: "3.14.4"
       - name: Run SMS1 VDP diagnostic generator tests
+        id: vdp_generator_tests
         shell: pwsh
         run: |
           python --version
           python -m unittest discover -s tools/vdp-reference -p "test_*.py" -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Generate all VDP fixtures outside the worktree
+        id: vdp_fixture_generation
         shell: pwsh
         run: |
           python tools/vdp-reference/build_sms1_vdp_diag.py --batch --out-dir "$env:RUNNER_TEMP\\sun-vdp-roms"
@@ -469,6 +476,19 @@ jobs:
             git status --short
             exit 1
           }
+      - name: Record VDP generator validation independently of runtime ROM probes
+        id: vdp_validation
+        if: always()
+        shell: pwsh
+        env:
+          TEST_OUTCOME: ${{ steps.vdp_generator_tests.outcome }}
+          FIXTURE_OUTCOME: ${{ steps.vdp_fixture_generation.outcome }}
+        run: |
+          $result = "failure"
+          if ($env:TEST_OUTCOME -eq "success" -and $env:FIXTURE_OUTCOME -eq "success") {
+            $result = "success"
+          }
+          "result=$result" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Run four quick SMS diagnostic ROM artifact tests
         shell: pwsh
         run: |
@@ -1178,7 +1198,13 @@ jobs:
           PSG_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg_tools == 'true' }}
           PSG_WINDOWS: ${{ needs.windows-psg-diagnostic-tests.result }}
           VDP_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true' }}
-          VDP_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.result }}
+          VDP_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.outputs.vdp_generator_validation || needs.windows-vdp-diagnostic-tests.result }}
+          SYNTHETIC_ROM_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true' }}
+          SYNTHETIC_ROM_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.outputs.synthetic_rom_validation || needs.windows-vdp-diagnostic-tests.result }}
+          EXTERNAL_DOWNLOAD_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true' }}
+          EXTERNAL_DOWNLOAD_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.outputs.external_rom_download || 'skipped' }}
+          EXTERNAL_RUNTIME_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true' && needs.windows-vdp-diagnostic-tests.outputs.external_rom_download == 'success' }}
+          EXTERNAL_RUNTIME_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.outputs.external_rom_runtime || 'skipped' }}
           LEGACY_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.legacy_isolation == 'true' }}
           LEGACY: ${{ needs.legacy-isolation.result }}
           DOCS_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true' }}
@@ -1236,6 +1262,9 @@ jobs:
           check_conditional "V1 legacy isolation" "$LEGACY_EXPECTED" "$LEGACY"
           check_conditional "SMS1 PSG diagnostic ROM generator" "$PSG_EXPECTED" "$PSG_WINDOWS"
           check_conditional "SMS1 VDP diagnostic ROM generator" "$VDP_EXPECTED" "$VDP_WINDOWS"
+          check_conditional "Synthetic SMS runtime ROM execution" "$SYNTHETIC_ROM_EXPECTED" "$SYNTHETIC_ROM_WINDOWS"
+          check_conditional "Permissively licensed SMS ROM download" "$EXTERNAL_DOWNLOAD_EXPECTED" "$EXTERNAL_DOWNLOAD_WINDOWS"
+          check_conditional "Permissively licensed SMS ROM runtime acceptance" "$EXTERNAL_RUNTIME_EXPECTED" "$EXTERNAL_RUNTIME_WINDOWS"
           check_conditional "Documentation hygiene" "$DOCS_EXPECTED" "$DOCS"
           check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
           check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"
