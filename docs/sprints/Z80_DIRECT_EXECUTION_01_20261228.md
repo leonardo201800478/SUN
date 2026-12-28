@@ -162,7 +162,7 @@ A política precisa distinguir:
 
 ## 4. Cobertura e validação do Z80
 
-Cobrir e testar os sete espaços: BASE, CB, ED, DD, FD, DDCB e FDCB. Estado atual documentado no README do crate: BASE 252, CB 256, ED 78 implementados e 178 reserved/undefined fail-closed, DD/FD 252 cada, DDCB/FDCB 256 cada; 92/92 prefix sequences validated. As 512 probes de workload DDCB/FDCB continuam uma lacuna de validação. Reconfirmar inventários no HEAD atual antes de promover qualquer número.
+Cobrir e testar os sete espaços: BASE, CB, ED, DD, FD, DDCB e FDCB. Estado atual documentado no README do crate: BASE 252, CB 256, ED 78 implementados e 178 reserved/undefined fail-closed, DD/FD 252 cada, DDCB/FDCB 256 cada; 92/92 prefix sequences validated. As 512 probes de workload DDCB/FDCB foram fechadas pela PR #2200: modelo de referência test-only, sem dependência dos helpers de produção. O inventário exige os três símbolos de teste e PASS em cada encoding. Isso não promove evidência física nem substitui ZEXDOC/ZEXALL com ROMs locais.
 
 - IMPLEMENTED ≠ VALIDATED ≠ MERGED ≠ compatibilidade de gameplay.
 - Todo opcode suportado precisa de teste discriminante de estado, flags, PC, R, WZ quando aplicável, T-states, M-cycles, transações e interrupções.
@@ -218,7 +218,7 @@ A integração deve preservar uma única timeline CHRONOS para CPU, VDP e PSG. V
 ### Fase 2 — Cobertura completa e equivalência Z80
 - [ ] Portar/implementar BASE, CB, ED, DD, FD, DDCB e FDCB no engine direto.
 - [ ] Fechar todas as lacunas suportadas do inventário; reserved/undefined permanecem explicitamente fail-closed.
-- [ ] Validar 92 prefix sequences e completar probes de workload DDCB/FDCB.
+- [x] Validar 92 prefix sequences e probes de workload DDCB/FDCB (512/512 PASS na PR #2200); manter E8/ZEXDOC/ZEXALL NOT RUN até ROMs locais autorizadas e hash confirmado.
 - [ ] Diferencial por opcode e por sequências reais, flags, WZ, R, PC, T-states, M-cycles e bus trace.
 - [ ] Validar WAIT/resume, IRQ/NMI, HALT, EI delay, reset, snapshots e replay.
 - [ ] Fechar E7 somente no escopo autorizado; depois habilitar gate E8/ZEXDOC/ZEXALL com ROMs locais verificadas.
@@ -292,9 +292,9 @@ Cada benchmark deve declarar: SHA, CPU/ambiente, perfil, workload, ROM/hash quan
 
 | Fase | Estado | Evidência/critério para fechar |
 |---|---|---|
-| F0 — ADR e baseline | PASS | ADR-0011 integrada na PR #2198; baseline original `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; docs merge `4dc0ac663a29cb917afaaab59470c96dcd818a53`; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS; workflow pós-merge documental NOT RUN |
-| F1 — engine direto | IN PROGRESS | PR #2199: batch interno em `z80-core` + preview/commit CHRONOS + integração SMS/PSG; CI e equivalência pendentes |
-| F2 — Z80 completo | NOT STARTED | sete espaços, prefixos, diferenciais, E7/E8 |
+| F0 — ADR e baseline | PASS | ADR-0011 integrada na PR #2198; CI aplicável PASS; workflow pós-merge documental NOT RUN |
+| F1 — engine direto (primeira fatia) | PASS | PR #2199 MERGED; squash SHA `ed8beb0e0900265663c3ddf2c7a06b402217dce6`; PR HEAD `dde145354440ada577fdc3c78b69448dfb17afda`; CI PR run `52371119220` PASS. Lote interno CHRONOS integrado ao SMS/PSG; não equivale a executor Z80 completo ou gameplay. Pós-merge NOT RUN |
+| F2 — cobertura Z80 | IN PROGRESS | PR #2200 MERGED; squash SHA `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PR HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; CI PR run `52375570342` PASS. 512/512 probes DDCB/FDCB PASS; E7 CLOSED no perfil admitido; E8/ZEXDOC/ZEXALL aguardam ROMs locais. Pós-merge NOT RUN |
 | F3 — bus/memória/mapper | NOT STARTED | execução real sem portas fictícias |
 | F4 — VDP/PSG | NOT STARTED | timeline CHRONOS, IRQ, áudio digital e testes |
 | F5 — GUI/áudio host | NOT STARTED | frame apresentado e PCM efetivamente renderizado |
@@ -307,7 +307,7 @@ Atualizar esta tabela apenas com evidência do SHA e do ambiente correspondentes
 ## Baseline reconciliado — 28/12/2026
 
 - **Main confirmado antes da reconciliação documental:** `b2302debdb121a9b7368a514b983ef5e7bf79cbd` (commit `perf(bench): prototype instruction-batch Z80 execution`).
-- **Main após PR documental #2198:** `4dc0ac663a29cb917afaaab59470c96dcd818a53`; ADR-0011 e sprint substituta integradas.
+- **Main após PR #2200:** `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PR #2199 e #2200 integradas. Os workflows pós-merge de ambas não foram encontrados (NOT RUN); usar os CI PRs nos HEADs exatos como evidência de validação pré-merge.
 - **CI do baseline:** workflow `SUN V2 CI` run `52359380634` = SUCCESS; status `Rust quality and unit regression` = SUCCESS. Isso valida somente os checks reportados para esse commit, não gameplay.
 - **PR #2197:** protótipo CPU-only já integrado em main. Continua benchmark-only: workload ROM sintética, portas determinísticas e subset limitado; não usa o bus de produção, WAIT, IRQ/NMI, VDP/PSG reais, renderer ou PCM.
 - **PR #2191 / diagnósticos externos:** a validação de ROMs sintéticas e externas permanece ferramenta de diagnóstico. Harness e artefatos não substituem validação de gameplay sustentado.

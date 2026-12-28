@@ -6,12 +6,12 @@ SUN V2 é um emulador Sega Master System em Rust, com CHRONOS como autoridade te
 
 O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
 
-Main após a reconciliação documental: `4dc0ac663a29cb917afaaab59470c96dcd818a53`. F0 PASS: ADR-0011 integrada na PR #2198; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS no SHA validado. O workflow pós-merge não foi disparado para a PR documental (NOT RUN), sem alterações de código.
+Main após PR #2200: `2b718d1291eda38d10a45f7ddcce94108a75cc7b`. F0 PASS: ADR-0011 integrada na PR #2198. F1 — primeira fatia do engine direto — PASS: PR #2199 MERGED em `ed8beb0e0900265663c3ddf2c7a06b402217dce6`, CI da PR PASS no HEAD `dde145354440ada577fdc3c78b69448dfb17afda`; workflow pós-merge NOT RUN. F2 permanece IN PROGRESS: PR #2200 MERGED em `2b718d1291eda38d10a45f7ddcce94108a75cc7b`, CI PASS no HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390` (run `52375570342`); workflow pós-merge NOT RUN.
 
-F1 IN PROGRESS — PR #2199: primeira fatia implementa cursor/token de lote para T-states internos consecutivos em `z80-core`, preview/commit temporal exato no bridge e integração real em `sms-machine`, incluindo avanço/captura PSG. M1, memória/I/O, WAIT, NMI-internal, transações pendentes e fronteiras causais permanecem fora do lote. CI e equivalência estão pendentes; isso ainda não fecha o executor Z80 completo nem comprova gameplay.
+F1 — primeira fatia PASS: cursor/token de lote para T-states internos consecutivos em `z80-core`, preview/commit temporal exato no bridge e integração real em `sms-machine`, incluindo avanço/captura PSG. M1, memória/I/O, WAIT, NMI-internal e transações pendentes continuam fora do lote; não declarar executor Z80 completo nem gameplay. F2 IN PROGRESS: 512 probes DDCB/FDCB PASS com modelo de referência test-only; E8/ZEXDOC/ZEXALL permanecem NOT RUN até ROMs locais verificadas.
 ## Estado atual — 28/12/2026
 
-- Main de referência da sprint SUN-Z80-DIRECT-01: `4dc0ac663a29cb917afaaab59470c96dcd818a53`.
+- Main de referência da sprint SUN-Z80-DIRECT-01: `2b718d1291eda38d10a45f7ddcce94108a75cc7b`.
 - PR #2189 recuperou a paridade V1 dos writes `$F0-$F2` sem YM2413; CI da PR #52198599252 e pós-merge #52200797797: SUCCESS.
 - PR #2188 integrou regressões Z80/snapshot para SRAM/ROM fail-closed; CI da PR #52201727169 e pós-merge #52202102786: SUCCESS no SHA exato.
 - Nova etapa ativa: classificador V1 de mapper em `sms-memory` e `sms-runtime`. Sega Standard é admitido; Codemasters/Sega Extended são detectados e rejeitados antes da sessão até haver implementação completa.
@@ -22,18 +22,18 @@ F1 IN PROGRESS — PR #2199: primeira fatia implementa cursor/token de lote para
 - Z80: E7 CLOSED somente para `SMS1_NTSC_JAPAN`; E8 harness CPU-only IMPLEMENTED/MERGED, execução ZEXDOC/ZEXALL NOT RUN até ROMs locais v0.21 com SHA-1 confirmado.
 - ED: 78 encodings implementados; 178 undefined/reserved classificados EXPECTED_UNSUPPORTED e fail-closed.
 - Matriz de prefixos: 92/92 VALIDATED; inventário exige zero sequências PENDING.
-- Matriz de opcodes: sete espaços, 256 encodings cada. DDCB/FDCB estão implementados, mas suas probes diferenciais de workload continuam PENDING.
+- Matriz de opcodes: sete espaços, 256 encodings cada. DDCB/FDCB têm 256 encodings implementados por espaço e 512 probes V2 PASS; o modelo de referência é test-only e não constitui evidência de silício físico.
 ## Cobertura Z80
 
 | Espaço | Implementados | Estado adicional |
 |---|---:|---|
-| BASE | 252 | 2 partial-prefix; 2 missing-prefix |
+| BASE | 253 | 2 partial-prefix (DD, FD); 1 expected unsupported (ED) |
 | CB | 256 | implementado |
 | ED | 78 | 178 undefined/reserved fail-closed |
-| DD | 252 | 3 partial-prefix; 1 missing |
-| FD | 252 | 3 partial-prefix; 1 missing |
-| DDCB | 256 | probes de workload pendentes |
-| FDCB | 256 | probes de workload pendentes |
+| DD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) |
+| FD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) |
+| DDCB | 256 | workload probe PASS (parte dos 512 testes) |
+| FDCB | 256 | workload probe PASS (parte dos 512 testes) |
 
 IMPLEMENTED, VALIDATED e MERGED são estados distintos; nenhum deles, isoladamente, declara gameplay compatível.
 
