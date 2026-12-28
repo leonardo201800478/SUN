@@ -14,7 +14,7 @@
       "archive_size_bytes": 4017,
       "archive_sha256": "850a6dc03e01c9e5600e1cf8920d28abd51a1cfe5308f58772d7e72e152fc184",
       "rom_match": "*SMSmemtest*.sms",
-      "expected_rom_size_bytes": 32768,
+      "expected_rom_size_bytes": 65536,
       "expected_rom_sha256": null,
       "git_blob_sha1": null,
       "output_filename": "smsmemtest-v0.40.sms",
