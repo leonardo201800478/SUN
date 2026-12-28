@@ -2291,7 +2291,9 @@ mod tests {
         )
         .with_sms_hardware_profile(
             hardware_profile(),
-            HardwareIdentityRequirements::new([true, true, false, true, true, false, true, false, false]),
+            HardwareIdentityRequirements::new([
+                true, true, false, true, true, false, true, false, false,
+            ]),
         );
         assert_eq!(
             validate_io_read_selector(physical_request),
