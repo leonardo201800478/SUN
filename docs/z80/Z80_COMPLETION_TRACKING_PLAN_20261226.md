@@ -1,8 +1,8 @@
 # Z80 V2 — estado consolidado e gates remanescentes
 
-**Atualizado:** 27/12/2026
-**Main:** `d4d9b86f2d4b86cf79154fe560b80d1011be8ba6`
-**PR #2157:** MERGED; CI pós-merge #52134070611 SUCCESS.
+**Atualizado:** 28/12/2026
+**Main:** `2b718d1291eda38d10a45f7ddcce94108a75cc7b`
+**PR #2200:** MERGED; CI PR run `52375570342` SUCCESS no HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; pós-merge NOT RUN.
 **Escopo:** perfil de compatibilidade de software `SMS1_NTSC_JAPAN`; não é declaração de identidade física ou compatibilidade comercial.
 
 ## Estado executivo
@@ -16,14 +16,14 @@ O marco básico Z80 está integrado: sete espaços de opcode, RESET V2, interrup
 | ED | 78 | 178 undefined/reserved EXPECTED_UNSUPPORTED |
 | DD | 252 | 3 partial-prefix; 1 missing |
 | FD | 252 | 3 partial-prefix; 1 missing |
-| DDCB | 256 | workload probes PENDING |
-| FDCB | 256 | workload probes PENDING |
+| DDCB | 256 | workload probes PASS (256/256) |
+| FDCB | 256 | workload probes PASS (256/256) |
 
 ## Matriz de opcodes
 
 A matriz contém 1.792 linhas, 256 por espaço. `opcode_matrix_inventory.rs` exige cobertura única de todos os 256 bytes nos sete espaços, contagens de implementação e os 178 ED reservados EXPECTED_UNSUPPORTED.
 
-BASE tem 252 implementados, dois partial-prefix e dois missing-prefix. Os três probes BASE marcados FAIL são precisamente DD, ED e FD como bytes de prefixo (não instruções BASE ordinárias); o inventário fixa 253 PASS/3 FAIL. DDCB/FDCB têm os 256 encodings classificados como implementados, mas todas as 512 entradas de workload permanecem PENDING. Não converter essa lacuna diferencial em falha de implementação nem em validação concluída.
+BASE tem 252 implementados, dois partial-prefix e dois missing-prefix. Os três probes BASE marcados FAIL são precisamente DD, ED e FD como bytes de prefixo (não instruções BASE ordinárias); o inventário fixa 253 PASS/3 FAIL. DDCB/FDCB têm 256 encodings implementados por espaço e as 512 entradas de workload agora PASS na PR #2200. Três testes V2 reais são exigidos pelo inventário: referência de todos os subopcodes, WAIT/snapshot/replay/prefix replacement e BIT read-only/signed wrap. O oracle é test-only e não constitui evidência de silício físico.
 
 ## ED
 
@@ -48,9 +48,9 @@ A matriz `Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv` contém **92/92 sequências V
 ## Próximas etapas
 
 1. Não duplicar os 92 testes de prefixos já validados.
-2. Fechar apenas gaps diferenciais reais em DDCB/FDCB quando houver hipótese/teste discriminante; não reabrir cobertura validada sem hipótese nova.
-3. Avançar no runtime SMS1_NTSC_JAPAN: PSG software I/O, input real, VDP/IRQ, áudio, frames/presenter, firmware e sessão executável.
-4. Executar ZEXDOC/ZEXALL somente com ROMs locais autorizadas e SHA-1 conferido.
+2. DDCB/FDCB workload probes estão fechadas (512/512 PASS); não reabrir sem hipótese nova.
+3. Avançar no runtime SMS1_NTSC_JAPAN: bus/memória/mapper, VDP/IRQ, PSG, áudio host, frames/presenter e sessão executável.
+4. Executar ZEXDOC/ZEXALL somente com ROMs locais autorizadas e SHA-1 conferido; E7 já está CLOSED somente no perfil `SMS1_NTSC_JAPAN`.
 
 ## Regras
 
