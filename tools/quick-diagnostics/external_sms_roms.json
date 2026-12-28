@@ -23,7 +23,9 @@
         "work RAM",
         "VRAM",
         "cartridge RAM presence"
-      ]
+      ],
+      "runtime_acceptance": false,
+      "runtime_acceptance_reason": "Exploratory only: no accepted Mode 4 output was observed in the current runtime run; root cause is not yet isolated. Preserve diagnostic logs; do not claim runtime acceptance."
     },
     {
       "id": "raposa-do-sol-v0.20",
@@ -49,7 +51,9 @@
         "PSG",
         "PCM voice samples",
         "Pause/input"
-      ]
+      ],
+      "runtime_acceptance": false,
+      "runtime_acceptance_reason": "Exploratory only: source SMSlib initialization writes VDP R0=0x04 (M3=0), which is intentionally BlockUnresolved(Mode4M3ClearUnresolved) by the current SMS1 contract. Preserve diagnostic logs; do not claim runtime acceptance."
     },
     {
       "id": "2048-sms-1.02",
@@ -73,7 +77,9 @@
         "Mode 4 tilemap",
         "controller input",
         "game-state updates"
-      ]
+      ],
+      "runtime_acceptance": true,
+      "runtime_acceptance_reason": "Primary gameplay acceptance ROM: explicitly configures SMS1 Mode 4 with R0=0x16 (M3=1), uses fixed 32 KiB mapping, and supports one-frame start/directional input pulses."
     },
     {
       "id": "skyhaul-v0.0.1",
@@ -97,7 +103,9 @@
         "controller input",
         "SN76489 PSG",
         "continuous game loop"
-      ]
+      ],
+      "runtime_acceptance": false,
+      "runtime_acceptance_reason": "Exploratory only: source SMSlib initialization writes VDP R0=0x04 (M3=0), which is intentionally BlockUnresolved(Mode4M3ClearUnresolved) by the current SMS1 contract. Preserve diagnostic logs; do not claim runtime acceptance."
     }
   ]
 }
