@@ -104,6 +104,9 @@ Restore must validate compatibility before mutation and reject invalid state ato
 
 ### F1 — First real instruction slice
 - Implement the new direct-dispatch/cursor path inside `z80-core`.
+- The first production increment may batch only consecutive `Z80Action::InternalTState` phases. Its staged CPU token must be paired with an exact `ClockDomainAdvance` preview and a CHRONOS plan with no tied endpoint obligation. The bridge must reject stale tokens before clock mutation.
+- The SMS composition may advance the PSG through the same exact number of input clocks; captured digital samples must retain each individual /16 edge timestamp. If capture storage is insufficient, fall back to the existing single-T-state path without mutating CPU, clock, PSG or caller output.
+- This first increment does not batch `NmiInternalTState`, M1, memory/I/O actions, WAIT observations, adapter-pending transactions, instruction-boundary acknowledgement or any interval containing an autonomous/external/causal boundary.
 - Begin with a bounded subset that exercises real opcode fetch, at least one register-only operation, a memory read/write path and one authorized I/O path.
 - Integrate the actual bus adapter and CHRONOS bridge; no synthetic ports.
 - Add differential tests against the pre-migration observable traces, including state, T-states, bus identities, samples/receipts and snapshot continuation.
