@@ -212,13 +212,7 @@ fn wait_input_memory_write(
     data: u8,
     sample_id: u32,
 ) -> Z80TStateInput {
-    wait_input_memory_write_with_final_assertion(
-        transaction_key,
-        address,
-        data,
-        sample_id,
-        false,
-    )
+    wait_input_memory_write_with_final_assertion(transaction_key, address, data, sample_id, false)
 }
 
 fn wait_input_memory_write_with_final_assertion(
@@ -597,11 +591,7 @@ fn run_one_instruction_inner(
                     }
                     MemoryReadPhase::Wait => {
                         let sid = bus.next_wait_sample(key(pins.transaction_id));
-                        wait_input_memory_with_final_assertion(
-                            key(pins.transaction_id),
-                            sid,
-                            false,
-                        )
+                        wait_input_memory_with_final_assertion(key(pins.transaction_id), sid, false)
                     }
                     MemoryReadPhase::T3 => {
                         bus.memory_reads.push(pins.address);
@@ -1944,7 +1934,6 @@ fn zexall_v021_undocumented_flags_full_conformance() {
     check_zex_sms_v021("ZEXALL", &text, "Undocumented flags version");
 }
 
-
 // Modelo de referência exclusivo dos testes: não chama os helpers de produção
 // de cb_decode.rs e calcula resultado/flags diretamente por grupo de opcode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1994,7 +1983,8 @@ fn indexed_cb_reference(
         }
         1 => {
             let bit_set = value & mask != 0;
-            let mut flags = (previous_flags & 0x01) | 0x10 | ((effective_address >> 8) as u8 & 0x28);
+            let mut flags =
+                (previous_flags & 0x01) | 0x10 | ((effective_address >> 8) as u8 & 0x28);
             if !bit_set {
                 flags |= 0x44;
             }
@@ -2054,8 +2044,16 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
                 r: 0xFE,
             };
             let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
-            architectural_state.ix = if prefix == 0xDD { index_base } else { other_index };
-            architectural_state.iy = if prefix == 0xFD { index_base } else { other_index };
+            architectural_state.ix = if prefix == 0xDD {
+                index_base
+            } else {
+                other_index
+            };
+            architectural_state.iy = if prefix == 0xFD {
+                index_base
+            } else {
+                other_index
+            };
             architectural_state.f = previous_flags;
             architectural_state.wz = Some(0xC0DE);
 
@@ -2069,8 +2067,9 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
             bus.load(ORIGIN, &[prefix, 0xCB, DISPLACEMENT, opcode]);
             bus.ram.insert(effective_address, value);
 
-            run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus)
-                .unwrap_or_else(|error| panic!("{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: {error:?}"));
+            run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus).unwrap_or_else(
+                |error| panic!("{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: {error:?}"),
+            );
 
             let mut expected_registers = initial_registers;
             expected_registers.pc = ORIGIN + 4;
@@ -2121,13 +2120,16 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
                 Vec::new()
             };
             assert_eq!(
-                bus.memory_writes,
-                expected_writes,
+                bus.memory_writes, expected_writes,
                 "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: memory writes"
             );
             assert_eq!(
                 bus.read(effective_address),
-                if reference.writes_memory { reference.result } else { value },
+                if reference.writes_memory {
+                    reference.result
+                } else {
+                    value
+                },
                 "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: effective memory"
             );
             assert!(bus.io_writes.is_empty());
@@ -2189,8 +2191,16 @@ fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
     assert_eq!(uninterrupted_bus.tstates, 27);
     assert_eq!(replay_bus.tstates, 27);
     assert_eq!(uninterrupted_bus.wait_samples.len(), 4);
-    assert!(uninterrupted_bus.wait_samples.values().all(|&samples| samples == 2));
-    assert_eq!(uninterrupted_bus.memory_reads, vec![ORIGIN + 2, ORIGIN + 3, 0xA0FE]);
+    assert!(
+        uninterrupted_bus
+            .wait_samples
+            .values()
+            .all(|&samples| samples == 2)
+    );
+    assert_eq!(
+        uninterrupted_bus.memory_reads,
+        vec![ORIGIN + 2, ORIGIN + 3, 0xA0FE]
+    );
     assert_eq!(uninterrupted_bus.memory_writes, vec![(0xA0FE, 0x03)]);
     assert_eq!(uninterrupted_cpu.registers().bc, 0x0322);
     assert_eq!(uninterrupted_cpu.registers().pc, ORIGIN + 4);
