@@ -10,8 +10,8 @@ mod architectural_state;
 mod base_decode;
 mod cb_decode;
 mod ed_decode;
-mod index_prefix;
 mod execute;
+mod index_prefix;
 
 use base_decode::{
     add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
