@@ -1,9 +1,9 @@
 # Sprint SMS-FUNCTIONAL-01 — Recuperação funcional do SUN V2
 
-**Data de abertura:** 2026-12-27  
-**Escopo:** Sega Master System 1, NTSC Japão, PSG  
-**Status geral:** IN PROGRESS — PR #2187 integrada; auditoria S1 de mapper/SRAM em andamento; gameplay ainda não demonstrado  
-**PR de acompanhamento:** #2188 — https://github.com/leonardo201800478/SUN/pull/2188 (testes S1; validação pendente)  
+**Data de abertura:** 2026-12-27
+**Escopo:** Sega Master System 1, NTSC Japão, PSG
+**Status geral:** IN PROGRESS — PR #2187 integrada; auditoria S1 de mapper/SRAM em andamento; gameplay ainda não demonstrado
+**PR de acompanhamento:** #2188 — https://github.com/leonardo201800478/SUN/pull/2188 (testes S1; validação pendente)
 **Regra de atualização:** atualizar este documento no mesmo incremento que concluir cada etapa, registrando PRs, SHAs, CI e evidências.
 
 ## Objetivo e critério final
