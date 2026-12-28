@@ -333,7 +333,12 @@ fn input_label(input: SmsControllerInput) -> &'static str {
 }
 
 fn marker_color(frame: &sun_sms_runtime::SmsRuntimeFrame) -> &'static str {
-    let color = frame.scanlines()[0].pixels[16];
+    // Setup deliberately blanks the VDP; inspect the last completed visible line,
+    // after the ROM has had time to publish its pass/failure marker.
+    let Some(scanline) = frame.scanlines().last() else {
+        return "OTHER";
+    };
+    let color = scanline.pixels[16];
     match (color.red, color.green, color.blue) {
         (0, 255, 0) => "GREEN",
         (255, 0, 0) => "RED",
