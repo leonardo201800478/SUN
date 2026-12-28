@@ -32,7 +32,6 @@ pub(crate) fn dispatch_register_alu(
     Some(result.flags)
 }
 
-
 /// Execute a BASE immediate ALU opcode after its operand SAMPLE.
 ///
 /// The caller retains ownership of the memory-read continuation, PC/R updates,
@@ -95,7 +94,6 @@ mod tests {
             }
         }
     }
-
 
     #[test]
     fn immediate_and_indirect_alu_dispatch_cover_all_eight_operation_groups() {
