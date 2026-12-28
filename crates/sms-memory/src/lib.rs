@@ -174,7 +174,15 @@ impl SegaMapper {
         };
 
         let offset = bank.checked_mul(ROM_BANK_BYTES)?.checked_add(bank_offset)?;
-        rom.get(offset).copied()
+        // Power-of-two ROMs leave unused address lines unconnected. Mirror
+        // the complete physical image inside each 16 KiB slot, including
+        // 8 KiB cartridges; bank selection alone does not model this alias.
+        let physical_offset = if rom.len().is_power_of_two() {
+            offset & (rom.len() - 1)
+        } else {
+            offset
+        };
+        rom.get(physical_offset).copied()
     }
 }
 
@@ -1455,6 +1463,24 @@ mod tests {
             .err(),
             Some(CartridgeError::BankShiftRevisionRequires512KiBImage)
         );
+    }
+
+    #[test]
+    fn sega_mapper_mirrors_an_eight_kibibyte_rom_through_all_three_slots() {
+        let mut rom = vec![0x11; 0x2000];
+        rom[..0x1000].fill(0x12);
+        rom[0x1000..].fill(0x34);
+        let memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
+
+        // Fixed first KiB and banked windows all mirror the physical 8 KiB.
+        assert_eq!(memory.read(0x0000), BusRead::Driven(0x12));
+        assert_eq!(memory.read(0x1000), BusRead::Driven(0x34));
+        assert_eq!(memory.read(0x2000), BusRead::Driven(0x12));
+        assert_eq!(memory.read(0x3000), BusRead::Driven(0x34));
+        assert_eq!(memory.read(0x4000), BusRead::Driven(0x12));
+        assert_eq!(memory.read(0x5000), BusRead::Driven(0x34));
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x12));
+        assert_eq!(memory.read(0x9000), BusRead::Driven(0x34));
     }
 
     #[test]
