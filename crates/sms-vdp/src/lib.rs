@@ -1473,6 +1473,7 @@ mod sprite_status_observation_tests {
 
         let status = restored.read_status_port();
         assert_eq!(status.value, 0x60);
+        assert_eq!(status.software_compatibility_value, 0x6A);
         assert_eq!(status.known_mask, STATUS_KNOWN_MASK);
     }
 
