@@ -6,7 +6,7 @@
 use std::{error::Error, hint::black_box, time::Instant};
 use sun_chronos_coordinator::{plan_advance, validate_outcome, AdvanceConstraints, AdvanceOutcome};
 use sun_chronos_time::MachineTime;
-use sun_sms_runtime::SMS1_NTSC_TSTATES_PER_FRAME;
+use sun_sms_runtime::{SMS1_NTSC_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_TSTATE, SMS1_NTSC_TSTATES_PER_FRAME};
 
 const WARMUP: usize = 3;
 const SAMPLES: usize = 101;
@@ -205,10 +205,20 @@ fn run_frame(cpu: &mut FastCpu, rom: &[u8], now: &mut MachineTime)
 {
     let current = *now;
     let target = MachineTime::from_ticks(current.ticks()
-        .checked_add(u128::from(SMS1_NTSC_TSTATES_PER_FRAME))
+        .checked_add(SMS1_NTSC_TICKS_PER_FRAME)
         .ok_or("CHRONOS target overflow")?);
     let plan = plan_advance(current, target, AdvanceConstraints::new(target))?;
-    let advanced = cpu.run_until(rom, plan.limit().ticks())?;
+    let granted_master_ticks = plan.limit().ticks()
+        .checked_sub(current.ticks())
+        .ok_or("CHRONOS plan regressed before CPU execution")?;
+    if granted_master_ticks % SMS1_NTSC_TICKS_PER_TSTATE != 0 {
+        return Err("safe horizon is not representable as a whole Z80 T-state".into());
+    }
+    let granted_tstates = granted_master_ticks / SMS1_NTSC_TICKS_PER_TSTATE;
+    let cpu_horizon = cpu.total_tstates
+        .checked_add(granted_tstates)
+        .ok_or("CPU horizon overflow")?;
+    let advanced = cpu.run_until(rom, cpu_horizon)?;
     if advanced != SMS1_NTSC_TSTATES_PER_FRAME {
         return Err("frame did not consume the exact SMS1 NTSC T-state budget".into());
     }
@@ -274,6 +284,7 @@ pub fn run() -> Result<String, Box<dyn Error>> {
             "mean_ns={} p50_ns={} p95_ns={} p99_ns={} fps_p50={:.1} fps_p95={:.1}\n",
             "p95_under_500us={}\n"
         ),
+        SMS1_NTSC_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_TSTATE,
         SMS1_NTSC_TSTATES_PER_FRAME, WARMUP, SAMPLES, tstates_total,
         instruction_delta, reads_delta, writes_delta, vdp_reads_delta, digest,
         mean, p50, p95, p99, fps(p50), fps(p95),
