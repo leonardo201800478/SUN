@@ -60,9 +60,11 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertTrue(any(e["stage"] == "vram_write_0" and e["port"] == 0xBE for e in events))
         self.assertTrue(any(e["stage"] == "vram_read_1" and e["kind"] == "IN" for e in events))
         self.assertTrue(any(e["stage"] == "vdp_status_ack" and e["port"] == 0xBF for e in events))
+        self.assertTrue(any(e.get("stage") == "sprite_table_terminator" and e["value"] == 0xD0 for e in events))
         rom, _ = self.build("smsvdptest")
         program = rom[BUILDER.ENTRY:0x7FF0]
         self.assertIn(bytes((0x3A, 0x01, 0xC0, 0xFE, 0x5A)), program)
+        self.assertIn(bytes((0x3A, 0x03, 0xC0, 0xFE, 0x00)), program)
         self.assertIn(bytes((0x3A, 0x02, 0xC0, 0xFE, 0xA5)), program)
 
     def test_sms_test_suite_mapper_controller_vcounter_and_psg_smoke_rom(self):
