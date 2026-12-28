@@ -141,13 +141,15 @@ fn wait_input(
     sample_id: u32,
     automatic_tw: bool,
 ) -> Z80TStateInput {
-    wait_input_with_final_assertion(
-        make_descriptor,
-        transaction_key,
-        sample_id,
-        automatic_tw,
-        false,
-    )
+    Z80TStateInput {
+        wait_observation: Some(wait_observation(
+            make_descriptor,
+            transaction_key,
+            sample_id,
+            automatic_tw,
+        )),
+        ..Z80TStateInput::default()
+    }
 }
 
 fn wait_input_with_final_assertion(
@@ -612,13 +614,24 @@ fn run_one_instruction_inner(
                 bus.tstates += 1;
                 let input = match pins.phase {
                     MemoryWritePhase::T1 => Z80TStateInput::default(),
-                    MemoryWritePhase::T2 => wait_input_memory_write_with_final_assertion(
-                        key(pins.transaction_id),
-                        pins.address,
-                        pins.data,
-                        0,
-                        wait_memory_transactions,
-                    ),
+                    MemoryWritePhase::T2 => {
+                        if wait_memory_transactions {
+                            wait_input_memory_write_with_final_assertion(
+                                key(pins.transaction_id),
+                                pins.address,
+                                pins.data,
+                                0,
+                                true,
+                            )
+                        } else {
+                            wait_input_memory_write(
+                                key(pins.transaction_id),
+                                pins.address,
+                                pins.data,
+                                0,
+                            )
+                        }
+                    }
                     MemoryWritePhase::Wait => {
                         let sid = bus.next_wait_sample(key(pins.transaction_id));
                         wait_input_memory_write_with_final_assertion(
