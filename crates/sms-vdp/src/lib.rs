@@ -743,8 +743,7 @@ impl SmsVdp {
     pub fn latch_sprite_scanline_status(&mut self, observation: &VdpComposedScanline) {
         self.sprite_collision |= observation.sprite_collision;
         if observation.sprite_overflow && !self.sprite_overflow {
-            self.sprite_overflow_index =
-                observation.sprite_overflow_index.unwrap_or(0) & 0x1F;
+            self.sprite_overflow_index = observation.sprite_overflow_index.unwrap_or(0) & 0x1F;
         }
         self.sprite_overflow |= observation.sprite_overflow;
     }
