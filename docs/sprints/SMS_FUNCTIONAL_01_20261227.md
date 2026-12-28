@@ -231,7 +231,7 @@ A linha histórica da tabela de S1 sobre PR #2186 estava inconsistente: a PR #21
 
 ### S2 — VDP status-read software compatibility candidate (28/12/2026)
 
-- **PR #2192 — Draft:** `feat/sms1-vdp-status-read-compat-20261228`. The prior statement that `$BF` must remain blocked until a physical drive mask is resolved is superseded for the exact `SMS1_NTSC_JAPAN` software profile only.
+- **PR #2192 — Ready for review:** `feat/sms1-vdp-status-read-compat-20261228`. The prior statement that `$BF` must remain blocked until a physical drive mask is resolved is superseded for the exact `SMS1_NTSC_JAPAN` software profile only.
 - The new `SoftwareCompatibilityByte` disposition is separate from `FullByteDriven`; it returns the explicit V1-compatible status byte without claiming electrical drive ownership. The physical read registry remains unchanged and rejects this disposition.
 - Bits 7/6/5 remain the logical status flags with `STATUS_KNOWN_MASK=0xE0`; bits 4–0 carry the first additional SAT index while overflow is pending. V1's `latch_sprite_overflow_index` and `status_port_preserves_sprite_index_and_clears_status_flags` establish the compatibility reference (`0xEA`).
 - The first additional sprite index is propagated through Mode 4 evaluation, composed scanline, RGB line metadata, runtime latch, VDP status and schema-3 snapshots. Status sampling is stateful/staged, clears the status/control latch and refreshes Z80 INT.
