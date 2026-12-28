@@ -33,6 +33,13 @@ The overflow index is captured from the first additional sprite that intersects 
 
 A status read clears frame and line interrupt pending state, sprite overflow, sprite collision, the latched overflow index, and the pending two-byte VDP control latch. The machine then refreshes the VDP interrupt line so the Z80 sees the cleared source state.
 
+## Evidence classification for bits 4–0
+
+- **FACT — documented status flags:** bits 7–5 represent frame/VBlank, sprite overflow, and sprite collision; reading the status port acknowledges/clears the pending status. The EmulationResources VDP document describes the remaining bits as not set by the VDP, while the SMS Power ControlPort reference describes the fifth-sprite field as TMS9918A-mode-specific/undefined outside that mode. Neither source establishes the physical SMS1 Mode 4 lower-bit value.
+- **OBSERVATION — V1 behavior:** the retained V1 SMS1 path in `legacy/v1/source/native/video_core/src/sms/vdp.rs` latches the first additional sprite index into bits 4–0 and includes it in the destructive status-port result. This is a software behavior reference, not a physical silicon trace.
+- **SOFTWARE COMPATIBILITY CONTRACT:** V2 reproduces that V1 result only through `software_compatibility_value` for the admitted `SMS1_NTSC_JAPAN` profile. `known_mask = 0xE0` continues to describe only the documented logical flags; `SoftwareCompatibilityByte` remains distinct from physical `FullByteDriven`.
+- **UNKNOWN:** the actual electrical value/drive behavior of bits 4–0 on a physical 315-5124 in SMS Mode 4. The V1-compatible result must not be promoted to a FACT about silicon.
+
 ## Runtime and snapshot requirements
 
 The renderer carries the first overflow SAT index in its scanline observation. The runtime latches it into VDP status at the same line-level software observation boundary where collision/overflow are currently latched. CHRONOS remains the only temporal authority; no independent VDP clock or physical HPos is introduced.
