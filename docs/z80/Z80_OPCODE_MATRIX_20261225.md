@@ -10,7 +10,7 @@ A fonte tabular de opcodes é Z80_OPCODE_MATRIX_20261225.tsv; cadeias e exceçõ
 
 | Espaço | IMPLEMENTED | Parcial / ausente | Não implementado |
 |---|---:|---:|---|
-| BASE | 252 | 4 partial-prefix (CB, DD, ED, FD) | — |
+| BASE | 253 | 2 partial-prefix (DD, FD); 1 expected unsupported (ED) | — |
 | CB | 256 | 0 | 0 |
 | ED | 78 | 0 | 178 undefined/reserved EXPECTED_UNSUPPORTED |
 | DD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) | — |
