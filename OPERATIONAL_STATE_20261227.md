@@ -11,7 +11,7 @@ O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUT
 
 Baseline confirmado: `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; CI `SUN V2 CI` run `52359380634` SUCCESS e status Rust quality/unit regression SUCCESS. O protótipo #2197 permanece exclusivamente CPU-only/benchmark; não prova execução SMS.
 
-Fases F0–F7 e estados de aceite estão no documento normativo. Gameplay, frame visível, áudio físico e desempenho integrado continuam NÃO VALIDADOS até evidência correspondente. `IMPLEMENTED != VALIDATED != MERGED != GAMEPLAY-VALIDATED`.
+ADR-0011 foi criado em `docs/adr/ADR-0011-z80-direct-instruction-execution.md`; F0 está IN PROGRESS até os gates documentais. Fases F0–F7 e estados de aceite estão no documento normativo. Gameplay, frame visível, áudio físico e desempenho integrado continuam NÃO VALIDADOS até evidência correspondente. `IMPLEMENTED != VALIDATED != MERGED != GAMEPLAY-VALIDATED`.
 
 
 ---
