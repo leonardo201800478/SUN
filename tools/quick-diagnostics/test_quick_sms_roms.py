@@ -30,7 +30,7 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertIn(bytes((0xF5, 0xC1)), program)  # PUSH AF / POP BC
         self.assertIn(bytes((0xE6, 0xD5)), program)  # include carry in ADD flag check
         self.assertIn(bytes((0xE6, 0x17)), program)  # include carry in SUB flag check
-        self.assertIn("ADD S/Z/H/PV/C", manifest["checks"])
+        self.assertIn("ADD result/flags", manifest["checks"])
         self.assertEqual(
             manifest["failure_codes"],
             {
