@@ -1129,24 +1129,32 @@ impl SmsMachine {
                                 Ok(report) => {
                                     sample_count = usize::try_from(report.internal_ticks)
                                         .map_err(|_| SmsMachineError::PsgClockUnresolved)?;
-                                    let first_sample_clock = u128::from(
-                                        INPUT_CLOCK_DIVIDER.saturating_sub(phase_before),
-                                    );
-                                    for index in 0..sample_count {
-                                        let clock_index = first_sample_clock
-                                            .checked_add(
-                                                (index as u128)
-                                                    .checked_mul(u128::from(INPUT_CLOCK_DIVIDER))
-                                                    .ok_or(SmsMachineError::PsgClockUnresolved)?,
-                                            )
-                                            .ok_or(SmsMachineError::PsgClockUnresolved)?;
-                                        staged_capture[index] = SmsPsgCaptureSample {
-                                            at: self
-                                                .bridge
-                                                .edge_time_after_tstates(clock_index)
-                                                .map_err(SmsMachineError::Bridge)?,
-                                            output: staged_outputs[index],
-                                        };
+                                    let available_samples = psg_capture
+                                        .as_deref()
+                                        .map(|output| output.len().saturating_sub(*capture_written))
+                                        .unwrap_or(0);
+                                    if sample_count > available_samples {
+                                        capture_capacity_ok = false;
+                                    } else {
+                                        let first_sample_clock = u128::from(
+                                            INPUT_CLOCK_DIVIDER.saturating_sub(phase_before),
+                                        );
+                                        for index in 0..sample_count {
+                                            let clock_index = first_sample_clock
+                                                .checked_add(
+                                                    (index as u128)
+                                                        .checked_mul(u128::from(INPUT_CLOCK_DIVIDER))
+                                                        .ok_or(SmsMachineError::PsgClockUnresolved)?,
+                                                )
+                                                .ok_or(SmsMachineError::PsgClockUnresolved)?;
+                                            staged_capture[index] = SmsPsgCaptureSample {
+                                                at: self
+                                                    .bridge
+                                                    .edge_time_after_tstates(clock_index)
+                                                    .map_err(SmsMachineError::Bridge)?,
+                                                output: staged_outputs[index],
+                                            };
+                                        }
                                     }
                                 }
                                 Err(sun_sms_psg::PsgError::OutputBufferTooSmall { .. }) => {
