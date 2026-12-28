@@ -2,8 +2,8 @@
 
 **Sprint:** SUN-V1-PARITY-01
 **Baseline V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689`
-**Main V2:** `13e300946f7bf11fec486923eada1ed2b133f637`
-**Atualização:** 28/12/2026 — PR #2189/#2188
+**Main V2:** `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`
+**Atualização:** 28/12/2026 — PR #2189/#2188 integradas; classificador mapper em implementação
 **Nota:** estados são avaliação estática inicial. MATCH exige teste comportamental integrado; existência de módulo ou teste unitário não basta.
 
 ## Legenda
@@ -21,7 +21,7 @@
 | CPU Z80 semântica | `native/z80_cpu` e `native/sms_core/src/temporal_machine.rs` | `crates/z80-core` + bridge | UNTESTED | executar trace de boot e comparar PC/opcodes/flags/estado |
 | Z80 retomável | `Z80MicroSequencer` consumido por `SmsTemporalMachine` | `z80-core` actions + `z80-bus-adapter` + `z80-chronos-bridge` | DIVERGENT / UNTESTED | comparar sequência de M1, memória, I/O e ciclos internos na ROM |
 | Barramento | `native/sms_core/src/temporal_bus.rs` | `bus-core`, `sms-machine`, bridge CHRONOS | UNTESTED | validar identidade, WAIT, sample/commit, reset e exactly-once na mesma execução |
-| Mapper Sega | `native/sms_core/src/memory.rs` | `crates/sms-memory` + commits em `sms-machine` | DIVERGENT / PARTIAL | Sega Standard tem execução; V2 não reproduz a classificação automática V1 de Sega Extended/Codemasters; testar detecção e fail-closed de variantes não suportadas |
+| Mapper Sega | `native/sms_core/src/memory.rs` | `sms-memory/mapper_detection.rs`, `sms-runtime/media.rs`, `sms-runtime/session.rs` | PARTIAL / VALIDATION PENDING | Classificador V1 portado; Sega Standard admitido; Codemasters/Sega Extended detectados e rejeitados; execução completa dos dois mappers ainda ausente |
 | RAM / SRAM | memória SMS V1 + testes de integração | `sms-memory` e snapshot | DIVERGENT / FAIL-CLOSED VALIDATED | RAM espelhada existe; SRAM selecionada permanece `Unmapped` e Z80 read/write bloqueiam antes do grant; backing SRAM não implementado |
 | I/O control | `native/sms_core/src/io.rs` e `temporal_bus.rs` | `sms-machine/src/io_decode.rs` e contratos | DIVERGENT | comparar todas as portas usadas no boot; não generalizar no-op |
 | PSG ports | `SmsTemporalBus::write_port` + `native/sn76489` | `sms-machine` + `sms-psg` | UNTESTED | provar writes da ROM, estado de registradores e eventos timestamped |
@@ -42,7 +42,7 @@
 - **V1 FACT:** `SmsTemporalBus::write_port` roteia $F0-$F2 ao YM2413 somente quando `self.ym2413.is_some()`; sem a instância opcional, a escrita segue o caminho comum e não produz efeito de dispositivo.
 - **V2:** novo target `FmPortNoEffectWithoutYm2413`, com autorização de software-compatibility individual para cada porta $F0/$F1/$F2, commit no boundary `IoWriteOperationCompletion` e nenhum efeito sobre VDP/PSG/memory-control.
 - **Limites:** $E0-$EF e $F3-$FF permanecem UNKNOWN/fail-closed; a faixa antiga $C0-$DF mantém seu próprio contrato. Se YM2413 for selecionado no futuro, o target no-effect deverá ser desativado.
-- **Estado:** implementação candidata. Testes e CI aguardando resultado no SHA exato da PR #2189.
+- **Estado:** MATCH RESTRITO / VALIDATED. PR #2189 MERGED; CI PR #52198599252 e pós-merge #52200797797 SUCCESS. Commit CHRONOS exactly-once; efeito nulo apenas sem YM2413.
 
 ## Regras para atualizar esta matriz
 
@@ -62,3 +62,13 @@
 - Testes Z80 provam que slot 2 com SRAM selecionada bloqueia leitura e escrita antes do grant/avanço CHRONOS; bit 7 não torna a ROM gravável; valores não admitidos de `$FFFC` preservam CPU/adapter/mapper.
 - Snapshot/restore mantém o estado SRAM-selecionado como `Unmapped`. Isso valida o bloqueio, não implementação de SRAM.
 - **Próxima divergência:** V1 faz classificação automática de Sega Standard, Sega Extended e Codemasters; V2 seleciona Sega Standard diretamente e não tem classificador equivalente. Próxima PR deve recuperar a classificação de software sem inferir identidade física, e recusar mappers ainda não implementados.
+
+
+## Classificador de mapper V1 — etapa em implementação
+
+- **Baseline:** V1 `detect_mapper` em `native/sms_core/src/memory.rs`.
+- **Ordem:** assinatura Codemasters estrita → Sega Extended (>1 MiB, múltiplo de 16 KiB, TMR SEGA) → fallback Sega Standard.
+- **V2:** classificador em `sms-memory/mapper_detection.rs`; resultado preservado em `SmsRuntimeMedia`.
+- **Admissão:** somente Sega Standard é executado; Codemasters e Sega Extended retornam `UnsupportedMapper` antes da criação da máquina/avanço CHRONOS.
+- **Limite:** classificação de software OBSERVATION, sem inferência de identidade física; execução Codemasters/Extended e SRAM permanecem não implementadas.
+- **Estado de validação:** implementação publicada na branch `feat/sms-mapper-detection-v1-parity-20261228`; CI NOT RUN até abertura da PR.
