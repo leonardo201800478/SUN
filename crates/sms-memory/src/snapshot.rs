@@ -219,7 +219,7 @@ impl SmsMemory {
         }
 
         match (&self.cartridge, snapshot.cartridge) {
-            (None, None) => {}
+            (None, None) if snapshot.cartridge_sram.is_none() => {}
             (Some(current), Some(saved)) => {
                 if !cartridge_image_matches(current, saved) {
                     return Err(SmsMemorySnapshotError::CartridgeIdentityMismatch);
@@ -244,7 +244,6 @@ impl SmsMemory {
                     return Err(SmsMemorySnapshotError::CartridgeSramCapacityMismatch);
                 }
             }
-            (None, None) if snapshot.cartridge_sram.is_none() => {}
             _ => return Err(SmsMemorySnapshotError::CartridgePresenceMismatch),
         }
 
