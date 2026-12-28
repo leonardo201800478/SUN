@@ -2717,10 +2717,22 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
-        assert_eq!(authorization.sample_boundary(), IoReadSampleBoundary::T3Inference);
-        assert_eq!(authorization.effect_disposition(), IoReadEffectDisposition::NoStateMutation);
-        assert_eq!(authorization.drive_disposition(), IoReadDriveDisposition::FullByteDriven);
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
+        assert_eq!(
+            authorization.sample_boundary(),
+            IoReadSampleBoundary::T3Inference
+        );
+        assert_eq!(
+            authorization.effect_disposition(),
+            IoReadEffectDisposition::NoStateMutation
+        );
+        assert_eq!(
+            authorization.drive_disposition(),
+            IoReadDriveDisposition::FullByteDriven
+        );
         for mirror in [0x0040, 0x007E, 0xA040, 0xA07E] {
             assert!(authorization.authorizes_port_read(mirror));
         }
