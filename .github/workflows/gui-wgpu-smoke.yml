@@ -1,0 +1,89 @@
+name: SUN V2 desktop WGPU30 Vulkan smoke
+
+on:
+  push:
+    branches:
+      - fix/desktop-wgpu30-vulkan-smoke-20261228
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - ".github/workflows/gui-wgpu-smoke.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-wgpu30-vulkan-window:
+    name: Windows x64 — visible Slint/WGPU30/Vulkan window
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup show active-toolchain
+          cargo --version
+          rustc --version
+
+      - name: Build desktop WGPU30/Vulkan smoke executable
+        shell: pwsh
+        run: cargo build --locked --release -p sun-desktop --example wgpu30_vulkan_smoke
+
+      - name: Launch real Slint window and capture desktop
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE "target/release/examples/wgpu30_vulkan_smoke.exe"
+          if (-not (Test-Path $exe)) { throw "Smoke executable not found: $exe" }
+
+          $stdout = Join-Path $env:RUNNER_TEMP "sun-gui-smoke.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "sun-gui-smoke.stderr.log"
+          $process = Start-Process -FilePath $exe -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+
+          Start-Sleep -Seconds 3
+          if ($process.HasExited) {
+            Get-Content $stdout -ErrorAction SilentlyContinue
+            Get-Content $stderr -ErrorAction SilentlyContinue
+            throw "GUI smoke process exited before a visible-window capture (exit $($process.ExitCode))."
+          }
+
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          if ($bounds.Width -le 0 -or $bounds.Height -le 0) { throw "Windows runner has no capturable primary display." }
+
+          $bitmap = [System.Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          try {
+            $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+            $bitmap.Save((Join-Path $env:GITHUB_WORKSPACE "sun-gui-smoke-desktop.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+          }
+          finally {
+            $graphics.Dispose()
+            $bitmap.Dispose()
+          }
+
+          $process.WaitForExit()
+          Get-Content $stdout -ErrorAction SilentlyContinue
+          Get-Content $stderr -ErrorAction SilentlyContinue
+          if ($process.ExitCode -ne 0) { throw "GUI smoke failed with exit code $($process.ExitCode)." }
+
+          $combined = (Get-Content $stdout -Raw) + "`n" + (Get-Content $stderr -Raw)
+          if ($combined -notmatch "SUN_GUI_SMOKE: PASS") { throw "GUI smoke did not emit its WGPU30/Vulkan PASS marker." }
+
+      - name: Preserve GUI screenshot and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-v2-wgpu30-vulkan-gui-smoke
+          path: |
+            sun-gui-smoke-desktop.png
+            ${{ runner.temp }}/sun-gui-smoke.stdout.log
+            ${{ runner.temp }}/sun-gui-smoke.stderr.log
+          if-no-files-found: warn
