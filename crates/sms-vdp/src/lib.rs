@@ -278,7 +278,11 @@ impl SmsVdpStatusReadStage {
             | (u8::from(self.sprite_overflow) << 6)
             | (u8::from(self.sprite_collision) << 5);
         let software_compatibility_value = value
-            | if self.sprite_overflow { self.sprite_overflow_index & 0x1F } else { 0 };
+            | if self.sprite_overflow {
+                self.sprite_overflow_index & 0x1F
+            } else {
+                0
+            };
         self.frame_interrupt_pending = false;
         self.line_interrupt_pending = false;
         self.sprite_overflow = false;
