@@ -7438,7 +7438,7 @@ fn cb_rotate_shift_register_matrix_updates_result_and_flags() {
         // SLA B: 0x40 -> 0x80, C=0, S=1; odd -> PV=0
         (0x20, super::Z80Register8::B, 0x40, 0x28, 0x80, 0x80),
         // SLA C: 0xFF -> 0xFE, C=1, S=1; 0xFE has 7 bits -> PV=0
-        (0x21, super::Z80Register8::C, 0xFF, 0x28, 0xFE, 0x81),
+        (0x21, super::Z80Register8::C, 0xFF, 0x28, 0xFE, 0xA9),
         // SRA D: 0x81 -> 0xC0, C=1, S=1 (bit7 preserved); 0xC0 even -> PV=1
         (0x2A, super::Z80Register8::D, 0x81, 0x28, 0xC0, 0x85),
         // SRA E: 0x02 -> 0x01, C=0; odd -> PV=0
@@ -7858,7 +7858,7 @@ fn cb_rmw_hl_wait_and_snapshot_restore_resume_deterministically() {
     let subopcode = 0x06;
     let sampled_value = 0x81;
     let expected_result = 0x03;
-    let expected_flags = 0x2D;
+    let expected_flags = 0x05;
     let mut cpu = Z80::new_with_architectural_state(
         Z80Registers {
             pc: 0x4100,
@@ -13437,7 +13437,7 @@ fn expected_indexed_cb_e5(
                 6 => ((value << 1) | 1, value & 0x80 != 0),
                 _ => (value >> 1, value & 0x01 != 0),
             };
-            let mut flags = previous_flags & 0x28;
+            let mut flags = result & 0x28;
             flags |= result & 0x80;
             if result == 0 {
                 flags |= 0x40;
