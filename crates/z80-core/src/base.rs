@@ -4,7 +4,13 @@
 //! sequencer. This module performs only the register-source ALU effect and
 //! returns the resulting flags to the owner for its normal boundary update.
 
-use crate::{Z80Registers, alu8::apply_accumulator, base_decode::alu8_register_operation};
+use crate::{
+    Z80Registers,
+    alu8::{Alu8Result, apply_accumulator},
+    base_decode::{
+        alu8_immediate_operation, alu8_indirect_hl_operation, alu8_register_operation,
+    },
+};
 
 /// Execute a register-source BASE ALU opcode after its M1 SAMPLE.
 ///
@@ -24,6 +30,36 @@ pub(crate) fn dispatch_register_alu(
         registers.a = accumulator;
     }
     Some(result.flags)
+}
+
+
+/// Execute a BASE immediate ALU opcode after its operand SAMPLE.
+///
+/// The caller retains ownership of the memory-read continuation, PC/R updates,
+/// flags publication and instruction boundary.
+pub(crate) fn dispatch_immediate_alu(
+    opcode: u8,
+    accumulator: u8,
+    previous_flags: u8,
+    operand: u8,
+) -> Option<Alu8Result> {
+    let operation = alu8_immediate_operation(opcode)?;
+    Some(apply_accumulator(operation, accumulator, previous_flags, operand))
+}
+
+/// Execute a BASE (HL) ALU opcode after its memory-read SAMPLE.
+///
+/// This helper is also used by the indexed-memory continuation after its
+/// effective-address read has been sampled. Bus identity and continuation
+/// ownership remain with the sequencer.
+pub(crate) fn dispatch_indirect_hl_alu(
+    opcode: u8,
+    accumulator: u8,
+    previous_flags: u8,
+    operand: u8,
+) -> Option<Alu8Result> {
+    let operation = alu8_indirect_hl_operation(opcode)?;
+    Some(apply_accumulator(operation, accumulator, previous_flags, operand))
 }
 
 #[cfg(test)]
@@ -58,6 +94,43 @@ mod tests {
                 assert_ne!(flags & 0x02, 0, "CP must set N");
             }
         }
+    }
+
+
+    #[test]
+    fn immediate_and_indirect_alu_dispatch_cover_all_eight_operation_groups() {
+        let cases = [
+            (0xC6, 0x86, 0x42), // ADD
+            (0xCE, 0x8E, 0x43), // ADC
+            (0xD6, 0x96, 0x24), // SUB
+            (0xDE, 0x9E, 0x23), // SBC
+            (0xE6, 0xA6, 0x03), // AND
+            (0xEE, 0xAE, 0x3C), // XOR
+            (0xF6, 0xB6, 0x3F), // OR
+            (0xFE, 0xBE, 0x33), // CP preserves A
+        ];
+
+        for (immediate_opcode, indirect_opcode, expected_a) in cases {
+            let immediate = dispatch_immediate_alu(immediate_opcode, 0x33, 0x01, 0x0F)
+                .expect("immediate opcode belongs to ALU subset");
+            let indirect = dispatch_indirect_hl_alu(indirect_opcode, 0x33, 0x01, 0x0F)
+                .expect("(HL) opcode belongs to ALU subset");
+
+            assert_eq!(immediate.accumulator.unwrap_or(0x33), expected_a);
+            assert_eq!(indirect.accumulator.unwrap_or(0x33), expected_a);
+            assert_eq!(immediate.flags, indirect.flags);
+
+            if immediate_opcode == 0xFE {
+                assert_eq!(immediate.accumulator, None);
+                assert_ne!(immediate.flags & 0x02, 0, "CP must set N");
+            }
+        }
+    }
+
+    #[test]
+    fn immediate_and_indirect_alu_dispatch_reject_other_opcodes() {
+        assert_eq!(dispatch_immediate_alu(0xC5, 0x12, 0xA5, 0x34), None);
+        assert_eq!(dispatch_indirect_hl_alu(0x85, 0x12, 0xA5, 0x34), None);
     }
 
     #[test]
