@@ -12,7 +12,7 @@ pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoa
 
 mod mapper_detection;
 pub use mapper_detection::{
-    detect_sms_mapper, SmsMapperDetection, SmsMapperDetectionBasis, SmsSoftwareMapper,
+    SmsMapperDetection, SmsMapperDetectionBasis, SmsSoftwareMapper, detect_sms_mapper,
 };
 
 mod snapshot;
