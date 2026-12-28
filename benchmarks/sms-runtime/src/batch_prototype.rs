@@ -43,8 +43,13 @@ impl FastCpu {
     }
 
     fn read_memory(&self, rom: &[u8], address: u16) -> u8 {
-        // Fixed benchmark ROM mapping only; not the SMS production mapper.
-        if address < 0x8000 { rom[usize::from(address)] } else { 0xFF }
+        // Fixed 16KiB benchmark window mirror only; not the SMS production mapper.
+        let mapped = if address >= 0x4000 {
+            0x4000 | ((address - 0x4000) & 0x3FFF)
+        } else {
+            address
+        };
+        rom[usize::from(mapped)]
     }
 
     fn write_port(&mut self, port: u8, value: u8) {
@@ -84,6 +89,17 @@ impl FastCpu {
     fn step(&mut self, rom: &[u8]) -> Result<u8, Box<dyn Error>> {
         let opcode = self.fetch(rom)?;
         let cycles = match opcode {
+            0x06 => { self.b = self.fetch(rom)?; 7 }
+            0x10 => {
+                let displacement = self.fetch(rom)? as i8;
+                self.b = self.b.wrapping_sub(1);
+                if self.b != 0 {
+                    self.pc = self.pc.wrapping_add_signed(i16::from(displacement));
+                    13
+                } else {
+                    8
+                }
+            }
             0x21 => {
                 let low = self.fetch(rom)?;
                 let high = self.fetch(rom)?;
@@ -121,14 +137,18 @@ impl FastCpu {
     fn run_until(&mut self, rom: &[u8], horizon: u128) -> Result<u64, Box<dyn Error>> {
         let start = self.total_tstates;
         while self.total_tstates < horizon {
-            // The fixture snapshots only to reject a crossing instruction. This
-            // clone is outside the successful hot path when the horizon aligns.
-            let before = self.clone();
+            let remaining = horizon - self.total_tstates;
+            // Every implemented prototype opcode costs at most 11T. The normal
+            // path therefore has no snapshot/copy; preserve state only in the
+            // final sub-11T window where an instruction could cross the horizon.
+            let before = (remaining < 11).then(|| self.clone());
             let cycles = u128::from(self.step(rom)?);
             let next = self.total_tstates.checked_add(cycles)
                 .ok_or("T-state counter overflow")?;
             if next > horizon {
-                *self = before;
+                if let Some(before) = before {
+                    *self = before;
+                }
                 return Err(format!("instruction crosses CHRONOS horizon: current={}, cost={cycles}, horizon={horizon}",
                     self.total_tstates).into());
             }
@@ -162,6 +182,9 @@ fn generated_workload_rom() -> Result<(Vec<u8>, u16), Box<dyn Error>> {
     for (register, value) in VDP_SETUP {
         program.extend_from_slice(&[0x3E, value, 0xD3, 0xBF, 0x3E, 0x80 | register, 0xD3, 0xBF]);
     }
+    // 26T alignment delay: LD B,1 (7T); OUT ($00),A (11T, ignored port);
+    // DJNZ +0 with B=1 (8T, not taken). This makes setup exactly 342T.
+    program.extend_from_slice(&[0x06, 0x01, 0xD3, 0x00, 0x10, 0x00]);
     program.extend_from_slice(&[0x21, 0x00, 0x40]); // LD HL,$4000
     let loop_pc = u16::try_from(program.len())?;
     // 38T loop: LD A,(HL); INC HL; IN A,($BE); INC B; JP loop.
@@ -170,6 +193,9 @@ fn generated_workload_rom() -> Result<(Vec<u8>, u16), Box<dyn Error>> {
         loop_pc as u8, (loop_pc >> 8) as u8,
     ]);
     let mut rom = vec![0x00; ROM_SIZE];
+    for (index, byte) in rom[0x4000..0x8000].iter_mut().enumerate() {
+        *byte = (index as u8).wrapping_mul(37).wrapping_add(0x5A);
+    }
     rom[..program.len()].copy_from_slice(&program);
     Ok((rom, loop_pc))
 }
