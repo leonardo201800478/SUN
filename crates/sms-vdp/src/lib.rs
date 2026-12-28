@@ -1478,9 +1478,8 @@ mod sprite_status_observation_tests {
 
     #[test]
     fn latches_sprite_flags_stickily_until_status_read() {
-        let mut state = initial_state();
-        state.frame_interrupt_pending = true;
-        let mut vdp = SmsVdp::new(state).unwrap();
+        let mut vdp = vdp();
+        vdp.signal_frame_interrupt();
 
         vdp.latch_sprite_scanline_status(&observation(true, false));
 
@@ -1508,9 +1507,8 @@ mod sprite_status_observation_tests {
 
     #[test]
     fn staged_status_read_does_not_mutate_vdp_until_stage_is_applied() {
-        let mut state = initial_state();
-        state.frame_interrupt_pending = true;
-        let mut vdp = SmsVdp::new(state).unwrap();
+        let mut vdp = vdp();
+        vdp.signal_frame_interrupt();
         vdp.latch_sprite_scanline_status(&observation(true, true));
         let before = vdp.snapshot();
 
