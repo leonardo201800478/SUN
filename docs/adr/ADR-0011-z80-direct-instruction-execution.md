@@ -171,3 +171,12 @@ Any such question remains `UNKNOWN` until supported by a source/contract and dis
 **Costs:** migration is incremental; a direct engine must preserve a large existing instruction surface and snapshot invariants. The first slice may not produce a measurable full-runtime speedup. No performance claim is accepted until measured on the real integrated runtime.
 
 **Decision:** proceed with F1 immediately after this contract is integrated. Do not stop at this ADR.
+
+## 7. Implementation evidence — 28/12/2026
+
+This section records implementation evidence without changing the architectural decision above.
+
+- **F1 first increment:** PR #2199 merged as `ed8beb0e0900265663c3ddf2c7a06b402217dce6`; PR CI #52371119220 and post-merge `SUN V2 CI` #52372057433 = SUCCESS. It integrates the bounded internal-T-state batch token/preview/commit path with CHRONOS and SMS/PSG. It does not complete the direct instruction cursor or replace the T-state sequencer.
+- **Indexed-CB workload evidence:** PR #2200 merged as `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PR CI #52375570342 and post-merge CI #52376311951 = SUCCESS. All 256 DDCB and 256 FDCB subopcodes have workload probes covering state, flags, WZ, R, PC, memory effects, timing, WAIT, snapshot/restore and prefix replacement. This validates the current resumable executor only.
+- **Next migration slice:** branch `feat/z80-cb-dispatch-module-02` extracts the sampled CB family dispatch into `crates/z80-core/src/execute/cb.rs`, preserving the existing typed memory continuation and fail-closed fallback. It is an incremental structural step, not acceptance of the direct executor.
+- **Not validated:** direct execution across all seven spaces, full instruction cursor, integrated SMS gameplay, rendered PCM, physical audio, VDP frame presentation and GUI runtime remain open. No ROM/BIOS was used or versioned.
