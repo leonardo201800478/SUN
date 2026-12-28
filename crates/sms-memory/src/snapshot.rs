@@ -11,7 +11,7 @@ use crate::{
     SegaMapperWriteAuthorization, SlotArbitration, SmsMemory,
 };
 
-pub const SMS_MEMORY_SNAPSHOT_VERSION: u16 = 1;
+pub const SMS_MEMORY_SNAPSHOT_VERSION: u16 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsMemorySnapshotError {
@@ -23,6 +23,7 @@ pub enum SmsMemorySnapshotError {
     CartridgeIdentityMismatch,
     BiosMappingMismatch,
     CartridgeMappingMismatch,
+    CartridgeSramCapacityMismatch,
     GenerationExhausted,
     PendingMapperWriteIncompatible,
 }
@@ -65,6 +66,7 @@ struct CartridgeSnapshot {
     byte_len: usize,
     mapping: CartridgeMappingIdentity,
     mapper: CartridgeMapperSnapshot,
+    sram_size: Option<crate::CartridgeSramSize>,
 }
 
 /// Complete mutable SMS memory state, bound to the immutable media installed
@@ -77,6 +79,7 @@ pub struct SmsMemorySnapshot {
     slot_arbitration: SlotArbitration,
     bios: Option<BiosSnapshot>,
     cartridge: Option<CartridgeSnapshot>,
+    cartridge_sram: Option<Box<[u8]>>,
     mapper_write_generation: u64,
 }
 
@@ -140,6 +143,7 @@ fn cartridge_snapshot(cartridge: &crate::Cartridge) -> CartridgeSnapshot {
         byte_len: cartridge.rom.len(),
         mapping,
         mapper,
+        sram_size: cartridge.cartridge_sram_size(),
     }
 }
 
@@ -171,6 +175,10 @@ impl SmsMemory {
             slot_arbitration: self.slot_arbitration,
             bios: self.bios.as_ref().map(bios_snapshot),
             cartridge: self.cartridge.as_ref().map(cartridge_snapshot),
+            cartridge_sram: self
+                .cartridge
+                .as_ref()
+                .and_then(|cartridge| cartridge.cartridge_sram().map(|bytes| bytes.to_vec().into_boxed_slice())),
             mapper_write_generation: self.mapper_write_generation,
         }
     }
@@ -227,7 +235,15 @@ impl SmsMemory {
                 {
                     return Err(SmsMemorySnapshotError::CartridgeMappingMismatch);
                 }
+                let snapshot_sram_len = snapshot.cartridge_sram.as_ref().map(|bytes| bytes.len());
+                let expected_sram_len = saved.sram_size.map(crate::CartridgeSramSize::bytes);
+                if current.cartridge_sram_size() != saved.sram_size
+                    || snapshot_sram_len != expected_sram_len
+                {
+                    return Err(SmsMemorySnapshotError::CartridgeSramCapacityMismatch);
+                }
             }
+            (None, None) if snapshot.cartridge_sram.is_none() => {}
             _ => return Err(SmsMemorySnapshotError::CartridgePresenceMismatch),
         }
 
@@ -330,6 +346,12 @@ impl SmsMemory {
             mapper.control = control;
             mapper.banks = banks;
         }
+        if let (Some(cartridge), Some(saved_sram)) =
+            (&mut self.cartridge, snapshot.cartridge_sram.as_deref())
+            && let Some(current_sram) = cartridge.cartridge_sram.as_mut()
+        {
+            current_sram.copy_from_slice(saved_sram);
+        }
 
         self.system_ram = *snapshot.system_ram;
         self.memory_control = MemoryControl::from_port_value(snapshot.memory_control);
@@ -381,6 +403,66 @@ mod tests {
             MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         )
+    }
+
+    #[test]
+    fn round_trip_restores_cartridge_sram_contents_and_capacity() {
+        let mut rom = vec![0; 8 * ROM_BANK_BYTES];
+        rom[0x8000] = 0xA5;
+        let cartridge = Cartridge::new_sega_with_sram(
+            rom,
+            [0, 1, 2],
+            0x08,
+            crate::CartridgeSramSize::KiB8,
+        )
+        .unwrap();
+        let mut memory = cartridge_memory(cartridge);
+
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0));
+        memory.write(0x8000, 0x5A);
+        assert_eq!(memory.read(0xA000), BusRead::Driven(0x5A));
+        let snapshot = memory.snapshot();
+
+        memory.write(0x8000, 0xA5);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xA5));
+        memory.restore_snapshot(&snapshot).unwrap();
+
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        assert_eq!(
+            memory.cartridge().cartridge_sram_size(),
+            Some(crate::CartridgeSramSize::KiB8)
+        );
+    }
+
+    #[test]
+    fn snapshot_rejects_a_different_cartridge_sram_capacity_atomically() {
+        let rom = vec![0; 8 * ROM_BANK_BYTES];
+        let snapshot_source = cartridge_memory(
+            Cartridge::new_sega_with_sram(
+                rom.clone(),
+                [0, 1, 2],
+                0x08,
+                crate::CartridgeSramSize::KiB8,
+            )
+            .unwrap(),
+        );
+        let snapshot = snapshot_source.snapshot();
+        let mut target = cartridge_memory(
+            Cartridge::new_sega_with_sram(
+                rom,
+                [0, 1, 2],
+                0x08,
+                crate::CartridgeSramSize::KiB16,
+            )
+            .unwrap(),
+        );
+        let before = target.snapshot();
+
+        assert_eq!(
+            target.restore_snapshot(&snapshot),
+            Err(SmsMemorySnapshotError::CartridgeSramCapacityMismatch)
+        );
+        assert_eq!(target.snapshot(), before);
     }
 
     #[test]
