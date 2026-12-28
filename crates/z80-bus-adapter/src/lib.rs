@@ -420,15 +420,6 @@ impl Z80BusAdapter {
             };
         }
 
-        if m1_refresh {
-            if self
-                .terminal_through
-                .is_some_and(|terminal| transaction_id <= terminal)
-            {
-                return Err(AdapterError::TransactionAlreadyTerminal);
-            }
-            return Err(AdapterError::NoPendingTransaction);
-        }
         if self
             .terminal_through
             .is_some_and(|terminal| transaction_id <= terminal)
