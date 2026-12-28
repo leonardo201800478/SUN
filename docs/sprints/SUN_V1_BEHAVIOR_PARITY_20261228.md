@@ -1,11 +1,11 @@
 # SUN V2 — Sprint de recuperação por paridade comportamental com V1
 
-**ID:** SUN-V1-PARITY-01  
-**Data:** 28/12/2026  
-**Status:** DRAFT — sprint autorizada, implementação ainda não iniciada  
-**Base V2:** `main` = `13e300946f7bf11fec486923eada1ed2b133f637`  
-**Baseline histórica V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689` (2026-11-23)  
-**Alvo funcional:** Sega Master System 1 NTSC Japão, ROM local legalmente obtida, PSG, primeiro frame e áudio audível  
+**ID:** SUN-V1-PARITY-01
+**Data:** 28/12/2026
+**Status:** DRAFT — sprint autorizada, implementação ainda não iniciada
+**Base V2:** `main` = `13e300946f7bf11fec486923eada1ed2b133f637`
+**Baseline histórica V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689` (2026-11-23)
+**Alvo funcional:** Sega Master System 1 NTSC Japão, ROM local legalmente obtida, PSG, primeiro frame e áudio audível
 **Autoridade temporal preservada:** CHRONOS (R5 / Modelo F), execução serial e determinística
 
 ---
