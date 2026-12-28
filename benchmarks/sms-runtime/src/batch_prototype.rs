@@ -71,12 +71,11 @@ impl FastCpu {
             }
             0xBF => {
                 if let Some(data) = self.vdp_control_first.take() {
-                    if value & 0x80 != 0 {
-                        if let Some(register) =
+                    if value & 0x80 != 0
+                        && let Some(register) =
                             self.vdp_registers.get_mut(usize::from(value & 0x0F))
-                        {
-                            *register = data;
-                        }
+                    {
+                        *register = data;
                     }
                 } else {
                     self.vdp_control_first = Some(value);
