@@ -836,6 +836,9 @@ pub enum IoReadEffectDisposition {
 pub enum IoReadDriveDisposition {
     /// The device electrically drives all eight data bits for this operation.
     FullByteDriven,
+    /// The SMS software profile returns a complete compatibility byte without
+    /// asserting physical electrical drive ownership for any data-bus bit.
+    SoftwareCompatibilityByte,
     /// Some bits are undriven and no accepted resolver is bound to the contract.
     PartialDriveUnresolved { driven_mask: u8 },
 }
@@ -1083,6 +1086,7 @@ impl IoReadAuthorization {
             && matches!(
                 self.claims.selector.contract.drive_disposition,
                 IoReadDriveDisposition::FullByteDriven
+                    | IoReadDriveDisposition::SoftwareCompatibilityByte
             )
     }
 
@@ -1215,6 +1219,20 @@ const SMS1_INTACK_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
 
 /// Owner-approved software compatibility evidence. Its digest is the
 /// SHA-256 of the exact contract file below; it is not physical-hardware evidence.
+const SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        47, 57, 255, 203, 243, 185, 112, 166, 114, 15, 153, 2, 72, 9, 119, 251,
+        254, 39, 217, 127, 19, 195, 99, 67, 51, 125, 23, 129, 120, 219, 78, 155,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS1_VDP_STATUS_READ_COMPATIBILITY_20261228.md",
+    source_revision: "SMS1-VDP-STATUS-READ-COMPAT-20261228-r1",
+    observation_scenario: Some(
+        "SMS1 NTSC Japan VDP status byte and destructive acknowledgement software compatibility",
+    ),
+};
+
 const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
         18, 3, 243, 68, 53, 94, 174, 2, 137, 36, 127, 101, 242, 204, 72, 104, 133, 219, 206, 67,
@@ -1488,6 +1506,25 @@ const SOFTWARE_COMPATIBILITY_INTERRUPT_ACK_REGISTRY: &[InterruptAcknowledgeAutho
     }];
 
 const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.vdp.status-read"),
+            port: SMS1_VDP_CONTROL_PORT,
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition: IoReadEffectDisposition::StatefulSample {
+                    effect: IoReadEffectId("sms1.vdp.status-read"),
+                },
+                drive_disposition: IoReadDriveDisposition::SoftwareCompatibilityByte,
+            },
+        },
+        evidence: SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE,
+    },
     IoReadAuthorizationRecord {
         selector: IoReadAuthorizationSelector {
             profile: SMS1_COMPATIBILITY_PROFILE,
@@ -1808,7 +1845,11 @@ fn validate_software_compatibility_io_read_selector(
             selector.contract.effect_disposition(),
             IoReadEffectDisposition::StatefulSample { effect } if effect.0.is_empty()
         )
-        || selector.contract.drive_disposition() != IoReadDriveDisposition::FullByteDriven
+        || !matches!(
+            selector.contract.drive_disposition(),
+            IoReadDriveDisposition::FullByteDriven
+                | IoReadDriveDisposition::SoftwareCompatibilityByte
+        )
     {
         return Err(AuthorizationError::InvalidSelector);
     }
