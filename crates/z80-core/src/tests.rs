@@ -13374,6 +13374,7 @@ fn run_indexed_cb_e5_case(case: IndexedCbE5Case<'_>) -> (Z80, u32, u16, u8, u8, 
             super::CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
             original_data,
             flags,
+            (effective_address >> 8) as u8,
         );
         (original_data, result_flags, false)
     } else {
