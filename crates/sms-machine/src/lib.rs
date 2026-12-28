@@ -7480,6 +7480,144 @@ mod tests {
     }
 
     #[test]
+    fn sms_runtime_internal_tstate_batches_preserve_cpu_psg_and_horizon_partition() {
+        fn machine() -> SmsMachine {
+            let mut rom = vec![0; 0x2000];
+            rom[0..3].copy_from_slice(&[0x03, 0x18, 0xFD]); // INC BC; JR -3
+            synthetic_machine_with(
+                rom,
+                0,
+                Z80Registers {
+                    bc: 0x00FF,
+                    ..Z80Registers::default()
+                },
+            )
+        }
+        let wait = |action| match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+
+        let mut whole = machine();
+        let mut partitioned = machine();
+        let whole_report = whole
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                18,
+                wait,
+            )
+            .unwrap();
+        let first = partitioned
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(5)),
+                5,
+                wait,
+            )
+            .unwrap();
+        let second = partitioned
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                13,
+                wait,
+            )
+            .unwrap();
+
+        assert_eq!(whole_report.tstates_completed, 18);
+        assert_eq!(whole_report.instructions_completed, 2);
+        assert_eq!(first.tstates_completed, 5);
+        assert_eq!(second.tstates_completed, 13);
+        assert_eq!(whole.bridge().cpu().registers().bc, 0x0100);
+        assert_eq!(
+            whole.bridge().cpu().snapshot(),
+            partitioned.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            whole.bridge().adapter().snapshot(),
+            partitioned.bridge().adapter().snapshot()
+        );
+        assert_eq!(whole.psg().snapshot(), partitioned.psg().snapshot());
+        assert_eq!(whole.current_time(), MachineTime::from_ticks(18));
+        assert_eq!(whole.current_time(), partitioned.current_time());
+    }
+
+    #[test]
+    fn sms_runtime_internal_batch_capture_preserves_each_psg_timestamp() {
+        fn machine() -> SmsMachine {
+            let mut rom = vec![0; 0x2000];
+            rom[0..3].copy_from_slice(&[0x03, 0x18, 0xFD]); // INC BC; JR -3
+            synthetic_machine_with(rom, 0, Z80Registers::default())
+        }
+        let wait = |action| match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+        let empty_output = PsgDigitalOutput {
+            channel_logic_levels: [false; 4],
+            attenuation: [0; 4],
+        };
+        let placeholder = SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: empty_output,
+        };
+        let mut whole = machine();
+        let mut partitioned = machine();
+        let mut whole_samples = [placeholder; 1];
+        let mut first_samples = [placeholder; 1];
+        let mut second_samples = [placeholder; 1];
+
+        let whole_report = whole
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                18,
+                &mut whole_samples,
+                wait,
+            )
+            .unwrap();
+        let first_report = partitioned
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(5)),
+                5,
+                &mut first_samples,
+                wait,
+            )
+            .unwrap();
+        let second_report = partitioned
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                13,
+                &mut second_samples,
+                wait,
+            )
+            .unwrap();
+
+        assert_eq!(whole_report.samples_written, 1);
+        assert_eq!(first_report.samples_written, 0);
+        assert_eq!(second_report.samples_written, 1);
+        assert_eq!(whole_samples[0].at, MachineTime::from_ticks(16));
+        assert_eq!(whole_samples[0], second_samples[0]);
+        assert_eq!(
+            whole.bridge().cpu().snapshot(),
+            partitioned.bridge().cpu().snapshot()
+        );
+        assert_eq!(whole.psg().snapshot(), partitioned.psg().snapshot());
+        assert_eq!(whole.current_time(), partitioned.current_time());
+    }
+
+    #[test]
     fn sms_runtime_driver_is_chunk_invariant_for_psg_state() {
         let rom = vec![0x00; 0x2000];
         let mut whole = synthetic_machine_with(rom.clone(), 0, Z80Registers::default());
