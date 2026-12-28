@@ -1769,6 +1769,7 @@ fn validate_io_read_selector(
 
     match selector.contract.drive_disposition() {
         IoReadDriveDisposition::FullByteDriven => Ok(()),
+        IoReadDriveDisposition::SoftwareCompatibilityByte => Err(AuthorizationError::Blocked),
         IoReadDriveDisposition::PartialDriveUnresolved { driven_mask } => {
             if driven_mask == 0 || driven_mask == u8::MAX {
                 Err(AuthorizationError::InvalidSelector)
