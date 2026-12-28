@@ -25,10 +25,11 @@ pub const REGISTER_COUNT: usize = 11;
 pub const VRAM_ADDRESS_MASK: u16 = 0x3FFF;
 pub const SMS_VDP_PORT_WINDOW: u8 = 0x80;
 pub const SMS_VDP_PORT_MASK: u8 = 0xC0;
-/// Logical mask of status bits whose meanings are defined by the SMS1 VDP documentation.
-/// This is not an electrical data-bus drive mask; bus ownership for bits 4-0 remains UNKNOWN.
+/// Logical mask of documented status flags (bits 7–5).
+/// The separate SMS1 software-compatibility byte may carry the first overflow
+/// SAT index in bits 4–0; neither value establishes physical bus-drive ownership.
 pub const STATUS_KNOWN_MASK: u8 = 0xE0;
-pub const VDP_SNAPSHOT_VERSION: u16 = 2;
+pub const VDP_SNAPSHOT_VERSION: u16 = 3;
 
 /// Silicon part number that identifies the SMS VDP implementation target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +43,7 @@ pub enum VdpError {
     InvalidAddress(u16),
     InvalidCode(u8),
     InvalidSnapshotVersion(u16),
+    InvalidSpriteOverflowIndex(u8),
     UnsupportedPartNumber(VdpPartNumber),
     IncompatibleSnapshotPartNumber {
         device: VdpPartNumber,
@@ -229,7 +231,7 @@ pub struct SmsVdpInitialState {
 /// codec, machine-wide snapshot, bus-effect ledger, or guarantee that external
 /// side effects can be rolled back.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SmsVdpSnapshotV2 {
+pub struct SmsVdpSnapshotV3 {
     pub schema_version: u16,
     pub part_number: VdpPartNumber,
     pub registers: [u8; REGISTER_COUNT],
@@ -243,16 +245,56 @@ pub struct SmsVdpSnapshotV2 {
     pub frame_interrupt_pending: bool,
     pub line_interrupt_pending: bool,
     pub sprite_overflow: bool,
+    pub sprite_overflow_index: u8,
     pub sprite_collision: bool,
     pub line_counter: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VdpStatusRead {
-    /// Status value with only documented flag bits semantically defined.
+    /// Status flags with only documented bits semantically defined.
     pub value: u8,
+    /// Complete V1-compatible software result; this is not an electrical drive mask.
+    pub software_compatibility_value: u8,
     /// Logical known-bit mask, not an electrical bus-drive mask.
     pub known_mask: u8,
+}
+
+/// Small staged state for the destructive status-port read. It intentionally
+/// excludes VRAM/CRAM so an IoRead sample does not clone the 16 KiB VDP memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsVdpStatusReadStage {
+    frame_interrupt_pending: bool,
+    line_interrupt_pending: bool,
+    sprite_overflow: bool,
+    sprite_overflow_index: u8,
+    sprite_collision: bool,
+    control_pending: bool,
+}
+
+impl SmsVdpStatusReadStage {
+    pub fn read_status_port(&mut self) -> VdpStatusRead {
+        let value = (u8::from(self.frame_interrupt_pending) << 7)
+            | (u8::from(self.sprite_overflow) << 6)
+            | (u8::from(self.sprite_collision) << 5);
+        let software_compatibility_value = value
+            | if self.sprite_overflow {
+                self.sprite_overflow_index & 0x1F
+            } else {
+                0
+            };
+        self.frame_interrupt_pending = false;
+        self.line_interrupt_pending = false;
+        self.sprite_overflow = false;
+        self.sprite_overflow_index = 0;
+        self.sprite_collision = false;
+        self.control_pending = false;
+        VdpStatusRead {
+            value,
+            software_compatibility_value,
+            known_mask: STATUS_KNOWN_MASK,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -334,6 +376,7 @@ pub struct SmsVdp {
     frame_interrupt_pending: bool,
     line_interrupt_pending: bool,
     sprite_overflow: bool,
+    sprite_overflow_index: u8,
     sprite_collision: bool,
     line_counter: u8,
 }
@@ -358,6 +401,7 @@ impl SmsVdp {
             frame_interrupt_pending: initial.frame_interrupt_pending,
             line_interrupt_pending: initial.line_interrupt_pending,
             sprite_overflow: initial.sprite_overflow,
+            sprite_overflow_index: 0,
             sprite_collision: initial.sprite_collision,
             line_counter: initial.line_counter,
         })
@@ -367,8 +411,8 @@ impl SmsVdp {
     ///
     /// The snapshot is an in-memory value. No clock, scheduler, renderer,
     /// external bus effect, or machine-level transaction state is included.
-    pub fn snapshot(&self) -> SmsVdpSnapshotV2 {
-        SmsVdpSnapshotV2 {
+    pub fn snapshot(&self) -> SmsVdpSnapshotV3 {
+        SmsVdpSnapshotV3 {
             schema_version: VDP_SNAPSHOT_VERSION,
             part_number: self.part_number,
             registers: self.registers,
@@ -382,6 +426,7 @@ impl SmsVdp {
             frame_interrupt_pending: self.frame_interrupt_pending,
             line_interrupt_pending: self.line_interrupt_pending,
             sprite_overflow: self.sprite_overflow,
+            sprite_overflow_index: self.sprite_overflow_index,
             sprite_collision: self.sprite_collision,
             line_counter: self.line_counter,
         }
@@ -391,7 +436,7 @@ impl SmsVdp {
     ///
     /// Validation is performed before mutation, so an invalid version/address/
     /// command code leaves the current device state unchanged.
-    pub fn restore(&mut self, snapshot: SmsVdpSnapshotV2) -> Result<(), VdpError> {
+    pub fn restore(&mut self, snapshot: SmsVdpSnapshotV3) -> Result<(), VdpError> {
         if snapshot.schema_version != VDP_SNAPSHOT_VERSION {
             return Err(VdpError::InvalidSnapshotVersion(snapshot.schema_version));
         }
@@ -402,6 +447,13 @@ impl SmsVdp {
             });
         }
         validate_address_and_code(snapshot.address, snapshot.code)?;
+        if snapshot.sprite_overflow_index > 0x1F
+            || (!snapshot.sprite_overflow && snapshot.sprite_overflow_index != 0)
+        {
+            return Err(VdpError::InvalidSpriteOverflowIndex(
+                snapshot.sprite_overflow_index,
+            ));
+        }
 
         self.registers = snapshot.registers;
         self.vram = snapshot.vram;
@@ -414,6 +466,7 @@ impl SmsVdp {
         self.frame_interrupt_pending = snapshot.frame_interrupt_pending;
         self.line_interrupt_pending = snapshot.line_interrupt_pending;
         self.sprite_overflow = snapshot.sprite_overflow;
+        self.sprite_overflow_index = snapshot.sprite_overflow_index;
         self.sprite_collision = snapshot.sprite_collision;
         self.line_counter = snapshot.line_counter;
         Ok(())
@@ -591,25 +644,37 @@ impl SmsVdp {
         }
     }
 
-    /// Apply a status-port read at the caller-established sample boundary.
-    /// Bits 7 (frame), 6 (sprite overflow) and
-    /// 5 (sprite collision). Lower bits are deliberately left unknown.
-    /// Reading status clears frame/line interrupt and sprite status flags.
-    pub fn read_status_port(&mut self) -> VdpStatusRead {
-        let value = (u8::from(self.frame_interrupt_pending) << 7)
-            | (u8::from(self.sprite_overflow) << 6)
-            | (u8::from(self.sprite_collision) << 5);
-
-        self.frame_interrupt_pending = false;
-        self.line_interrupt_pending = false;
-        self.sprite_overflow = false;
-        self.sprite_collision = false;
-        self.control_pending = false;
-
-        VdpStatusRead {
-            value,
-            known_mask: STATUS_KNOWN_MASK,
+    /// Capture the small mutable subset affected by a destructive status read.
+    pub fn status_read_stage(&self) -> SmsVdpStatusReadStage {
+        SmsVdpStatusReadStage {
+            frame_interrupt_pending: self.frame_interrupt_pending,
+            line_interrupt_pending: self.line_interrupt_pending,
+            sprite_overflow: self.sprite_overflow,
+            sprite_overflow_index: self.sprite_overflow_index,
+            sprite_collision: self.sprite_collision,
+            control_pending: self.control_pending,
         }
+    }
+
+    /// Apply a successfully sampled status-read stage. The bridge serializes
+    /// this operation with the bus sample; the stage deliberately excludes VRAM.
+    pub fn apply_status_read_stage(&mut self, stage: SmsVdpStatusReadStage) {
+        self.frame_interrupt_pending = stage.frame_interrupt_pending;
+        self.line_interrupt_pending = stage.line_interrupt_pending;
+        self.sprite_overflow = stage.sprite_overflow;
+        self.sprite_overflow_index = stage.sprite_overflow_index & 0x1F;
+        self.sprite_collision = stage.sprite_collision;
+        self.control_pending = stage.control_pending;
+    }
+
+    /// Apply a status-port read at the caller-established sample boundary.
+    /// The semantic flag mask remains 0xE0; the full software-compatible byte
+    /// is a separate value and makes no electrical bus-drive claim.
+    pub fn read_status_port(&mut self) -> VdpStatusRead {
+        let mut stage = self.status_read_stage();
+        let result = stage.read_status_port();
+        self.apply_status_read_stage(stage);
+        result
     }
 
     /// Apply one abstract scanline transition supplied by the machine owner.
@@ -677,6 +742,9 @@ impl SmsVdp {
     /// Existing status flags remain set until the status port is read.
     pub fn latch_sprite_scanline_status(&mut self, observation: &VdpComposedScanline) {
         self.sprite_collision |= observation.sprite_collision;
+        if observation.sprite_overflow && !self.sprite_overflow {
+            self.sprite_overflow_index = observation.sprite_overflow_index.unwrap_or(0) & 0x1F;
+        }
         self.sprite_overflow |= observation.sprite_overflow;
     }
 
@@ -704,7 +772,7 @@ const fn increment_vram_address(address: u16) -> u16 {
 mod tests {
     use super::{
         CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState,
-        SmsVdpSnapshotV2, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpCounterError,
+        SmsVdpSnapshotV3, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpCounterError,
         VdpDataTarget, VdpPartNumber, VdpPort, VdpReadValue, VdpWriteEffect, decode_vdp_port,
         v_counter_value_for_scanline,
     };
@@ -1100,7 +1168,7 @@ mod tests {
         state.sprite_collision = true;
         state.line_counter = 0xD7;
         let source = SmsVdp::new(state).unwrap();
-        let snapshot: SmsVdpSnapshotV2 = source.snapshot();
+        let snapshot: SmsVdpSnapshotV3 = source.snapshot();
 
         assert_eq!(snapshot.schema_version, VDP_SNAPSHOT_VERSION);
         let mut restored = vdp();
@@ -1152,6 +1220,23 @@ mod tests {
         assert_eq!(
             target.restore(invalid_address),
             Err(super::VdpError::InvalidAddress(0x4000))
+        );
+        assert_eq!(target.snapshot(), before);
+
+        let mut invalid_overflow_index = before.clone();
+        invalid_overflow_index.sprite_overflow = true;
+        invalid_overflow_index.sprite_overflow_index = 0x20;
+        assert_eq!(
+            target.restore(invalid_overflow_index),
+            Err(super::VdpError::InvalidSpriteOverflowIndex(0x20))
+        );
+        assert_eq!(target.snapshot(), before);
+
+        let mut invalid_stale_overflow_index = before.clone();
+        invalid_stale_overflow_index.sprite_overflow_index = 1;
+        assert_eq!(
+            target.restore(invalid_stale_overflow_index),
+            Err(super::VdpError::InvalidSpriteOverflowIndex(1))
         );
         assert_eq!(target.snapshot(), before);
 
@@ -1386,6 +1471,7 @@ mod sprite_status_observation_tests {
             sprite_indices: [u8::MAX; 256],
             sprite_collision: collision,
             sprite_overflow: overflow,
+            sprite_overflow_index: overflow.then_some(10),
             sprites_on_line: 0,
         }
     }
@@ -1393,17 +1479,50 @@ mod sprite_status_observation_tests {
     #[test]
     fn latches_sprite_flags_stickily_until_status_read() {
         let mut vdp = vdp();
+        vdp.signal_frame_interrupt();
 
         vdp.latch_sprite_scanline_status(&observation(true, false));
 
         // A second observation can raise overflow without clearing collision.
         vdp.latch_sprite_scanline_status(&observation(false, true));
+        let mut later_overflow = observation(false, true);
+        later_overflow.sprite_overflow_index = Some(3);
+        vdp.latch_sprite_scanline_status(&later_overflow);
         let status = vdp.read_status_port();
-        assert_eq!(status.value, 0x60);
+        assert_eq!(status.value, 0xE0);
+        assert_eq!(status.software_compatibility_value, 0xEA);
         assert_eq!(status.known_mask, STATUS_KNOWN_MASK);
 
-        // Status read clears both sticky sprite flags.
-        assert_eq!(vdp.read_status_port().value, 0);
+        // Status read clears both sticky sprite flags and the compatibility index.
+        let cleared = vdp.read_status_port();
+        assert_eq!(cleared.value, 0);
+        assert_eq!(cleared.software_compatibility_value, 0);
+
+        // A new overflow after acknowledgement may latch a new first index.
+        let mut next_overflow = observation(false, true);
+        next_overflow.sprite_overflow_index = Some(3);
+        vdp.latch_sprite_scanline_status(&next_overflow);
+        assert_eq!(vdp.read_status_port().software_compatibility_value, 0x43);
+    }
+
+    #[test]
+    fn staged_status_read_does_not_mutate_vdp_until_stage_is_applied() {
+        let mut vdp = vdp();
+        vdp.signal_frame_interrupt();
+        vdp.latch_sprite_scanline_status(&observation(true, true));
+        let before = vdp.snapshot();
+
+        let mut stage = vdp.status_read_stage();
+        let sampled = stage.read_status_port();
+        assert_eq!(sampled.value, 0xE0);
+        assert_eq!(sampled.software_compatibility_value, 0xEA);
+        assert_eq!(vdp.snapshot(), before);
+
+        vdp.apply_status_read_stage(stage);
+        let cleared = vdp.read_status_port();
+        assert_eq!(cleared.software_compatibility_value, 0);
+        assert!(!vdp.snapshot().sprite_overflow);
+        assert_eq!(vdp.snapshot().sprite_overflow_index, 0);
     }
 
     #[test]
@@ -1417,6 +1536,7 @@ mod sprite_status_observation_tests {
 
         let status = restored.read_status_port();
         assert_eq!(status.value, 0x60);
+        assert_eq!(status.software_compatibility_value, 0x6A);
         assert_eq!(status.known_mask, STATUS_KNOWN_MASK);
     }
 

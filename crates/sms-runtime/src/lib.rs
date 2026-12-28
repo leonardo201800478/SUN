@@ -27,7 +27,7 @@ use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 pub use sun_sms_machine::VdpRasterDispatchError;
 mod snapshot;
-pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV2};
+pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV3};
 
 pub use sun_sms_machine::{
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsControllerInput, SmsMachine, SmsMachineContext,
@@ -422,8 +422,7 @@ impl SmsRuntime {
             latched_vertical_scroll,
             sprite_limit_mode,
         )?;
-        machine
-            .latch_vdp_sprite_scanline_status(composed.sprite_collision, composed.sprite_overflow);
+        machine.latch_vdp_sprite_scanline_status(&composed);
         let palette = sms1_cram_palette_to_rgb(machine.vdp().cram());
         Ok(VdpRgbScanline {
             pixels: core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]),
@@ -431,6 +430,7 @@ impl SmsRuntime {
             sprite_indices: composed.sprite_indices,
             sprite_collision: composed.sprite_collision,
             sprite_overflow: composed.sprite_overflow,
+            sprite_overflow_index: composed.sprite_overflow_index,
             sprites_on_line: composed.sprites_on_line,
         })
     }
@@ -673,9 +673,11 @@ mod tests {
         };
         assert!(scanline.sprite_collision);
         assert!(scanline.sprite_overflow);
+        assert_eq!(scanline.sprite_overflow_index, Some(8));
         let status = runtime.machine().vdp().snapshot();
         assert!(status.sprite_collision);
         assert!(status.sprite_overflow);
+        assert_eq!(status.sprite_overflow_index, 8);
     }
 
     #[test]
@@ -1655,6 +1657,7 @@ mod frame_assembly_tests {
             sprite_indices: [u8::MAX; 256],
             sprite_collision: false,
             sprite_overflow: false,
+            sprite_overflow_index: None,
             sprites_on_line: 0,
         }
     }

@@ -227,3 +227,13 @@ A linha histórica da tabela de S1 sobre PR #2186 estava inconsistente: a PR #21
 - PR #2188 adiciona testes discriminantes para SRAM selecionada no slot 2, valores não admitidos de `$FFFC`, ROM imutável e snapshot/restore. HEAD validado `d292fa70b1cf497ff5b6ae258357cc0dfc10cd7e`; CI #52201040472 SUCCESS nos gates aplicáveis.
 - A implementação de SRAM permanece deliberadamente ausente; os testes provam somente o fail-closed antes do grant/avanço temporal.
 - Próxima divergência de mapper a tratar na sprint de paridade V1: detecção Codemasters/Sega Extended presente na V1 e ausente na seleção explícita V2.
+
+
+### S2 — VDP status-read software compatibility candidate (28/12/2026)
+
+- **PR #2192 — Ready for review:** `feat/sms1-vdp-status-read-compat-20261228`. The prior statement that `$BF` must remain blocked until a physical drive mask is resolved is superseded for the exact `SMS1_NTSC_JAPAN` software profile only.
+- The new `SoftwareCompatibilityByte` disposition is separate from `FullByteDriven`; it returns the explicit V1-compatible status byte without claiming electrical drive ownership. The physical read registry remains unchanged and rejects this disposition.
+- Bits 7/6/5 remain the logical status flags with `STATUS_KNOWN_MASK=0xE0`; bits 4–0 carry the first additional SAT index while overflow is pending. V1's `latch_sprite_overflow_index` and `status_port_preserves_sprite_index_and_clears_status_flags` establish the compatibility reference (`0xEA`).
+- The first additional sprite index is propagated through Mode 4 evaluation, composed scanline, RGB line metadata, runtime latch, VDP status and schema-3 snapshots. Status sampling is stateful/staged, clears the status/control latch and refreshes Z80 INT.
+- HCounter `$7F`, non-profile reads, unsupported operations and physical electrical behavior remain UNKNOWN/BLOCKED.
+- **Acceptance pending:** exact PR HEAD must pass fmt, Clippy, workspace tests, release build and targeted ROM/boot trace. The PR is not merged and S2 is not marked complete.

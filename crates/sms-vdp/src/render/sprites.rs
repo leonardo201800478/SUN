@@ -35,6 +35,8 @@ pub struct VdpSpriteScanline {
     pub sprite_indices: [u8; 256],
     pub collision: bool,
     pub overflow: bool,
+    /// First additional SAT entry beyond the eight-sprite limit, if any.
+    pub overflow_index: Option<u8>,
     /// Number of sprites selected under the active line-limit policy (0..=64).
     pub sprites_on_line: u8,
 }
@@ -47,6 +49,7 @@ impl VdpSpriteScanline {
             sprite_indices: [NO_SPRITE; 256],
             collision: false,
             overflow: false,
+            overflow_index: None,
             sprites_on_line: 0,
         }
     }
@@ -61,6 +64,8 @@ pub struct VdpComposedScanline {
     pub sprite_indices: [u8; 256],
     pub sprite_collision: bool,
     pub sprite_overflow: bool,
+    /// First additional SAT entry beyond the eight-sprite limit, if any.
+    pub sprite_overflow_index: Option<u8>,
     pub sprites_on_line: u8,
 }
 
@@ -191,6 +196,7 @@ impl SmsVdp {
 
             if output.sprites_on_line >= SPRITE_LIMIT_PER_LINE {
                 output.overflow = true;
+                output.overflow_index.get_or_insert(sprite_index);
                 if sprite_limit_mode == SpriteLimitMode::HardwareLimit {
                     break;
                 }
@@ -336,6 +342,7 @@ pub fn compose_mode4_scanline(
         sprite_indices: [NO_SPRITE; 256],
         sprite_collision: sprites.collision,
         sprite_overflow: sprites.overflow,
+        sprite_overflow_index: sprites.overflow_index,
         sprites_on_line: sprites.sprites_on_line,
     };
 
@@ -478,6 +485,7 @@ mod tests {
 
         assert_eq!(line.sprites_on_line, 8);
         assert!(line.overflow);
+        assert_eq!(line.overflow_index, Some(8));
         assert!(!line.opaque.iter().any(|pixel| *pixel));
     }
 
@@ -559,8 +567,10 @@ mod tests {
 
         assert_eq!(hardware.sprites_on_line, 8);
         assert!(hardware.overflow);
+        assert_eq!(hardware.overflow_index, Some(8));
         assert_eq!(unlocked.sprites_on_line, 9);
         assert!(unlocked.overflow);
+        assert_eq!(unlocked.overflow_index, Some(8));
         assert_eq!(unlocked.sprite_indices[64], 8);
         assert!(unlocked.opaque[64]);
     }

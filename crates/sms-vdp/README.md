@@ -10,7 +10,7 @@ SMS1 VDP device-state core for SUN V2. Instances and local snapshots carry an ex
 - VRAM read-buffer prefetch and data-port sequencing.
 - VRAM and 32-byte SMS CRAM writes.
 - VDP registers 0-10.
-- Status bits 7/6/5 with an explicit logical known-bit mask; lower bits remain unknown. This mask does not claim electrical bus drive or open-bus behavior.
+- Status bits 7/6/5 retain the explicit logical known-bit mask. A separate SMS1 software-compatibility result carries the first overflow SAT index in bits 4–0; it is not a physical electrical-drive claim and the known-bit mask is never used as a drive mask.
 - Frame/line interrupt pending flags and register-gated INT output.
 - Explicit latching of completed sprite-scanline collision/overflow observations into sticky status flags; caller owns the observation boundary.
 - Explicit line-counter transition input for 192/224/240-line display modes.
@@ -43,7 +43,7 @@ The static-frame method is a bulk pixel calculation, **not** a temporally produc
 
 ## Local state snapshots
 
-- `SmsVdpSnapshotV2` captures the explicit VDP part number and every mutable field owned by this device core, including VRAM, CRAM, command latch, read buffer, interrupt flags and line counter.
+- `SmsVdpSnapshotV3` captures the explicit VDP part number and every mutable field owned by this device core, including VRAM, CRAM, command latch, read buffer, interrupt flags and line counter.
 - Restore rejects snapshots whose part number differs from the receiving device before mutating any state.
 - `SmsVdp::restore` validates schema version, address and command code before mutating the device.
 - This is an in-memory device-local snapshot only. It is not a serialized codec, machine-wide snapshot, bus-effect ledger, external side-effect rollback, or proof of exactly-once replay.

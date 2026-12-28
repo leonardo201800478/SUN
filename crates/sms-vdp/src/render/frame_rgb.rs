@@ -20,6 +20,7 @@ pub struct VdpRgbScanline {
     pub sprite_indices: [u8; VDP_SCANLINE_WIDTH],
     pub sprite_collision: bool,
     pub sprite_overflow: bool,
+    pub sprite_overflow_index: Option<u8>,
     pub sprites_on_line: u8,
 }
 
@@ -31,6 +32,7 @@ impl VdpRgbScanline {
             sprite_indices: scanline.sprite_indices,
             sprite_collision: scanline.sprite_collision,
             sprite_overflow: scanline.sprite_overflow,
+            sprite_overflow_index: scanline.sprite_overflow_index,
             sprites_on_line: scanline.sprites_on_line,
         }
     }
@@ -144,6 +146,7 @@ mod tests {
             sprite_indices: [u8::MAX; 256],
             sprite_collision: true,
             sprite_overflow: true,
+            sprite_overflow_index: Some(8),
             sprites_on_line: 8,
         }
     }
