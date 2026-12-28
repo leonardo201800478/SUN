@@ -2247,6 +2247,46 @@ mod tests {
     }
 
     #[test]
+    fn sms1_status_read_uses_software_compatibility_byte_not_physical_drive() {
+        let operation = IoOperationId::new("sms1.vdp.status-read").unwrap();
+        let effect = IoReadEffectId::new("sms1.vdp.status-read").unwrap();
+        let selector = IoReadAuthorizationSelector::new(
+            SMS1_COMPATIBILITY_PROFILE,
+            SMS1_COMPATIBILITY_MODEL,
+            SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            operation,
+            SMS1_VDP_CONTROL_PORT,
+            IoReadOperationContract::new(
+                IoReadSampleBoundary::T3Inference,
+                IoReadEffectDisposition::StatefulSample { effect },
+                IoReadDriveDisposition::SoftwareCompatibilityByte,
+            ),
+        );
+        let token = resolve_software_compatibility_io_read_authorization(
+            selector,
+            IoCommitRuntimeIdentity::new(31, 4).unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(token.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(
+            token.drive_disposition(),
+            IoReadDriveDisposition::SoftwareCompatibilityByte
+        );
+        assert!(token.authorizes_port_read(0x12BF));
+        assert!(!token.authorizes_port_read(0x12BE));
+
+        let physical_request = selector.with_sms_hardware_profile(
+            hardware_profile(),
+            HardwareIdentityRequirements::new([true; 9]),
+        );
+        assert_eq!(
+            validate_io_read_selector(physical_request),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
     fn empty_hardware_requirements_are_invalid_for_read() {
         let request = read_selector().with_sms_hardware_profile(
             hardware_profile(),
