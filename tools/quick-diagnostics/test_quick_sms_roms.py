@@ -28,7 +28,9 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertIn(bytes((0xC6, 0x01)), program)  # ADD A,1
         self.assertIn(bytes((0xD6, 0x01)), program)  # SUB 1
         self.assertIn(bytes((0xF5, 0xC1)), program)  # PUSH AF / POP BC
-        self.assertIn("ADD overflow/S/H/PV", manifest["checks"])
+        self.assertIn(bytes((0xE6, 0xD5)), program)  # include carry in ADD flag check
+        self.assertIn(bytes((0xE6, 0x17)), program)  # include carry in SUB flag check
+        self.assertIn("ADD S/Z/H/PV/C", manifest["checks"])
         self.assertTrue(any(e["kind"] == "OUT" and e["port"] == 0x40 for e in manifest["events"]))
 
     def test_zexall_undocumented_flags_and_prefix_smoke_rom(self):
@@ -37,7 +39,11 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertIn(bytes((0xCB, 0x5F)), program)  # BIT 3,A
         self.assertIn(bytes((0x21, 0x00, 0xC1, 0x36, 0x80, 0xDD, 0x21, 0x00, 0xC1, 0xDD, 0xCB, 0x00, 0x46)), program)
         self.assertIn(bytes((0xED, 0x43)), program)
-        self.assertIn("BIT 3,A undocumented F3/F5", manifest["checks"])
+        self.assertIn(bytes((0x3A, 0x02, 0xC1, 0xFE, 0x38)), program)
+        self.assertIn(bytes((0x3A, 0x03, 0xC1, 0xFE, 0x28)), program)
+        self.assertTrue(any(e.get("stage") == "ed_abs_bc_low_readback" and e["expected"] == 0x38 for e in manifest["events"]))
+        self.assertTrue(any(e.get("stage") == "ed_abs_bc_high_readback" and e["expected"] == 0x28 for e in manifest["events"]))
+        self.assertIn("ED absolute BC store/readback", manifest["checks"])
 
     def test_smsvdptest_vram_readback_and_status_ack_smoke_rom(self):
         _, manifest = self.build("smsvdptest")
