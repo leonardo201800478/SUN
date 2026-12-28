@@ -261,8 +261,3 @@ This addendum supersedes the historical zero-only `FFFC` admission wording in §
 - **Evidence:** SMS Power's description is an `OBSERVATION` about the documented mapper model, not physical evidence for a specific cartridge. Kenseiden's `$FFFC <- $80` is an `OBSERVATION` of software execution. The admitted behavior is a software-compatibility contract; physical mapper identity and actual writable-ROM behavior remain `UNKNOWN`.
 
 Discriminating tests cover accepted `0x80`, subsequent bank-latch writes, rejection of all other control bits before CHRONOS advances, one-effect commit, RAM mirror, and pending-write snapshot reauthorization.
-
- 
-## Addendum — 28/12/2026
-
-The historical statement that VDP `$BF` status reads are blocked has been superseded only for the `SMS1_NTSC_JAPAN` software-compatibility profile by `docs/compatibility/SMS1_VDP_STATUS_READ_COMPATIBILITY_20261228.md`. This is a VDP software-result contract, not a change to SMS-MEM-002, cartridge RAM, SRAM, mapper memory, or physical data-bus drive identity. All memory admission boundaries in this matrix remain unchanged.
