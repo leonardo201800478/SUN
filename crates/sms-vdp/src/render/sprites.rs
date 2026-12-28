@@ -64,6 +64,8 @@ pub struct VdpComposedScanline {
     pub sprite_indices: [u8; 256],
     pub sprite_collision: bool,
     pub sprite_overflow: bool,
+    /// First additional SAT entry beyond the eight-sprite limit, if any.
+    pub sprite_overflow_index: Option<u8>,
     pub sprites_on_line: u8,
 }
 
