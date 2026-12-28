@@ -8860,6 +8860,26 @@ fn complete_ed_pair_memory_read(
     wait_tstates: u8,
     restore_each_tstate: bool,
 ) -> u32 {
+    complete_ed_pair_memory_read_with_t3_completion_expectation(
+        cpu,
+        transaction_id,
+        address,
+        data,
+        wait_tstates,
+        restore_each_tstate,
+        None,
+    )
+}
+
+fn complete_ed_pair_memory_read_with_t3_completion_expectation(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+    wait_tstates: u8,
+    restore_each_tstate: bool,
+    expected_transaction_complete_at_t3: Option<bool>,
+) -> u32 {
     let Z80Action::MemoryRead(t1) = cpu.next_action().unwrap() else {
         panic!("expected ED pair memory-read T1");
     };
@@ -8908,6 +8928,12 @@ fn complete_ed_pair_memory_read(
     assert_eq!(t3.transaction_id, transaction_id);
     assert_eq!(t3.address, address);
     assert_eq!(t3.phase, MemoryReadPhase::T3);
+    if let Some(expected) = expected_transaction_complete_at_t3 {
+        assert_eq!(
+            t3.transaction_complete, expected,
+            "memory-read transaction completion at T3"
+        );
+    }
     cpu.complete_memory_read_tstate(memory(transaction_id, data))
         .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
@@ -13350,13 +13376,14 @@ fn run_indexed_cb_e5_case(case: IndexedCbE5Case<'_>) -> (Z80, u32, u16, u8, u8, 
     }
 
     let effective_address = index_base.wrapping_add_signed(i16::from(displacement as i8));
-    elapsed += complete_ed_pair_memory_read(
+    elapsed += complete_ed_pair_memory_read_with_t3_completion_expectation(
         &mut cpu,
         displacement_transaction_id + 2,
         effective_address,
         original_data,
         waits[prefixes.len() + 3],
         restore_each_tstate,
+        Some(false),
     );
     let Z80Action::MemoryRead(effective_read_t4) = cpu.next_action().unwrap() else {
         panic!("expected indexed-CB effective-read T4");
@@ -13367,6 +13394,8 @@ fn run_indexed_cb_e5_case(case: IndexedCbE5Case<'_>) -> (Z80, u32, u16, u8, u8, 
     );
     assert_eq!(effective_read_t4.address, effective_address);
     assert_eq!(effective_read_t4.phase, MemoryReadPhase::T4);
+    assert!(effective_read_t4.transaction_complete);
+    assert!(!effective_read_t4.data_sample && !effective_read_t4.wait_sample);
     cpu.complete_memory_read_tstate(Z80TStateInput::default())
         .unwrap();
     maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
