@@ -7,7 +7,7 @@
 use sha2::{Digest, Sha256};
 
 use crate::{
-    BiosMapper, CartridgeMapper, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision,
+    BiosMapper, CartridgeMapper, MemoryControl, SYSTEM_RAM_BYTES, SYSTEM_RAM_START, SegaMapperRevision,
     SegaMapperWriteAuthorization, SlotArbitration, SmsMemory,
 };
 
