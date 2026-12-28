@@ -17,6 +17,11 @@ HEADER = 0x7FF0
 ENTRY = 0x0200
 BOOT = 0x0100
 
+# SMS1 CRAM layout is --BBGGRR (two bits per component).
+CRAM_BLUE = 0x30
+CRAM_GREEN = 0x0C
+CRAM_RED = 0x03
+
 
 class Z80:
     """Tiny assembler for the exact instruction subset used by these fixtures."""
@@ -112,7 +117,7 @@ def video_start(z: Z80) -> None:
     z.write_vdp_register(5, 0x7E)  # sprite table at $3F00
     z.write_vdp_register(6, 0x04)
     z.write_vdp_register(7, 0x00)  # backdrop palette index 0
-    z.set_vdp_color(0xC0)  # blue means running/incomplete
+    z.set_vdp_color(CRAM_BLUE)  # blue means running/incomplete
     z.vdp_address(0x0000, True, "clear_pattern0")
     z.out_many(0x00BE, [0] * 32, "pattern0_zero")
     z.vdp_address(0x3800, True, "clear_name_table")
@@ -123,7 +128,7 @@ def video_start(z: Z80) -> None:
 
 
 def set_result(z: Z80, passed: bool) -> None:
-    z.set_vdp_color(0x38 if passed else 0x03)  # green / red
+    z.set_vdp_color(CRAM_GREEN if passed else CRAM_RED)  # green / red
     z.out(0x0040, 0x80, "psg_tone0_latch")
     z.out(0x0040, 0x10 if passed else 0x04, "psg_tone0_period_high")
     z.out(0x0040, 0x90, "psg_tone0_volume")
@@ -216,7 +221,7 @@ def build_system() -> tuple[bytes, dict[str, object]]:
     z.out(0x0040, 0x80, "psg_tone0_latch")
     z.out(0x0040, 0x08, "psg_tone0_period_high")
     z.out(0x0040, 0x90, "psg_tone0_volume")
-    z.set_vdp_color(0xC0)  # blue running state after successful probes
+    z.set_vdp_color(CRAM_BLUE)  # blue running state after successful probes
     z.out(0x0040, 0x80, "psg_tone0_latch")
     z.out(0x0040, 0x08, "psg_tone0_period_high")
     z.out(0x0040, 0x90, "psg_tone0_volume")
