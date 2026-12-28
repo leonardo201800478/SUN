@@ -1,8 +1,8 @@
-//! Specialized BASE-family dispatch for CPU-local register ALU instructions.
+//! Specialized BASE-family dispatch for CPU-local ALU instructions.
 //!
-//! Opcode sampling and instruction-boundary ownership remain in the Z80
-//! sequencer. This module performs only the register-source ALU effect and
-//! returns the resulting flags to the owner for its normal boundary update.
+//! Opcode and operand sampling, bus continuations, and instruction-boundary
+//! ownership remain in the Z80 sequencer. This module applies ALU operations
+//! after the required operand is available and returns effects to the owner.
 
 use crate::{
     Z80Registers,
