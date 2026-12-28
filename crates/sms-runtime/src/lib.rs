@@ -430,6 +430,7 @@ impl SmsRuntime {
             sprite_indices: composed.sprite_indices,
             sprite_collision: composed.sprite_collision,
             sprite_overflow: composed.sprite_overflow,
+            sprite_overflow_index: composed.sprite_overflow_index,
             sprites_on_line: composed.sprites_on_line,
         })
     }
