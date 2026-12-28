@@ -4997,6 +4997,83 @@ mod tests {
     }
 
     #[test]
+    fn dd_cb_00_46_effective_read_keeps_bus_transaction_pending_until_t4() {
+        let mut machine = software_mapper_machine(
+            &[0xDD, 0xCB, 0x00, 0x46],
+            Z80Registers::default(),
+            0xAB,
+        );
+        machine.begin_instruction().unwrap();
+
+        loop {
+            let action = machine.bridge().cpu().next_action().unwrap();
+            match action {
+                Z80Action::MemoryRead(pins)
+                    if pins.address == 0
+                        && pins.phase == sun_z80_core::MemoryReadPhase::T3 =>
+                {
+                    assert!(
+                        !pins.transaction_complete,
+                        "indexed-CB effective read must remain pending after its T3 sample"
+                    );
+                    assert!(machine.bridge().adapter().has_pending_transaction());
+                    let transaction_id = pins.transaction_id;
+
+                    assert!(matches!(
+                        fixture_step_supported(&mut machine),
+                        MachineStepOutcome::TStateCompleted {
+                            action: Z80Action::MemoryRead(_),
+                            ..
+                        }
+                    ));
+
+                    let Z80Action::MemoryRead(t4) =
+                        machine.bridge().cpu().next_action().unwrap()
+                    else {
+                        panic!("indexed-CB effective read must continue with T4");
+                    };
+                    assert_eq!(t4.transaction_id, transaction_id);
+                    assert_eq!(t4.address, 0);
+                    assert_eq!(t4.phase, sun_z80_core::MemoryReadPhase::T4);
+                    assert!(t4.transaction_complete);
+                    assert!(machine.bridge().adapter().has_pending_transaction());
+
+                    assert!(matches!(
+                        fixture_step_supported(&mut machine),
+                        MachineStepOutcome::TStateCompleted {
+                            action: Z80Action::MemoryRead(_),
+                            ..
+                        }
+                    ));
+                    assert!(!machine.bridge().adapter().has_pending_transaction());
+                    break;
+                }
+                _ => {
+                    assert!(matches!(
+                        fixture_step_supported(&mut machine),
+                        MachineStepOutcome::TStateCompleted { .. }
+                    ));
+                }
+            }
+        }
+
+        loop {
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => {
+                    assert_eq!(opcode, 0xDD);
+                    assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+                    break;
+                }
+                other => panic!("DD CB 00 46 did not complete: {other:?}"),
+            }
+        }
+
+        assert_eq!(machine.bridge().cpu().registers().pc, 4);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
     fn mapper_register_write_is_blocked_before_time_advance() {
         let registers = Z80Registers {
             a: 0x5A,
