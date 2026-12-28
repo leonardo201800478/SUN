@@ -533,7 +533,15 @@ impl SmsMachine {
                             IoReadEffectDisposition::NoStateMutation,
                         )
                     }
-                    SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus => return None,
+                    SmsIoReadTarget::VdpStatus => (
+                        "sms1.vdp.status-read",
+                        0x0081,
+                        0x00C1,
+                        IoReadEffectDisposition::StatefulSample {
+                            effect: IoReadEffectId::new("sms1.vdp.status-read")?,
+                        },
+                    ),
+                    SmsIoReadTarget::VdpHCounter => return None,
                     // Controller reads are input samples: authorization does not mutate device state.
                     SmsIoReadTarget::ControllerPortA => (
                         "sms1.controller.port-a-read",
@@ -1514,10 +1522,7 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                     });
                 };
-                if matches!(
-                    decoded,
-                    SmsIoReadTarget::VdpStatus | SmsIoReadTarget::VdpHCounter
-                ) {
+                if matches!(decoded, SmsIoReadTarget::VdpHCounter) {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
@@ -1556,7 +1561,16 @@ impl SmsMachine {
                                         IoReadEffectDisposition::NoStateMutation,
                                     )
                                 }
-                                SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus => {
+                                SmsIoReadTarget::VdpStatus => (
+                                    "sms1.vdp.status-read",
+                                    0x0081,
+                                    0x00C1,
+                                    IoReadEffectDisposition::StatefulSample {
+                                        effect: IoReadEffectId::new("sms1.vdp.status-read")
+                                            .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
+                                    },
+                                ),
+                                SmsIoReadTarget::VdpHCounter => {
                                     return Ok(MachineStepOutcome::BlockUnresolved {
                                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                                     });
@@ -2020,7 +2034,22 @@ impl SmsMachine {
                         .sample_read(grant, value)
                         .map_err(SmsMachineError::Bridge)?
                 }
-                Some(SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus) | None => {
+                Some(SmsIoReadTarget::VdpStatus) => {
+                    let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
+                    bridge
+                        .sample_read_staged(grant, vdp, 0xD002, |candidate| {
+                            Ok::<u64, Infallible>(u64::from(
+                                candidate.read_status_port().software_compatibility_value,
+                            ))
+                        })
+                        .map_err(|error| match error {
+                            CommitError::Transaction(error) => {
+                                SmsMachineError::VdpReadSampleCommit(error)
+                            }
+                            CommitError::Effect(never) => match never {},
+                        })?
+                }
+                Some(SmsIoReadTarget::VdpHCounter) | None => {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
@@ -8944,37 +8973,45 @@ mod tests {
     }
 
     #[test]
-    fn vdp_status_read_remains_blocked_without_mutating_cpu_vdp_or_chronos() {
+    fn vdp_status_read_executes_as_profile_compatibility_byte_and_acknowledges_flags() {
         let mut machine = synthetic_machine_with_context(
-            vec![0xDB, 0xBF], // IN A,(n), port high byte comes from A
+            vec![0x3E, 0x12, 0xDB, 0xBF, 0x76], // LD A,12; IN A,(BF); HALT
             0,
-            Z80Registers {
-                a: 0x12,
-                ..Z80Registers::default()
-            },
+            Z80Registers::default(),
             software_compatibility_context(),
         );
-        machine.begin_instruction().unwrap();
-        for _ in 0..7 {
-            assert!(matches!(
-                fixture_step_supported(&mut machine),
-                MachineStepOutcome::TStateCompleted { .. }
-            ));
-        }
-        let before_time = machine.current_time();
-        let before_cpu = machine.bridge().cpu().snapshot();
-        let before_vdp = machine.vdp().snapshot();
-        let before_adapter = machine.bridge().adapter().snapshot();
-        assert_eq!(
-            fixture_step_supported(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::IoReadAuthorizationMissing,
-            }
-        );
-        assert_eq!(machine.current_time(), before_time);
-        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
-        assert_eq!(machine.vdp().snapshot(), before_vdp);
-        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+        let mut before = machine.vdp().snapshot();
+        before.frame_interrupt_pending = true;
+        before.line_interrupt_pending = true;
+        before.sprite_overflow = true;
+        before.sprite_overflow_index = 3;
+        before.sprite_collision = true;
+        before.control_pending = true;
+        machine.vdp.restore(before).unwrap();
+
+        let mut capture_written = 0;
+        let report = machine
+            .run_until_internal_with_wait_mode::<_, false, true>(
+                AdvanceConstraints::unbounded(),
+                32,
+                |_| None,
+                false,
+                None,
+                &mut capture_written,
+            )
+            .unwrap();
+
+        assert!(report.tstates_completed >= 18);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xE3);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+
+        let after = machine.vdp().snapshot();
+        assert!(!after.frame_interrupt_pending);
+        assert!(!after.line_interrupt_pending);
+        assert!(!after.sprite_overflow);
+        assert_eq!(after.sprite_overflow_index, 0);
+        assert!(!after.sprite_collision);
+        assert!(!after.control_pending);
     }
 
     #[test]
@@ -9075,11 +9112,15 @@ mod tests {
             wait_sample: true,
             data_sample: false,
         });
-        assert_eq!(machine.software_modeled_wait_sample(vdp_status_read), None);
+        assert_eq!(
+            machine.software_modeled_wait_sample(vdp_status_read),
+            expected,
+            "SMS1 VDP status read must use its admitted software-compatibility byte"
+        );
 
         // Controller reads use the same accepted read capability at WAIT
         // sampling and at the later data-sample phase. Both documented mirror
-        // families are covered; status reads remain blocked above.
+        // families are covered; unresolved HCounter reads remain fail-closed.
         for (transaction_id, port_address) in
             [(11, 0x12C0), (12, 0x12C2), (13, 0x12C1), (14, 0x12C3)]
         {
