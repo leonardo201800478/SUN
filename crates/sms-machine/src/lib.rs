@@ -1976,6 +1976,14 @@ impl SmsMachine {
             && pins.phase == sun_z80_core::IoCyclePhase::T3
             && pins.data_sample
         {
+            if std::env::var_os("SUN_TRACE_IO").is_some() {
+                eprintln!(
+                    "IOREAD t={} pc={:04X} port={:04X}",
+                    self.bridge.current_time().ticks(),
+                    self.bridge.cpu().registers().pc,
+                    pins.port_address
+                );
+            }
             let sample = match decode_sms_io_read(pins.port_address) {
                 Some(SmsIoReadTarget::VdpData) => {
                     let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
@@ -2036,6 +2044,18 @@ impl SmsMachine {
         if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
+            if std::env::var_os("SUN_TRACE_IO").is_some()
+                && let Z80Action::IoWrite(pins) = action
+            {
+                eprintln!(
+                    "IOWRITE t={} pc={:04X} port={:04X} data={:02X} target={:?}",
+                    self.bridge.current_time().ticks(),
+                    self.bridge.cpu().registers().pc,
+                    pins.port_address,
+                    data,
+                    target
+                );
+            }
             let (bridge, vdp, memory, controller_port_3f) = (
                 &mut self.bridge,
                 &mut self.vdp,

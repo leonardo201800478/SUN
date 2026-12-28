@@ -302,6 +302,18 @@ impl SmsRuntime {
         }
     }
 
+    /// Temporary debug accessor used while auditing the boot path.
+    #[doc(hidden)]
+    pub fn debug_vdp_snapshot(&self) -> sun_sms_vdp::SmsVdpSnapshotV2 {
+        self.machine.vdp().snapshot()
+    }
+
+    /// Temporary debug accessor for CPU registers while auditing the boot path.
+    #[doc(hidden)]
+    pub fn debug_cpu_registers(&self) -> sun_z80_core::Z80Registers {
+        self.machine.bridge().cpu().registers()
+    }
+
     /// Advance serially to one caller-supplied VDP line boundary.
     ///
     /// The supplied timestamp must already be in the machine's common timeline.
