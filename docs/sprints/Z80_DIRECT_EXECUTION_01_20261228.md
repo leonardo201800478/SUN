@@ -162,7 +162,7 @@ A política precisa distinguir:
 
 ## 4. Cobertura e validação do Z80
 
-Cobrir e testar os sete espaços: BASE, CB, ED, DD, FD, DDCB e FDCB. Estado atual documentado no README do crate: BASE 252, CB 256, ED 78 implementados e 178 reserved/undefined fail-closed, DD/FD 252 cada, DDCB/FDCB 256 cada; 92/92 prefix sequences validated. As 512 probes de workload DDCB/FDCB foram fechadas pela PR #2200: modelo de referência test-only, sem dependência dos helpers de produção. O inventário exige os três símbolos de teste e PASS em cada encoding. Isso não promove evidência física nem substitui ZEXDOC/ZEXALL com ROMs locais.
+Cobrir e testar os sete espaços: BASE 253 probes PASS (2 PREFIX_PENDING DD/FD; ED prefix EXPECTED_UNSUPPORTED), CB 256, ED 78 implementados e 178 reserved/undefined fail-closed, DD/FD 253 cada, DDCB/FDCB 256 cada; 92/92 prefix sequences VALIDATED. As 512 probes DDCB/FDCB foram fechadas pela PR #2200 com referência test-only independente. Isso valida o sequenciador atual, não o executor direto futuro.
 
 - IMPLEMENTED ≠ VALIDATED ≠ MERGED ≠ compatibilidade de gameplay.
 - Todo opcode suportado precisa de teste discriminante de estado, flags, PC, R, WZ quando aplicável, T-states, M-cycles, transações e interrupções.
@@ -293,8 +293,8 @@ Cada benchmark deve declarar: SHA, CPU/ambiente, perfil, workload, ROM/hash quan
 | Fase | Estado | Evidência/critério para fechar |
 |---|---|---|
 | F0 — ADR e baseline | PASS | ADR-0011 integrada na PR #2198; CI aplicável PASS; workflow pós-merge documental NOT RUN |
-| F1 — engine direto (primeira fatia) | PASS | PR #2199 MERGED; squash SHA `ed8beb0e0900265663c3ddf2c7a06b402217dce6`; PR HEAD `dde145354440ada577fdc3c78b69448dfb17afda`; CI PR run `52371119220` PASS. Lote interno CHRONOS integrado ao SMS/PSG; não equivale a executor Z80 completo ou gameplay. Pós-merge NOT RUN |
-| F2 — cobertura Z80 | IN PROGRESS | PR #2200 MERGED; squash SHA `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PR HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; CI PR run `52375570342` PASS. 512/512 probes DDCB/FDCB PASS; E7 CLOSED no perfil admitido; E8/ZEXDOC/ZEXALL aguardam ROMs locais. Pós-merge NOT RUN |
+| F1 — engine direto (primeira fatia) | PASS (incremento 1); IN PROGRESS (migração) | PR #2199 MERGED; squash SHA `ed8beb0e0900265663c3ddf2c7a06b402217dce6`; CI PR #52371119220 e pós-merge #52372057433 SUCCESS. Lote interno CHRONOS/SMS/PSG integrado. Branch `feat/z80-cb-dispatch-module-02` extrai a família CB; ainda não é executor completo. |
+| F2 — cobertura Z80 | IN PROGRESS | PR #2200 MERGED; squash SHA `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; CI PR #52375570342 e pós-merge #52376311951 SUCCESS. 512/512 probes DDCB/FDCB PASS; 92/92 prefix sequences VALIDATED. Port das sete famílias para o executor direto e equivalência completa ainda pendentes; E8 aguarda ROMs locais. |
 | F3 — bus/memória/mapper | NOT STARTED | execução real sem portas fictícias |
 | F4 — VDP/PSG | NOT STARTED | timeline CHRONOS, IRQ, áudio digital e testes |
 | F5 — GUI/áudio host | NOT STARTED | frame apresentado e PCM efetivamente renderizado |
@@ -307,11 +307,11 @@ Atualizar esta tabela apenas com evidência do SHA e do ambiente correspondentes
 ## Baseline reconciliado — 28/12/2026
 
 - **Main confirmado antes da reconciliação documental:** `b2302debdb121a9b7368a514b983ef5e7bf79cbd` (commit `perf(bench): prototype instruction-batch Z80 execution`).
-- **Main após PR #2200:** `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PR #2199 e #2200 integradas. Os workflows pós-merge de ambas não foram encontrados (NOT RUN); usar os CI PRs nos HEADs exatos como evidência de validação pré-merge.
+- **Main atual:** `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d`; PR #2199 e #2200 integradas. CI pós-merge #52372057433 (SHA `ed8beb0e0900265663c3ddf2c7a06b402217dce6`) e #52376311951 (SHA `2b718d1291eda38d10a45f7ddcce94108a75cc7b`) SUCCESS.
 - **CI do baseline:** workflow `SUN V2 CI` run `52359380634` = SUCCESS; status `Rust quality and unit regression` = SUCCESS. Isso valida somente os checks reportados para esse commit, não gameplay.
 - **PR #2197:** protótipo CPU-only já integrado em main. Continua benchmark-only: workload ROM sintética, portas determinísticas e subset limitado; não usa o bus de produção, WAIT, IRQ/NMI, VDP/PSG reais, renderer ou PCM.
 - **PR #2191 / diagnósticos externos:** a validação de ROMs sintéticas e externas permanece ferramenta de diagnóstico. Harness e artefatos não substituem validação de gameplay sustentado.
 - **Estado funcional:** o README e o Operational State são atualizados nesta reconciliação; nenhum aceite de gameplay, áudio físico ou frame visível é promovido por este baseline.
 - **Histórico:** a PR #2171 estava baseada em `2eaae5a20a6582a0e0c512f93735fa66d7ef5151`, ancestral de main, mas seu diff documental conflita com atualizações posteriores em documentos SMS. Esta versão reaplica somente o plano substituto e a atualização de fontes de verdade sobre o main atual, sem sobrescrever evidências posteriores.
 
-O registro acima é uma reconciliação documental do baseline. O primeiro lote de produção em F1 está sendo implementado em PR própria; não confundir esta fatia com a conclusão do executor. As fases F0–F7 permanecem nos estados explicitados na tabela de execução até que existam evidências novas no SHA exato.
+O registro acima é uma reconciliação documental do baseline. O primeiro lote F1 está integrado; a migração continua pela extração de famílias de opcode. Não confundir essas fatias com a conclusão do executor. As fases F0–F7 permanecem nos estados explicitados na tabela de execução até que existam evidências novas no SHA exato.
