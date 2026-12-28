@@ -1185,9 +1185,14 @@ fn cb_bit_hl_all_eight_bit_positions_read_only_and_roundtrip_12_tstates() {
                 subopcode
             );
 
-            let mut expected_flags = (INITIAL_FLAGS & 0xAD) | 0x10;
+            let xy_source = (0x9000u16 >> 8) as u8;
+            let mut expected_flags =
+                (INITIAL_FLAGS & 0x01) | 0x10 | (xy_source & 0x28);
             if value & mask == 0 {
-                expected_flags |= 0x40;
+                expected_flags |= 0x44;
+            }
+            if bit == 7 && value & mask != 0 {
+                expected_flags |= 0x80;
             }
             assert_eq!(bus.tstates - start_tstates, 12);
             assert_eq!(cpu.registers().pc, 0x8002);
