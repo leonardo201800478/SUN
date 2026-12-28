@@ -1151,6 +1151,7 @@ struct IntegratedSummary {
     pcm_frames_per_frame: u64,
     total_cpu_tstates: u64,
     total_psg_samples: u64,
+    total_psg_samples_consumed: u64,
     total_pcm_frames_produced: u64,
     total_pcm_frames_delivered: u64,
     total_pcm_frames_dropped: u64,
@@ -1231,6 +1232,8 @@ fn run_integrated_benchmark(
     let mut previous_audio = session.counters();
     let mut previous_time = session.current_time().ticks();
     let mut previous_submitted_frames = telemetry.submitted_frames.load(Ordering::Relaxed);
+    let mut previous_submit_ns = 0_u64;
+    let mut previous_submit_calls = 0_u64;
     let mut previous_sink_stats = session.sink_stats();
 
     let mut summary = IntegratedSummary {
@@ -1284,6 +1287,13 @@ fn run_integrated_benchmark(
             .psg_samples_captured
             .checked_sub(previous_audio.psg_samples_captured)
             .ok_or("integrated PSG capture counter regressed")?;
+        let psg_samples_consumed = audio
+            .psg_samples_consumed
+            .checked_sub(previous_audio.psg_samples_consumed)
+            .ok_or("integrated PSG consumption counter regressed")?;
+        if psg_samples_consumed != psg_samples {
+            return Err("integrated PSG capture and DSP consumption counts differ".into());
+        }
         let pcm_produced = audio
             .pcm_frames_produced
             .checked_sub(previous_audio.pcm_frames_produced)
@@ -1318,8 +1328,14 @@ fn run_integrated_benchmark(
         }
         let submit_ns = telemetry.submit_ns.load(Ordering::Relaxed);
         let submit_calls = telemetry.submit_calls.load(Ordering::Relaxed);
-        summary.sink_submit_ns_total += submit_ns;
-        summary.sink_submit_calls_total += submit_calls;
+        let submit_ns_delta = submit_ns
+            .checked_sub(previous_submit_ns)
+            .ok_or("benchmark sink timing counter regressed")?;
+        let submit_calls_delta = submit_calls
+            .checked_sub(previous_submit_calls)
+            .ok_or("benchmark sink call counter regressed")?;
+        summary.sink_submit_ns_total += submit_ns_delta;
+        summary.sink_submit_calls_total += submit_calls_delta;
         summary.sink_submitted_frames += submitted_delta;
         summary.sink_underrun_frames += sink_stats
             .underrun_frames
@@ -1331,6 +1347,7 @@ fn run_integrated_benchmark(
         summary.frames += 1;
         summary.total_cpu_tstates += cpu_tstates as u64;
         summary.total_psg_samples += psg_samples;
+        summary.total_psg_samples_consumed += psg_samples_consumed;
         summary.total_pcm_frames_produced += pcm_produced;
         summary.total_pcm_frames_delivered += pcm_delivered;
         summary.total_pcm_frames_dropped += pcm_dropped;
@@ -1339,6 +1356,8 @@ fn run_integrated_benchmark(
         previous_audio = audio;
         previous_time = current_time;
         previous_submitted_frames = submitted_frames;
+        previous_submit_ns = submit_ns;
+        previous_submit_calls = submit_calls;
         previous_sink_stats = sink_stats;
     }
 
