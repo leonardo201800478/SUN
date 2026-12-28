@@ -2,16 +2,21 @@
 
 use std::path::{Path, PathBuf};
 
-use sun_sms_memory::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError, SmsRomHeader};
+use sun_sms_memory::{
+    detect_sms_mapper, CartridgeImage, CartridgeImageError, CartridgeImageLoadError,
+    SmsMapperDetection, SmsRomHeader,
+};
 
 /// Immutable cartridge media loaded before a machine session is created.
 ///
-/// This type validates file loading and records content identity. It does not
-/// select a mapper, bank registers, hardware profile, BIOS path or reset state.
+/// This type validates file loading, records content identity, and classifies
+/// software-visible mapper behavior with the frozen V1 algorithm. Classification
+/// does not identify physical hardware or authorize mapper variants unsupported by V2.
 pub struct SmsRuntimeMedia {
     source: PathBuf,
     image: CartridgeImage,
     header: Option<SmsRomHeader>,
+    mapper_detection: SmsMapperDetection,
 }
 
 impl core::fmt::Debug for SmsRuntimeMedia {
@@ -21,6 +26,7 @@ impl core::fmt::Debug for SmsRuntimeMedia {
             .field("size_bytes", &self.size_bytes())
             .field("sha256", &self.image.sha256_hex())
             .field("header", &self.header)
+            .field("mapper_detection", &self.mapper_detection)
             .finish()
     }
 }
@@ -66,10 +72,12 @@ impl SmsRuntimeMedia {
 
     fn from_image(source: PathBuf, image: CartridgeImage) -> Self {
         let header = SmsRomHeader::inspect(image.as_bytes());
+        let mapper_detection = detect_sms_mapper(&image);
         Self {
             source,
             image,
             header,
+            mapper_detection,
         }
     }
 
@@ -103,6 +111,13 @@ impl SmsRuntimeMedia {
         self.header
     }
 
+    /// V1-compatible software mapper classification for this immutable image.
+    ///
+    /// This is ROM metadata classification only; it is not physical mapper identity.
+    pub const fn mapper_detection(&self) -> SmsMapperDetection {
+        self.mapper_detection
+    }
+
     /// Borrow immutable bytes for an explicitly authorized mapping stage.
     pub fn image(&self) -> &CartridgeImage {
         &self.image
@@ -117,10 +132,10 @@ impl SmsRuntimeMedia {
 #[cfg(test)]
 mod tests {
     use super::{SmsRuntimeMedia, SmsRuntimeMediaError};
-    use sun_sms_memory::SMS_HEADER_MAGIC;
+    use sun_sms_memory::{SmsSoftwareMapper, SMS_HEADER_MAGIC};
 
     #[test]
-    fn loads_immutable_media_and_records_content_identity_without_mapper_guessing() {
+    fn loads_immutable_media_and_records_v1_default_sega_mapper_classification() {
         let mut bytes = vec![0xFF; 0x8000];
         bytes[0x7FF0..0x7FF8].copy_from_slice(SMS_HEADER_MAGIC);
         bytes[0x7FFE] = 0xA3;
@@ -138,7 +153,10 @@ mod tests {
         );
         assert_eq!(media.header().unwrap().offset(), 0x7FF0);
         assert_eq!(media.header().unwrap().version(), 3);
-        // The TMR SEGA header is descriptive metadata only; no mapper is chosen.
+        assert_eq!(
+            media.mapper_detection().mapper(),
+            SmsSoftwareMapper::SegaStandard
+        );
         assert_eq!(media.image().as_bytes().len(), 0x8000);
     }
 
