@@ -1221,8 +1221,8 @@ const SMS1_INTACK_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
 /// SHA-256 of the exact contract file below; it is not physical-hardware evidence.
 const SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        47, 57, 255, 203, 243, 185, 112, 166, 114, 15, 153, 2, 72, 9, 119, 251,
-        254, 39, 217, 127, 19, 195, 99, 67, 51, 125, 23, 129, 120, 219, 78, 155,
+        47, 57, 255, 203, 243, 185, 112, 166, 114, 15, 153, 2, 72, 9, 119, 251, 254, 39, 217, 127,
+        19, 195, 99, 67, 51, 125, 23, 129, 120, 219, 78, 155,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
