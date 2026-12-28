@@ -756,7 +756,7 @@ const fn increment_vram_address(address: u16) -> u16 {
 mod tests {
     use super::{
         CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState,
-        SmsVdpSnapshotV2, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpCounterError,
+        SmsVdpSnapshotV3, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpCounterError,
         VdpDataTarget, VdpPartNumber, VdpPort, VdpReadValue, VdpWriteEffect, decode_vdp_port,
         v_counter_value_for_scanline,
     };
