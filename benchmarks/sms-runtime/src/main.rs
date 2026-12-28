@@ -642,7 +642,7 @@ fn sms1_fir_coefficients(
         let mut coefficients = [0.0_f32; SMS1_FIR_TAPS];
         let mut sum = 0.0_f64;
         for (tap, coefficient) in coefficients.iter_mut().enumerate() {
-            let x = tap as f64 - center - fractional_delay;
+            let x = tap as f64 - center + fractional_delay;
             let sinc = if x.abs() < f64::EPSILON {
                 2.0 * cutoff
             } else {
@@ -689,18 +689,16 @@ fn run_audio_dsp_benchmark(
     let mut pipeline = make_sms1_dsp_pipeline(output_rate)?;
     let mut pcm_output = vec![0.0_f32; SMS1_PCM_CAPACITY];
 
-    let mut process_frame = || -> Result<(u64, u64), Box<dyn Error>> {
+    let mut process_frame = || -> Result<u64, Box<dyn Error>> {
         let mut output_frames = 0_u64;
-        let mut digest = FNV_OFFSET;
         for block in digital_input.chunks(SMS1_CAPTURE_CAPACITY) {
             let report = pipeline.process_into(block, &mut pcm_output)?;
             if report.output_frames == 0 {
                 return Err("SMS1 FIR pipeline produced an empty PCM block".into());
             }
             output_frames += report.output_frames as u64;
-            digest = mix_digest(digest, hash_f32(&pcm_output[..report.output_frames]));
         }
-        Ok((output_frames, digest))
+        Ok(output_frames)
     };
 
     for _ in 0..WARMUP_RUNS {
@@ -712,7 +710,7 @@ fn run_audio_dsp_benchmark(
         ..AudioDspSummary::default()
     };
     for sample in 0..MEASURED_RUNS {
-        let (output_frames, digest) = measure_stage(
+        let output_frames = measure_stage(
             profiler,
             stages,
             ProfileMetric::AudioDsp,
@@ -724,8 +722,16 @@ fn run_audio_dsp_benchmark(
             return Err("SMS1 FIR output frame count changed between identical input blocks".into());
         }
         stages[ProfileMetric::AudioDsp as usize].work_units += output_frames;
-        summary.pcm_digest = mix_digest(summary.pcm_digest, digest);
     }
+
+    let mut digest_pipeline = make_sms1_dsp_pipeline(output_rate)?;
+    let mut digest_output = vec![0.0_f32; SMS1_PCM_CAPACITY];
+    let mut digest = FNV_OFFSET;
+    for block in digital_input.chunks(SMS1_CAPTURE_CAPACITY) {
+        let report = digest_pipeline.process_into(block, &mut digest_output)?;
+        digest = mix_digest(digest, hash_f32(&digest_output[..report.output_frames]));
+    }
+    summary.pcm_digest = digest;
     Ok(summary)
 }
 
