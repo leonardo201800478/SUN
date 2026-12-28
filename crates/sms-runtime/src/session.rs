@@ -235,6 +235,12 @@ impl SmsRuntime {
                 profile.id(),
             ));
         }
+        if let Some(media) = media.as_ref() {
+            let detection = media.mapper_detection();
+            if detection.mapper() != SmsSoftwareMapper::SegaStandard {
+                return Err(SmsRuntimeSessionError::UnsupportedMapper(detection));
+            }
+        }
 
         let profile_identity = profile.profile_identity().ok_or(
             SmsRuntimeSessionError::UnsupportedSoftwareProfile(profile.id()),
@@ -278,10 +284,6 @@ impl SmsRuntime {
 
         let cartridge = media
             .map(|media| {
-                let detection = media.mapper_detection();
-                if detection.mapper() != SmsSoftwareMapper::SegaStandard {
-                    return Err(SmsRuntimeSessionError::UnsupportedMapper(detection));
-                }
                 Cartridge::new_sega_image(
                     media.into_image(),
                     [0, 1, 2],
