@@ -485,6 +485,7 @@ mod tests {
 
         assert_eq!(line.sprites_on_line, 8);
         assert!(line.overflow);
+        assert_eq!(line.overflow_index, Some(8));
         assert!(!line.opaque.iter().any(|pixel| *pixel));
     }
 
@@ -566,8 +567,10 @@ mod tests {
 
         assert_eq!(hardware.sprites_on_line, 8);
         assert!(hardware.overflow);
+        assert_eq!(hardware.overflow_index, Some(8));
         assert_eq!(unlocked.sprites_on_line, 9);
         assert!(unlocked.overflow);
+        assert_eq!(unlocked.overflow_index, Some(8));
         assert_eq!(unlocked.sprite_indices[64], 8);
         assert!(unlocked.opaque[64]);
     }
