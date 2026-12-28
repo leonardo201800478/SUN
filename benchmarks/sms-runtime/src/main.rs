@@ -5,6 +5,8 @@
 //! synthetic benchmark inputs only; they are not SMS hardware timing, reset,
 //! boot, PSG source-rate or analog-filter claims.
 
+mod batch_prototype;
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::error::Error;
@@ -153,6 +155,12 @@ fn measure_stage<R>(
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    let prototype_report = batch_prototype::run()?;
+    println!("{prototype_report}");
+    if std::env::args().any(|argument| argument == "--batch-prototype-only") {
+        return Ok(());
+    }
+
     let commit = std::env::var("SUN_BENCH_COMMIT").unwrap_or_else(|_| "local-unpinned".into());
     let rustc_version = std::env::var("RUSTC_VERSION").unwrap_or_else(|_| "not-recorded".into());
     let mut profiler = ProfileRecorder::new(true);
