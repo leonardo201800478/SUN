@@ -102,7 +102,7 @@ impl FastCpu {
             0x06 => {
                 self.b = self.fetch(rom)?;
                 7
-            },
+            }
             0x10 => {
                 let displacement = self.fetch(rom)? as i8;
                 self.b = self.b.wrapping_sub(1);
@@ -159,7 +159,9 @@ impl FastCpu {
                 .into());
             }
         };
-        self.instructions = self.instructions.checked_add(1)
+        self.instructions = self
+            .instructions
+            .checked_add(1)
             .ok_or("instruction counter overflow")?;
         Ok(cycles)
     }
