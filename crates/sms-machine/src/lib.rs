@@ -2890,6 +2890,29 @@ mod tests {
         )
     }
 
+    fn software_sram_machine(
+        program: &[u8],
+        registers: Z80Registers,
+        memory_control: u8,
+        sram_size: sun_sms_memory::CartridgeSramSize,
+    ) -> SmsMachine {
+        let mut rom = vec![0; 8 * 0x4000];
+        rom[..program.len()].copy_from_slice(program);
+        let cartridge =
+            Cartridge::new_sega_with_sram(rom, [0, 1, 2], 0, sram_size).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(memory_control),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            registers,
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        )
+    }
+
     fn software_mapper_machine_with_mapper_control(
         program: &[u8],
         registers: Z80Registers,
@@ -5078,6 +5101,56 @@ mod tests {
 
         assert_eq!(machine.bridge().cpu().registers().pc, 4);
         assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn sms1_runtime_commits_slot_two_sram_write_and_reads_it_back() {
+        let program = [
+            0x3E, 0x08, // LD A,$08
+            0x32, 0xFC, 0xFF, // LD ($FFFC),A: select slot-2 SRAM
+            0x3E, 0x5A, // LD A,$5A
+            0x32, 0x00, 0x80, // LD ($8000),A
+            0x3A, 0x00, 0x80, // LD A,($8000)
+        ];
+        let mut machine = software_sram_machine(
+            &program,
+            Z80Registers::default(),
+            0xAB,
+            sun_sms_memory::CartridgeSramSize::KiB8,
+        );
+
+        for expected_opcode in [0x3E, 0x32, 0x3E, 0x32, 0x3A] {
+            assert_eq!(run_fixture_instruction(&mut machine), expected_opcode);
+        }
+
+        assert_eq!(machine.bridge().cpu().registers().a, 0x5A);
+        assert_eq!(machine.memory().read(0x8000), BusRead::Driven(0x5A));
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x08));
+    }
+
+    #[test]
+    fn sms1_runtime_commits_external_sram_only_when_system_ram_is_disabled() {
+        let program = [
+            0x3E, 0x10, // LD A,$10
+            0x32, 0xFC, 0xFF, // LD ($FFFC),A: map SRAM at $C000-$FFFF
+            0x3E, 0x5A, // LD A,$5A
+            0x32, 0x00, 0xC0, // LD ($C000),A
+            0x3A, 0x00, 0xC0, // LD A,($C000)
+        ];
+        let mut machine = software_sram_machine(
+            &program,
+            Z80Registers::default(),
+            0xBB,
+            sun_sms_memory::CartridgeSramSize::KiB8,
+        );
+
+        for expected_opcode in [0x3E, 0x32, 0x3E, 0x32, 0x3A] {
+            assert_eq!(run_fixture_instruction(&mut machine), expected_opcode);
+        }
+
+        assert_eq!(machine.bridge().cpu().registers().a, 0x5A);
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x10));
     }
 
     #[test]
