@@ -500,7 +500,11 @@ impl SmsMachine {
                         .is_none()
                         .then_some(inactive);
                 }
-                if (0xFFFC..=0xFFFF).contains(&pins.address) {
+                let cartridge_write_target = (0xFFFC..=0xFFFF).contains(&pins.address)
+                    || (0x8000..=0xBFFF).contains(&pins.address)
+                    || ((SYSTEM_RAM_START..=SYSTEM_RAM_MIRROR_END).contains(&pins.address)
+                        && !self.memory.memory_control().system_ram_enabled());
+                if cartridge_write_target {
                     let admitted = match self.pending_mapper_write_authorization {
                         Some(pending) => pending.matches(pins),
                         None if pins.phase == MemoryWritePhase::T1 => self
@@ -1454,8 +1458,11 @@ impl SmsMachine {
                             reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                         });
                     }
-                } else if (0xFFFC..=0xFFFF).contains(&pins.address)
-                    && self.is_sms1_software_compatibility_context()
+                } else if self.is_sms1_software_compatibility_context()
+                    && ((0xFFFC..=0xFFFF).contains(&pins.address)
+                        || (0x8000..=0xBFFF).contains(&pins.address)
+                        || ((SYSTEM_RAM_START..=SYSTEM_RAM_MIRROR_END).contains(&pins.address)
+                            && !self.memory.memory_control().system_ram_enabled()))
                 {
                     let pending = match self.pending_mapper_write_authorization {
                         Some(pending) if pending.matches(pins) => pending,
