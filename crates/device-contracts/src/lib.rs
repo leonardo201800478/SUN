@@ -1255,7 +1255,7 @@ const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdent
     source_locator: "docs/compatibility/SMS1_PSG_IO_COMPATIBILITY_20261227.md",
     source_revision: "SMS1-PSG-IO-20261227-r2",
     observation_scenario: Some(
-        "SMS1 NTSC Japan software PSG writes on A7:A6=01, including $7E/$7F mirrors",
+        "SMS1 NTSC Japan software I/O A7/A6/A0 decode: VDP mirrors, VCounter read, PSG writes, controller and memory-control mirrors",
     ),
 };
 
@@ -1274,12 +1274,16 @@ const SMS_PHYSICAL_IDENTITY_UNRESOLVED: DeviceIdentity = DeviceIdentity {
     revision: DeviceRevision::Unknown,
 };
 const SMS1_VDP_DATA_PORT: PortMatch = PortMatch {
-    value: 0x00BE,
-    mask: 0x00FF,
+    value: 0x0080,
+    mask: 0x00C1,
 };
 const SMS1_VDP_CONTROL_PORT: PortMatch = PortMatch {
-    value: 0x00BF,
-    mask: 0x00FF,
+    value: 0x0081,
+    mask: 0x00C1,
+};
+const SMS1_VCOUNTER_PORT: PortMatch = PortMatch {
+    value: 0x0040,
+    mask: 0x00C1,
 };
 const SMS1_PSG_PORT_WINDOW: PortMatch = PortMatch {
     value: 0x0040,
@@ -1429,6 +1433,23 @@ const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
                 effect_disposition: IoReadEffectDisposition::StatefulSample {
                     effect: IoReadEffectId("sms1.vdp.data-read"),
                 },
+                drive_disposition: IoReadDriveDisposition::FullByteDriven,
+            },
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    },
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.vdp.v-counter-read"),
+            port: SMS1_VCOUNTER_PORT,
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition: IoReadEffectDisposition::NoStateMutation,
                 drive_disposition: IoReadDriveDisposition::FullByteDriven,
             },
         },
@@ -2414,7 +2435,7 @@ mod tests {
             DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
                 .unwrap(),
             IoOperationId::new("sms1.vdp.data-write").unwrap(),
-            PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            PortMatch::new(0x0080, 0x00C1).unwrap(),
             IoDirection::Write,
         );
         let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
@@ -2436,6 +2457,9 @@ mod tests {
         assert_eq!(authorization.hardware_requirements(), None);
         assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
         assert!(authorization.authorizes_port_write(0x12BE));
+        assert!(authorization.authorizes_port_write(0x1280));
+        assert!(authorization.authorizes_port_write(0x12BC));
+        assert!(!authorization.authorizes_port_write(0x12BF));
         assert_eq!(
             resolve_io_commit_authorization(selector, runtime).unwrap_err(),
             AuthorizationError::InvalidSelector
@@ -2607,7 +2631,7 @@ mod tests {
             DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
                 .unwrap(),
             IoOperationId::new("sms1.vdp.status-write").unwrap(),
-            PortMatch::new(0x00BF, 0x00FF).unwrap(),
+            PortMatch::new(0x0081, 0x00C1).unwrap(),
             IoDirection::Write,
         );
         assert_eq!(
@@ -2635,7 +2659,7 @@ mod tests {
             DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
                 .unwrap(),
             IoOperationId::new("sms1.vdp.data-read").unwrap(),
-            PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            PortMatch::new(0x0080, 0x00C1).unwrap(),
             contract,
         );
         let authorization = resolve_software_compatibility_io_read_authorization(
@@ -2666,6 +2690,55 @@ mod tests {
             }
         );
         assert!(authorization.authorizes_port_read(0xAABE));
+        assert!(authorization.authorizes_port_read(0xA880));
+        assert!(authorization.authorizes_port_read(0xA8BC));
+        assert!(!authorization.authorizes_port_read(0xA8BF));
+    }
+
+    #[test]
+    fn software_compatibility_v_counter_read_is_full_byte_and_mirror_decoded() {
+        let contract = IoReadOperationContract::new(
+            IoReadSampleBoundary::T3Inference,
+            IoReadEffectDisposition::NoStateMutation,
+            IoReadDriveDisposition::FullByteDriven,
+        );
+        let selector = IoReadAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.vdp.v-counter-read").unwrap(),
+            PortMatch::new(0x0040, 0x00C1).unwrap(),
+            contract,
+        );
+        let authorization = resolve_software_compatibility_io_read_authorization(
+            selector,
+            IoCommitRuntimeIdentity::new(17, 3).unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
+        assert_eq!(
+            authorization.sample_boundary(),
+            IoReadSampleBoundary::T3Inference
+        );
+        assert_eq!(
+            authorization.effect_disposition(),
+            IoReadEffectDisposition::NoStateMutation
+        );
+        assert_eq!(
+            authorization.drive_disposition(),
+            IoReadDriveDisposition::FullByteDriven
+        );
+        for mirror in [0x0040, 0x007E, 0xA040, 0xA07E] {
+            assert!(authorization.authorizes_port_read(mirror));
+        }
+        for not_vcounter in [0x0041, 0x007F, 0x0080, 0x00C0] {
+            assert!(!authorization.authorizes_port_read(not_vcounter));
+        }
     }
 
     #[test]
@@ -2724,7 +2797,7 @@ mod tests {
             DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
                 .unwrap(),
             IoOperationId::new("sms1.vdp.status-read").unwrap(),
-            PortMatch::new(0x00BF, 0x00FF).unwrap(),
+            PortMatch::new(0x0081, 0x00C1).unwrap(),
             contract,
         );
         assert_eq!(

@@ -5,6 +5,8 @@
 //! SMS write window selected by A7:A6 = 01; its separate opaque authorization
 //! is still required before a CPU grant or device effect.
 
+use sun_sms_vdp::{VdpPort, decode_vdp_port};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum N02PsgWrite {
     Tone0VolumeLatch,
@@ -97,38 +99,39 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
     if low & 0xC0 == 0x40 {
         return Some(SmsIoWriteTarget::PsgSoftwareCompatibility);
     }
-    match port as u8 {
-        0xC0..=0xDF => Some(SmsIoWriteTarget::HighPortWriteNoEffect),
-        0xBE => Some(SmsIoWriteTarget::VdpData),
-        0xBF => Some(SmsIoWriteTarget::VdpControl),
-        _ => None,
+    if low >= 0xC0 && low <= 0xDF {
+        return Some(SmsIoWriteTarget::HighPortWriteNoEffect);
+    }
+    match decode_vdp_port(port) {
+        Some(VdpPort::Data) => Some(SmsIoWriteTarget::VdpData),
+        Some(VdpPort::Control) => Some(SmsIoWriteTarget::VdpControl),
+        None => None,
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SmsIoReadTarget {
+    VdpVCounter,
+    VdpHCounter,
     VdpData,
     VdpStatus,
     ControllerPortA,
     ControllerPortB,
 }
 
-/// Decode canonical VDP reads and the SMS controller-port mirror ranges.
-/// SMS1 controller A mirrors even low-byte ports $C0-$FE; controller B mirrors
-/// odd low-byte ports $C1-$FF. The high address byte is not part of this
-/// software-compatibility decode.
+/// Decode SMS I/O reads using the hardware-visible A7/A6/A0 lines.
+/// The high address byte and A1-A5 are ignored by this software-profile decode.
 pub(crate) const fn decode_sms_io_read(port: u16) -> Option<SmsIoReadTarget> {
-    let low = port as u8;
-    if low & 0xC1 == 0xC0 {
-        return Some(SmsIoReadTarget::ControllerPortA);
-    }
-    if low & 0xC1 == 0xC1 {
-        return Some(SmsIoReadTarget::ControllerPortB);
-    }
-    match low {
-        0xBE => Some(SmsIoReadTarget::VdpData),
-        0xBF => Some(SmsIoReadTarget::VdpStatus),
-        _ => None,
+    match decode_vdp_port(port) {
+        Some(VdpPort::Data) => Some(SmsIoReadTarget::VdpData),
+        Some(VdpPort::Control) => Some(SmsIoReadTarget::VdpStatus),
+        None => match (port as u8) & 0xC1 {
+            0x40 => Some(SmsIoReadTarget::VdpVCounter),
+            0x41 => Some(SmsIoReadTarget::VdpHCounter),
+            0xC0 => Some(SmsIoReadTarget::ControllerPortA),
+            0xC1 => Some(SmsIoReadTarget::ControllerPortB),
+            _ => None,
+        },
     }
 }
 
@@ -191,31 +194,45 @@ mod tests {
     }
 
     #[test]
-    fn decodes_only_canonical_vdp_low_byte_ports_for_software_compatibility() {
-        assert_eq!(
-            decode_sms_io_write(0x12BE, 0xA5),
-            Some(SmsIoWriteTarget::VdpData)
-        );
-        assert_eq!(
-            decode_sms_io_write(0xFFBF, 0x40),
-            Some(SmsIoWriteTarget::VdpControl)
-        );
-        assert_eq!(
-            decode_sms_io_write(0xA13E, 0xBB),
-            Some(SmsIoWriteTarget::MemoryControlRamAndIoEnable)
-        );
-        assert_eq!(
-            SmsIoWriteTarget::MemoryControlRamAndIoEnable.operation_id(),
-            "sms1.memory-control.ram-and-io-enable"
-        );
-        assert_eq!(
-            decode_sms_io_write(0xA101, 0xFD),
-            Some(SmsIoWriteTarget::ControllerPortControl)
-        );
-        assert_eq!(
-            SmsIoWriteTarget::ControllerPortControl.operation_id(),
-            "sms1.controller.port-control-write"
-        );
+    fn decodes_sms1_io_address_lines_and_all_documented_mirrors() {
+        for low in (0x80_u8..=0xBE).step_by(2) {
+            assert_eq!(
+                decode_sms_io_write(0xAB00 | u16::from(low), 0xA5),
+                Some(SmsIoWriteTarget::VdpData),
+                "VDP data write mirror={low:#04X}"
+            );
+            assert_eq!(
+                decode_sms_io_read(0xAB00 | u16::from(low)),
+                Some(SmsIoReadTarget::VdpData),
+                "VDP data read mirror={low:#04X}"
+            );
+        }
+        for low in (0x81_u8..=0xBF).step_by(2) {
+            assert_eq!(
+                decode_sms_io_write(0xAB00 | u16::from(low), 0x40),
+                Some(SmsIoWriteTarget::VdpControl),
+                "VDP control write mirror={low:#04X}"
+            );
+            assert_eq!(
+                decode_sms_io_read(0xAB00 | u16::from(low)),
+                Some(SmsIoReadTarget::VdpStatus),
+                "VDP status read mirror={low:#04X}"
+            );
+        }
+        for low in (0x40_u8..=0x7E).step_by(2) {
+            assert_eq!(
+                decode_sms_io_read(0xAB00 | u16::from(low)),
+                Some(SmsIoReadTarget::VdpVCounter),
+                "V counter mirror={low:#04X}"
+            );
+        }
+        for low in (0x41_u8..=0x7F).step_by(2) {
+            assert_eq!(
+                decode_sms_io_read(0xAB00 | u16::from(low)),
+                Some(SmsIoReadTarget::VdpHCounter),
+                "H counter mirror={low:#04X}"
+            );
+        }
         for low in (0x00_u8..=0x3E).step_by(2) {
             assert_eq!(
                 decode_sms_io_write(0xAB00 | u16::from(low), 0xAB),
@@ -230,45 +247,20 @@ mod tests {
                 "controller-control mirror={low:#04X}"
             );
         }
-        assert_eq!(decode_sms_io_write(0x1280, 0xA5), None);
-        assert_eq!(
-            decode_sms_io_write(0x127E, 0x9F),
-            Some(SmsIoWriteTarget::PsgSoftwareCompatibility)
-        );
-        for low_port in 0x40_u8..=0x7F {
-            for data in [0x00, 0x7F, 0x80, 0x9F, 0xFF] {
-                assert_eq!(
-                    decode_sms_io_write(0xAB00 | u16::from(low_port), data),
-                    Some(SmsIoWriteTarget::PsgSoftwareCompatibility),
-                    "port={:#06X} data={data:#04X}",
-                    0xAB00 | u16::from(low_port)
-                );
-            }
-        }
-        for low_port in [0xC0_u8, 0xDF] {
+        for low in 0x40_u8..=0x7F {
             assert_eq!(
-                decode_sms_io_write(0xAB00 | u16::from(low_port), 0x9F),
+                decode_sms_io_write(0xAB00 | u16::from(low), 0x9F),
+                Some(SmsIoWriteTarget::PsgSoftwareCompatibility),
+                "PSG write mirror={low:#04X}"
+            );
+        }
+        for low in [0xC0_u8, 0xDF] {
+            assert_eq!(
+                decode_sms_io_write(0xAB00 | u16::from(low), 0x9F),
                 Some(SmsIoWriteTarget::HighPortWriteNoEffect),
-                "low port={low_port:#04X}"
+                "high-port no-effect mirror={low:#04X}"
             );
         }
-        for low_port in [0x80_u8, 0xE0, 0xEF, 0xF0, 0xF2, 0xF3, 0xFF] {
-            assert_eq!(
-                decode_sms_io_write(0xAB00 | u16::from(low_port), 0x9F),
-                None,
-                "low port={low_port:#04X}"
-            );
-        }
-        assert_eq!(
-            decode_sms_io_write(0xABBE, 0x00),
-            Some(SmsIoWriteTarget::VdpData)
-        );
-        assert_eq!(
-            decode_sms_io_write(0xABBF, 0x00),
-            Some(SmsIoWriteTarget::VdpControl)
-        );
-        assert_eq!(decode_sms_io_read(0xAABE), Some(SmsIoReadTarget::VdpData));
-        assert_eq!(decode_sms_io_read(0x00BF), Some(SmsIoReadTarget::VdpStatus));
         for low in (0xC0_u8..=0xFE).step_by(2) {
             assert_eq!(
                 decode_sms_io_read(0xAB00 | u16::from(low)),
@@ -283,6 +275,8 @@ mod tests {
                 "controller B mirror={low:#04X}"
             );
         }
-        assert_eq!(decode_sms_io_read(0xA880), None);
+        for low in [0xE0_u8, 0xEF, 0xF0, 0xF2, 0xF3, 0xFF] {
+            assert_eq!(decode_sms_io_write(0xAB00 | u16::from(low), 0x9F), None);
+        }
     }
 }

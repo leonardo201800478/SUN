@@ -469,11 +469,12 @@ impl SmsMachine {
     /// operation.
     ///
     /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. This policy never runs for
-    /// unadmitted I/O (VDP status read `$BF`, counter reads `$7E/$7F`, other unknown
-    /// ports), unsupported `FFFC` control bits, unmapped memory, unsupported VDP
-    /// register writes, or non-compatibility contexts; those remain fail-closed
-    /// (`None`). `$DC/$DD` reads, `$3E` RAM/I/O control and `$3F` controller-port
-    /// writes have separate profile-scoped authorizations.
+    /// unadmitted I/O (VDP status reads `$BF` and mirrors, HCounter reads `$7F`
+    /// and mirrors, other unknown ports), unsupported `FFFC` control bits,
+    /// unmapped memory, unsupported VDP register writes, or non-compatibility
+    /// contexts; those remain fail-closed (`None`). `$7E` VCounter reads,
+    /// `$DC/$DD` reads, `$3E` RAM/I/O control and `$3F` controller-port writes
+    /// have separate profile-scoped authorizations.
     pub fn software_modeled_wait_sample(&self, action: Z80Action) -> Option<WaitSampleInput> {
         if !self.is_sms1_software_compatibility_context() {
             return None;
@@ -517,12 +518,22 @@ impl SmsMachine {
                 let (operation_name, port_value, port_mask, effect_disposition) = match decoded {
                     SmsIoReadTarget::VdpData => (
                         "sms1.vdp.data-read",
-                        0x00BE,
-                        0x00FF,
+                        0x0080,
+                        0x00C1,
                         IoReadEffectDisposition::StatefulSample {
                             effect: IoReadEffectId::new("sms1.vdp.data-read")?,
                         },
                     ),
+                    SmsIoReadTarget::VdpVCounter => {
+                        self.current_v_counter_value().ok()?;
+                        (
+                            "sms1.vdp.v-counter-read",
+                            0x0040,
+                            0x00C1,
+                            IoReadEffectDisposition::NoStateMutation,
+                        )
+                    }
+                    SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus => return None,
                     // Controller reads are input samples: authorization does not mutate device state.
                     SmsIoReadTarget::ControllerPortA => (
                         "sms1.controller.port-a-read",
@@ -536,7 +547,6 @@ impl SmsMachine {
                         0x00C1,
                         IoReadEffectDisposition::NoStateMutation,
                     ),
-                    SmsIoReadTarget::VdpStatus => return None,
                 };
                 let admitted = match self.pending_io_read_authorization {
                     Some(pending) => pending.matches(pins),
@@ -1504,7 +1514,10 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                     });
                 };
-                if decoded == SmsIoReadTarget::VdpStatus {
+                if matches!(
+                    decoded,
+                    SmsIoReadTarget::VdpStatus | SmsIoReadTarget::VdpHCounter
+                ) {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
@@ -1521,14 +1534,33 @@ impl SmsMachine {
                             match decoded {
                                 SmsIoReadTarget::VdpData => (
                                     "sms1.vdp.data-read",
-                                    0x00BE,
-                                    0x00FF,
+                                    0x0080,
+                                    0x00C1,
                                     IoReadEffectDisposition::StatefulSample {
                                         effect: IoReadEffectId::new("sms1.vdp.data-read").ok_or(
                                             SmsMachineError::IoAuthorizationContextMismatch,
                                         )?,
                                     },
                                 ),
+                                SmsIoReadTarget::VdpVCounter => {
+                                    if self.current_v_counter_value().is_err() {
+                                        return Ok(MachineStepOutcome::BlockUnresolved {
+                                            reason:
+                                                MachineStepBlockReason::IoReadAuthorizationMissing,
+                                        });
+                                    }
+                                    (
+                                        "sms1.vdp.v-counter-read",
+                                        0x0040,
+                                        0x00C1,
+                                        IoReadEffectDisposition::NoStateMutation,
+                                    )
+                                }
+                                SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus => {
+                                    return Ok(MachineStepOutcome::BlockUnresolved {
+                                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                                    });
+                                }
                                 SmsIoReadTarget::ControllerPortA => (
                                     "sms1.controller.port-a-read",
                                     0x00C0,
@@ -1541,11 +1573,6 @@ impl SmsMachine {
                                     0x00C1,
                                     IoReadEffectDisposition::NoStateMutation,
                                 ),
-                                SmsIoReadTarget::VdpStatus => {
-                                    return Ok(MachineStepOutcome::BlockUnresolved {
-                                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
-                                    });
-                                }
                             };
                         let operation = IoOperationId::new(operation_name)
                             .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
@@ -1983,7 +2010,17 @@ impl SmsMachine {
                         .sample_read(grant, value)
                         .map_err(SmsMachineError::Bridge)?
                 }
-                Some(SmsIoReadTarget::VdpStatus) | None => {
+                Some(SmsIoReadTarget::VdpVCounter) => {
+                    let Ok(value) = self.current_v_counter_value() else {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                        });
+                    };
+                    self.bridge
+                        .sample_read(grant, value)
+                        .map_err(SmsMachineError::Bridge)?
+                }
+                Some(SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus) | None => {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
@@ -2241,8 +2278,8 @@ impl SmsMachine {
                     && authorization.hardware_requirements().is_none()
                     && [
                         PortMatch::new(0x0040, 0x00C0).unwrap(),
-                        PortMatch::new(0x00BE, 0x00FF).unwrap(),
-                        PortMatch::new(0x00BF, 0x00FF).unwrap(),
+                        PortMatch::new(0x0080, 0x00C1).unwrap(),
+                        PortMatch::new(0x0081, 0x00C1).unwrap(),
                         PortMatch::new(0x0000, 0x00C1).unwrap(),
                         PortMatch::new(0x0001, 0x00C1).unwrap(),
                         PortMatch::new(0x00C0, 0x00E0).unwrap(),
@@ -2278,6 +2315,8 @@ impl SmsMachine {
             SmsIoWriteTarget::HighPortWriteNoEffect => PortMatch::new(0x00C0, 0x00E0),
             SmsIoWriteTarget::MemoryControlRamAndIoEnable => PortMatch::new(0x0000, 0x00C1),
             SmsIoWriteTarget::ControllerPortControl => PortMatch::new(0x0001, 0x00C1),
+            SmsIoWriteTarget::VdpData => PortMatch::new(0x0080, 0x00C1),
+            SmsIoWriteTarget::VdpControl => PortMatch::new(0x0081, 0x00C1),
             _ if decoded.is_software_compatibility() => {
                 PortMatch::new(u16::from(port_address as u8), 0x00FF)
             }
@@ -2708,7 +2747,10 @@ mod tests {
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
         ToneCounterWritePolicy,
     };
-    use sun_sms_vdp::{CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES};
+    use sun_sms_vdp::{
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES, VdpRegion,
+    };
+    use sun_z80_core::{IoCyclePhase, IoReadPins};
 
     fn hardware() -> DeviceIdentity {
         DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap()
@@ -7769,7 +7811,7 @@ mod tests {
         let write = machine
             .resolve_io_write_authorization(
                 IoOperationId::new("sms1.vdp.data-write").unwrap(),
-                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+                PortMatch::new(0x0080, 0x00C1).unwrap(),
             )
             .unwrap();
         assert_eq!(write.basis(), IoAuthorizationBasis::SoftwareCompatibility);
@@ -7816,7 +7858,7 @@ mod tests {
         let read = machine
             .resolve_io_read_authorization(
                 IoOperationId::new("sms1.vdp.data-read").unwrap(),
-                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+                PortMatch::new(0x0080, 0x00C1).unwrap(),
             )
             .unwrap();
         assert_eq!(read.basis(), IoAuthorizationBasis::SoftwareCompatibility);
@@ -7828,7 +7870,7 @@ mod tests {
         assert_eq!(
             machine.resolve_io_read_authorization(
                 IoOperationId::new("sms1.vdp.status-read").unwrap(),
-                PortMatch::new(0x00BF, 0x00FF).unwrap(),
+                PortMatch::new(0x0081, 0x00C1).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
         );
@@ -7911,12 +7953,12 @@ mod tests {
 
     #[test]
     fn sms1_software_profile_keeps_unadmitted_output_windows_fail_closed() {
-        let program = [0xD3, 0x80];
+        let program = [0xD3, 0xE0];
         let mut machine = synthetic_machine_with_context(
             program.to_vec(),
             0,
             Z80Registers {
-                a: 0x80,
+                a: 0xE0,
                 ..Z80Registers::default()
             },
             software_compatibility_context(),
@@ -7993,7 +8035,7 @@ mod tests {
         assert_eq!(
             machine.resolve_io_write_authorization(
                 IoOperationId::new("sms1.vdp.data-write").unwrap(),
-                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+                PortMatch::new(0x0080, 0x00C1).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
         );
@@ -8258,6 +8300,179 @@ mod tests {
             assert_eq!(execute(&mut machine), 0xDB);
             assert_eq!(machine.bridge().cpu().registers().a, expected_read);
         }
+    }
+
+    #[test]
+    fn z80_v_counter_read_uses_current_raster_line_and_port_mirrors() {
+        for (next_scanline, frame_index, has_boundary, port, expected) in [
+            (0, 0, false, 0x40, 0x00),
+            (219, 0, true, 0x7C, 0xDA),
+            (220, 0, true, 0x7E, 0xD5),
+            (0, 1, true, 0x40, 0xFF),
+        ] {
+            let mut machine = synthetic_machine_with_context(
+                vec![0xDB, port], // IN A,(n)
+                0,
+                Z80Registers::default(),
+                software_compatibility_context(),
+            );
+            let identity = TemporalIdentity {
+                owner: machine.context.z80_owner(),
+                id: 1,
+                generation: machine.context.generation(),
+            };
+            machine.vdp_raster_cursor = Some(
+                SmsVdpRasterCursor::new(
+                    identity,
+                    VdpRegion::Ntsc,
+                    DisplayHeight::Lines192,
+                    frame_index,
+                    next_scanline,
+                )
+                .unwrap(),
+            );
+            machine.last_vdp_boundary_at = has_boundary.then_some(machine.current_time());
+
+            assert_eq!(machine.current_v_counter_value().unwrap(), expected);
+            assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+            assert_eq!(machine.bridge().cpu().registers().a, expected);
+        }
+    }
+
+    #[test]
+    fn v_counter_position_survives_machine_snapshot_restore() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0x7E], // IN A,($7E)
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let identity = TemporalIdentity {
+            owner: machine.context.z80_owner(),
+            id: 1,
+            generation: machine.context.generation(),
+        };
+        machine.vdp_raster_cursor = Some(
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 220)
+                .unwrap(),
+        );
+        machine.last_vdp_boundary_at = Some(machine.current_time());
+
+        let snapshot = machine.snapshot().unwrap();
+        machine.vdp_raster_cursor = Some(
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 1, 0)
+                .unwrap(),
+        );
+        machine.last_vdp_boundary_at = None;
+        machine.restore_snapshot(&snapshot).unwrap();
+
+        assert_eq!(machine.current_v_counter_value().unwrap(), 0xD5);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xD5);
+    }
+
+    #[test]
+    fn v_counter_read_without_raster_cursor_remains_blocked() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0x7E],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let read = Z80Action::IoRead(IoReadPins {
+            transaction_id: 1,
+            phase: IoCyclePhase::T1,
+            port_address: 0x007E,
+            iorq_n: false,
+            rd_n: false,
+            wait_sample: true,
+            data_sample: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(read), None);
+
+        let identity = TemporalIdentity {
+            owner: machine.context.z80_owner(),
+            id: 1,
+            generation: machine.context.generation(),
+        };
+        machine.vdp_raster_cursor = Some(
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 220)
+                .unwrap(),
+        );
+        machine.last_vdp_boundary_at = Some(machine.current_time());
+        let hcounter_read = Z80Action::IoRead(IoReadPins {
+            transaction_id: 2,
+            phase: IoCyclePhase::T1,
+            port_address: 0x007F,
+            iorq_n: false,
+            rd_n: false,
+            wait_sample: true,
+            data_sample: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(hcounter_read), None);
+    }
+
+    #[test]
+    fn v_counter_read_with_foreign_raster_identity_fails_closed() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0x7E],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        machine.vdp_raster_cursor = Some(
+            SmsVdpRasterCursor::new(
+                TemporalIdentity {
+                    owner: 999,
+                    id: 999,
+                    generation: 999,
+                },
+                VdpRegion::Ntsc,
+                DisplayHeight::Lines192,
+                0,
+                220,
+            )
+            .unwrap(),
+        );
+        machine.last_vdp_boundary_at = Some(machine.current_time());
+
+        assert_eq!(
+            machine.current_v_counter_value(),
+            Err(VdpRasterDispatchError::IdentityMismatch)
+        );
+        let read = Z80Action::IoRead(IoReadPins {
+            transaction_id: 3,
+            phase: IoCyclePhase::T1,
+            port_address: 0x007E,
+            iorq_n: false,
+            rd_n: false,
+            wait_sample: true,
+            data_sample: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(read), None);
+    }
+
+    #[test]
+    fn z80_vdp_data_and_control_mirror_writes_commit_to_vram() {
+        let program = vec![
+            0x3E, 0x00, // LD A,$00: first VDP control byte.
+            0xD3, 0x81, // OUT ($81),A: odd VDP control mirror.
+            0x3E, 0x40, // LD A,$40: VRAM write command, address $0000.
+            0xD3, 0x81, // OUT ($81),A: second control byte.
+            0x3E, 0x5A, // LD A,$5A.
+            0xD3, 0x80, // OUT ($80),A: even VDP data mirror.
+        ];
+        let mut machine = synthetic_machine_with_context(
+            program,
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+
+        for expected_opcode in [0x3E, 0xD3, 0x3E, 0xD3, 0x3E, 0xD3] {
+            assert_eq!(run_fixture_instruction(&mut machine), expected_opcode);
+        }
+        assert_eq!(machine.vdp.vram()[0], 0x5A);
     }
 
     #[test]
@@ -8659,7 +8874,7 @@ mod tests {
         let vdp_data_read = Z80Action::IoRead(IoReadPins {
             transaction_id: 5,
             phase: IoCyclePhase::T1,
-            port_address: 0x12BE,
+            port_address: 0x1280,
             iorq_n: false,
             rd_n: false,
             wait_sample: true,
@@ -8673,7 +8888,7 @@ mod tests {
         let vdp_status_read = Z80Action::IoRead(IoReadPins {
             transaction_id: 6,
             phase: IoCyclePhase::T1,
-            port_address: 0x00BF,
+            port_address: 0x12BD,
             iorq_n: false,
             rd_n: false,
             wait_sample: true,
@@ -8721,7 +8936,7 @@ mod tests {
         let vdp_ctrl_write = Z80Action::IoWrite(IoWritePins {
             transaction_id: 8,
             phase: IoCyclePhase::T1,
-            port_address: 0x12BF,
+            port_address: 0x1281,
             data: 0x06,
             iorq_n: false,
             wr_n: false,
@@ -8745,7 +8960,7 @@ mod tests {
         });
         assert_eq!(machine.software_modeled_wait_sample(psg_write), expected);
 
-        for blocked_port in [0x9F80_u16, 0x9F81, 0x0080, 0x0081] {
+        for blocked_port in [0x9FE0_u16, 0x9FE1, 0x00E0, 0x00E1] {
             let blocked = Z80Action::IoWrite(IoWritePins {
                 transaction_id: 9,
                 phase: IoCyclePhase::T1,

@@ -198,6 +198,44 @@ fn validate_identity(identity: TemporalIdentity) -> Result<(), VdpRasterDispatch
 }
 
 impl SmsMachine {
+    /// Return the SMS1 software-model VCounter value for the currently active line.
+    ///
+    /// Before the first dispatched boundary, the cursor's first line is current.
+    /// After a boundary, the last dispatched line remains current until the next
+    /// CHRONOS-owned boundary. At frame wrap, cursor position (next line 0) means
+    /// the final line of the preceding frame is still current. This is a line-level
+    /// software compatibility model; it does not infer sub-line HPos or silicon phase.
+    pub(crate) fn current_v_counter_value(&self) -> Result<u8, VdpRasterDispatchError> {
+        let cursor = self
+            .vdp_raster_cursor
+            .ok_or(VdpRasterDispatchError::NotConfigured)?;
+        if self.context.profile.id() != crate::SMS1_NTSC_JAPAN.id()
+            || self.context.device_model.id() != crate::SMS1_NTSC_JAPAN.id()
+        {
+            return Err(VdpRasterDispatchError::SoftwareRasterProfileMismatch);
+        }
+        if cursor.identity.owner != self.context.z80_owner()
+            || cursor.identity.generation != self.context.generation()
+        {
+            return Err(VdpRasterDispatchError::IdentityMismatch);
+        }
+        if self.vdp.part_number() != VdpPartNumber::Sms3155124
+            || cursor.region != VdpRegion::Ntsc
+            || cursor.display_height != DisplayHeight::Lines192
+        {
+            return Err(VdpRasterDispatchError::SoftwareRasterUnsupportedVdp);
+        }
+
+        let next_scanline_index = cursor.next_scanline_index;
+        let current_scanline_index = match self.last_vdp_boundary_at {
+            None => next_scanline_index,
+            Some(_) if next_scanline_index == 0 => cursor.region.frame_lines() - 1,
+            Some(_) => next_scanline_index - 1,
+        };
+        v_counter_value_for_scanline(cursor.region, cursor.display_height, current_scanline_index)
+            .map_err(VdpRasterDispatchError::UnsupportedDisplayMode)
+    }
+
     /// Enable the admitted integer raster cadence for the selected SMS1 software profile.
     ///
     /// NTSC and PAL line counts come from the explicit cursor region (262/313).
