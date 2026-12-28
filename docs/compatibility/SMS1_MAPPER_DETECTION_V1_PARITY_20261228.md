@@ -46,3 +46,28 @@ O classificador não é um caminho de autorização de I/O ou memória. A detec�
 - sessão aceita Sega Standard e rejeita Codemasters/Sega Extended antes de criar máquina ou avançar CHRONOS.
 
 Nenhum teste usa ROM comercial versionada; todas as imagens são fixtures sintéticas.
+
+## Auditoria refinada do caminho Sega Standard — 28/12/2026
+
+### Achado corrigido
+
+**FACT — defeito de endereçamento em imagens power-of-two menores que 16 KiB:** o caminho de leitura aplicava o alias de banco, mas não aplicava o alias das linhas de endereço físicas dentro da ROM. Para uma imagem de 8 KiB, endereços nas janelas de 16 KiB podiam ultrapassar o buffer e retornar `None`/`Unmapped`, em vez de espelhar os 8 KiB físicos.
+
+**Correção V2:** após selecionar o banco e calcular o offset lógico, imagens cujo tamanho é potência de dois aplicam `offset & (rom_len - 1)`. Isso modela o espelhamento por linhas de endereço não conectadas sem alterar o comportamento de imagens não potência de dois. A janela fixa inicial de 1 KiB permanece fixa.
+
+**Regressão adicionada:** ROM sintética de 8 KiB com marcadores distintos nas duas metades; verifica endereços nas janelas fixa, slot 0, slot 1 e slot 2.
+
+### Limites mantidos
+
+- Não se converte ausência de No-Intro/header em bloqueio.
+- O fallback Sega Standard continua sendo a classificação de software V1 quando nenhuma assinatura especial é reconhecida.
+- ROMs maiores que a capacidade admitida pelo mapper Standard não são silenciosamente truncadas nem reinterpretadas.
+- Codemasters e Sega Extended permanecem identificados, mas sem implementação de runtime; a recusa é por capacidade técnica ausente, não por identidade/hash da ROM.
+- Korean, Janggun, MSX/Nemesis, multicarts e outros mappers não reconhecidos continuam fora do contrato; não inferir suporte a partir do nome ou do DAT.
+
+### Validação
+
+- Código/teste incluídos na PR #2191, commit `08ae4f6a56830860e31baa91198d7175bae94717`.
+- Correção de higiene documental da mesma PR em `3ca0d8c71d973181f50f827ccc2140829df50e93`.
+- CI para o HEAD documental/código mais recente: pendente no momento desta atualização. Nenhum PASS de Cargo é declarado antes da conclusão dos jobs aplicáveis.
+
