@@ -2232,7 +2232,10 @@ fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
         assert_eq!(cpu.architectural_state().ix, expected_ix);
         assert_eq!(cpu.architectural_state().iy, expected_iy);
         assert_eq!(cpu.architectural_state().wz, Some(expected_address));
-        assert_eq!(bus.memory_reads, vec![ORIGIN + 3, ORIGIN + 4, expected_address]);
+        assert_eq!(
+            bus.memory_reads,
+            vec![ORIGIN + 3, ORIGIN + 4, expected_address]
+        );
         assert_eq!(bus.memory_writes, vec![(expected_address, 0x03)]);
         assert_eq!(bus.read(expected_address), 0x03);
         assert_eq!(bus.read(decoy_address), 0x40);
