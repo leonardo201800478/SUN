@@ -469,8 +469,8 @@ impl SmsMachine {
     /// operation.
     ///
     /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. This policy never runs for
-    /// unadmitted I/O (VDP status reads `$BF` and mirrors, HCounter reads `$7F`
-    /// and mirrors, other unknown ports), unsupported `FFFC` control bits,
+    /// unadmitted I/O (HCounter reads `$7F` and mirrors, other unknown ports),
+    /// unsupported `FFFC` control bits,
     /// unmapped memory, unsupported VDP register writes, or non-compatibility
     /// contexts; those remain fail-closed (`None`). `$7E` VCounter reads,
     /// `$DC/$DD` reads, `$3E` RAM/I/O control and `$3F` controller-port writes
@@ -674,8 +674,9 @@ impl SmsMachine {
         )
     }
 
-    /// Resolve a full-byte I/O read capability. Partial-drive status reads are
-    /// intentionally absent from the software compatibility registry.
+    /// Resolve a profile-scoped I/O read capability. The drive disposition is
+    /// selected per operation and cannot promote software compatibility into
+    /// physical electrical-drive evidence.
     pub fn resolve_io_read_authorization(
         &self,
         operation: IoOperationId,
@@ -9003,7 +9004,7 @@ mod tests {
     }
 
     #[test]
-    fn vdp_status_read_remains_blocked_without_mutating_cpu_vdp_or_chronos() {
+    fn vdp_status_read_executes_as_profile_compatibility_byte_and_clears_sticky_state() {
         let mut machine = synthetic_machine_with_context(
             vec![0xDB, 0xBF], // IN A,(n), port high byte comes from A
             0,
@@ -9013,27 +9014,27 @@ mod tests {
             },
             software_compatibility_context(),
         );
-        machine.begin_instruction().unwrap();
-        for _ in 0..7 {
-            assert!(matches!(
-                fixture_step_supported(&mut machine),
-                MachineStepOutcome::TStateCompleted { .. }
-            ));
-        }
-        let before_time = machine.current_time();
-        let before_cpu = machine.bridge().cpu().snapshot();
-        let before_vdp = machine.vdp().snapshot();
-        let before_adapter = machine.bridge().adapter().snapshot();
-        assert_eq!(
-            fixture_step_supported(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::IoReadAuthorizationMissing,
-            }
-        );
-        assert_eq!(machine.current_time(), before_time);
-        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
-        assert_eq!(machine.vdp().snapshot(), before_vdp);
-        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+        let observation = sun_sms_vdp::VdpComposedScanline {
+            palette_indices: [0; 256],
+            backdrop: [true; 256],
+            sprite_indices: [u8::MAX; 256],
+            sprite_collision: true,
+            sprite_overflow: true,
+            sprite_overflow_index: Some(10),
+            sprites_on_line: 8,
+        };
+        machine.latch_vdp_sprite_scanline_status(&observation);
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0x6A);
+        let vdp = machine.vdp().snapshot();
+        assert!(!vdp.sprite_overflow);
+        assert_eq!(vdp.sprite_overflow_index, 0);
+        assert!(!vdp.sprite_collision);
+        assert!(!vdp.frame_interrupt_pending);
+        assert!(!vdp.line_interrupt_pending);
+        assert!(!vdp.control_pending);
+        assert!(!machine.vdp().irq_line_asserted());
     }
 
     #[test]
@@ -9134,11 +9135,14 @@ mod tests {
             wait_sample: true,
             data_sample: false,
         });
-        assert_eq!(machine.software_modeled_wait_sample(vdp_status_read), None);
+        assert_eq!(
+            machine.software_modeled_wait_sample(vdp_status_read),
+            expected
+        );
 
         // Controller reads use the same accepted read capability at WAIT
         // sampling and at the later data-sample phase. Both documented mirror
-        // families are covered; status reads remain blocked above.
+        // families are covered.
         for (transaction_id, port_address) in
             [(11, 0x12C0), (12, 0x12C2), (13, 0x12C1), (14, 0x12C3)]
         {
@@ -9359,31 +9363,16 @@ mod tests {
         assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
     }
     #[test]
-    fn software_modeled_wait_keeps_bf_status_read_and_unsupported_fffc_bits_blocked() {
-        // IN A, ($BF) fails closed without mutating CPU, VDP, or CHRONOS.
+    fn software_modeled_wait_admits_bf_status_read_but_keeps_unsupported_fffc_bits_blocked() {
+        // IN A, ($BF) is admitted by the SMS1 software-compatibility registry.
         let mut bf_machine = synthetic_machine_with_context(
             vec![0xDB, 0xBF],
             0,
             Z80Registers::default(),
             software_compatibility_context(),
         );
-        let mut written = 0usize;
-        let bf_report = bf_machine
-            .run_until_internal_with_wait_mode::<_, false, true>(
-                AdvanceConstraints::new(MachineTime::from_ticks(100)),
-                20,
-                |_| None,
-                false,
-                None,
-                &mut written,
-            )
-            .unwrap();
-        assert!(matches!(
-            bf_report.stop_reason,
-            SmsCpuRunStopReason::BlockUnresolved {
-                reason: MachineStepBlockReason::IoReadAuthorizationMissing
-            }
-        ));
+        assert_eq!(run_fixture_instruction(&mut bf_machine), 0xDB);
+        assert_eq!(bf_machine.bridge().cpu().registers().a, 0);
 
         // LD A, 8; LD ($FFFC), A fails closed because bit 3 selects unsupported SRAM.
         let mut fffc_machine = synthetic_machine_with_context(
