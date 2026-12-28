@@ -626,6 +626,22 @@ impl TransactionDescriptor {
         self.io_read_authorization
     }
 
+    /// Validate an operation-local I/O read capability without constructing a
+    /// full transaction descriptor. The adapter uses this before its pending
+    /// transaction fast path so invalid capabilities retain the same failure
+    /// classification as descriptor construction.
+    pub fn validate_io_read_authorization(
+        key: TransactionKey,
+        port_address: u16,
+        authorization: IoReadAuthorization,
+    ) -> Result<(), TransactionError> {
+        if io_read_authorization_valid(key, port_address, authorization) {
+            Ok(())
+        } else {
+            Err(TransactionError::InvalidDescriptor)
+        }
+    }
+
     pub const fn interrupt_ack_mode(&self) -> Option<u8> {
         self.interrupt_ack_mode
     }
