@@ -198,6 +198,8 @@ def build_vdp() -> tuple[bytes, dict[str, object]]:
     z.jp("fail", "nz")
     # Deliberately reaches the currently blocked production status-read path.
     z.inp(0x00BF, "vdp_status_ack", 0xC003)
+    z.compare_ram(0xC003, 0x00)
+    z.jp("fail", "nz")
     z.label("pass")
     set_result(z, True)
     z.emit(0x76)
