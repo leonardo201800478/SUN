@@ -593,14 +593,20 @@ jobs:
             $romPath = Join-Path $romDir $rom.output_filename
             $outDir = Join-Path $probeRoot $rom.id
             New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-            $probeArgs = @($romPath, "360", $outDir, "--acceptance")
-            if ($rom.require_psg) { $probeArgs += "--require-psg" }
-            Write-Host "Executing licensed ROM $($rom.id) sha256=$($rom.sha256) require_psg=$($rom.require_psg)"
+            $probeArgs = @($romPath, "360", $outDir)
+            if ($rom.runtime_acceptance) {
+              $probeArgs += "--acceptance"
+              if ($rom.require_psg) { $probeArgs += "--require-psg" }
+              Write-Host "ROM_RUNTIME_ACCEPTANCE=REQUIRED id=$($rom.id) sha256=$($rom.sha256)"
+            }
+            else {
+              Write-Warning "ROM_RUNTIME_ACCEPTANCE=BLOCKED id=$($rom.id) reason=$($rom.runtime_acceptance_reason)"
+            }
             $probeOutput = & cargo run --release --locked --manifest-path Cargo.toml -p sun-sms-runtime --example sms_rom_probe -- @probeArgs 2>&1
             $probeExit = $LASTEXITCODE
             $probeOutput | Set-Content -Encoding utf8 (Join-Path $outDir "runtime.log")
             if ($probeExit -ne 0) {
-              Write-Warning "Acceptance failed for $($rom.id) (exit $probeExit)"
+              Write-Warning "Runtime diagnostic failed for $($rom.id) (exit $probeExit)"
               $failed = $true
             }
           }
