@@ -1668,7 +1668,11 @@ fn blocked_io_read_authorization(
                 || authorization.generation() != generation
                 || !authorization.authorizes_port_read(pins.port_address)
                 || authorization.sample_boundary() != IoReadSampleBoundary::T3Inference
-                || authorization.drive_disposition() != IoReadDriveDisposition::FullByteDriven
+                || !(authorization.drive_disposition() == IoReadDriveDisposition::FullByteDriven
+                    || (authorization.basis()
+                        == sun_device_contracts::IoAuthorizationBasis::SoftwareCompatibility
+                        && authorization.drive_disposition()
+                            == IoReadDriveDisposition::SoftwareCompatibilityByte))
             {
                 return Ok(Some(pins.port_address));
             }
