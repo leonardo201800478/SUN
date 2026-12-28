@@ -41,3 +41,9 @@ Current quick-ROM captures are solid-color result markers. They demonstrate fram
 - [SMS Test Suite](https://github.com/sverx/SMSTestSuite)
 
 No third-party source or binary is copied into this tooling. Python standard library only.
+
+## Licensed homebrew acceptance in CI
+
+The Windows x64 runtime job also downloads four independently authored homebrew cartridges (SMSmemtest, Raposa do Sol, 2048-SMS and Skyhaul) into the runner temporary directory. Their source/license/release metadata is pinned in `external_sms_roms.json`; the downloader verifies available archive digests, ROM sizes, Git blob identity where applicable, and records the actual ROM SHA-256. No ROM binary is committed or uploaded as a workflow artifact.
+
+These are behavioral acceptance cases, not green-marker diagnostic ROMs. The runtime acceptance mode requires complete Mode 4 frames, non-trivial pixels, changing framebuffer digests, and active PSG samples where the manifest requires sound. A failure remains a failure and must be traced to the first unsupported or divergent operation.

@@ -158,3 +158,19 @@ cargo test --release -p sun-z80-core --test workload_fixture zexall_v021_undocum
 ```
 
 **Status:** harness IMPLEMENTED; execução E8 NOT RUN. Os SHA-256 das cópias locais anotados anteriormente não podem ser correlacionados ao SHA-1 oficial sem os bytes das ROMs. Os binários não estão anexados ao workspace desta sessão. Não executar nem declarar E8 PASS até fornecer as cópias locais e o harness confirmar os SHA-1 acima.
+
+## 3. Homebrew de licença permissiva — aceitação automatizada
+
+A partir da PR #2191, a CI baixa ROMs externas apenas para o diretório temporário do runner Windows x64. Nenhum binário é versionado no SUN. Cada download é registrado com origem, licença, tamanho e SHA-256; assets com digest oficial ou Git blob imutável são verificados antes da execução. Um asset sem digest publicado fica explicitamente marcado como bootstrap até que o SHA-256 observado seja fixado no manifesto.
+
+| ROM | Licença | Cobertura primária | Limite conhecido |
+|---|---|---|---|
+| [SMSmemtest v0.40](https://github.com/sverx/SMSmemtest) | Unlicense | RAM de trabalho, VRAM e detecção de cart RAM | A tela do teste é observação do programa; validar seus pressupostos de hardware. |
+| [Raposa do Sol v0.20](https://github.com/jflores82/raposadosol) | MIT | Mapper Sega de 64 KiB, SRAM, VDP, sprites, PSG e amostras PCM | SRAM de cartucho ainda não está no contrato atual; executar para localizar a primeira operação bloqueada, sem declarar PASS prematuro. |
+| [2048-SMS v1.02](https://github.com/grz0zrg/2048-SMS) | BSD-3-Clause | Cartucho fixo 32 KiB, tilemap Mode 4 e controles | Não é teste de bankswitching nem oráculo de áudio. |
+| [Skyhaul v0.0.1](https://github.com/haroldo-ok/skyhaul-sms) | MIT | Background, sprites, controles, loop contínuo e PSG | O jogo limita sua própria lógica a 30 atualizações/s; isso não é limite do emulador. O autor documenta testes por harness e não certifica hardware físico. |
+
+O harness `sms_rom_probe --acceptance` não exige marcadores artificiais verdes. Exige frames Mode 4 completos, pixels não triviais, pelo menos duas imagens distintas e, nas ROMs marcadas, amostras PSG ativas em qualquer canal. Isso é uma prova de execução e produção digital dentro do `SmsRuntime`; não equivale, por si só, a prova de áudio audível no dispositivo físico do usuário.
+
+O catálogo separado de [YM2413-TestRom](https://github.com/JoppyFurr/YM2413-TestRom) tem licença MIT confirmada e fica reservado para a trilha FM japonesa, após a primeira fatia SMS com PSG. [Binary Gunner](https://github.com/haroldo-ok/binary-gunner) também declara MIT e será candidato adicional de estresse de sprites/controles após estabilizar os quatro primeiros casos.
+

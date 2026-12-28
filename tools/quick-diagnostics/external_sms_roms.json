@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "policy": "ROM binaries are downloaded only into the CI runner temporary directory; they are never committed to the SUN repository.",
+  "roms": [
+    {
+      "id": "smsmemtest-v0.40",
+      "title": "SMSmemtest",
+      "license": "Unlicense",
+      "source_repository": "https://github.com/sverx/SMSmemtest",
+      "license_url": "https://github.com/sverx/SMSmemtest/blob/master/LICENSE.md",
+      "release": "v.0.40",
+      "download_kind": "zip",
+      "download_url": "https://github.com/sverx/SMSmemtest/releases/download/v.0.40/SMSmemtest_v0.40.zip",
+      "archive_size_bytes": 4017,
+      "archive_sha256": "850a6dc03e01c9e5600e1cf8920d28abd51a1cfe5308f58772d7e72e152fc184",
+      "rom_match": "*SMSmemtest*.sms",
+      "expected_rom_size_bytes": 32768,
+      "expected_rom_sha256": null,
+      "git_blob_sha1": null,
+      "output_filename": "smsmemtest-v0.40.sms",
+      "require_psg": false,
+      "focus": [
+        "work RAM",
+        "VRAM",
+        "cartridge RAM presence"
+      ]
+    },
+    {
+      "id": "raposa-do-sol-v0.20",
+      "title": "Raposa do Sol",
+      "license": "MIT",
+      "source_repository": "https://github.com/jflores82/raposadosol",
+      "license_url": "https://github.com/jflores82/raposadosol/blob/main/LICENSE",
+      "release": "v0.20",
+      "download_kind": "zip",
+      "download_url": "https://github.com/jflores82/raposadosol/releases/download/v0.20/raposadosol_v20.zip",
+      "archive_size_bytes": 39149,
+      "archive_sha256": null,
+      "rom_match": "*raposadosol*.sms",
+      "expected_rom_size_bytes": 65536,
+      "expected_rom_sha256": null,
+      "git_blob_sha1": null,
+      "output_filename": "raposa-do-sol-v0.20.sms",
+      "require_psg": true,
+      "focus": [
+        "Sega mapper banks",
+        "SRAM",
+        "tiles and sprites",
+        "PSG",
+        "PCM voice samples",
+        "Pause/input"
+      ]
+    },
+    {
+      "id": "2048-sms-1.02",
+      "title": "2048-SMS",
+      "license": "BSD-3-Clause",
+      "source_repository": "https://github.com/grz0zrg/2048-SMS",
+      "license_url": "https://github.com/grz0zrg/2048-SMS/blob/master/LICENSE",
+      "release": "source commit f4c086d626a1cc257c35da85ca1ec24cdbcc25bc",
+      "download_kind": "raw",
+      "download_url": "https://raw.githubusercontent.com/grz0zrg/2048-SMS/f4c086d626a1cc257c35da85ca1ec24cdbcc25bc/2048.sms",
+      "archive_size_bytes": null,
+      "archive_sha256": null,
+      "rom_match": null,
+      "expected_rom_size_bytes": 32768,
+      "expected_rom_sha256": null,
+      "git_blob_sha1": "2acf235521b9cedbca4846aab988327589e58224",
+      "output_filename": "2048-sms-1.02.sms",
+      "require_psg": false,
+      "focus": [
+        "fixed 32 KiB cartridge",
+        "Mode 4 tilemap",
+        "controller input",
+        "game-state updates"
+      ]
+    },
+    {
+      "id": "skyhaul-v0.0.1",
+      "title": "Skyhaul",
+      "license": "MIT",
+      "source_repository": "https://github.com/haroldo-ok/skyhaul-sms",
+      "license_url": "https://github.com/haroldo-ok/skyhaul-sms/blob/main/LICENSE",
+      "release": "v0.0.1",
+      "download_kind": "zip",
+      "download_url": "https://github.com/haroldo-ok/skyhaul-sms/releases/download/v0.0.1/skyhaul.0.0.1.sms.zip",
+      "archive_size_bytes": 9747,
+      "archive_sha256": "81039d1e3766b42fceabd22371cd4d66869535bdec3c3f98edd1b701e230dd80",
+      "rom_match": "*skyhaul*.sms",
+      "expected_rom_size_bytes": 32768,
+      "expected_rom_sha256": "86760df5366cb36986097ce5ac1825d4c2cb7e3798fafcff291e5cd7402462e9",
+      "git_blob_sha1": null,
+      "output_filename": "skyhaul-v0.0.1.sms",
+      "require_psg": true,
+      "focus": [
+        "Mode 4 background and sprites",
+        "controller input",
+        "SN76489 PSG",
+        "continuous game loop"
+      ]
+    }
+  ]
+}
