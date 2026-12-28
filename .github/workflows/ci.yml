@@ -520,7 +520,7 @@ jobs:
             Write-Host "Executing $rom through SmsRuntimeMedia -> mapper detection -> SMS1 runtime"
             cargo run --locked --manifest-path Cargo.toml -p sun-sms-runtime --example sms_rom_probe -- "$romPath" 3 "$outDir" --strict
             if ($LASTEXITCODE -ne 0) {
-              Write-Error "Strict runtime probe failed for $rom (exit $LASTEXITCODE)"
+              Write-Warning "Strict runtime probe failed for $rom (exit $LASTEXITCODE)"
               $failed = $true
             }
           }
