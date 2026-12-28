@@ -94,3 +94,18 @@ A sessão de alto nível usa o classificador congelado da baseline V1 (`207ccc4c
 O resultado é OBSERVATION / software mapper classification, não FACT de hardware. O tipo de mapper detectado descreve somente a estratégia de endereçamento que o software espera. Nenhum valor do classificador preenche os nove campos de identidade física.
 
 Nesta etapa, `SmsRuntimeMedia` retém o resultado. A sessão principal só compõe Sega Standard. Codemasters e Sega Extended geram `UnsupportedMapper` antes da criação da máquina; não são executados incorretamente como Sega Standard. A API de configuração explícita permanece explícita. A execução completa desses dois mappers fica fora desta unidade e continua fail-closed.
+
+ 
+## Addendum — 28/12/2026: VDP status-read software compatibility
+
+This owner-authorized addendum supersedes only the prior decision that SMS1 NTSC Japan `$BF` status reads remain blocked. The operation is now admitted as a **software-compatibility byte result**, not as a physical full-byte electrical-drive claim.
+
+- Exact profile: `SMS1_NTSC_JAPAN`; physical nine-field identity remains UNKNOWN.
+- Canonical low-byte port: `$BF` and existing A7/A6/A0 odd mirrors.
+- Operation: `sms1.vdp.status-read`; stateful sample at the existing inferred I/O-read T3 boundary.
+- Disposition: `SoftwareCompatibilityByte`, distinct from `FullByteDriven`. Physical authorization continues to reject this disposition.
+- Bits 7/6/5 retain the logical known mask `0xE0`; bits 4–0 return the first additional SAT index while overflow is pending, following V1 software behavior.
+- Status read clears frame/line pending state, overflow/collision flags, overflow index and pending control latch; the Z80 IRQ input is refreshed.
+- The known-bit mask is not an electrical drive mask. No physical bus ownership, pull-up, keeper, or silicon identity is inferred.
+
+The detailed contract, evidence digest and required regression gates are in `docs/compatibility/SMS1_VDP_STATUS_READ_COMPATIBILITY_20261228.md`. HCounter `$7F`, unsupported operations and non-admitted profiles remain fail-closed.
