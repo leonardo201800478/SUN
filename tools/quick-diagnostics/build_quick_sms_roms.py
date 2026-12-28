@@ -31,6 +31,7 @@ class Z80:
         self.labels: dict[str, int] = {}
         self.fixups: list[tuple[int, str, str]] = []
         self.events: list[dict[str, object]] = []
+        self.failure_codes: dict[str, str] = {}
 
     def emit(self, *values: int) -> None:
         self.code.extend(v & 0xFF for v in values)
@@ -44,6 +45,13 @@ class Z80:
         op = {"always": 0xC3, "nz": 0xC2, "z": 0xCA}[condition]
         self.emit(op, 0, 0)
         self.fixups.append((len(self.code) - 2, label, "abs16"))
+
+    def fail_with(self, code: int, description: str) -> None:
+        if not 1 <= code <= 0xFF:
+            raise ValueError("failure code must fit in one non-zero byte")
+        self.failure_codes[str(code)] = description
+        self.emit(0x16, code)  # LD D,code; set_result preserves D for runtime inspection.
+        self.jp("fail")
 
     def ld_a(self, value: int) -> None:
         self.emit(0x3E, value)
@@ -140,11 +148,12 @@ def build_zexdoc() -> tuple[bytes, dict[str, object]]:
     # 7F + 01 = 80; test result and documented S/H/PV flags.
     z.emit(0x3E, 0x7F, 0xC6, 0x01)
     z.emit(0xF5, 0xC1, 0x79, 0xE6, 0xD5, 0xFE, 0x94)
-    z.jp("fail", "nz")
+    z.fail_with(1, "ADD S/Z/H/PV/C")
     # 80 - 01 = 7F; H/PV/N set, C clear.
     z.emit(0x3E, 0x80, 0xD6, 0x01, 0xF5, 0xC1, 0x79, 0xE6, 0x17, 0xFE, 0x16)
-    z.jp("fail", "nz")
+    z.fail_with(2, "SUB H/PV/N/C")
     z.label("pass")
+    z.emit(0x16, 0x00)  # LD D,0: no failure
     set_result(z, True)
     z.emit(0x76)
     z.label("fail")
@@ -159,21 +168,22 @@ def build_zexall() -> tuple[bytes, dict[str, object]]:
     video_start(z)
     # BIT 3,A copies undocumented F3/F5 from operand bits 3/5 on NMOS Z80.
     z.emit(0x3E, 0x28, 0xCB, 0x5F, 0xF5, 0xC1, 0x79, 0xE6, 0x28, 0xFE, 0x28)
-    z.jp("fail", "nz")
+    z.fail_with(1, "BIT 3,A undocumented F3/F5")
     # Indexed-CB and ED absolute register-pair transfer.
     z.emit(0x21, 0x00, 0xC1, 0x36, 0x80)  # LD HL,C100; LD (HL),80
     z.emit(0xDD, 0x21, 0x00, 0xC1, 0xDD, 0xCB, 0x00, 0x46)  # LD IX,C100; BIT 0,(IX+0)
-    z.jp("fail", "nz")  # bit zero is clear, therefore Z must be set
+    z.fail_with(2, "DD-CB indexed BIT Z flag")  # bit zero is clear, therefore Z must be set
     z.emit(0xED, 0x43, 0x02, 0xC1)  # LD (C102),BC
     z.emit(0x3A, 0x02, 0xC1, 0xFE, 0x38)  # verify C102 = C
-    z.jp("fail", "nz")
+    z.fail_with(3, "ED LD (nn),BC low-byte readback")
     z.emit(0x3A, 0x03, 0xC1, 0xFE, 0x28)  # verify C103 = B
-    z.jp("fail", "nz")
+    z.fail_with(4, "ED LD (nn),BC high-byte readback")
     z.events.extend([
         {"kind": "MEM_READ", "stage": "ed_abs_bc_low_readback", "address": 0xC102, "expected": 0x38},
         {"kind": "MEM_READ", "stage": "ed_abs_bc_high_readback", "address": 0xC103, "expected": 0x28},
     ])
     z.label("pass")
+    z.emit(0x16, 0x00)  # LD D,0: no failure
     set_result(z, True)
     z.emit(0x76)
     z.label("fail")
@@ -192,15 +202,16 @@ def build_vdp() -> tuple[bytes, dict[str, object]]:
     z.vdp_address(0x2000, False, "vram_read")
     z.inp(0x00BE, "vram_read_0", 0xC001)
     z.compare_ram(0xC001, 0x5A)
-    z.jp("fail", "nz")
+    z.fail_with(1, "VRAM write/readback byte 0")
     z.inp(0x00BE, "vram_read_1", 0xC002)
     z.compare_ram(0xC002, 0xA5)
-    z.jp("fail", "nz")
-    # Deliberately reaches the currently blocked production status-read path.
+    z.fail_with(2, "VRAM write/readback byte 1")
+    # Exercise SMS1 software-compatibility status read and verify its clean byte.
     z.inp(0x00BF, "vdp_status_ack", 0xC003)
     z.compare_ram(0xC003, 0x00)
-    z.jp("fail", "nz")
+    z.fail_with(3, "VDP status read byte")
     z.label("pass")
+    z.emit(0x16, 0x00)  # LD D,0: no failure
     set_result(z, True)
     z.emit(0x76)
     z.label("fail")
@@ -215,13 +226,13 @@ def build_system() -> tuple[bytes, dict[str, object]]:
     video_start(z)
     # Select ROM bank 3 in slot 3 ($8000-$BFFF), verify its marker, then restore bank 2.
     z.emit(0x3E, 0x03, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80, 0xFE, 0xA7)
-    z.jp("fail", "nz")
+    z.fail_with(1, "Sega mapper bank 3 marker")
     z.events.extend([
         {"kind": "MEM_WRITE", "stage": "mapper_slot3_bank3", "address": 0xFFFF, "value": 3},
         {"kind": "MEM_READ", "stage": "mapper_bank3_marker", "address": 0x8000, "expected": 0xA7},
     ])
     z.emit(0x3E, 0x02, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80, 0xFE, 0x52)
-    z.jp("fail", "nz")
+    z.fail_with(2, "Sega mapper bank 2 marker")
     z.events.extend([
         {"kind": "MEM_WRITE", "stage": "mapper_slot3_bank2", "address": 0xFFFF, "value": 2},
         {"kind": "MEM_READ", "stage": "mapper_bank2_marker", "address": 0x8000, "expected": 0x52},
@@ -231,6 +242,7 @@ def build_system() -> tuple[bytes, dict[str, object]]:
     z.out(0x0040, 0x80, "psg_tone0_latch")
     z.out(0x0040, 0x08, "psg_tone0_period_high")
     z.out(0x0040, 0x90, "psg_tone0_volume")
+    z.emit(0x16, 0x00)  # LD D,0: no failure
     set_result(z, True)  # green + higher PSG tone marks successful probes
     z.emit(0x76)
     z.label("fail")
@@ -270,6 +282,7 @@ def package(z: Z80, name: str, purpose: str, checks: list[str], rom_size: int = 
         "profile": "SMS1_NTSC_JAPAN", "rom_size": len(rom), "size_code": size_code,
         "rom_sha256": hashlib.sha256(rom).hexdigest(),
         "entry_pc": ENTRY, "checks": checks, "events": z.events,
+        "failure_codes": z.failure_codes,
         "running_indicator": "blue backdrop before result",
         "pass_indicator": "green backdrop + higher PSG tone",
         "failure_indicator": "red backdrop + lower PSG tone",
