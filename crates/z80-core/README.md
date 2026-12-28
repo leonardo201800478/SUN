@@ -14,17 +14,17 @@ O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede T-state
 
 | Espaço | Implemented | Parcial / ausente |
 |---|---:|---|
-| BASE | 252 | 2 partial-prefix; 2 missing-prefix |
+| BASE | 252 | 4 partial-prefix (CB, DD, ED, FD) |
 | CB | 256 | — |
 | ED | 78 | 178 undefined/reserved fail-closed |
-| DD | 252 | 3 partial-prefix; 1 missing |
-| FD | 252 | 3 partial-prefix; 1 missing |
-| DDCB | 256 | 256 workload probes PENDING |
-| FDCB | 256 | 256 workload probes PENDING |
+| DD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) |
+| FD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) |
+| DDCB | 256 | 256 workload probes PASS |
+| FDCB | 256 | 256 workload probes PASS |
 
 A matriz de opcodes possui 1.792 linhas (256 por espaço). ED: PR #2155 MERGED/VALIDATED; conjunto positivo 78, complemento 178 EXPECTED_UNSUPPORTED e `ed_other` vazio. Não inferir semântica para encodings reservados.
 
-BASE registra 253 probes PASS e 3 FAIL correspondentes aos bytes prefix DD/ED/FD, conforme o inventário; não são três instruções BASE ordinárias falhando. DDCB/FDCB estão implementados, mas as 512 probes de workload continuam PENDING.
+BASE registra 253 probes PASS, dois PREFIX_PENDING (DD/FD) e um ED prefix EXPECTED_UNSUPPORTED; os prefix bytes não são instruções BASE ordinárias. DD/FD possuem 253 encodings implementados cada, com repetição de prefixos e fallback ED explicitamente classificados. DDCB/FDCB possuem 512 probes PASS: modelo de referência independente, estado/flags/WZ/R/PC, leituras/escritas, timing, WAIT, snapshot/restore, replay e prefix replacement.
 
 ## Prefixos combinados
 
