@@ -1227,5 +1227,4 @@ mod tests {
             BusRead::Driven(0x3C)
         );
     }
-
 }
