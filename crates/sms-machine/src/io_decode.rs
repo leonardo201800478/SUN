@@ -47,7 +47,7 @@ pub(crate) enum SmsIoWriteTarget {
     Psg(N02PsgWrite),
     /// SMS1 software-compatibility PSG write window ($40-$7F, mirrored).
     PsgSoftwareCompatibility,
-    /// SMS1 high I/O write window with no selected peripheral effect ($C0-$DF).
+    /// SMS1 unconnected high I/O write window with no selected peripheral effect ($C0-$FF).
     HighPortWriteNoEffect,
     VdpData,
     VdpControl,
@@ -99,7 +99,7 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
     if low & 0xC0 == 0x40 {
         return Some(SmsIoWriteTarget::PsgSoftwareCompatibility);
     }
-    if low >= 0xC0 && low <= 0xDF {
+    if low >= 0xC0 {
         return Some(SmsIoWriteTarget::HighPortWriteNoEffect);
     }
     match decode_vdp_port(port) {
@@ -178,6 +178,27 @@ mod tests {
                     "data={data:#04X}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn software_sms1_unconnected_high_output_ports_decode_as_no_effect() {
+        for low in 0xC0_u8..=0xFF {
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                Some(SmsIoWriteTarget::HighPortWriteNoEffect),
+                "low port={low:#04X}"
+            );
+        }
+        for low in 0x00_u8..=0xBF {
+            if (low & 0xC1 == 0x00)
+                || (low & 0xC1 == 0x01)
+                || (low & 0xC0 == 0x40)
+                || matches!(low & 0xC1, 0x80 | 0x81)
+            {
+                continue;
+            }
+            assert_eq!(decode_sms_io_write(u16::from(low), 0x5A), None, "low port={low:#04X}");
         }
     }
 
