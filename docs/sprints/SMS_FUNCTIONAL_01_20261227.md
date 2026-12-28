@@ -228,7 +228,7 @@ A linha histórica da tabela de S1 sobre PR #2186 estava inconsistente: a PR #21
 - A implementação de SRAM permanece deliberadamente ausente; os testes provam somente o fail-closed antes do grant/avanço temporal.
 - Próxima divergência de mapper a tratar na sprint de paridade V1: detecção Codemasters/Sega Extended presente na V1 e ausente na seleção explícita V2.
 
- 
+
 ### S2 — VDP status-read software compatibility candidate (28/12/2026)
 
 - **PR #2192 — Draft:** `feat/sms1-vdp-status-read-compat-20261228`. The prior statement that `$BF` must remain blocked until a physical drive mask is resolved is superseded for the exact `SMS1_NTSC_JAPAN` software profile only.
