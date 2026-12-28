@@ -1,5 +1,23 @@
 # SUN V2 — roadmap operacional
 
+**Atualizado:** 28/12/2026
+**Main de referência:** `b2302debdb121a9b7368a514b983ef5e7bf79cbd`
+
+## Sprint ativa — SUN-Z80-DIRECT-01
+
+
+
+## Sprint ativa — SUN-Z80-DIRECT-01 (28/12/2026)
+
+O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração começa pelo contrato ADR-0011 e segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
+
+Baseline confirmado: `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; CI `SUN V2 CI` run `52359380634` SUCCESS e status Rust quality/unit regression SUCCESS. O protótipo #2197 permanece exclusivamente CPU-only/benchmark; não prova execução SMS.
+
+Fases F0–F7 e estados de aceite estão no documento normativo. Gameplay, frame visível, áudio físico e desempenho integrado continuam NÃO VALIDADOS até evidência correspondente. `IMPLEMENTED != VALIDATED != MERGED != GAMEPLAY-VALIDATED`.
+
+
+---
+
 **Atualizado:** 27/12/2026
 **Main de referência:** `c6ad9a8278167fe0df247804b9468a4cfa3046cb` (PR #2164 e CI pós-merge #52159910663 SUCCESS)
 
@@ -7,7 +25,7 @@
 
 PRs #2157 e #2158 MERGED; CI pós-merge #52146266748 SUCCESS. A matriz de prefixos tem 92/92 sequências VALIDATED e o inventário exige zero PENDING. Os sete espaços têm 1.792 linhas de opcode; BASE 252, CB 256, ED 78, DD/FD 252 cada, DDCB/FDCB 256 cada. ED mantém 178 reservados EXPECTED_UNSUPPORTED. As probes de workload DDCB/FDCB permanecem PENDING; não confundir encodings implementados com validação diferencial completa. E8 harness MERGED, execução ZEXDOC/ZEXALL NOT RUN até ROMs locais verificadas.
 
-## Prioridade de produção — primeira sessão SMS1 NTSC Japan com PSG
+## Histórico de prioridade anterior — primeira sessão SMS1 NTSC Japan com PSG
 
 PR #2159 MERGED: escritas PSG autorizadas do perfil SMS1 em `$40-$7F`. PR #2161 corrigiu readiness; PR #2162 conectou PAUSE dedicado à NMI; PR #2163 integrou teclado às portas `$DC/$DD`; PR #2164 conectou firmware catalogado validado ao boot, mantendo bypass explícito. CI pós-merge #52159910663 SUCCESS. A sessão ainda não foi demonstrada com gameplay real.
 
