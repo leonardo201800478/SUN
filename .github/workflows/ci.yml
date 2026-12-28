@@ -513,6 +513,8 @@ jobs:
         shell: pwsh
         run: cargo build --release --workspace --locked
       - name: Execute all four ROMs through SmsRuntime (strict end-to-end)
+        id: strict_runtime
+        continue-on-error: true
         shell: pwsh
         run: |
           $roms = @(
@@ -551,12 +553,15 @@ jobs:
 
 
       - name: Download permissively licensed external SMS ROMs
+        id: external_download
         shell: pwsh
         run: |
           $romDir = Join-Path "$env:RUNNER_TEMP" "sun-external-sms-roms"
           & .\tools\quick-diagnostics\download_external_sms_roms.ps1 -OutputDirectory $romDir
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Execute licensed homebrew ROMs through SmsRuntime
+        id: external_runtime
+        continue-on-error: true
         shell: pwsh
         run: |
           $romDir = Join-Path "$env:RUNNER_TEMP" "sun-external-sms-roms"
@@ -595,6 +600,24 @@ jobs:
           path: ${{ runner.temp }}/sun-external-sms-probe/
           if-no-files-found: warn
           retention-days: 30
+      - name: Enforce strict and homebrew runtime results
+        if: always()
+        shell: pwsh
+        run: |
+          $failed = @()
+          if ("${{ steps.strict_runtime.outcome }}" -ne "success") {
+            $failed += "strict synthetic ROM execution: ${{ steps.strict_runtime.outcome }}"
+          }
+          if ("${{ steps.external_download.outcome }}" -ne "success") {
+            $failed += "licensed ROM download: ${{ steps.external_download.outcome }}"
+          }
+          if ("${{ steps.external_runtime.outcome }}" -ne "success") {
+            $failed += "licensed ROM runtime acceptance: ${{ steps.external_runtime.outcome }}"
+          }
+          if ($failed.Count -gt 0) {
+            Write-Error ($failed -join "; ")
+            exit 1
+          }
 
   legacy-isolation:
     name: V1 legacy isolation guard (Windows x64)

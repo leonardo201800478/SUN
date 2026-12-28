@@ -281,6 +281,18 @@ fn main() -> Result<(), Box<dyn Error>> {
                     "ERROR after requested_frame={} completed_frames={} before={:?} after={:?} error={error:?}",
                     request_index, completed_frames, before, after,
                 );
+                eprintln!(
+                    "ERROR_CPU_SNAPSHOT={:?}",
+                    runtime.machine().bridge().cpu().snapshot(),
+                );
+                eprintln!(
+                    "ERROR_ADAPTER_SNAPSHOT={:?}",
+                    runtime.machine().bridge().adapter().snapshot(),
+                );
+                eprintln!(
+                    "ERROR_NEXT_ACTION={:?}",
+                    runtime.machine().bridge().cpu().next_action(),
+                );
                 if strict || acceptance {
                     return Err(format!("strict/acceptance ROM probe failed: {error:?}").into());
                 }
