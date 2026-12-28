@@ -8391,13 +8391,9 @@ mod tests {
         assert_eq!(machine.software_modeled_wait_sample(read), None);
 
         let identity = TemporalIdentity {
-
             owner: machine.context.z80_owner(),
-
             id: 1,
-
             generation: machine.context.generation(),
-
         };
         machine.vdp_raster_cursor = Some(
             SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 220)
