@@ -49,6 +49,8 @@ pub(crate) enum SmsIoWriteTarget {
     PsgSoftwareCompatibility,
     /// SMS1 high I/O write window with no selected peripheral effect ($C0-$DF).
     HighPortWriteNoEffect,
+    /// Optional Japanese FM ports when no YM2413 device is attached in this software profile.
+    FmPortNoEffectWithoutYm2413,
     VdpData,
     VdpControl,
     MemoryControlRamAndIoEnable,
@@ -101,7 +103,7 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
     if low & 0xC0 == 0x40 {
         return Some(SmsIoWriteTarget::PsgSoftwareCompatibility);
     }
-    if (0xF0..=0xF2).contains(&low) {
+    if low >= 0xF0 && low <= 0xF2 {
         return Some(SmsIoWriteTarget::FmPortNoEffectWithoutYm2413);
     }
     if (0xC0..=0xDF).contains(&low) {
@@ -196,6 +198,9 @@ mod tests {
             );
         }
         for low in 0xE0_u8..=0xFF {
+            if (0xF0..=0xF2).contains(&low) {
+                continue;
+            }
             assert_eq!(decode_sms_io_write(u16::from(low), 0x5A), None, "low port={low:#04X}");
         }
         for low in 0x00_u8..=0xBF {
