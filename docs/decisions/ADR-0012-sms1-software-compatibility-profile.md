@@ -109,3 +109,18 @@ This owner-authorized addendum supersedes only the prior decision that SMS1 NTSC
 - The known-bit mask is not an electrical drive mask. No physical bus ownership, pull-up, keeper, or silicon identity is inferred.
 
 The detailed contract, evidence digest and required regression gates are in `docs/compatibility/SMS1_VDP_STATUS_READ_COMPATIBILITY_20261228.md`. HCounter `$7F`, unsupported operations and non-admitted profiles remain fail-closed.
+
+## Addendum — open cartridge compatibility policy
+
+No-Intro and other ROM databases are **identification metadata, never execution allowlists**.
+
+- An image that does not match the pinned DAT remains eligible for loading and runtime composition.
+- ROM hacks, translations, homebrew, patched images and user-built ROMs are not rejected because their filename, header, CRC-32, SHA-1 or SHA-256 is absent from a catalogue.
+- Header absence and an unknown fingerprint are not incompatibility findings.
+- The runtime may reject a cartridge only for a concrete technical reason: invalid/empty media, an implemented safety bound, or a mapper/hardware requirement that has been positively identified and is not implemented for the selected profile.
+- A recognized unsupported mapper (currently Codemasters or Sega Extended) remains fail-closed until its actual mapping behavior is implemented. This is a hardware-compatibility boundary, not a ROM provenance or whitelist policy.
+- Unrecognized mapper evidence must remain UNKNOWN; it must not be upgraded to UNSUPPORTED solely because no DAT entry exists.
+- CI's `runtime_acceptance` flag selects which diagnostic ROM is a required acceptance gate. It does not authorize or deny execution. Exploratory ROMs must still be executed and their logs/artifacts retained, but their incomplete acceptance criteria must not fail the primary acceptance gate.
+
+**Required regression:** an image with a fingerprint absent from the pinned No-Intro DAT must still compose through the supported Sega Standard runtime path. The DAT lookup result is informational only.
+
