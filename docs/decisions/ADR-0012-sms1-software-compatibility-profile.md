@@ -95,7 +95,7 @@ O resultado é OBSERVATION / software mapper classification, não FACT de hardwa
 
 Nesta etapa, `SmsRuntimeMedia` retém o resultado. A sessão principal só compõe Sega Standard. Codemasters e Sega Extended geram `UnsupportedMapper` antes da criação da máquina; não são executados incorretamente como Sega Standard. A API de configuração explícita permanece explícita. A execução completa desses dois mappers fica fora desta unidade e continua fail-closed.
 
- 
+
 ## Addendum — 28/12/2026: VDP status-read software compatibility
 
 This owner-authorized addendum supersedes only the prior decision that SMS1 NTSC Japan `$BF` status reads remain blocked. The operation is now admitted as a **software-compatibility byte result**, not as a physical full-byte electrical-drive claim.
