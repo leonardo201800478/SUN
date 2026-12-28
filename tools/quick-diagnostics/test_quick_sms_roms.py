@@ -1,0 +1,58 @@
+"""Four fast, original diagnostic-ROM smoke tests; standard library only."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import unittest
+
+BUILDER_PATH = Path(__file__).with_name("build_quick_sms_roms.py")
+SPEC = importlib.util.spec_from_file_location("build_quick_sms_roms", BUILDER_PATH)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError("cannot load quick SMS ROM builder")
+BUILDER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(BUILDER)
+
+
+class QuickSmsDiagnosticRomTests(unittest.TestCase):
+    def build(self, key: str):
+        rom, manifest = BUILDER.BUILDERS[key]()
+        BUILDER.validate(rom, manifest)
+        self.assertEqual(len(rom), 0x8000)
+        self.assertEqual(rom[0x7FF0:0x7FF8], b"TMR SEGA")
+        self.assertEqual(manifest["profile"], "SMS1_NTSC_JAPAN")
+        return rom, manifest
+
+    def test_zexdoc_documented_alu_and_flags_smoke_rom(self):
+        rom, manifest = self.build("zexdoc")
+        program = rom[BUILDER.ENTRY:0x7FF0]
+        self.assertIn(bytes((0xC6, 0x01)), program)  # ADD A,1
+        self.assertIn(bytes((0xD6, 0x01)), program)  # SUB 1
+        self.assertIn(bytes((0xF5, 0xC1)), program)  # PUSH AF / POP BC
+        self.assertIn("ADD overflow/S/H/PV", manifest["checks"])
+        self.assertTrue(any(e["kind"] == "OUT" and e["port"] == 0x40 for e in manifest["events"]))
+
+    def test_zexall_undocumented_flags_and_prefix_smoke_rom(self):
+        rom, manifest = self.build("zexall")
+        program = rom[BUILDER.ENTRY:0x7FF0]
+        self.assertIn(bytes((0xCB, 0x5F)), program)  # BIT 3,A
+        self.assertIn(bytes((0x21, 0x00, 0xC1, 0x36, 0x80, 0xDD, 0x21, 0x00, 0xC1, 0xDD, 0xCB, 0x00, 0x46)), program)
+        self.assertIn(bytes((0xED, 0x43)), program)
+        self.assertIn("BIT 3,A undocumented F3/F5", manifest["checks"])
+
+    def test_smsvdptest_vram_readback_and_status_ack_smoke_rom(self):
+        _, manifest = self.build("smsvdptest")
+        events = manifest["events"]
+        self.assertTrue(any(e["stage"] == "vram_write_0" and e["port"] == 0xBE for e in events))
+        self.assertTrue(any(e["stage"] == "vram_read_1" and e["kind"] == "IN" for e in events))
+        self.assertTrue(any(e["stage"] == "vdp_status_ack" and e["port"] == 0xBF for e in events))
+
+    def test_sms_test_suite_controller_vcounter_and_psg_smoke_rom(self):
+        _, manifest = self.build("smstestsuite")
+        events = manifest["events"]
+        self.assertTrue(any(e["kind"] == "IN" and e["port"] == 0xDC for e in events))
+        self.assertTrue(any(e["kind"] == "IN" and e["port"] == 0x7E for e in events))
+        self.assertTrue(any(e["kind"] == "OUT" and e["port"] == 0x40 for e in events))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
