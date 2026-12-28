@@ -196,6 +196,7 @@ impl SmsVdp {
 
             if output.sprites_on_line >= SPRITE_LIMIT_PER_LINE {
                 output.overflow = true;
+                output.overflow_index.get_or_insert(sprite_index);
                 if sprite_limit_mode == SpriteLimitMode::HardwareLimit {
                     break;
                 }
