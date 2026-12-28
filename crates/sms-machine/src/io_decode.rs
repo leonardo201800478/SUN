@@ -278,5 +278,5 @@ mod tests {
         for low in [0xE0_u8, 0xEF, 0xF0, 0xF2, 0xF3, 0xFF] {
             assert_eq!(decode_sms_io_write(0xAB00 | u16::from(low), 0x9F), None);
         }
-     }
+    }
 }
