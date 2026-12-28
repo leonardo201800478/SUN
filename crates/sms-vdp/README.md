@@ -43,7 +43,7 @@ The static-frame method is a bulk pixel calculation, **not** a temporally produc
 
 ## Local state snapshots
 
-- `SmsVdpSnapshotV2` captures the explicit VDP part number and every mutable field owned by this device core, including VRAM, CRAM, command latch, read buffer, interrupt flags and line counter.
+- `SmsVdpSnapshotV3` captures the explicit VDP part number and every mutable field owned by this device core, including VRAM, CRAM, command latch, read buffer, interrupt flags and line counter.
 - Restore rejects snapshots whose part number differs from the receiving device before mutating any state.
 - `SmsVdp::restore` validates schema version, address and command code before mutating the device.
 - This is an in-memory device-local snapshot only. It is not a serialized codec, machine-wide snapshot, bus-effect ledger, external side-effect rollback, or proof of exactly-once replay.
