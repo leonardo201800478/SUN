@@ -1490,6 +1490,27 @@ mod sprite_status_observation_tests {
     }
 
     #[test]
+    fn staged_status_read_does_not_mutate_vdp_until_stage_is_applied() {
+        let mut state = initial_state();
+        state.frame_interrupt_pending = true;
+        let mut vdp = SmsVdp::new(state).unwrap();
+        vdp.latch_sprite_scanline_status(&observation(true, true));
+        let before = vdp.snapshot();
+
+        let mut stage = vdp.status_read_stage();
+        let sampled = stage.read_status_port();
+        assert_eq!(sampled.value, 0xE0);
+        assert_eq!(sampled.software_compatibility_value, 0xEA);
+        assert_eq!(vdp.snapshot(), before);
+
+        vdp.apply_status_read_stage(stage);
+        let cleared = vdp.read_status_port();
+        assert_eq!(cleared.software_compatibility_value, 0);
+        assert!(!vdp.snapshot().sprite_overflow);
+        assert_eq!(vdp.snapshot().sprite_overflow_index, 0);
+    }
+
+    #[test]
     fn sprite_status_latches_survive_vdp_snapshot_restore() {
         let mut source = vdp();
         source.latch_sprite_scanline_status(&observation(true, true));
