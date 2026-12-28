@@ -490,53 +490,187 @@ fn run_capture_batch(
     (report.run.tstates_completed, report.samples_written)
 }
 
+#[derive(Default)]
+struct PsgCaptureSummary {
+    frame_digest: u64,
+    frames: u64,
+    master_ticks_per_frame: u128,
+    cpu_tstates_per_frame: u64,
+    samples_per_frame: u64,
+    total_samples: u64,
+}
+
+#[derive(Default)]
+struct AudioDspSummary {
+    pcm_digest: u64,
+    input_samples_per_frame: u64,
+    pcm_frames_per_frame: u64,
+}
+
+fn run_sms1_runtime_frame_capture(
+    runtime: &mut SmsRuntime,
+    capture: &mut [SmsPsgCaptureSample],
+    collected_samples: &mut Vec<SmsPsgCaptureSample>,
+) -> Result<(SmsRuntimeCompletedFrame, usize, u128), Box<dyn Error>> {
+    collected_samples.clear();
+    let start_ticks = runtime.current_time().ticks();
+    let outcome = runtime.run_software_modeled_frame_with_psg_capture_and_software_wait(
+        0,
+        capture,
+        collected_samples,
+    )?;
+    let end_ticks = runtime.current_time().ticks();
+    let elapsed_ticks = end_ticks
+        .checked_sub(start_ticks)
+        .ok_or("SMS1 runtime time regressed during full-frame capture")?;
+    match outcome {
+        SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
+            frame,
+            samples_written,
+        } => {
+            if samples_written != collected_samples.len() {
+                return Err("PSG capture report differs from collected full-frame samples".into());
+            }
+            Ok((frame, samples_written, elapsed_ticks))
+        }
+        SmsRuntimeSoftwareFrameCaptureOutcome::StoppedBeforeBoundary { .. } => {
+            Err("SMS1 runtime stopped before completing a full frame".into())
+        }
+    }
+}
+
 fn run_psg_capture_benchmark(
     profiler: &mut ProfileRecorder,
     stages: &mut [StageStats; ProfileMetric::COUNT],
-) -> Result<(Vec<PsgDigitalFrame>, u64), Box<dyn Error>> {
-    let mut runtime = build_runtime()?;
-    let empty = empty_capture_sample();
-    let mut capture = vec![empty; MAX_CAPTURE_SAMPLES];
-    for _ in 0..WARMUP_RUNS {
-        run_capture_batch(&mut runtime, CPU_TSTATES_PER_SAMPLE, &mut capture);
-    }
+) -> Result<(Vec<PsgDigitalFrame>, PsgCaptureSummary), Box<dyn Error>> {
+    let mut runtime = build_sms1_runtime()?;
+    let mut capture = vec![empty_capture_sample(); SMS1_CAPTURE_CAPACITY];
+    let mut collected_samples = Vec::with_capacity(FULL_FRAME_CAPTURE_CAPACITY);
+    let mut expected_frame_digest = None;
 
-    let mut first_block = Vec::with_capacity(MAX_CAPTURE_SAMPLES);
-    let mut total_captured = 0_u64;
-    for sample in 0..MEASURED_RUNS {
-        let (tstates, samples_written) =
-            measure_stage(profiler, stages, ProfileMetric::PsgCaptureRun, || {
-                run_capture_batch(&mut runtime, CPU_TSTATES_PER_SAMPLE, &mut capture)
-            });
-        stages[ProfileMetric::PsgCaptureRun as usize].work_units += tstates;
-        total_captured += samples_written as u64;
-        if sample == 0 {
-            first_block.extend(
-                capture[..samples_written]
-                    .iter()
-                    .map(|sample| sample.output),
-            );
+    for _ in 0..WARMUP_RUNS {
+        let (frame, _, _) =
+            run_sms1_runtime_frame_capture(&mut runtime, &mut capture, &mut collected_samples)?;
+        if let SmsRuntimeCompletedFrame::Mode4(frame) = frame {
+            expected_frame_digest = Some(frame_digest(&frame));
         }
     }
-    if first_block.is_empty() {
-        return Err("PSG capture produced no digital samples".into());
+    let expected_frame_digest =
+        expected_frame_digest.ok_or("SMS1 workload did not publish a Mode 4 frame in warmup")?;
+
+    let mut digital_input = Vec::with_capacity(FULL_FRAME_CAPTURE_CAPACITY);
+    let mut summary = PsgCaptureSummary {
+        frame_digest: expected_frame_digest,
+        master_ticks_per_frame: SMS1_NTSC_TICKS_PER_FRAME,
+        cpu_tstates_per_frame: SMS1_NTSC_TSTATES_PER_FRAME,
+        ..PsgCaptureSummary::default()
+    };
+
+    for sample in 0..MEASURED_RUNS {
+        let (frame, samples_written, elapsed_ticks) = measure_stage(
+            profiler,
+            stages,
+            ProfileMetric::PsgCaptureRun,
+            || {
+                run_sms1_runtime_frame_capture(
+                    &mut runtime,
+                    &mut capture,
+                    &mut collected_samples,
+                )
+            },
+        )?;
+        if elapsed_ticks != SMS1_NTSC_TICKS_PER_FRAME {
+            return Err(format!(
+                "full-frame master-tick delta {elapsed_ticks} differs from SMS1 NTSC profile {}",
+                SMS1_NTSC_TICKS_PER_FRAME
+            )
+            .into());
+        }
+        let cpu_tstates = elapsed_ticks / SMS1_MASTER_TICKS_PER_TSTATE;
+        if cpu_tstates != u128::from(SMS1_NTSC_TSTATES_PER_FRAME) {
+            return Err("full-frame Z80 T-state count differs from SMS1 NTSC profile".into());
+        }
+        let current_digest = match frame {
+            SmsRuntimeCompletedFrame::Mode4(frame) => frame_digest(&frame),
+            SmsRuntimeCompletedFrame::Unconfigured { .. } => {
+                return Err("measured SMS1 frame was not configured for Mode 4".into());
+            }
+        };
+        if current_digest != expected_frame_digest {
+            return Err("SMS1 full-frame digest changed during the stable workload".into());
+        }
+        if sample == 0 {
+            digital_input.extend(collected_samples.iter().map(|sample| sample.output));
+            summary.samples_per_frame = samples_written as u64;
+        }
+        summary.frames += 1;
+        summary.total_samples += samples_written as u64;
+        stages[ProfileMetric::PsgCaptureRun as usize].work_units += cpu_tstates as u64;
     }
-    Ok((first_block, total_captured))
+
+    if digital_input.is_empty() {
+        return Err("SMS1 full-frame PSG capture produced no digital samples".into());
+    }
+    Ok((digital_input, summary))
 }
 
-fn make_dsp_pipeline(
-    max_input_frames: usize,
-    max_output_frames: usize,
-) -> Result<PsgPcmPipeline<1, 1>, Box<dyn Error>> {
-    let rate = RationalRate::new(1, 1)?;
+fn sms1_source_rate() -> Result<RationalRate, Box<dyn Error>> {
+    Ok(RationalRate::new(
+        SMS1_PSG_SOURCE_RATE_NUMERATOR,
+        SMS1_PSG_SOURCE_RATE_DENOMINATOR,
+    )?)
+}
+
+fn sms1_fir_coefficients(
+    source_rate: RationalRate,
+    output_rate: RationalRate,
+) -> [[f32; SMS1_FIR_TAPS]; SMS1_FIR_PHASES] {
+    let source_hz = source_rate.numerator() as f64 / source_rate.denominator() as f64;
+    let output_hz = output_rate.numerator() as f64 / output_rate.denominator() as f64;
+    let ratio = (output_hz / source_hz).min(1.0);
+    let cutoff = 0.5 * ratio * 0.90;
+    let center = (SMS1_FIR_TAPS as f64 - 1.0) * 0.5;
+
+    std::array::from_fn(|phase| {
+        let fractional_delay = phase as f64 / SMS1_FIR_PHASES as f64;
+        let mut coefficients = [0.0_f32; SMS1_FIR_TAPS];
+        let mut sum = 0.0_f64;
+        for (tap, coefficient) in coefficients.iter_mut().enumerate() {
+            let x = tap as f64 - center - fractional_delay;
+            let sinc = if x.abs() < f64::EPSILON {
+                2.0 * cutoff
+            } else {
+                (2.0 * std::f64::consts::PI * cutoff * x).sin()
+                    / (std::f64::consts::PI * x)
+            };
+            let position = tap as f64 / (SMS1_FIR_TAPS as f64 - 1.0);
+            let window = 0.42 - 0.5 * (2.0 * std::f64::consts::PI * position).cos()
+                + 0.08 * (4.0 * std::f64::consts::PI * position).cos();
+            let value = sinc * window;
+            *coefficient = value as f32;
+            sum += value;
+        }
+        if sum != 0.0 {
+            for coefficient in &mut coefficients {
+                *coefficient = (*coefficient as f64 / sum) as f32;
+            }
+        }
+        coefficients
+    })
+}
+
+fn make_sms1_dsp_pipeline(
+    output_rate: RationalRate,
+) -> Result<PsgPcmPipeline<SMS1_FIR_TAPS, SMS1_FIR_PHASES>, Box<dyn Error>> {
+    let source_rate = sms1_source_rate()?;
     Ok(PsgPcmPipeline::new(
-        rate,
-        rate,
-        [[1.0]],
+        source_rate,
+        output_rate,
+        sms1_fir_coefficients(source_rate, output_rate),
         PsgOutputTransfer::ares_v148_master_system(),
         None,
-        max_input_frames,
-        max_output_frames,
+        SMS1_CAPTURE_CAPACITY,
+        SMS1_PCM_CAPACITY,
     )?)
 }
 
@@ -544,26 +678,49 @@ fn run_audio_dsp_benchmark(
     profiler: &mut ProfileRecorder,
     stages: &mut [StageStats; ProfileMetric::COUNT],
     digital_input: &[PsgDigitalFrame],
-) -> Result<u64, Box<dyn Error>> {
-    let mut pipeline = make_dsp_pipeline(DSP_BUFFER_CAPACITY, DSP_BUFFER_CAPACITY)?;
-    let mut pcm_output = vec![0.0_f32; DSP_BUFFER_CAPACITY];
+) -> Result<AudioDspSummary, Box<dyn Error>> {
+    let output_rate = RationalRate::new(BENCHMARK_OUTPUT_RATE, 1)?;
+    let mut pipeline = make_sms1_dsp_pipeline(output_rate)?;
+    let mut pcm_output = vec![0.0_f32; SMS1_PCM_CAPACITY];
+
+    let mut process_frame = || -> Result<(u64, u64), Box<dyn Error>> {
+        let mut output_frames = 0_u64;
+        let mut digest = FNV_OFFSET;
+        for block in digital_input.chunks(SMS1_CAPTURE_CAPACITY) {
+            let report = pipeline.process_into(block, &mut pcm_output)?;
+            if report.output_frames == 0 {
+                return Err("SMS1 FIR pipeline produced an empty PCM block".into());
+            }
+            output_frames += report.output_frames as u64;
+            digest = mix_digest(digest, hash_f32(&pcm_output[..report.output_frames]));
+        }
+        Ok((output_frames, digest))
+    };
+
     for _ in 0..WARMUP_RUNS {
-        pipeline.process_into(digital_input, &mut pcm_output)?;
+        process_frame()?;
     }
 
-    let mut digest = FNV_OFFSET;
-    for _ in 0..MEASURED_RUNS {
-        let report = measure_stage(profiler, stages, ProfileMetric::AudioDsp, || {
-            pipeline
-                .process_into(digital_input, &mut pcm_output)
-                .expect("bounded DSP block must process")
-        });
-        assert!(report.output_frames > 0);
-        stages[ProfileMetric::AudioDsp as usize].work_units += report.output_frames as u64;
-        let block_digest = hash_f32(&pcm_output[..report.output_frames]);
-        digest = mix_digest(digest, block_digest);
+    let mut summary = AudioDspSummary {
+        input_samples_per_frame: digital_input.len() as u64,
+        ..AudioDspSummary::default()
+    };
+    for sample in 0..MEASURED_RUNS {
+        let (output_frames, digest) = measure_stage(
+            profiler,
+            stages,
+            ProfileMetric::AudioDsp,
+            &mut process_frame,
+        )?;
+        if sample == 0 {
+            summary.pcm_frames_per_frame = output_frames;
+        } else if output_frames != summary.pcm_frames_per_frame {
+            return Err("SMS1 FIR output frame count changed between identical input blocks".into());
+        }
+        stages[ProfileMetric::AudioDsp as usize].work_units += output_frames;
+        summary.pcm_digest = mix_digest(summary.pcm_digest, digest);
     }
-    Ok(digest)
+    Ok(summary)
 }
 
 fn synthetic_frame_ticks() -> u128 {
