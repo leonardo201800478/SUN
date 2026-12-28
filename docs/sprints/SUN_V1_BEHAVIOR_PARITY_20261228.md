@@ -3,7 +3,7 @@
 **ID:** SUN-V1-PARITY-01
 **Data:** 28/12/2026
 **Status:** IN PROGRESS — primeiro caso de paridade V1 implementado e integrado; mapper/memória em recuperação
-**Base V2:** `main` = `b0d98070c287cba4acbfe1e97ed6e0f00ce4fa47`
+**Base V2:** `main` = `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`
 **Baseline histórica V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689` (2026-11-23)
 **Alvo funcional:** Sega Master System 1 NTSC Japão, ROM local legalmente obtida, PSG, primeiro frame e áudio audível
 **Autoridade temporal preservada:** CHRONOS (R5 / Modelo F), execução serial e determinística
@@ -310,3 +310,12 @@ A implementação não importa nem referencia crate V1. A lógica foi reexpressa
 - Snapshot/restore preserva o slot 2 SRAM-selecionado como `Unmapped`; não existe backing SRAM nesta etapa.
 - HEAD validado da PR: `d292fa70b1cf497ff5b6ae258357cc0dfc10cd7e`; CI #52201040472 SUCCESS: workspace fmt/Clippy/tests, SMS component fmt/Clippy/tests, Release, A08-5, R3 package e documentação. SKIPPED condicional não é PASS.
 - **Próxima divergência real:** V1 classifica automaticamente Sega, Sega Extended e Codemasters; a sessão V2 atual seleciona Sega Standard sem classificação automática. Separar mapper software detectado de identidade física e manter mappers não suportados fail-closed até port completo.
+
+
+### Atualização — PR #2188 integrada e classificador V1 em recuperação
+
+- PR #2188 squash-merged em `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`; CI pré-merge #52201727169 e pós-merge #52202102786 SUCCESS.
+- Os testes integrados confirmam fail-closed de SRAM selecionada, ROM imutável, bits não admitidos de `$FFFC` e snapshot/restore; não implementam backing SRAM.
+- A divergência V1→V2 do mapper foi localizada: V1 detecta Codemasters por assinatura estrita, Sega Extended por capacidade + TMR SEGA e usa Sega Standard como fallback.
+- A branch `feat/sms-mapper-detection-v1-parity-20261228` porta o classificador para `sms-memory`, retém o resultado em `SmsRuntimeMedia` e rejeita Codemasters/Sega Extended antes de criar a sessão. Sega Standard permanece o único mapper executável nesta etapa.
+- A classificação é OBSERVATION de comportamento de software; não preenche nem infere identidade física. CI desta etapa ainda NOT RUN.
