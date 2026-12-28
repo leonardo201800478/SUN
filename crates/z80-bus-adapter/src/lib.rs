@@ -273,6 +273,88 @@ impl Z80BusAdapter {
             return Err(AdapterError::UnexpectedInterruptAcknowledgeAuthorization);
         }
 
+        // A transaction descriptor is immutable for the lifetime of one
+        // admitted M-cycle. Repeated T-state actions must compare against the
+        // retained descriptor, not rebuild/copy its marker arrays and
+        // authorization payloads on every phase.
+        if let Some(pending) = self.pending.as_ref() {
+            let pending_descriptor = pending.descriptor();
+            if pending_descriptor.key() != key {
+                return Err(AdapterError::PendingTransactionActive);
+            }
+            if m1_refresh {
+                return if pending_descriptor.operation() == BusOperation::OpcodeFetch
+                    && pending_descriptor.write_data() == write_data
+                {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::DescriptorMismatch)
+                };
+            }
+            if operation == BusOperation::IoWrite {
+                if io_write_commit_plan.is_some() {
+                    return Err(AdapterError::UnexpectedIoWriteCommitPlan);
+                }
+                return if pending_descriptor.operation() == BusOperation::IoWrite
+                    && pending_descriptor.address() == address
+                    && pending_descriptor.write_data() == write_data
+                {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::DescriptorMismatch)
+                };
+            }
+
+            let matches_pending = match operation {
+                BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::MemoryWrite => {
+                    pending_descriptor.operation() == operation
+                        && pending_descriptor.address() == address
+                        && pending_descriptor.write_data() == write_data
+                }
+                BusOperation::IoRead => {
+                    pending_descriptor.operation() == operation
+                        && pending_descriptor.address() == address
+                        && pending_descriptor.write_data() == write_data
+                        && pending_descriptor.io_read_authorization() == io_read_authorization
+                }
+                BusOperation::InterruptAcknowledge => {
+                    pending_descriptor.operation() == operation
+                        && pending_descriptor.address() == address
+                        && pending_descriptor.write_data() == write_data
+                        && pending_descriptor.interrupt_ack_authorization()
+                            == interrupt_ack_authorization
+                        && pending_descriptor.interrupt_ack_mode() == interrupt_mode
+                }
+                BusOperation::IoWrite | BusOperation::Refresh => false,
+            };
+            return if matches_pending {
+                Ok(key)
+            } else {
+                Err(AdapterError::DescriptorMismatch)
+            };
+        }
+
+        // M1 T4 is the refresh phase of the already admitted opcode fetch. It
+        // has no independent descriptor or transaction to allocate.
+        if m1_refresh {
+            if let Some(terminal) = self.terminal.as_ref()
+                && terminal.key() == key
+            {
+                return if terminal.operation() == BusOperation::OpcodeFetch {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::InvalidInput)
+                };
+            }
+            if self
+                .terminal_through
+                .is_some_and(|terminal| transaction_id <= terminal)
+            {
+                return Err(AdapterError::TransactionAlreadyTerminal);
+            }
+            return Err(AdapterError::NoPendingTransaction);
+        }
+
         let io_read_descriptor = if operation == BusOperation::IoRead {
             Some(
                 TransactionDescriptor::io_read_authorized(
@@ -299,25 +381,6 @@ impl Z80BusAdapter {
         } else {
             None
         };
-
-        if operation == BusOperation::IoWrite
-            && let Some(pending) = self.pending
-        {
-            if pending.descriptor().key() != key {
-                return Err(AdapterError::PendingTransactionActive);
-            }
-            if io_write_commit_plan.is_some() {
-                return Err(AdapterError::UnexpectedIoWriteCommitPlan);
-            }
-            return if pending.descriptor().operation() == BusOperation::IoWrite
-                && pending.descriptor().address() == address
-                && pending.descriptor().write_data() == write_data
-            {
-                Ok(key)
-            } else {
-                Err(AdapterError::DescriptorMismatch)
-            };
-        }
 
         let descriptor = match operation {
             BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
@@ -347,40 +410,14 @@ impl Z80BusAdapter {
         }
         .map_err(AdapterError::Ledger)?;
 
-        if let Some(terminal) = self.terminal
+        if let Some(terminal) = self.terminal.as_ref()
             && terminal.key() == key
         {
-            if m1_refresh {
-                return if terminal.operation() == BusOperation::OpcodeFetch {
-                    Ok(key)
-                } else {
-                    Err(AdapterError::InvalidInput)
-                };
-            }
             return if terminal.descriptor() == &descriptor {
                 Ok(key)
             } else {
                 Err(AdapterError::InvalidInput)
             };
-        }
-
-        if let Some(pending) = self.pending {
-            if pending.descriptor().key() != key {
-                return Err(AdapterError::PendingTransactionActive);
-            }
-            if m1_refresh {
-                return if pending.descriptor().operation() == BusOperation::OpcodeFetch
-                    && pending.descriptor().write_data() == write_data
-                {
-                    Ok(key)
-                } else {
-                    Err(AdapterError::DescriptorMismatch)
-                };
-            }
-            if pending.descriptor() == &descriptor {
-                return Ok(key);
-            }
-            return Err(AdapterError::DescriptorMismatch);
         }
 
         if m1_refresh {
