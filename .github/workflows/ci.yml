@@ -511,6 +511,7 @@ jobs:
             "sun-smsvdptest-quick.sms",
             "sun-smstestsuite-quick.sms"
           )
+          $failed = $false
           foreach ($rom in $roms) {
             $romPath = Join-Path "$env:RUNNER_TEMP\sun-quick-sms-roms" $rom
             $name = [System.IO.Path]::GetFileNameWithoutExtension($rom)
@@ -518,14 +519,19 @@ jobs:
             New-Item -ItemType Directory -Force -Path $outDir | Out-Null
             Write-Host "Executing $rom through SmsRuntimeMedia -> mapper detection -> SMS1 runtime"
             cargo run --locked --manifest-path Cargo.toml -p sun-sms-runtime --example sms_rom_probe -- "$romPath" 3 "$outDir" --strict
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "Strict runtime probe failed for $rom (exit $LASTEXITCODE)"
+              $failed = $true
+            }
           }
           if (git status --porcelain --untracked-files=all) {
             Write-Error "Runtime ROM probe modified the repository worktree"
             git status --short
             exit 1
           }
+          if ($failed) { exit 1 }
       - name: Upload strict runtime frame captures
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sun-sms-quick-runtime-frames-${{ github.sha }}
