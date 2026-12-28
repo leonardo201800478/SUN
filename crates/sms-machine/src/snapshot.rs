@@ -83,7 +83,7 @@ struct PendingMapperWriteSnapshot {
 /// Complete mutable state owned by one SMS machine, composed from the local
 /// CPU/bridge, memory, VDP and PSG snapshot contracts.
 #[derive(Debug, Clone)]
-pub struct SmsMachineSnapshotV2 {
+pub struct SmsMachineSnapshotV3 {
     version: u16,
     context: SmsMachineContextSnapshot,
     bridge: Z80ChronosBridgeSnapshot,
@@ -106,7 +106,7 @@ pub struct SmsMachineSnapshotV2 {
     io_commit_authorization: Option<IoCommitAuthorization>,
 }
 
-impl SmsMachineSnapshotV2 {
+impl SmsMachineSnapshotV3 {
     pub const fn version(&self) -> u16 {
         self.version
     }
@@ -177,7 +177,7 @@ impl From<SmsMemorySnapshotError> for SmsMachineSnapshotError {
 impl SmsMachine {
     /// Capture all machine-owned state. The returned value is versioned and
     /// process-local; immutable ROM/BIOS images remain external and media-bound.
-    pub fn snapshot(&self) -> Result<SmsMachineSnapshotV2, SmsMachineSnapshotError> {
+    pub fn snapshot(&self) -> Result<SmsMachineSnapshotV3, SmsMachineSnapshotError> {
         let pending_mapper_write =
             self.pending_mapper_write_authorization
                 .map(|pending| PendingMapperWriteSnapshot {
@@ -187,7 +187,7 @@ impl SmsMachine {
                     effect_id: pending.effect_id,
                     authorization_generation: pending.authorization.generation(),
                 });
-        let snapshot = SmsMachineSnapshotV2 {
+        let snapshot = SmsMachineSnapshotV3 {
             version: SMS_MACHINE_SNAPSHOT_VERSION,
             context: SmsMachineContextSnapshot::from(&self.context),
             bridge: self.bridge.snapshot(),
@@ -217,7 +217,7 @@ impl SmsMachine {
     /// Runtime restore calls this before validating its own frame assembler.
     pub fn validate_snapshot(
         &self,
-        snapshot: &SmsMachineSnapshotV2,
+        snapshot: &SmsMachineSnapshotV3,
     ) -> Result<(), SmsMachineSnapshotError> {
         if snapshot.version != SMS_MACHINE_SNAPSHOT_VERSION {
             return Err(SmsMachineSnapshotError::UnsupportedVersion {
@@ -313,7 +313,7 @@ impl SmsMachine {
     /// post-restore memory generation; old opaque credentials are never revived.
     pub fn restore_snapshot(
         &mut self,
-        snapshot: &SmsMachineSnapshotV2,
+        snapshot: &SmsMachineSnapshotV3,
     ) -> Result<(), SmsMachineSnapshotError> {
         self.validate_snapshot(snapshot)?;
 
@@ -473,7 +473,7 @@ mod tests {
         )
     }
 
-    fn assert_machine_matches_snapshot(machine: &SmsMachine, snapshot: &SmsMachineSnapshotV2) {
+    fn assert_machine_matches_snapshot(machine: &SmsMachine, snapshot: &SmsMachineSnapshotV3) {
         assert_eq!(
             SmsMachineContextSnapshot::from(&machine.context),
             snapshot.context
