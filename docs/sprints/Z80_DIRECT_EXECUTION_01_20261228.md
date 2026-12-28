@@ -292,8 +292,8 @@ Cada benchmark deve declarar: SHA, CPU/ambiente, perfil, workload, ROM/hash quan
 
 | Fase | Estado | Evidência/critério para fechar |
 |---|---|---|
-| F0 — ADR e baseline | PASS | ADR-0011 integrada na PR #2198; baseline e documentos reconciliados; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS; workflow pós-merge documental NOT RUN |
-| F1 — engine direto | IN PROGRESS | primeira fatia de batch interno em `z80-core` + preview/commit CHRONOS + integração SMS/PSG; equivalência e CI pendentes |
+| F0 — ADR e baseline | PASS | ADR-0011 integrada na PR #2198; baseline original `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; docs merge `4dc0ac663a29cb917afaaab59470c96dcd818a53`; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS; workflow pós-merge documental NOT RUN |
+| F1 — engine direto | IN PROGRESS | PR #2199, candidate HEAD `f608ae7b367d2e5fefc8bac9db8d4090352dce1a`: batch interno em `z80-core` + preview/commit CHRONOS + integração SMS/PSG; CI e equivalência pendentes |
 | F2 — Z80 completo | NOT STARTED | sete espaços, prefixos, diferenciais, E7/E8 |
 | F3 — bus/memória/mapper | NOT STARTED | execução real sem portas fictícias |
 | F4 — VDP/PSG | NOT STARTED | timeline CHRONOS, IRQ, áudio digital e testes |
