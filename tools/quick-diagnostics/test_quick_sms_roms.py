@@ -31,6 +31,7 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertIn(bytes((0xE6, 0xD5)), program)  # include carry in ADD flag check
         self.assertIn(bytes((0xE6, 0x17)), program)  # include carry in SUB flag check
         self.assertIn("ADD S/Z/H/PV/C", manifest["checks"])
+        self.assertEqual(manifest["failure_codes"], {"1": "ADD S/Z/H/PV/C", "2": "SUB H/PV/N/C"})
         self.assertTrue(any(e["kind"] == "OUT" and e["port"] == 0x40 for e in manifest["events"]))
 
     def test_zexall_undocumented_flags_and_prefix_smoke_rom(self):
@@ -44,6 +45,15 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertTrue(any(e.get("stage") == "ed_abs_bc_low_readback" and e["expected"] == 0x38 for e in manifest["events"]))
         self.assertTrue(any(e.get("stage") == "ed_abs_bc_high_readback" and e["expected"] == 0x28 for e in manifest["events"]))
         self.assertIn("ED absolute BC store/readback", manifest["checks"])
+        self.assertEqual(
+            manifest["failure_codes"],
+            {
+                "1": "BIT 3,A undocumented F3/F5",
+                "2": "DD-CB indexed BIT Z flag",
+                "3": "ED LD (nn),BC low-byte readback",
+                "4": "ED LD (nn),BC high-byte readback",
+            },
+        )
 
     def test_smsvdptest_vram_readback_and_status_ack_smoke_rom(self):
         _, manifest = self.build("smsvdptest")
@@ -66,6 +76,14 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertIn(bytes((0x3A, 0x01, 0xC0, 0xFE, 0x5A)), program)
         self.assertIn(bytes((0x3A, 0x03, 0xC0, 0xFE, 0x00)), program)
         self.assertIn(bytes((0x3A, 0x02, 0xC0, 0xFE, 0xA5)), program)
+        self.assertEqual(
+            manifest["failure_codes"],
+            {
+                "1": "VRAM write/readback byte 0",
+                "2": "VRAM write/readback byte 1",
+                "3": "VDP status read byte",
+            },
+        )
 
     def test_sms_test_suite_mapper_controller_vcounter_and_psg_smoke_rom(self):
         rom, manifest = self.build("smstestsuite")
@@ -85,6 +103,13 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertIn(BUILDER.CRAM_BLUE, cram_values)
         self.assertIn(BUILDER.CRAM_GREEN, cram_values)
         self.assertIn(BUILDER.CRAM_RED, cram_values)
+        self.assertEqual(
+            manifest["failure_codes"],
+            {
+                "1": "Sega mapper bank 3 marker",
+                "2": "Sega mapper bank 2 marker",
+            },
+        )
 
 
 if __name__ == "__main__":
