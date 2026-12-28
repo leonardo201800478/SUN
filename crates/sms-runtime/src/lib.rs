@@ -1655,6 +1655,7 @@ mod frame_assembly_tests {
             sprite_indices: [u8::MAX; 256],
             sprite_collision: false,
             sprite_overflow: false,
+            sprite_overflow_index: None,
             sprites_on_line: 0,
         }
     }
