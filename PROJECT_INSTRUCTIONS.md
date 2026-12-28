@@ -626,3 +626,6 @@ Z80: E7 CLOSED somente para SMS1_NTSC_JAPAN; BASE 252, CB 256, ED 78, DD/FD 252 
 A matriz de prefixos mantém 92 sequências. A PR #2157 adiciona testes T-state a T-state para as 12 regressões combinadas; as 92 sequências estão VALIDATED no CI #52132931593; merge da PR #2157 pendente.
 Após fechamento das regressões, avançar para a primeira sessão SMS1 NTSC Japan com PSG: runtime, input, VDP/IRQ, áudio, frames, presenter, firmware e GUI. G5 permanece PARTIAL/OPEN.
 Registros de progresso anteriores foram removidos desta instrução permanente; os detalhes técnicos atuais ficam nas matrizes, contratos e WORK_STATE.md.
+
+ 
+> **Draft candidate — 28/12/2026 / PR #2192:** a narrowly scoped SMS1 NTSC Japan VDP status-read software-compatibility contract is under implementation. It introduces `SoftwareCompatibilityByte` separately from physical `FullByteDriven`, returns the V1-compatible first overflow SAT index, and bumps VDP/machine/runtime snapshots to schema 3. Physical nine-field identity, electrical drive mask and sub-scanline timing remain UNKNOWN. This is candidate-only; until PR #2192 is validated and merged, the main-branch checkpoint above remains authoritative.
