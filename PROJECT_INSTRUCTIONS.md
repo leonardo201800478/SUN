@@ -2,9 +2,9 @@
 
 O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
 
-Main após a reconciliação documental: `4dc0ac663a29cb917afaaab59470c96dcd818a53`. F0 PASS: ADR-0011 integrada na PR #2198; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS no SHA validado. O workflow pós-merge não foi disparado para a PR documental (NOT RUN), sem alterações de código.
+Main após PR #2200: `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PRs #2199 e #2200 MERGED. CI pós-merge #52376311951 SUCCESS no SHA exato; CI pré-merge #52375570342 SUCCESS. A PR #2200 fecha as 512 probes DDCB/FDCB, sem ROM/BIOS e sem declarar gameplay.
 
-F1 IN PROGRESS — PR #2199: primeira fatia implementa cursor/token de lote para T-states internos consecutivos em `z80-core`, preview/commit temporal exato no bridge e integração real em `sms-machine`, incluindo avanço/captura PSG. M1, memória/I/O, WAIT, NMI-internal, transações pendentes e fronteiras causais permanecem fora do lote. CI e equivalência estão pendentes; isso ainda não fecha o executor Z80 completo nem comprova gameplay.
+F1 IN PROGRESS — PR #2199 MERGED (main `ed8beb0e0900265663c3ddf2c7a06b402217dce6`; CI pós-merge #52372057433 SUCCESS): lote interno com preview/commit CHRONOS e integração SMS/PSG. O executor direto completo ainda não existe. A branch `feat/z80-cb-dispatch-module-01` isola o dispatch estático da família CB como primeira extração; ainda não é o executor completo nem gameplay validado.
 > **Checkpoint histórico anterior à sprint SUN-Z80-DIRECT-01 — 28/12/2026:** `main` = `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`; PR #2189 e #2188 MERGED; CI pós-merge #52200797797 e #52202102786 SUCCESS nos SHAs exatos. Paridade V1 PSG-only `$F0-$F2` sem YM2413 integrada; SRAM e ROM-write continuam fail-closed. Sprint anterior: recuperação V1→V2 (substituída pela SUN-Z80-DIRECT-01). Classificador de mapper software V1 em implementação: Sega Standard admitido; Codemasters e Sega Extended detectados, mas rejeitados antes da composição da sessão. A classificação da ROM não infere identidade física.
 >
 > **Limites atuais:** gameplay ainda NÃO VALIDATED; G1 DEFERRED, G2 PARTIAL/OPEN, G3 IN PROGRESS, G4–G7 NOT RUN. CHRONOS é autoridade temporal única; execução serial; GUI não avança ciclos. Preservar UNKNOWNs/BlockUnresolved; sem JIT, frame skipping, timing hacks, ROM/BIOS versionadas ou arquitetura V1 compilada. Validar sempre no SHA exato; SKIPPED nunca é PASS.
@@ -625,7 +625,7 @@ Regras obrigatórias:
 - Registrar linhagem de código e licença antes de considerar independência ou reutilização. GPGX é somente referência de pesquisa sob a licença atual; não copiar nem portar código.
 - R5 está aprovado e publicado; o início controlado segue `docs/production/PRODUCTION_WORKFLOW_20261214.md`. Nenhuma operação `BlockUnresolved` é liberada sem seu gate próprio.
 
-## Estado operacional vigente — 27/12/2026
+## Estado operacional anterior — 27/12/2026 (histórico)
 
 Main após PR #2156: bfd76da3e8d66e6ec0c7e144baae9d6671f02a5a; CI pós-merge #52131835798 SUCCESS no SHA exato.
 PR #2153 (snapshot composto SMS machine/runtime), #2155 (classificação fail-closed ED) e #2156 (harness E8 ZEXDOC/ZEXALL) estão MERGED. E8 harness está IMPLEMENTED; execução ZEXDOC/ZEXALL permanece NOT RUN até disponibilização das ROMs locais v0.21 e confirmação dos SHA-1 fixados.
