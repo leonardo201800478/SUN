@@ -106,7 +106,7 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
     if low >= 0xF0 && low <= 0xF2 {
         return Some(SmsIoWriteTarget::FmPortNoEffectWithoutYm2413);
     }
-    if (0xC0..=0xDF).contains(&low) {
+    if low >= 0xC0 && low <= 0xDF {
         return Some(SmsIoWriteTarget::HighPortWriteNoEffect);
     }
     match decode_vdp_port(port) {
