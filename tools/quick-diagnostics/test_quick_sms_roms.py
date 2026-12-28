@@ -20,6 +20,8 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertEqual(len(rom), manifest["rom_size"])
         self.assertEqual(rom[0x7FF0:0x7FF8], b"TMR SEGA")
         self.assertEqual(manifest["profile"], "SMS1_NTSC_JAPAN")
+        r1_values = [event["value"] for event in manifest["events"] if event.get("stage") == "vdp_r1_value"]
+        self.assertEqual(r1_values, [0x40, 0x00], "R1 bit 6 must blank during setup and unblank before frame capture")
         return rom, manifest
 
     def assert_comparison_branches_to_success(self, program: bytes, load: bytes, expected: int):
