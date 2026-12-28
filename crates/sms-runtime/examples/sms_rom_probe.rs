@@ -410,14 +410,15 @@ fn psg_active_metrics(samples: &[SmsPsgCaptureSample]) -> (usize, u8) {
     let mut active_channel_samples = 0_usize;
     let mut logic_levels = 0_u8;
     for sample in samples {
-        for channel in 0..4 {
-            if sample.output.attenuation[channel] < 15 {
+        for (logic_level, attenuation) in sample
+            .output
+            .channel_logic_levels
+            .iter()
+            .zip(sample.output.attenuation.iter())
+        {
+            if *attenuation < 15 {
                 active_channel_samples += 1;
-                logic_levels |= if sample.output.channel_logic_levels[channel] {
-                    0b10
-                } else {
-                    0b01
-                };
+                logic_levels |= if *logic_level { 0b10 } else { 0b01 };
             }
         }
     }
