@@ -2110,7 +2110,7 @@ impl SmsMachine {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::HighPortWriteNoEffect => bridge
+                SmsIoWriteTarget::HighPortWriteNoEffect | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => bridge
                     .commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
@@ -2312,7 +2312,10 @@ impl SmsMachine {
     fn io_write_port_match(decoded: SmsIoWriteTarget, port_address: u16) -> Option<PortMatch> {
         match decoded {
             SmsIoWriteTarget::PsgSoftwareCompatibility => PortMatch::new(0x0040, 0x00C0),
-            SmsIoWriteTarget::HighPortWriteNoEffect => PortMatch::new(0x00C0, 0x00C0),
+            SmsIoWriteTarget::HighPortWriteNoEffect => PortMatch::new(0x00C0, 0x00E0),
+            SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => {
+                PortMatch::new(u16::from(port_address as u8), 0x00FF)
+            }
             SmsIoWriteTarget::MemoryControlRamAndIoEnable => PortMatch::new(0x0000, 0x00C1),
             SmsIoWriteTarget::ControllerPortControl => PortMatch::new(0x0001, 0x00C1),
             SmsIoWriteTarget::VdpData => PortMatch::new(0x0080, 0x00C1),
@@ -2343,6 +2346,7 @@ impl SmsMachine {
         match decoded {
             SmsIoWriteTarget::PsgSoftwareCompatibility
             | SmsIoWriteTarget::HighPortWriteNoEffect
+            | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413
             | SmsIoWriteTarget::ControllerPortControl => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             }
@@ -7952,8 +7956,42 @@ mod tests {
     }
 
     #[test]
-    fn sms1_software_profile_treats_unconnected_high_output_ports_as_no_effect() {
-        for port in [0xE0_u8, 0xF0, 0xF1, 0xF2, 0xFF] {
+    fn sms1_software_profile_keeps_unadmitted_output_windows_fail_closed() {
+        let program = [0xD3, 0xE0];
+        let mut machine = synthetic_machine_with_context(
+            program.to_vec(),
+            0,
+            Z80Registers {
+                a: 0xE0,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let mut capture_written = 0usize;
+        let report = machine
+            .run_until_internal_with_wait_mode::<_, false, true>(
+                AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                32,
+                |_| None,
+                true,
+                None,
+                &mut capture_written,
+            )
+            .unwrap();
+
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteDecodeUnresolved
+            }
+        ));
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+        assert!(machine.pending_io_write_authorization.is_none());
+    }
+
+    #[test]
+    fn sms1_psg_only_profile_commits_optional_fm_ports_as_no_effect() {
+        for port in [0xF0_u8, 0xF1, 0xF2] {
             let mut machine = synthetic_machine_with_context(
                 vec![0xD3, port],
                 0,
