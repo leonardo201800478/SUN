@@ -386,23 +386,26 @@ fn scripted_input(frame: u64) -> SmsControllerInput {
     // Pulse controls for one software frame. Holding START/RESET for 60 frames
     // repeatedly restarts games such as 2048-SMS and invalidates gameplay checks.
     match frame {
-        0 => SmsControllerInput {
+        // Let cartridge startup and VDP initialization finish before the
+        // first edge-triggered game action. A button held during the first
+        // boot frame can be consumed before the title/game loop polls input.
+        30 => SmsControllerInput {
             player1_button_1: true,
             ..SmsControllerInput::default()
         },
-        60 => SmsControllerInput {
+        90 => SmsControllerInput {
             player1_right: true,
             ..SmsControllerInput::default()
         },
-        120 => SmsControllerInput {
+        150 => SmsControllerInput {
             player1_up: true,
             ..SmsControllerInput::default()
         },
-        180 => SmsControllerInput {
+        210 => SmsControllerInput {
             player1_left: true,
             ..SmsControllerInput::default()
         },
-        240 => SmsControllerInput {
+        270 => SmsControllerInput {
             player1_down: true,
             ..SmsControllerInput::default()
         },
