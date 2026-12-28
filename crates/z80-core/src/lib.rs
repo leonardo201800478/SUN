@@ -3410,9 +3410,7 @@ impl Z80 {
                 break;
             }
             staged.complete_internal_tstate(Z80TStateInput::default())?;
-            completed = completed
-                .checked_add(1)
-                .ok_or(Z80Error::InvalidSnapshot)?;
+            completed = completed.checked_add(1).ok_or(Z80Error::InvalidSnapshot)?;
         }
         if completed == 0 {
             return Ok(None);
