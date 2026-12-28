@@ -201,7 +201,11 @@ mod tests {
             if (0xF0..=0xF2).contains(&low) {
                 continue;
             }
-            assert_eq!(decode_sms_io_write(u16::from(low), 0x5A), None, "low port={low:#04X}");
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                None,
+                "low port={low:#04X}"
+            );
         }
         for low in 0x00_u8..=0xBF {
             if (low & 0xC1 == 0x00)
