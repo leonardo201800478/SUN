@@ -8,7 +8,7 @@ O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUT
 
 Main após PR #2200: `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PRs #2199 e #2200 MERGED. CI pós-merge #52376311951 SUCCESS no SHA exato; CI pré-merge #52375570342 SUCCESS. A PR #2200 fecha as 512 probes de workload DDCB/FDCB, sem ROM/BIOS e sem alegação de gameplay.
 
-F1 IN PROGRESS — PR #2199 MERGED (main `ed8beb0e0900265663c3ddf2c7a06b402217dce6`; CI pós-merge #52372057433 SUCCESS): lote interno com preview/commit CHRONOS e integração SMS/PSG. O caminho direto completo ainda não existe. O próximo incremento em `feat/z80-cb-dispatch-module-01` isola o dispatch estático da família CB; é uma extração incremental, ainda não o executor completo nem um aceite de gameplay.
+F1 IN PROGRESS — PR #2199 MERGED (main `ed8beb0e0900265663c3ddf2c7a06b402217dce6`; CI pós-merge #52372057433 SUCCESS): lote interno com preview/commit CHRONOS e integração SMS/PSG. O caminho direto completo ainda não existe. PR #2202 (`feat/z80-cb-dispatch-module-01`) isola o dispatch estático da família CB; é uma extração incremental, ainda não o executor completo nem um aceite de gameplay.
 ## Estado atual — 28/12/2026
 
 - Main de referência atual: `2b718d1291eda38d10a45f7ddcce94108a75cc7b` (PR #2200; CI pós-merge #52376311951 SUCCESS).
