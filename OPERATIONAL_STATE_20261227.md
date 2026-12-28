@@ -108,3 +108,14 @@ A decodificação VDP por A7/A6/A0 agora reconhece mirrors de data/control; a le
 ## Candidate update — 28/12/2026 / PR #2192 (Ready for review)
 
 The prior `$BF` status-read block is being superseded for the exact `SMS1_NTSC_JAPAN` software profile by a distinct `SoftwareCompatibilityByte` result disposition. The candidate carries the first overflow SAT index through the renderer and runtime, performs the destructive status sample at the existing inferred T3 boundary, clears pending VDP status/control state, and refreshes Z80 INT. VDP, machine and runtime snapshots are schema 3. Physical electrical bus drive, silicon identity and sub-scanline timing remain UNKNOWN. This candidate is not merged and does not promote the gameplay gate.
+
+
+## Atualização operacional — 28/12/2026 — retomada PR #2191
+
+- **Main confirmada:** `ca7edc0b6e6dc00adffe1ec8138e6e6af107f430` (PR #2192 integrada; status read `$BF` usa `SoftwareCompatibilityByte` restrito ao perfil `SMS1_NTSC_JAPAN`). Drive elétrico físico e sub-scanline timing permanecem UNKNOWN; `$7F` HCounter continua bloqueado.
+- **PR ativa:** #2191, Draft, branch `test/quick-sms-diagnostic-roms-20261228`.
+- **HEAD reconciliado:** `9f223162c399cb1261cd4fe41c53b71a1aa737c2`; merge parent main `ca7edc0b6e6dc00adffe1ec8138e6e6af107f430` + branch anterior `bc9ac37cf2380a098ec24e2cdc31ea2c301328b5`. PR compare: 49 commits ahead / 0 behind.
+- **Correção de fixture:** teste de RGB estático ajustado para `R1=0x00` visível; fixtures de runtime e sprite renderer também usam D6=0 para imagem visível. A condição blank permanece `R1.D6=1`.
+- **Evidência histórica:** CI #52223326928 no SHA `bc6e04ece62f32764860ef228b2cf464cbbb236a` falhou no teste RGB (fixture em blank) e na execução estrita antiga: ZEXALL `BIT 3,A` divergente; SMSVDPTest bloqueada em `$BF` antes da integração #2192. ZEXDOC e SMS Test Suite passaram naquele HEAD. Estes resultados não validam o HEAD reconciliado.
+- **Estado atual de gates:** PR HEAD `9f223162c399cb1261cd4fe41c53b71a1aa737c2` = VALIDATION PENDING / NOT RUN; aguardar CI acionado após atualização documental. Não declarar Z80, VDP, gameplay, PSG host ou apresentação concluídos.
+- **Limitação visual mantida:** as capturas PPM históricas eram marcadores uniformes. A ROM VDP ainda não comprova checkerboard, tiles variados, sprite em posição conhecida nem pixels discriminantes. Captura PSG digital não prova entrega física ao host.
