@@ -605,12 +605,12 @@ impl Z80ChronosBridge {
                 (Some(stored), _) => Some(stored),
                 (None, provided) => provided,
             };
-            let adapter_identity = self.adapter.snapshot();
+            let (adapter_owner, adapter_generation) = self.adapter.identity();
             if let Some(port_address) = blocked_io_write_boundary(
                 action,
                 effective_io_plan,
-                adapter_identity.owner,
-                adapter_identity.generation,
+                adapter_owner,
+                adapter_generation,
             )? {
                 return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
             }
@@ -695,12 +695,12 @@ impl Z80ChronosBridge {
         if let Z80Action::InterruptAcknowledgeComplete { transaction_id, .. } = action {
             return Ok(GrantDecision::BlockedInterruptServicePending { transaction_id });
         }
-        let adapter_identity = self.adapter.snapshot();
+        let (adapter_owner, adapter_generation) = self.adapter.identity();
         if let Some(port_address) = blocked_io_write_boundary(
             action,
             io_write_commit_plan,
-            adapter_identity.owner,
-            adapter_identity.generation,
+            adapter_owner,
+            adapter_generation,
         )? {
             return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
         }
