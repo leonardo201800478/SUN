@@ -1,9 +1,9 @@
 # Matriz inicial de paridade comportamental V1 → V2
 
-**Sprint:** SUN-V1-PARITY-01  
-**Baseline V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689`  
-**Main V2:** `13e300946f7bf11fec486923eada1ed2b133f637`  
-**Atualização:** 28/12/2026  
+**Sprint:** SUN-V1-PARITY-01
+**Baseline V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689`
+**Main V2:** `13e300946f7bf11fec486923eada1ed2b133f637`
+**Atualização:** 28/12/2026
 **Nota:** estados são avaliação estática inicial. MATCH exige teste comportamental integrado; existência de módulo ou teste unitário não basta.
 
 ## Legenda
