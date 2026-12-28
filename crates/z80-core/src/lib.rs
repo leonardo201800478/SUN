@@ -5147,11 +5147,9 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Some(flags) = base::dispatch_register_alu(
-            opcode,
-            &mut self.registers,
-            self.architectural_state.f,
-        ) {
+        if let Some(flags) =
+            base::dispatch_register_alu(opcode, &mut self.registers, self.architectural_state.f)
+        {
             self.write_flags(flags);
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;

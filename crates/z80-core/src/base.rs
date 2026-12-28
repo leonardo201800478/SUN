@@ -4,11 +4,7 @@
 //! sequencer. This module performs only the register-source ALU effect and
 //! returns the resulting flags to the owner for its normal boundary update.
 
-use crate::{
-    Z80Registers,
-    alu8::apply_accumulator,
-    base_decode::alu8_register_operation,
-};
+use crate::{Z80Registers, alu8::apply_accumulator, base_decode::alu8_register_operation};
 
 /// Execute a register-source BASE ALU opcode after its M1 SAMPLE.
 ///
