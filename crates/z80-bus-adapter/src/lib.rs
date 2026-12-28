@@ -1722,6 +1722,10 @@ mod tests {
             .admit_action_with_interrupt_ack_authorization(action, Some(authorization))
             .unwrap();
         assert_eq!(
+            adapter.admit_action_with_interrupt_ack_authorization(action, Some(authorization)),
+            Ok(key)
+        );
+        assert_eq!(
             key,
             TransactionKey {
                 owner,
