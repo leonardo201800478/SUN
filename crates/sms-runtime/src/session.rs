@@ -20,8 +20,8 @@ use sun_sms_machine::{
 };
 use sun_sms_memory::{
     BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError,
-    FirmwareMappingError, MemoryControl, SegaMapperRevision, SmsMapperDetection,
-    SmsSoftwareMapper, SmsMemory, SYSTEM_RAM_BYTES,
+    FirmwareMappingError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMapperDetection,
+    SmsMemory, SmsSoftwareMapper,
 };
 use sun_sms_psg::{PsgError, SmsPsg, SmsPsgSnapshotV1};
 use sun_sms_vdp::{SmsVdp, SmsVdpInitialState, VdpError};
@@ -457,8 +457,8 @@ mod tests {
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpRasterCursor};
     use sun_sms_memory::{
-        CartridgeError, MemoryControl, SegaMapperRevision, SmsSoftwareMapper, SYSTEM_RAM_BYTES,
-        SMS_HEADER_MAGIC,
+        CartridgeError, MemoryControl, SMS_HEADER_MAGIC, SYSTEM_RAM_BYTES, SegaMapperRevision,
+        SmsSoftwareMapper,
     };
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
