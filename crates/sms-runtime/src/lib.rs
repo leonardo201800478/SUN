@@ -422,8 +422,7 @@ impl SmsRuntime {
             latched_vertical_scroll,
             sprite_limit_mode,
         )?;
-        machine
-            .latch_vdp_sprite_scanline_status(composed.sprite_collision, composed.sprite_overflow);
+        machine.latch_vdp_sprite_scanline_status(&composed);
         let palette = sms1_cram_palette_to_rgb(machine.vdp().cram());
         Ok(VdpRgbScanline {
             pixels: core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]),
