@@ -1438,6 +1438,7 @@ mod sprite_status_observation_tests {
             sprite_indices: [u8::MAX; 256],
             sprite_collision: collision,
             sprite_overflow: overflow,
+            sprite_overflow_index: overflow.then_some(10),
             sprites_on_line: 0,
         }
     }
