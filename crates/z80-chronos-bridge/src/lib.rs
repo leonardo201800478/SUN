@@ -28,7 +28,8 @@ use sun_device_contracts::{
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter, Z80BusAdapterSnapshot};
 use sun_z80_core::{
     InterruptAcknowledgePhase, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
-    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80InternalTStateBatch, Z80ResetPolicy, Z80Snapshot, Z80TStateInput,
+    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80InternalTStateBatch, Z80ResetPolicy, Z80Snapshot,
+    Z80TStateInput,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -433,8 +434,7 @@ impl Z80ChronosBridge {
                 .edge_time_after(u128::from(tstates))
                 .map_err(BridgeError::Clock)?;
             let target = exact_machine_time(edge)?;
-            let plan =
-                plan_advance(current, target, constraints).map_err(|_| BridgeError::Plan)?;
+            let plan = plan_advance(current, target, constraints).map_err(|_| BridgeError::Plan)?;
             if plan.limit() != target || has_endpoint_obligation(plan) {
                 continue;
             }
@@ -3350,10 +3350,7 @@ mod tests {
         execute_m1(&mut whole, 0x03); // INC BC: M1 + two CPU-local internal T-states.
 
         let whole_batch = whole
-            .preview_internal_tstate_batch(
-                2,
-                AdvanceConstraints::new(MachineTime::from_ticks(6)),
-            )
+            .preview_internal_tstate_batch(2, AdvanceConstraints::new(MachineTime::from_ticks(6)))
             .unwrap()
             .expect("both internal T-states fit the exact safe horizon");
         assert_eq!(whole_batch.tstates(), 2);
@@ -3364,10 +3361,7 @@ mod tests {
         execute_m1(&mut partitioned, 0x03);
 
         let first_batch = partitioned
-            .preview_internal_tstate_batch(
-                2,
-                AdvanceConstraints::new(MachineTime::from_ticks(5)),
-            )
+            .preview_internal_tstate_batch(2, AdvanceConstraints::new(MachineTime::from_ticks(5)))
             .unwrap()
             .expect("one internal T-state fits before the horizon");
         assert_eq!(first_batch.tstates(), 1);
@@ -3397,16 +3391,11 @@ mod tests {
         );
 
         let resumed = partitioned
-            .preview_internal_tstate_batch(
-                1,
-                AdvanceConstraints::new(MachineTime::from_ticks(6)),
-            )
+            .preview_internal_tstate_batch(1, AdvanceConstraints::new(MachineTime::from_ticks(6)))
             .unwrap()
             .expect("the same cursor resumes after the horizon advances");
         assert_eq!(resumed.tstates(), 1);
-        partitioned
-            .commit_internal_tstate_batch(resumed)
-            .unwrap();
+        partitioned.commit_internal_tstate_batch(resumed).unwrap();
 
         assert_eq!(whole.snapshot(), partitioned.snapshot());
         assert_eq!(whole.cpu().registers().bc, 0x0100);
@@ -3459,7 +3448,6 @@ mod tests {
             Z80Action::InternalTState { .. }
         ));
     }
-
 }
 
 #[cfg(test)]
