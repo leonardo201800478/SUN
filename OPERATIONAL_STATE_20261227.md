@@ -84,3 +84,13 @@ A decodificação VDP por A7/A6/A0 agora reconhece mirrors de data/control; a le
 **Próxima regressão:** PR #2188 adiciona testes integrados Z80 para SRAM selecionada, write-protect/ROM imutável, matriz de valores não admitidos de `$FFFC` e preservação do estado no snapshot/restore. Nenhuma SRAM é implementada nesta unidade.
 
 **Estado:** S1 IN PROGRESS; gameplay NÃO VALIDATED; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+
+
+## Atualização operacional — 28/12/2026 — recuperação de paridade V1
+
+- **PR #2189:** squash-merged em `b0d98070c287cba4acbfe1e97ed6e0f00ce4fa47`.
+- **HEAD validado da PR:** `59a1ba94ce25e97110cd178ad33f4ee89edea0fb`; CI #52198599252 SUCCESS.
+- **Correção de paridade:** no perfil SMS1 PSG-only sem YM2413, writes em `$F0-$F2` agora completam como no-effect no boundary de commit CHRONOS. `$E0-$EF` e `$F3-$FF` continuam fail-closed.
+- **CI pós-merge:** #52200797797 ainda IN_PROGRESS nesta atualização; não declarar concluído até todos os gates aplicáveis terminarem.
+- **PR #2188:** testes adicionais de SRAM/ROM fail-closed; HEAD `8c3457a61e645e0627f740f5f5f08bf3e065b9ff`. CI #52195553567 SUCCESS para workspace, SMS components, A08-5, source package e hygiene; Release ficou SKIPPED porque a PR ainda era Draft quando esse run foi criado. PR foi marcada Ready for review; aguardar nova validação no HEAD exato antes do merge.
+- **Sprint ativa:** `docs/sprints/SUN_V1_BEHAVIOR_PARITY_20261228.md` e `docs/sprints/V1_V2_PARITY_MATRIX_20261228.md`. Primeiro caso de paridade implementado; mapper/memória e gameplay permanecem em auditoria, sem alegação de sessão funcional.
