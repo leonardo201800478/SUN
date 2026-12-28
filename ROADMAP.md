@@ -1,18 +1,28 @@
 # SUN V2 — roadmap operacional
 
 **Atualizado:** 28/12/2026
-**Main de referência:** `b2302debdb121a9b7368a514b983ef5e7bf79cbd`
+**Main de referência:** `2b718d1291eda38d10a45f7ddcce94108a75cc7b`
 
 ## Sprint ativa — SUN-Z80-DIRECT-01 (28/12/2026)
 
 O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
 
-Main após a reconciliação documental: `4dc0ac663a29cb917afaaab59470c96dcd818a53`. F0 PASS: ADR-0011 integrada na PR #2198; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS no SHA validado. O workflow pós-merge não foi disparado para a PR documental (NOT RUN), sem alterações de código.
+Main após PR #2200: `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PRs #2199/#2200 MERGED; CI pós-merge #52376311951 SUCCESS. PR #2200 valida as 512 probes DDCB/FDCB no sequenciador atual.
 
-F1 IN PROGRESS — PR #2199: primeira fatia implementa cursor/token de lote para T-states internos consecutivos em `z80-core`, preview/commit temporal exato no bridge e integração real em `sms-machine`, incluindo avanço/captura PSG. M1, memória/I/O, WAIT, NMI-internal, transações pendentes e fronteiras causais permanecem fora do lote. CI e equivalência estão pendentes; isso ainda não fecha o executor Z80 completo nem comprova gameplay.
+F1 IN PROGRESS — PR #2199 MERGED; CI pós-merge #52372057433 SUCCESS. O lote interno CHRONOS/SMS/PSG está integrado, mas o executor direto completo ainda não existe. A branch `feat/z80-cb-dispatch-module-01` inicia a extração do dispatch CB para módulo especializado; validação pendente.
+## Cobertura Z80 atual — 28/12/2026
+
+- BASE: 252 encodings implementados; quatro classificações de prefixo parciais.
+- CB: 256 implementados.
+- ED: 78 implementados; 178 reserved/undefined fail-closed.
+- DD/FD: 253 implementados cada; três prefix classifications parciais por espaço.
+- DDCB/FDCB: 256 implementados cada; 512 workload probes PASS após PR #2200.
+- Prefix sequences: 92/92 VALIDATED.
+- O novo executor direto por instrução permanece incompleto; probes do sequenciador atual não são prova de equivalência do executor futuro.
+
 ---
 
-**Atualizado:** 27/12/2026
+**Histórico:** 27/12/2026
 **Main de referência:** `c6ad9a8278167fe0df247804b9468a4cfa3046cb` (PR #2164 e CI pós-merge #52159910663 SUCCESS)
 
 ## Estado Z80
