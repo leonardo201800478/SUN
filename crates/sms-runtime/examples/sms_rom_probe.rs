@@ -114,6 +114,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut distinct_frame_digests = HashSet::new();
     let mut max_unique_colors = 0_usize;
     let mut max_non_black_pixels = 0_usize;
+    let mut visibly_rendered_frames = 0_u64;
     let mut total_psg_samples = 0_usize;
     let mut total_psg_active_samples = 0_usize;
     let mut strict_success = false;
@@ -147,6 +148,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                         distinct_frame_digests.insert(digest);
                         max_unique_colors = max_unique_colors.max(unique_colors);
                         max_non_black_pixels = max_non_black_pixels.max(non_black_pixels);
+                        if unique_colors >= 2 && non_black_pixels >= 512 {
+                            visibly_rendered_frames += 1;
+                        }
                         let marker = marker_color(frame);
                         let registers = runtime.machine().bridge().cpu().registers();
                         let failure_code = (registers.de >> 8) as u8;
@@ -322,7 +326,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if acceptance {
         println!(
-            "ACCEPTANCE rom={} requested_frames={} completed_frames={} mode4_frames={} startup_unconfigured_frames={} post_startup_unconfigured_frames={} distinct_frames={} max_colors={} max_non_black_pixels={} psg_samples={} psg_active_channel_samples={}",
+            "ACCEPTANCE rom={} requested_frames={} completed_frames={} mode4_frames={} startup_unconfigured_frames={} post_startup_unconfigured_frames={} distinct_frames={} visible_frames={} max_colors={} max_non_black_pixels={} psg_samples={} psg_active_channel_samples={}",
             rom_path,
             frame_limit,
             completed_frames,
@@ -330,6 +334,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             startup_unconfigured_frames,
             post_startup_unconfigured_frames,
             distinct_frame_digests.len(),
+            visibly_rendered_frames,
             max_unique_colors,
             max_non_black_pixels,
             total_psg_samples,
@@ -344,6 +349,12 @@ fn main() -> Result<(), Box<dyn Error>> {
                 "acceptance failed: expected one startup frame at most and Mode 4 for every remaining frame (completed={completed_frames}, mode4={mode4_frames}, startup_unconfigured={startup_unconfigured_frames}, post_startup_unconfigured={post_startup_unconfigured_frames}, requested={frame_limit})"
             )
             .into());
+        }
+        let minimum_visible_frames = frame_limit.saturating_mul(3).div_ceil(4);
+        if visibly_rendered_frames < minimum_visible_frames {
+            return Err(format!(
+                "acceptance failed: visible output was not sustained (visible_frames={visibly_rendered_frames}, required={minimum_visible_frames}, requested={frame_limit})"
+            ).into());
         }
         if max_unique_colors < 2 || max_non_black_pixels < 512 {
             return Err(format!(
