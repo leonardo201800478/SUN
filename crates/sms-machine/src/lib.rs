@@ -500,7 +500,11 @@ impl SmsMachine {
                         .is_none()
                         .then_some(inactive);
                 }
-                if (0xFFFC..=0xFFFF).contains(&pins.address) {
+                let cartridge_write_target = (0xFFFC..=0xFFFF).contains(&pins.address)
+                    || (0x8000..=0xBFFF).contains(&pins.address)
+                    || ((SYSTEM_RAM_START..=SYSTEM_RAM_MIRROR_END).contains(&pins.address)
+                        && !self.memory.memory_control().system_ram_enabled());
+                if cartridge_write_target {
                     let admitted = match self.pending_mapper_write_authorization {
                         Some(pending) => pending.matches(pins),
                         None if pins.phase == MemoryWritePhase::T1 => self
@@ -1454,8 +1458,11 @@ impl SmsMachine {
                             reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                         });
                     }
-                } else if (0xFFFC..=0xFFFF).contains(&pins.address)
-                    && self.is_sms1_software_compatibility_context()
+                } else if self.is_sms1_software_compatibility_context()
+                    && ((0xFFFC..=0xFFFF).contains(&pins.address)
+                        || (0x8000..=0xBFFF).contains(&pins.address)
+                        || ((SYSTEM_RAM_START..=SYSTEM_RAM_MIRROR_END).contains(&pins.address)
+                            && !self.memory.memory_control().system_ram_enabled()))
                 {
                     let pending = match self.pending_mapper_write_authorization {
                         Some(pending) if pending.matches(pins) => pending,
@@ -2883,6 +2890,28 @@ mod tests {
         )
     }
 
+    fn software_sram_machine(
+        program: &[u8],
+        registers: Z80Registers,
+        memory_control: u8,
+        sram_size: sun_sms_memory::CartridgeSramSize,
+    ) -> SmsMachine {
+        let mut rom = vec![0; 8 * 0x4000];
+        rom[..program.len()].copy_from_slice(program);
+        let cartridge = Cartridge::new_sega_with_sram(rom, [0, 1, 2], 0, sram_size).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(memory_control),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            registers,
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        )
+    }
+
     fn software_mapper_machine_with_mapper_control(
         program: &[u8],
         registers: Z80Registers,
@@ -3243,7 +3272,7 @@ mod tests {
         let mut machine = synthetic_machine_with(vec![0], 0, Z80Registers::default());
         let mut vdp_state = machine.vdp().snapshot();
         vdp_state.registers[0] = 0x06;
-        vdp_state.registers[1] = 0x40;
+        vdp_state.registers[1] = 0x00;
         vdp_state.registers[2] = 0xFF;
         vdp_state.registers[3] = 0xFF;
         vdp_state.registers[4] = 0x07;
@@ -4994,6 +5023,129 @@ mod tests {
             assert!(terminal.is_committed(0));
             assert_eq!(terminal.commit_effect_id(0), Some(write_id + 1));
         }
+    }
+
+    #[test]
+    fn dd_cb_00_46_effective_read_keeps_bus_transaction_pending_until_t4() {
+        let mut machine =
+            software_mapper_machine(&[0xDD, 0xCB, 0x00, 0x46], Z80Registers::default(), 0xAB);
+        machine.begin_instruction().unwrap();
+
+        loop {
+            let action = machine.bridge().cpu().next_action().unwrap();
+            match action {
+                Z80Action::MemoryRead(pins)
+                    if pins.address == 0 && pins.phase == sun_z80_core::MemoryReadPhase::T3 =>
+                {
+                    assert!(
+                        !pins.transaction_complete,
+                        "indexed-CB effective read must remain pending after its T3 sample"
+                    );
+                    assert!(machine.bridge().adapter().has_pending_transaction());
+                    let transaction_id = pins.transaction_id;
+
+                    assert!(matches!(
+                        fixture_step_supported(&mut machine),
+                        MachineStepOutcome::TStateCompleted {
+                            action: Z80Action::MemoryRead(_),
+                            ..
+                        }
+                    ));
+
+                    let Z80Action::MemoryRead(t4) = machine.bridge().cpu().next_action().unwrap()
+                    else {
+                        panic!("indexed-CB effective read must continue with T4");
+                    };
+                    assert_eq!(t4.transaction_id, transaction_id);
+                    assert_eq!(t4.address, 0);
+                    assert_eq!(t4.phase, sun_z80_core::MemoryReadPhase::T4);
+                    assert!(t4.transaction_complete);
+                    assert!(machine.bridge().adapter().has_pending_transaction());
+
+                    assert!(matches!(
+                        fixture_step_supported(&mut machine),
+                        MachineStepOutcome::TStateCompleted {
+                            action: Z80Action::MemoryRead(_),
+                            ..
+                        }
+                    ));
+                    assert!(!machine.bridge().adapter().has_pending_transaction());
+                    break;
+                }
+                _ => {
+                    assert!(matches!(
+                        fixture_step_supported(&mut machine),
+                        MachineStepOutcome::TStateCompleted { .. }
+                    ));
+                }
+            }
+        }
+
+        loop {
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => {
+                    // Indexed-CB boundaries report the final opcode byte, not DD/FD.
+                    assert_eq!(opcode, 0x46);
+                    assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+                    break;
+                }
+                other => panic!("DD CB 00 46 did not complete: {other:?}"),
+            }
+        }
+
+        assert_eq!(machine.bridge().cpu().registers().pc, 4);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn sms1_runtime_commits_slot_two_sram_write_and_reads_it_back() {
+        let program = [
+            0x3E, 0x08, // LD A,$08
+            0x32, 0xFC, 0xFF, // LD ($FFFC),A: select slot-2 SRAM
+            0x3E, 0x5A, // LD A,$5A
+            0x32, 0x00, 0x80, // LD ($8000),A
+            0x3A, 0x00, 0x80, // LD A,($8000)
+        ];
+        let mut machine = software_sram_machine(
+            &program,
+            Z80Registers::default(),
+            0xAB,
+            sun_sms_memory::CartridgeSramSize::KiB8,
+        );
+
+        for expected_opcode in [0x3E, 0x32, 0x3E, 0x32, 0x3A] {
+            assert_eq!(run_fixture_instruction(&mut machine), expected_opcode);
+        }
+
+        assert_eq!(machine.bridge().cpu().registers().a, 0x5A);
+        assert_eq!(machine.memory().read(0x8000), BusRead::Driven(0x5A));
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x08));
+    }
+
+    #[test]
+    fn sms1_runtime_commits_external_sram_only_when_system_ram_is_disabled() {
+        let program = [
+            0x3E, 0x10, // LD A,$10
+            0x32, 0xFC, 0xFF, // LD ($FFFC),A: map SRAM at $C000-$FFFF
+            0x3E, 0x5A, // LD A,$5A
+            0x32, 0x00, 0xC0, // LD ($C000),A
+            0x3A, 0x00, 0xC0, // LD A,($C000)
+        ];
+        let mut machine = software_sram_machine(
+            &program,
+            Z80Registers::default(),
+            0xBB,
+            sun_sms_memory::CartridgeSramSize::KiB8,
+        );
+
+        for expected_opcode in [0x3E, 0x32, 0x3E, 0x32, 0x3A] {
+            assert_eq!(run_fixture_instruction(&mut machine), expected_opcode);
+        }
+
+        assert_eq!(machine.bridge().cpu().registers().a, 0x5A);
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x10));
     }
 
     #[test]
@@ -8349,7 +8501,7 @@ mod tests {
         assert_eq!(
             fixture_step_supported(&mut machine),
             MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
             }
         );
         assert_eq!(machine.current_time(), before_time);

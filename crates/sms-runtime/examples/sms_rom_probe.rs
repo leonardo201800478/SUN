@@ -1,13 +1,14 @@
-//! Manual local probe for a user-supplied SMS ROM.
+//! End-to-end probe for a user-supplied or generated SMS ROM.
 //!
-//! This example is intentionally not an automated CI test. It never bundles
-//! media: the ROM path is supplied at invocation time and read into process-owned
-//! memory. The compatibility bypass and Sega Standard mapper are explicit
+//! The ROM path is supplied at invocation time and read through SmsRuntimeMedia.
+//! The optional --strict mode is intended for synthetic quick diagnostics in CI:
+//! it requires a green result marker, D=0, a completed Mode 4 frame, and active
+//! PSG capture. The compatibility bypass and Sega Standard mapper are explicit
 //! software-model choices, not claims about physical power-on behavior.
 //!
 //! Usage:
 //!   cargo run --release -p sun-sms-runtime --example sms_rom_probe -- \
-//!     /path/to/game.sms [frames] [optional-output-directory]
+//!     /path/to/game.sms [frames] [optional-output-directory] [--strict]
 
 use std::{
     collections::HashSet,
@@ -29,9 +30,26 @@ const DEFAULT_FRAME_LIMIT: u64 = 360;
 const CAPTURE_SCRATCH_SAMPLES: usize = 64;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut args = env::args().skip(1);
+    let mut strict = false;
+    let mut acceptance = false;
+    let mut require_psg = false;
+    let mut positional = Vec::new();
+    for argument in env::args().skip(1) {
+        match argument.as_str() {
+            "--strict" => strict = true,
+            "--acceptance" => acceptance = true,
+            "--require-psg" => require_psg = true,
+            _ => positional.push(argument),
+        }
+    }
+    if strict && acceptance {
+        return Err("--strict and --acceptance are mutually exclusive".into());
+    }
+    let mut args = positional.into_iter();
     let Some(rom_path) = args.next() else {
-        return Err("usage: sms_rom_probe <ROM.sms> [frames] [optional-output-directory]".into());
+        return Err(
+            "usage: sms_rom_probe <ROM.sms> [frames] [optional-output-directory] [--strict]".into(),
+        );
     };
     let frame_limit = args
         .next()
@@ -40,7 +58,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         .unwrap_or(DEFAULT_FRAME_LIMIT);
     let output_dir = args.next().map(PathBuf::from);
     if args.next().is_some() {
-        return Err("too many arguments".into());
+        return Err("too many positional arguments".into());
+    }
+    if (strict || acceptance) && frame_limit == 0 {
+        return Err("strict/acceptance mode requires a non-zero frame limit".into());
     }
     if let Some(directory) = &output_dir {
         fs::create_dir_all(directory)?;
@@ -48,15 +69,20 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let media = SmsRuntimeMedia::read_file(&rom_path)?;
     println!(
-        "MEDIA size_bytes={} sha256={} sha1={} header={:?}",
+        "MEDIA path={} size_bytes={} sha256={} sha1={} header={:?} mapper_detection={:?}",
+        rom_path,
         media.size_bytes(),
         media.sha256_hex(),
         media.sha1_hex(),
-        media.header()
+        media.header(),
+        media.mapper_detection()
     );
     println!(
-        "BOOT profile={} mode=ExplicitCompatibilityFirmwareBypass mapper=SegaStandard banks=[0,1,2] raster=software-modeled-NTSC",
-        SMS1_NTSC_JAPAN.id()
+        "BOOT profile={} mode=ExplicitCompatibilityFirmwareBypass initial_banks=[0,1,2] raster=software-modeled-NTSC strict={} acceptance={} require_psg={}",
+        SMS1_NTSC_JAPAN.id(),
+        strict,
+        acceptance,
+        require_psg
     );
 
     let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
@@ -65,6 +91,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         0x4B45_4E53,
         SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
     )?;
+    let reset_registers = runtime.machine().bridge().cpu().registers();
+    println!(
+        "RESET pc={:04x} sp={:04x} de={:04x}",
+        reset_registers.pc, reset_registers.sp, reset_registers.de
+    );
     let mut capture_scratch = vec![
         SmsPsgCaptureSample {
             at: MachineTime::ZERO,
@@ -77,9 +108,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     ];
     let mut captured_samples = Vec::new();
     let mut completed_frames = 0_u64;
+    let mut mode4_frames = 0_u64;
+    let mut startup_unconfigured_frames = 0_u64;
+    let mut post_startup_unconfigured_frames = 0_u64;
+    let mut distinct_frame_digests = HashSet::new();
+    let mut max_unique_colors = 0_usize;
+    let mut max_non_black_pixels = 0_usize;
+    let mut visibly_rendered_frames = 0_u64;
+    let mut total_psg_samples = 0_usize;
+    let mut total_psg_active_samples = 0_usize;
+    let mut strict_success = false;
 
     for request_index in 0..frame_limit {
-        let input = scripted_input(request_index);
+        let input = if strict {
+            SmsControllerInput::default()
+        } else {
+            scripted_input(request_index)
+        };
         runtime.set_controller_input(input);
         captured_samples.clear();
         let before = runtime.diagnostic_snapshot();
@@ -99,6 +144,21 @@ fn main() -> Result<(), Box<dyn Error>> {
                 match &frame {
                     SmsRuntimeCompletedFrame::Mode4(frame) => {
                         let (digest, unique_colors, non_black_pixels) = frame_metrics(frame);
+                        mode4_frames += 1;
+                        distinct_frame_digests.insert(digest);
+                        max_unique_colors = max_unique_colors.max(unique_colors);
+                        max_non_black_pixels = max_non_black_pixels.max(non_black_pixels);
+                        if unique_colors >= 2 && non_black_pixels >= 512 {
+                            visibly_rendered_frames += 1;
+                        }
+                        let marker = marker_color(frame);
+                        let registers = runtime.machine().bridge().cpu().registers();
+                        let failure_code = (registers.de >> 8) as u8;
+                        let failure_detail = registers.de as u8;
+                        let (psg_active_samples, psg_logic_levels) =
+                            psg_active_metrics(&captured_samples);
+                        total_psg_samples += samples_written;
+                        total_psg_active_samples += psg_active_samples;
                         let should_save = request_index == 0
                             || request_index == 1
                             || request_index % 30 == 0
@@ -112,12 +172,18 @@ fn main() -> Result<(), Box<dyn Error>> {
                             None
                         };
                         println!(
-                            "FRAME request={} produced={} kind=Mode4 digest_fnv1a64={digest:016x} colors={} non_black_pixels={} psg_samples={} pc={:04x}->{:04x} chronos_ticks={}->{} input={} image={}",
+                            "FRAME request={} produced={} kind=Mode4 marker={} failure_code={} failure_detail={:02X} DE={:04X} digest_fnv1a64={digest:016x} colors={} non_black_pixels={} psg_samples={} psg_active_samples={} psg_logic_levels={:02b} pc={:04x}->{:04x} chronos_ticks={}->{} input={} image={}",
                             request_index,
                             completed_frames,
+                            marker,
+                            failure_code,
+                            failure_detail,
+                            registers.de,
                             unique_colors,
                             non_black_pixels,
                             samples_written,
+                            psg_active_samples,
+                            psg_logic_levels,
                             before.pc,
                             after.pc,
                             before.chronos_ticks,
@@ -127,6 +193,45 @@ fn main() -> Result<(), Box<dyn Error>> {
                                 .as_deref()
                                 .map_or_else(|| "-".to_owned(), |path| path.display().to_string()),
                         );
+                        if strict {
+                            match marker {
+                                "RED" => {
+                                    return Err(format!(
+                                        "ROM reported failure code D={failure_code}, detail E={failure_detail:02X} (DE={:04X}) at PC={:04X}",
+                                        registers.de,
+                                        after.pc
+                                    )
+                                    .into());
+                                }
+                                "GREEN" => {
+                                    if failure_code != 0 {
+                                        return Err(format!(
+                                            "green marker with non-zero failure code D={failure_code}, detail E={failure_detail:02X}"
+                                        )
+                                        .into());
+                                    }
+                                    if samples_written == 0
+                                        || psg_active_samples == 0
+                                        || psg_logic_levels != 0b11
+                                    {
+                                        return Err(format!(
+                                            "green marker without non-silent PSG capture: samples={samples_written} active={psg_active_samples} logic={psg_logic_levels:02b}"
+                                        )
+                                        .into());
+                                    }
+                                    println!(
+                                        "STRICT PASS rom={} frame={} marker=GREEN failure_code=0 psg_active_samples={} psg_logic_levels={:02b}",
+                                        rom_path,
+                                        request_index,
+                                        psg_active_samples,
+                                        psg_logic_levels
+                                    );
+                                    strict_success = true;
+                                    break;
+                                }
+                                _ => {}
+                            }
+                        }
                     }
                     SmsRuntimeCompletedFrame::Unconfigured {
                         frame_index,
@@ -134,6 +239,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                         mode4_lines,
                         total_lines,
                     } => {
+                        if request_index == 0 {
+                            startup_unconfigured_frames += 1;
+                        } else {
+                            post_startup_unconfigured_frames += 1;
+                        }
                         println!(
                             "FRAME request={} produced={} kind=Unconfigured index={} lines_unconfigured={} lines_mode4={} lines_total={} psg_samples={} pc={:04x}->{:04x} chronos_ticks={}->{} input={}",
                             request_index,
@@ -168,6 +278,13 @@ fn main() -> Result<(), Box<dyn Error>> {
                     boundary,
                     after,
                 );
+                if strict || acceptance {
+                    return Err(format!(
+                        "strict/acceptance ROM probe stopped before frame boundary at PC={:04X}",
+                        after.pc
+                    )
+                    .into());
+                }
                 break;
             }
             Err(error) => {
@@ -175,6 +292,21 @@ fn main() -> Result<(), Box<dyn Error>> {
                     "ERROR after requested_frame={} completed_frames={} before={:?} after={:?} error={error:?}",
                     request_index, completed_frames, before, after,
                 );
+                eprintln!(
+                    "ERROR_CPU_SNAPSHOT={:?}",
+                    runtime.machine().bridge().cpu().snapshot(),
+                );
+                eprintln!(
+                    "ERROR_ADAPTER_SNAPSHOT={:?}",
+                    runtime.machine().bridge().adapter().snapshot(),
+                );
+                eprintln!(
+                    "ERROR_NEXT_ACTION={:?}",
+                    runtime.machine().bridge().cpu().next_action(),
+                );
+                if strict || acceptance {
+                    return Err(format!("strict/acceptance ROM probe failed: {error:?}").into());
+                }
                 break;
             }
         }
@@ -186,35 +318,95 @@ fn main() -> Result<(), Box<dyn Error>> {
         completed_frames,
         runtime.diagnostic_snapshot(),
     );
+    if strict && !strict_success {
+        return Err(format!(
+            "strict ROM probe did not produce a green result marker within {frame_limit} frames"
+        )
+        .into());
+    }
+    if acceptance {
+        println!(
+            "ACCEPTANCE rom={} requested_frames={} completed_frames={} mode4_frames={} startup_unconfigured_frames={} post_startup_unconfigured_frames={} distinct_frames={} visible_frames={} max_colors={} max_non_black_pixels={} psg_samples={} psg_active_channel_samples={}",
+            rom_path,
+            frame_limit,
+            completed_frames,
+            mode4_frames,
+            startup_unconfigured_frames,
+            post_startup_unconfigured_frames,
+            distinct_frame_digests.len(),
+            visibly_rendered_frames,
+            max_unique_colors,
+            max_non_black_pixels,
+            total_psg_samples,
+            total_psg_active_samples,
+        );
+        if completed_frames != frame_limit
+            || post_startup_unconfigured_frames != 0
+            || mode4_frames + startup_unconfigured_frames != frame_limit
+            || startup_unconfigured_frames > 1
+        {
+            return Err(format!(
+                "acceptance failed: expected one startup frame at most and Mode 4 for every remaining frame (completed={completed_frames}, mode4={mode4_frames}, startup_unconfigured={startup_unconfigured_frames}, post_startup_unconfigured={post_startup_unconfigured_frames}, requested={frame_limit})"
+            )
+            .into());
+        }
+        let minimum_visible_frames = frame_limit.saturating_mul(3).div_ceil(4);
+        if visibly_rendered_frames < minimum_visible_frames {
+            return Err(format!(
+                "acceptance failed: visible output was not sustained (visible_frames={visibly_rendered_frames}, required={minimum_visible_frames}, requested={frame_limit})"
+            ).into());
+        }
+        if max_unique_colors < 2 || max_non_black_pixels < 512 {
+            return Err(format!(
+                "acceptance failed: insufficient rendered pixels/colors (colors={max_unique_colors}, non_black={max_non_black_pixels})"
+            ).into());
+        }
+        if distinct_frame_digests.len() < 2 {
+            return Err("acceptance failed: framebuffer did not change across the run".into());
+        }
+        if require_psg && total_psg_active_samples == 0 {
+            return Err("acceptance failed: ROM required PSG activity but no active channel samples were captured".into());
+        }
+        println!(
+            "ACCEPTANCE PASS rom={} frames={} distinct_frames={} colors={} non_black_pixels={} psg_active_channel_samples={}",
+            rom_path,
+            mode4_frames,
+            distinct_frame_digests.len(),
+            max_unique_colors,
+            max_non_black_pixels,
+            total_psg_active_samples,
+        );
+    }
     Ok(())
 }
 
 /// The inputs are host observations applied at software-frame boundaries. This
 /// script exercises start/attack and directions; it is not cycle-accurate input.
 fn scripted_input(frame: u64) -> SmsControllerInput {
+    // Pulse controls for one software frame. Holding START/RESET for 60 frames
+    // repeatedly restarts games such as 2048-SMS and invalidates gameplay checks.
     match frame {
-        0..=59 => SmsControllerInput {
+        // Let cartridge startup and VDP initialization finish before the
+        // first edge-triggered game action. A button held during the first
+        // boot frame can be consumed before the title/game loop polls input.
+        30 => SmsControllerInput {
             player1_button_1: true,
             ..SmsControllerInput::default()
         },
-        60..=119 => SmsControllerInput {
+        90 => SmsControllerInput {
             player1_right: true,
-            player1_button_1: true,
             ..SmsControllerInput::default()
         },
-        120..=179 => SmsControllerInput {
+        150 => SmsControllerInput {
             player1_up: true,
-            player1_button_1: true,
             ..SmsControllerInput::default()
         },
-        180..=239 => SmsControllerInput {
+        210 => SmsControllerInput {
             player1_left: true,
-            player1_button_2: true,
             ..SmsControllerInput::default()
         },
-        240..=299 => SmsControllerInput {
+        270 => SmsControllerInput {
             player1_down: true,
-            player1_button_2: true,
             ..SmsControllerInput::default()
         },
         _ => SmsControllerInput::default(),
@@ -222,7 +414,15 @@ fn scripted_input(frame: u64) -> SmsControllerInput {
 }
 
 fn input_label(input: SmsControllerInput) -> &'static str {
-    if input.player1_button_1 && input.player1_right {
+    if input.player1_right && !input.player1_button_1 {
+        "right"
+    } else if input.player1_up && !input.player1_button_1 {
+        "up"
+    } else if input.player1_left && !input.player1_button_2 {
+        "left"
+    } else if input.player1_down && !input.player1_button_2 {
+        "down"
+    } else if input.player1_button_1 && input.player1_right {
         "right+b1"
     } else if input.player1_button_1 && input.player1_up {
         "up+b1"
@@ -235,6 +435,40 @@ fn input_label(input: SmsControllerInput) -> &'static str {
     } else {
         "neutral"
     }
+}
+
+fn marker_color(frame: &sun_sms_runtime::SmsRuntimeFrame) -> &'static str {
+    // Setup deliberately blanks the VDP; inspect the last completed visible line,
+    // after the ROM has had time to publish its pass/failure marker.
+    let Some(scanline) = frame.scanlines().last() else {
+        return "OTHER";
+    };
+    let color = scanline.pixels[16];
+    match (color.red, color.green, color.blue) {
+        (0, 255, 0) => "GREEN",
+        (255, 0, 0) => "RED",
+        (0, 0, 255) => "BLUE",
+        _ => "OTHER",
+    }
+}
+
+fn psg_active_metrics(samples: &[SmsPsgCaptureSample]) -> (usize, u8) {
+    let mut active_channel_samples = 0_usize;
+    let mut logic_levels = 0_u8;
+    for sample in samples {
+        for (logic_level, attenuation) in sample
+            .output
+            .channel_logic_levels
+            .iter()
+            .zip(sample.output.attenuation.iter())
+        {
+            if *attenuation < 15 {
+                active_channel_samples += 1;
+                logic_levels |= if *logic_level { 0b10 } else { 0b01 };
+            }
+        }
+    }
+    (active_channel_samples, logic_levels)
 }
 
 fn frame_metrics(frame: &sun_sms_runtime::SmsRuntimeFrame) -> (u64, usize, usize) {

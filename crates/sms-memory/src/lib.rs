@@ -54,6 +54,7 @@ pub enum CartridgeError {
     LinearRomExceedsCartridgeWindow,
     SegaRomExceedsSupportedWindow,
     BankShiftRevisionRequires512KiBImage,
+    InvalidSramSize { size: usize, expected: usize },
 }
 
 impl fmt::Display for CartridgeError {
@@ -71,6 +72,25 @@ pub enum SegaMapperRevision {
     Standard,
     /// Revision documented with the 512 KiB mapper bank-shift feature.
     BankShift512K,
+}
+
+/// Explicit cartridge SRAM capacity supplied by cartridge metadata.
+/// This is a software compatibility choice, not a physical mapper identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CartridgeSramSize {
+    KiB8,
+    KiB16,
+    KiB32,
+}
+
+impl CartridgeSramSize {
+    pub const fn bytes(self) -> usize {
+        match self {
+            Self::KiB8 => 0x2000,
+            Self::KiB16 => 0x4000,
+            Self::KiB32 => 0x8000,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -154,7 +174,15 @@ impl SegaMapper {
         };
 
         let offset = bank.checked_mul(ROM_BANK_BYTES)?.checked_add(bank_offset)?;
-        rom.get(offset).copied()
+        // Power-of-two ROMs leave unused address lines unconnected. Mirror
+        // the complete physical image inside each 16 KiB slot, including
+        // 8 KiB cartridges; bank selection alone does not model this alias.
+        let physical_offset = if rom.len().is_power_of_two() {
+            offset & (rom.len() - 1)
+        } else {
+            offset
+        };
+        rom.get(physical_offset).copied()
     }
 }
 
@@ -169,6 +197,8 @@ pub struct Cartridge {
     rom_sha1: [u8; 20],
     rom_crc32: u32,
     mapper: CartridgeMapper,
+    cartridge_sram_size: Option<CartridgeSramSize>,
+    cartridge_sram: Option<Box<[u8]>>,
 }
 
 impl fmt::Debug for Cartridge {
@@ -223,6 +253,8 @@ impl Cartridge {
             rom_sha1,
             rom_crc32,
             mapper: CartridgeMapper::Linear,
+            cartridge_sram_size: None,
+            cartridge_sram: None,
         })
     }
 
@@ -282,7 +314,41 @@ impl Cartridge {
                 initial_control,
                 revision,
             )),
+            cartridge_sram_size: None,
+            cartridge_sram: None,
         })
+    }
+
+    /// Construct a Sega mapper cartridge with explicitly declared SRAM.
+    /// Capacity is never inferred from ROM size, title or mapper family.
+    pub fn new_sega_image_with_sram(
+        image: CartridgeImage,
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        revision: SegaMapperRevision,
+        sram_size: CartridgeSramSize,
+    ) -> Result<Self, CartridgeError> {
+        let mut cartridge = Self::new_sega_image(image, initial_banks, initial_control, revision)?;
+        cartridge.cartridge_sram_size = Some(sram_size);
+        cartridge.cartridge_sram = Some(vec![0; sram_size.bytes()].into_boxed_slice());
+        Ok(cartridge)
+    }
+
+    /// Convenience constructor for a standard Sega mapper with explicit SRAM.
+    pub fn new_sega_with_sram(
+        rom: Vec<u8>,
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        sram_size: CartridgeSramSize,
+    ) -> Result<Self, CartridgeError> {
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_sega_image_with_sram(
+            image,
+            initial_banks,
+            initial_control,
+            SegaMapperRevision::Standard,
+            sram_size,
+        )
     }
 
     /// Explicit host-side file load with caller-supplied mapper identity/state.
@@ -365,9 +431,94 @@ impl Cartridge {
         }
     }
 
+    pub const fn cartridge_sram_size(&self) -> Option<CartridgeSramSize> {
+        self.cartridge_sram_size
+    }
+
+    pub fn cartridge_sram(&self) -> Option<&[u8]> {
+        self.cartridge_sram.as_deref()
+    }
+
+    /// Load battery-backed contents for the explicitly configured capacity.
+    pub fn load_cartridge_sram(&mut self, contents: &[u8]) -> Result<(), CartridgeError> {
+        let Some(sram) = self.cartridge_sram.as_mut() else {
+            return Err(CartridgeError::InvalidSramSize {
+                size: contents.len(),
+                expected: 0,
+            });
+        };
+        if contents.len() != sram.len() {
+            return Err(CartridgeError::InvalidSramSize {
+                size: contents.len(),
+                expected: sram.len(),
+            });
+        }
+        sram.copy_from_slice(contents);
+        Ok(())
+    }
+
+    fn read_external_sram(&self, address: u16) -> Option<u8> {
+        if address < SYSTEM_RAM_START {
+            return None;
+        }
+        let CartridgeMapper::Sega(mapper) = &self.mapper else {
+            return None;
+        };
+        if mapper.control & 0x10 == 0 {
+            return None;
+        }
+        let sram = self.cartridge_sram.as_deref()?;
+        let index = usize::from(address - SYSTEM_RAM_START) % sram.len();
+        sram.get(index).copied()
+    }
+
+    fn write_slot_two_sram(&mut self, address: u16, value: u8) -> Option<(usize, u8)> {
+        if !(0x8000..=0xBFFF).contains(&address) {
+            return None;
+        }
+        let CartridgeMapper::Sega(mapper) = &self.mapper else {
+            return None;
+        };
+        if mapper.control & 0x08 == 0 {
+            return None;
+        }
+        let bank_offset = usize::from((mapper.control >> 2) & 1) * ROM_BANK_BYTES;
+        let offset = usize::from(address - 0x8000);
+        let sram = self.cartridge_sram.as_mut()?;
+        let index = (bank_offset + offset) % sram.len();
+        let previous = sram[index];
+        sram[index] = value;
+        Some((index, previous))
+    }
+
+    fn write_external_sram(&mut self, address: u16, value: u8) -> Option<(usize, u8)> {
+        if address < SYSTEM_RAM_START {
+            return None;
+        }
+        let CartridgeMapper::Sega(mapper) = &self.mapper else {
+            return None;
+        };
+        if mapper.control & 0x10 == 0 {
+            return None;
+        }
+        let sram = self.cartridge_sram.as_mut()?;
+        let index = usize::from(address - SYSTEM_RAM_START) % sram.len();
+        let previous = sram[index];
+        sram[index] = value;
+        Some((index, previous))
+    }
+
     fn read(&self, address: u16) -> Option<u8> {
         match &self.mapper {
             CartridgeMapper::Linear => self.rom.get(usize::from(address)).copied(),
+            CartridgeMapper::Sega(mapper)
+                if (0x8000..=0xBFFF).contains(&address) && mapper.control & 0x08 != 0 =>
+            {
+                let sram = self.cartridge_sram.as_deref()?;
+                let bank_offset = usize::from((mapper.control >> 2) & 1) * ROM_BANK_BYTES;
+                let offset = usize::from(address - 0x8000);
+                sram.get((bank_offset + offset) % sram.len()).copied()
+            }
             CartridgeMapper::Sega(mapper) => mapper.read_rom(&self.rom, address),
         }
     }
@@ -458,6 +609,8 @@ impl BusRead {
 pub struct WriteOutcome {
     pub system_ram_written: bool,
     pub mapper_register_written: bool,
+    pub cartridge_sram_written: bool,
+    pub external_ram_written: bool,
 }
 
 /// Opaque preflight authorization for one exact software-modeled Sega
@@ -471,6 +624,7 @@ pub struct SegaMapperWriteAuthorization {
     memory_control: u8,
     expected_banks: [u8; 3],
     expected_control: u8,
+    sram_size: Option<CartridgeSramSize>,
     generation: u64,
 }
 
@@ -496,6 +650,8 @@ pub struct SegaMapperWriteReceipt {
     previous_control: u8,
     next_control: u8,
     system_ram_mirror_written: bool,
+    cartridge_sram_index: Option<usize>,
+    previous_cartridge_sram_value: Option<u8>,
     generation_before: u64,
     generation_after: u64,
 }
@@ -522,6 +678,12 @@ impl SegaMapperWriteReceipt {
     pub const fn system_ram_mirror_written(self) -> bool {
         self.system_ram_mirror_written
     }
+    pub const fn cartridge_sram_index(self) -> Option<usize> {
+        self.cartridge_sram_index
+    }
+    pub const fn previous_cartridge_sram_value(self) -> Option<u8> {
+        self.previous_cartridge_sram_value
+    }
     pub const fn generation_before(self) -> u64 {
         self.generation_before
     }
@@ -539,6 +701,8 @@ pub enum SegaMapperWriteError {
     UnsupportedRevision,
     UnsupportedControlState,
     UnsupportedControlValue,
+    SramNotConfigured,
+    SramNotSelected,
     GenerationExhausted,
     StaleAuthorization,
     MapperEffectNotApplied,
@@ -784,7 +948,11 @@ impl SmsMemory {
         address: u16,
         value: u8,
     ) -> Result<SegaMapperWriteAuthorization, SegaMapperWriteError> {
-        if !(0xFFFC..=0xFFFF).contains(&address) {
+        let mapper_register = (0xFFFC..=0xFFFF).contains(&address);
+        let slot_two_sram = (0x8000..=0xBFFF).contains(&address);
+        let external_sram = (SYSTEM_RAM_START..=SYSTEM_RAM_MIRROR_END).contains(&address)
+            && !self.memory_control.system_ram_enabled();
+        if !mapper_register && !slot_two_sram && !external_sram {
             return Err(SegaMapperWriteError::UnsupportedAddress);
         }
         if self.memory_control.expansion_enabled()
@@ -806,15 +974,33 @@ impl SmsMemory {
         let current_control = cartridge
             .sega_control()
             .ok_or(SegaMapperWriteError::UnsupportedMapper)?;
-        // Bit 7 is the documented ROM-write-enable control. The admitted SMS1
-        // software model keeps the cartridge image immutable, so this bit is
-        // retained in mapper state but does not enable writes to ROM storage.
-        // All RAM mapping, bank-shift and other control bits remain unresolved.
-        if current_control & !0x80 != 0 {
+        let sram_size = cartridge.cartridge_sram_size();
+        // D7 remains a software latch only. D4/D3/D2 are admitted only when
+        // this cartridge has an explicit SRAM capacity; D1-D0 bank shift and
+        // D6-D5 remain fail-closed.
+        if current_control & !0x9C != 0 || (current_control & 0x1C != 0 && sram_size.is_none()) {
             return Err(SegaMapperWriteError::UnsupportedControlState);
         }
-        if address == 0xFFFC && value & !0x80 != 0 {
-            return Err(SegaMapperWriteError::UnsupportedControlValue);
+        if mapper_register {
+            if address == 0xFFFC
+                && (value & !0x9C != 0 || (value & 0x1C != 0 && sram_size.is_none()))
+            {
+                return Err(SegaMapperWriteError::UnsupportedControlValue);
+            }
+        } else if slot_two_sram {
+            if current_control & 0x08 == 0 {
+                return Err(SegaMapperWriteError::SramNotSelected);
+            }
+            if sram_size.is_none() {
+                return Err(SegaMapperWriteError::SramNotConfigured);
+            }
+        } else {
+            if current_control & 0x10 == 0 {
+                return Err(SegaMapperWriteError::SramNotSelected);
+            }
+            if sram_size.is_none() {
+                return Err(SegaMapperWriteError::SramNotConfigured);
+            }
         }
         if self.mapper_write_generation == u64::MAX {
             return Err(SegaMapperWriteError::GenerationExhausted);
@@ -837,6 +1023,7 @@ impl SmsMemory {
             memory_control: self.memory_control.port_value(),
             expected_banks,
             expected_control: current_control,
+            sram_size,
             generation: self.mapper_write_generation,
         })
     }
@@ -872,33 +1059,64 @@ impl SmsMemory {
         {
             return Err(SegaMapperWriteError::StaleAuthorization);
         }
-        if authorization.expected_control & !0x80 != 0 {
-            return Err(SegaMapperWriteError::UnsupportedControlState);
+        if cartridge.cartridge_sram_size() != authorization.sram_size
+            || authorization.expected_control & !0x9C != 0
+            || (authorization.expected_control & 0x1C != 0 && authorization.sram_size.is_none())
+        {
+            return Err(SegaMapperWriteError::StaleAuthorization);
         }
-        if authorization.address == 0xFFFC && authorization.value & !0x80 != 0 {
+        if authorization.address == 0xFFFC
+            && (authorization.value & !0x9C != 0
+                || (authorization.value & 0x1C != 0 && authorization.sram_size.is_none()))
+        {
             return Err(SegaMapperWriteError::UnsupportedControlValue);
         }
         let previous_banks = authorization.expected_banks;
         let previous_control = authorization.expected_control;
         let mut next_banks = previous_banks;
         let mut next_control = previous_control;
-        match authorization.address {
-            0xFFFC => next_control = authorization.value,
-            0xFFFD => next_banks[0] = authorization.value,
-            0xFFFE => next_banks[1] = authorization.value,
-            0xFFFF => next_banks[2] = authorization.value,
-            _ => return Err(SegaMapperWriteError::UnsupportedAddress),
+        let mapper_register = (0xFFFC..=0xFFFF).contains(&authorization.address);
+        let mut cartridge_sram_write = None;
+        if mapper_register {
+            match authorization.address {
+                0xFFFC => next_control = authorization.value,
+                0xFFFD => next_banks[0] = authorization.value,
+                0xFFFE => next_banks[1] = authorization.value,
+                0xFFFF => next_banks[2] = authorization.value,
+                _ => unreachable!("mapper register range was checked"),
+            }
+            if !cartridge.write_mapper_register(authorization.address, authorization.value) {
+                return Err(SegaMapperWriteError::MapperEffectNotApplied);
+            }
+            // With internal RAM disabled, FFFC.D4 maps external SRAM over
+            // C000-FFFF. The FFFC-FFFF write itself also reaches that window.
+            if !self.memory_control.system_ram_enabled() && next_control & 0x10 != 0 {
+                cartridge_sram_write =
+                    cartridge.write_external_sram(authorization.address, authorization.value);
+                if cartridge_sram_write.is_none() {
+                    return Err(SegaMapperWriteError::MapperEffectNotApplied);
+                }
+            }
+        } else if (0x8000..=0xBFFF).contains(&authorization.address) {
+            cartridge_sram_write =
+                cartridge.write_slot_two_sram(authorization.address, authorization.value);
+            if cartridge_sram_write.is_none() {
+                return Err(SegaMapperWriteError::MapperEffectNotApplied);
+            }
+        } else if (SYSTEM_RAM_START..=SYSTEM_RAM_MIRROR_END).contains(&authorization.address) {
+            cartridge_sram_write =
+                cartridge.write_external_sram(authorization.address, authorization.value);
+            if cartridge_sram_write.is_none() {
+                return Err(SegaMapperWriteError::MapperEffectNotApplied);
+            }
+        } else {
+            return Err(SegaMapperWriteError::UnsupportedAddress);
         }
-        if !cartridge.write_mapper_register(authorization.address, authorization.value) {
-            return Err(SegaMapperWriteError::MapperEffectNotApplied);
-        }
-        let system_ram_mirror_written = if self.memory_control.system_ram_enabled() {
+        let system_ram_mirror_written = mapper_register && self.memory_control.system_ram_enabled();
+        if system_ram_mirror_written {
             let index = usize::from(authorization.address) & (SYSTEM_RAM_BYTES - 1);
             self.system_ram[index] = authorization.value;
-            true
-        } else {
-            false
-        };
+        }
         let generation_before = self.mapper_write_generation;
         self.mapper_write_generation += 1;
         Ok(SegaMapperWriteReceipt {
@@ -909,6 +1127,8 @@ impl SmsMemory {
             previous_control,
             next_control,
             system_ram_mirror_written,
+            cartridge_sram_index: cartridge_sram_write.map(|(index, _)| index),
+            previous_cartridge_sram_value: cartridge_sram_write.map(|(_, previous)| previous),
             generation_before,
             generation_after: self.mapper_write_generation,
         })
@@ -941,6 +1161,14 @@ impl SmsMemory {
             return BusRead::OpenBus;
         }
         if !self.memory_control.system_ram_enabled() {
+            if self.memory_control.cartridge_slot_selected()
+                && let Some(value) = self
+                    .cartridge
+                    .as_ref()
+                    .and_then(|cart| cart.read_external_sram(address))
+            {
+                return BusRead::Driven(value);
+            }
             return BusRead::Unmapped;
         }
         let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
@@ -948,6 +1176,17 @@ impl SmsMemory {
     }
 
     pub fn write(&mut self, address: u16, value: u8) -> WriteOutcome {
+        let cartridge_sram_written = if (0x8000..=0xBFFF).contains(&address)
+            && self.memory_control.cartridge_slot_selected()
+        {
+            self.cartridge
+                .as_mut()
+                .and_then(|cart| cart.write_slot_two_sram(address, value))
+                .is_some()
+        } else {
+            false
+        };
+
         let mapper_register_written = if address >= SEGA_MAPPER_REGISTER_START {
             if self.memory_control.cartridge_slot_selected() {
                 self.cartridge
@@ -973,12 +1212,26 @@ impl SmsMemory {
                 false
             };
 
-        if mapper_register_written {
+        // The external SRAM window is selected only while internal system RAM
+        // is disabled and FFFC.D4 is set. Mapper writes are applied first, so
+        // writes to FFFC-FFFF observe the newly committed latch as in V1.
+        let external_ram_written = address >= SYSTEM_RAM_START
+            && !self.memory_control.system_ram_enabled()
+            && self.memory_control.cartridge_slot_selected()
+            && self
+                .cartridge
+                .as_mut()
+                .and_then(|cart| cart.write_external_sram(address, value))
+                .is_some();
+
+        if mapper_register_written || cartridge_sram_written || external_ram_written {
             self.mapper_write_generation = self.mapper_write_generation.saturating_add(1);
         }
         WriteOutcome {
             system_ram_written,
             mapper_register_written,
+            cartridge_sram_written,
+            external_ram_written,
         }
     }
 }
@@ -987,8 +1240,9 @@ impl SmsMemory {
 mod tests {
     use super::{
         BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, BusRead, Cartridge, CartridgeError,
-        FirmwareMappingError, MapperKind, MemoryControl, ROM_BANK_BYTES, SMS_BIOS_WINDOW_BYTES,
-        SYSTEM_RAM_BYTES, SegaMapperRevision, SegaMapperWriteError, SmsMemory,
+        CartridgeSramSize, FirmwareMappingError, MapperKind, MemoryControl, ROM_BANK_BYTES,
+        SMS_BIOS_WINDOW_BYTES, SYSTEM_RAM_BYTES, SegaMapperRevision, SegaMapperWriteError,
+        SmsMemory,
     };
 
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
@@ -997,6 +1251,101 @@ mod tests {
             MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         )
+    }
+
+    #[test]
+    fn eight_kib_sram_mirrors_across_both_slot_two_halves() {
+        let cartridge = Cartridge::new_sega_with_sram(
+            vec![0; 8 * ROM_BANK_BYTES],
+            [0, 1, 2],
+            0x08,
+            CartridgeSramSize::KiB8,
+        )
+        .unwrap();
+        let mut memory = enabled_memory(cartridge);
+
+        memory.write(0x8000, 0x5A);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        assert_eq!(memory.read(0xA000), BusRead::Driven(0x5A));
+
+        memory.write(0xFFFC, 0x0C);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        memory.write(0xA000, 0xA5);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xA5));
+    }
+
+    #[test]
+    fn sixteen_kib_sram_uses_one_full_slot_two_page() {
+        let cartridge = Cartridge::new_sega_with_sram(
+            vec![0; 8 * ROM_BANK_BYTES],
+            [0, 1, 2],
+            0x08,
+            CartridgeSramSize::KiB16,
+        )
+        .unwrap();
+        let mut memory = enabled_memory(cartridge);
+
+        memory.write(0x8000, 0x5A);
+        memory.write(0xA000, 0xA5);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        assert_eq!(memory.read(0xA000), BusRead::Driven(0xA5));
+
+        memory.write(0xFFFC, 0x0C);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        assert_eq!(memory.read(0xA000), BusRead::Driven(0xA5));
+    }
+
+    #[test]
+    fn thirty_two_kib_sram_selects_two_slot_two_pages_with_fffc_bit_two() {
+        let cartridge = Cartridge::new_sega_with_sram(
+            vec![0; 8 * ROM_BANK_BYTES],
+            [0, 1, 2],
+            0x08,
+            CartridgeSramSize::KiB32,
+        )
+        .unwrap();
+        let mut memory = enabled_memory(cartridge);
+
+        memory.write(0x8000, 0x5A);
+        memory.write(0xFFFC, 0x0C);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0));
+        memory.write(0x8000, 0xA5);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xA5));
+
+        memory.write(0xFFFC, 0x08);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x5A));
+        memory.write(0xFFFC, 0x0C);
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xA5));
+    }
+
+    #[test]
+    fn external_sram_window_obeys_fffc_bit_four_and_memory_control() {
+        let cartridge = Cartridge::new_sega_with_sram(
+            vec![0; 8 * ROM_BANK_BYTES],
+            [0, 1, 2],
+            0,
+            CartridgeSramSize::KiB8,
+        )
+        .unwrap();
+        let mut memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0xBB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+
+        memory.write(0xFFFC, 0x10);
+        memory.write(0xC000, 0x5A);
+        assert_eq!(memory.read(0xC000), BusRead::Driven(0x5A));
+
+        memory.write_memory_control_port(0xAB);
+        memory.write(0xC000, 0xA5);
+        assert_eq!(memory.read(0xC000), BusRead::Driven(0xA5));
+
+        memory.write_memory_control_port(0xBB);
+        assert_eq!(memory.read(0xC000), BusRead::Driven(0x5A));
+
+        memory.write(0xFFFC, 0x00);
+        assert_eq!(memory.read(0xC000), BusRead::Unmapped);
     }
 
     #[test]
@@ -1114,6 +1463,24 @@ mod tests {
             .err(),
             Some(CartridgeError::BankShiftRevisionRequires512KiBImage)
         );
+    }
+
+    #[test]
+    fn sega_mapper_mirrors_an_eight_kibibyte_rom_through_all_three_slots() {
+        let mut rom = vec![0x11; 0x2000];
+        rom[..0x1000].fill(0x12);
+        rom[0x1000..].fill(0x34);
+        let memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
+
+        // Fixed first KiB and banked windows all mirror the physical 8 KiB.
+        assert_eq!(memory.read(0x0000), BusRead::Driven(0x12));
+        assert_eq!(memory.read(0x1000), BusRead::Driven(0x34));
+        assert_eq!(memory.read(0x2000), BusRead::Driven(0x12));
+        assert_eq!(memory.read(0x3000), BusRead::Driven(0x34));
+        assert_eq!(memory.read(0x4000), BusRead::Driven(0x12));
+        assert_eq!(memory.read(0x5000), BusRead::Driven(0x34));
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0x12));
+        assert_eq!(memory.read(0x9000), BusRead::Driven(0x34));
     }
 
     #[test]

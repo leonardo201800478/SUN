@@ -124,6 +124,7 @@ jobs:
               - 'tools/psg-reference/**'
             vdp_tools:
               - 'tools/vdp-reference/**'
+              - 'tools/quick-diagnostics/**'
             ci:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -436,28 +437,36 @@ jobs:
 
 
   windows-vdp-diagnostic-tests:
-    name: SMS1 VDP diagnostic ROM generator tests (Windows x64)
+    name: SMS quick ROM generation and runtime execution (Windows x64)
     needs: [changes]
+    outputs:
+      vdp_generator_validation: ${{ steps.vdp_validation.outputs.result }}
+      synthetic_rom_validation: ${{ steps.strict_runtime.outcome }}
+      external_rom_download: ${{ steps.external_download.outcome }}
+      external_rom_runtime: ${{ steps.external_runtime.outcome }}
     if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true'
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONHASHSEED: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14.4"
       - name: Run SMS1 VDP diagnostic generator tests
+        id: vdp_generator_tests
         shell: pwsh
         run: |
           python --version
           python -m unittest discover -s tools/vdp-reference -p "test_*.py" -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Generate all VDP fixtures outside the worktree
+        id: vdp_fixture_generation
         shell: pwsh
         run: |
           python tools/vdp-reference/build_sms1_vdp_diag.py --batch --out-dir "$env:RUNNER_TEMP\\sun-vdp-roms"
@@ -465,6 +474,179 @@ jobs:
           if (git status --porcelain --untracked-files=all) {
             Write-Error "VDP ROM generator modified the repository worktree"
             git status --short
+            exit 1
+          }
+      - name: Record VDP generator validation independently of runtime ROM probes
+        id: vdp_validation
+        if: always()
+        shell: pwsh
+        env:
+          TEST_OUTCOME: ${{ steps.vdp_generator_tests.outcome }}
+          FIXTURE_OUTCOME: ${{ steps.vdp_fixture_generation.outcome }}
+        run: |
+          $result = "failure"
+          if ($env:TEST_OUTCOME -eq "success" -and $env:FIXTURE_OUTCOME -eq "success") {
+            $result = "success"
+          }
+          "result=$result" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Run four quick SMS diagnostic ROM artifact tests
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tools/quick-diagnostics -p "test_*.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Generate quick SMS diagnostic ROMs outside the worktree
+        shell: pwsh
+        run: |
+          python tools/quick-diagnostics/build_quick_sms_roms.py --out-dir "$env:RUNNER_TEMP\\sun-quick-sms-roms"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "Quick SMS ROM generator modified the repository worktree"
+            git status --short
+            exit 1
+          }
+      - name: Upload four quick SMS diagnostic ROMs and manifests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms-quick-diagnostics-${{ github.sha }}
+          path: ${{ runner.temp }}/sun-quick-sms-roms/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Install pinned Rust toolchain for runtime ROM execution
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.100.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Cache Rust dependencies for runtime ROM execution
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: . -> target
+          shared-key: sun-v2-windows-x64
+      - name: Check Rust formatting for runtime probe
+        shell: pwsh
+        run: cargo fmt --all -- --check
+      - name: Run workspace Clippy for runtime probe
+        shell: pwsh
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Build locked Release workspace for runtime probe
+        shell: pwsh
+        run: cargo build --release --workspace --locked
+      - name: Execute all four ROMs through SmsRuntime (strict end-to-end)
+        id: strict_runtime
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $roms = @(
+            "sun-zexdoc-quick.sms",
+            "sun-zexall-quick.sms",
+            "sun-smsvdptest-quick.sms",
+            "sun-smstestsuite-quick.sms"
+          )
+          $failed = $false
+          foreach ($rom in $roms) {
+            $romPath = Join-Path "$env:RUNNER_TEMP\sun-quick-sms-roms" $rom
+            $name = [System.IO.Path]::GetFileNameWithoutExtension($rom)
+            $outDir = Join-Path "$env:RUNNER_TEMP\sun-sms-probe" $name
+            New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+            Write-Host "Executing $rom through SmsRuntimeMedia -> mapper detection -> SMS1 runtime"
+            cargo run --locked --manifest-path Cargo.toml -p sun-sms-runtime --example sms_rom_probe -- "$romPath" 3 "$outDir" --strict
+            if ($LASTEXITCODE -ne 0) {
+              Write-Warning "Strict runtime probe failed for $rom (exit $LASTEXITCODE)"
+              $failed = $true
+            }
+          }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "Runtime ROM probe modified the repository worktree"
+            git status --short
+            exit 1
+          }
+          if ($failed) { exit 1 }
+      - name: Upload strict runtime frame captures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms-quick-runtime-frames-${{ github.sha }}
+          path: ${{ runner.temp }}/sun-sms-probe/
+          if-no-files-found: warn
+          retention-days: 30
+
+
+      - name: Download permissively licensed external SMS ROMs
+        id: external_download
+        shell: pwsh
+        run: |
+          $romDir = Join-Path "$env:RUNNER_TEMP" "sun-external-sms-roms"
+          & .\tools\quick-diagnostics\download_external_sms_roms.ps1 -OutputDirectory $romDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Execute licensed homebrew ROMs through SmsRuntime
+        id: external_runtime
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $romDir = Join-Path "$env:RUNNER_TEMP" "sun-external-sms-roms"
+          $probeRoot = Join-Path "$env:RUNNER_TEMP" "sun-external-sms-probe"
+          New-Item -ItemType Directory -Force -Path $probeRoot | Out-Null
+          $catalog = Get-Content (Join-Path $romDir "roms.manifest.json") -Raw | ConvertFrom-Json
+          $failed = $false
+          foreach ($rom in $catalog.roms) {
+            $romPath = Join-Path $romDir $rom.output_filename
+            $outDir = Join-Path $probeRoot $rom.id
+            New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+            $probeArgs = @($romPath, "360", $outDir)
+            if ($rom.runtime_acceptance) {
+              $probeArgs += "--acceptance"
+              if ($rom.require_psg) { $probeArgs += "--require-psg" }
+              Write-Host "ROM_RUNTIME_ACCEPTANCE=REQUIRED id=$($rom.id) sha256=$($rom.sha256)"
+            }
+            else {
+              Write-Host "ROM_RUNTIME_ACCEPTANCE=EXPLORATORY_ONLY id=$($rom.id) reason=$($rom.runtime_acceptance_reason)"
+            }
+            $probeOutput = & cargo run --release --locked --manifest-path Cargo.toml -p sun-sms-runtime --example sms_rom_probe -- @probeArgs 2>&1
+            $probeExit = $LASTEXITCODE
+            $probeOutput | Set-Content -Encoding utf8 (Join-Path $outDir "runtime.log")
+            if ($probeExit -ne 0) {
+              Write-Warning "Runtime diagnostic failed for $($rom.id) (exit $probeExit)"
+              if ($rom.runtime_acceptance) {
+                $failed = $true
+              }
+              else {
+                Write-Warning "Exploratory ROM result is diagnostic evidence only; it does not gate runtime acceptance."
+              }
+            }
+          }
+          Copy-Item (Join-Path $romDir "roms.manifest.json") (Join-Path $probeRoot "roms.manifest.json")
+          if (Test-Path $romDir) { Remove-Item -Recurse -Force $romDir }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "External ROM execution modified the repository worktree"
+            git status --short
+            exit 1
+          }
+          if ($failed) { exit 1 }
+      - name: Upload licensed homebrew ROM acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms-homebrew-acceptance-${{ github.sha }}
+          path: ${{ runner.temp }}/sun-external-sms-probe/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Enforce strict synthetic and primary homebrew acceptance
+        if: always()
+        shell: pwsh
+        run: |
+          $failed = @()
+          if ("${{ steps.strict_runtime.outcome }}" -ne "success") {
+            $failed += "strict synthetic ROM execution: ${{ steps.strict_runtime.outcome }}"
+          }
+          if ("${{ steps.external_download.outcome }}" -ne "success") {
+            $failed += "licensed ROM download: ${{ steps.external_download.outcome }}"
+          }
+          if ("${{ steps.external_runtime.outcome }}" -ne "success") {
+            $failed += "licensed ROM runtime acceptance: ${{ steps.external_runtime.outcome }}"
+          }
+          if ($failed.Count -gt 0) {
+            Write-Error ($failed -join "; ")
             exit 1
           }
 
@@ -1027,7 +1209,13 @@ jobs:
           PSG_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg_tools == 'true' }}
           PSG_WINDOWS: ${{ needs.windows-psg-diagnostic-tests.result }}
           VDP_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true' }}
-          VDP_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.result }}
+          VDP_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.outputs.vdp_generator_validation || needs.windows-vdp-diagnostic-tests.result }}
+          SYNTHETIC_ROM_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true' }}
+          SYNTHETIC_ROM_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.outputs.synthetic_rom_validation || needs.windows-vdp-diagnostic-tests.result }}
+          EXTERNAL_DOWNLOAD_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true' }}
+          EXTERNAL_DOWNLOAD_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.outputs.external_rom_download || 'skipped' }}
+          EXTERNAL_RUNTIME_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true' && needs.windows-vdp-diagnostic-tests.outputs.external_rom_download == 'success' }}
+          EXTERNAL_RUNTIME_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.outputs.external_rom_runtime || 'skipped' }}
           LEGACY_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.legacy_isolation == 'true' }}
           LEGACY: ${{ needs.legacy-isolation.result }}
           DOCS_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true' }}
@@ -1085,6 +1273,9 @@ jobs:
           check_conditional "V1 legacy isolation" "$LEGACY_EXPECTED" "$LEGACY"
           check_conditional "SMS1 PSG diagnostic ROM generator" "$PSG_EXPECTED" "$PSG_WINDOWS"
           check_conditional "SMS1 VDP diagnostic ROM generator" "$VDP_EXPECTED" "$VDP_WINDOWS"
+          check_conditional "Synthetic SMS runtime ROM execution" "$SYNTHETIC_ROM_EXPECTED" "$SYNTHETIC_ROM_WINDOWS"
+          check_conditional "Permissively licensed SMS ROM download" "$EXTERNAL_DOWNLOAD_EXPECTED" "$EXTERNAL_DOWNLOAD_WINDOWS"
+          check_conditional "Permissively licensed SMS ROM runtime acceptance" "$EXTERNAL_RUNTIME_EXPECTED" "$EXTERNAL_RUNTIME_WINDOWS"
           check_conditional "Documentation hygiene" "$DOCS_EXPECTED" "$DOCS"
           check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
           check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"

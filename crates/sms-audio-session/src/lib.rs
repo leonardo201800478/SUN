@@ -894,7 +894,7 @@ mod tests {
         // These tests intentionally render the complete active raster before
         // publishing any frame audio.
         vdp_registers[0] = 0x16;
-        vdp_registers[1] = 0x40;
+        vdp_registers[1] = 0x00;
         vdp_registers[10] = 0xFF;
         assert_eq!(vdp_registers[10], 0xFF);
         let mut runtime = make_runtime_with_vdp_registers(
@@ -924,7 +924,7 @@ mod tests {
     ) -> SmsAudioSession<FakeSink, 1, 1> {
         let mut vdp_registers = [0; REGISTER_COUNT];
         vdp_registers[0] = 0x16;
-        vdp_registers[1] = 0x40;
+        vdp_registers[1] = 0x00;
         vdp_registers[9] = vertical_scroll;
         vdp_registers[10] = 0xFF;
         let mut runtime = make_runtime_with_vdp_registers_and_rom(
@@ -1222,28 +1222,25 @@ mod tests {
     #[test]
     fn two_frame_headless_z80_transitions_from_zeroed_vdp_registers_to_mode4_and_publishes_audio() {
         // Real Z80 program starting with registers = [0; REGISTER_COUNT]:
-        //   0000: LD B, 0x30; NOP; DJNZ -3       (advance outside Mode 4: Mode4NotEnabled)
+        //   0000: LD B, 0x30; NOP; DJNZ -3       (delay outside Mode 4)
         //   0005: R#0 <- 0x04                    (M4=1, M2=0)
-        //   000D: R#1 <- 0x40                    (display on -> Mode4M3ClearUnresolved)
-        //   0015: LD B, 0x28; DJNZ -2            (observe Mode4M3ClearUnresolved across boundaries)
-        //   0019: R#0 <- 0x06                    (M4=1, M2=1 -> Mode 4 active)
-        //   0021: CRAM[0]  <- 0x3F               (white tile-0 color via OUT ($BF) / OUT ($BE))
-        //   002D: VRAM[0]  <- 0xA5               (VRAM write via OUT ($BF) / OUT ($BE))
-        //   0039: VRAM[0] read via IN A, ($BE)   (software-modeled $BE read; $BF read unused)
-        //   0043: JR -2
+        //   000D: R#1 <- 0x40                    (keep display blank during unresolved mode)
+        //   0015: LD B, 0x28; DJNZ -2            (observe Mode4M3ClearUnresolved)
+        //   0019: R#0 <- 0x06                    (select admitted Mode 4 combination)
+        //   0021: R#1 <- 0x00                    (unblank only after Mode 4 is selected)
+        //   0029: CRAM[0] <- 0x3F                (white backdrop)
+        //   0035: VRAM[0] <- 0xA5
+        //   0041: VRAM[0] read address
+        //   0049: IN A,(0xBE)
+        //   004B: JR -2
         let mut rom = vec![0u8; 0x8000];
-        rom[..0x45].copy_from_slice(&[
-            0x06, 0x30, 0x00, 0x10, 0xFD, // 0000..0005
-            0x3E, 0x04, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, // 0005..000D
-            0x3E, 0x40, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, // 000D..0015
-            0x06, 0x28, 0x10, 0xFE, // 0015..0019
-            0x3E, 0x06, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, // 0019..0021
-            0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0xC0, 0xD3, 0xBF, 0x3E, 0x3F, 0xD3,
-            0xBE, // 0021..002D
-            0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x40, 0xD3, 0xBF, 0x3E, 0xA5, 0xD3,
-            0xBE, // 002D..0039
-            0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x00, 0xD3, 0xBF, 0xDB, 0xBE, // 0039..0043
-            0x18, 0xFE, // 0043..0045
+        rom[..0x4D].copy_from_slice(&[
+            0x06, 0x30, 0x00, 0x10, 0xFD, 0x3E, 0x04, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, 0x3E,
+            0x40, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, 0x06, 0x28, 0x10, 0xFE, 0x3E, 0x06, 0xD3,
+            0xBF, 0x3E, 0x80, 0xD3, 0xBF, 0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, 0x3E,
+            0x00, 0xD3, 0xBF, 0x3E, 0xC0, 0xD3, 0xBF, 0x3E, 0x3F, 0xD3, 0xBE, 0x3E, 0x00, 0xD3,
+            0xBF, 0x3E, 0x40, 0xD3, 0xBF, 0x3E, 0xA5, 0xD3, 0xBE, 0x3E, 0x00, 0xD3, 0xBF, 0x3E,
+            0x00, 0xD3, 0xBF, 0xDB, 0xBE, 0x18, 0xFE,
         ]);
 
         let build = |owner: u64| {
@@ -1326,7 +1323,7 @@ mod tests {
         );
         let vdp_after_f0 = session_a.runtime().machine().vdp().snapshot();
         assert_eq!(vdp_after_f0.registers[0], 0x06);
-        assert_eq!(vdp_after_f0.registers[1], 0x40);
+        assert_eq!(vdp_after_f0.registers[1], 0x00);
         assert_eq!(vdp_after_f0.cram[0], 0x3F);
         assert_eq!(vdp_after_f0.vram[0], 0xA5);
         assert_eq!(
@@ -1389,7 +1386,7 @@ mod tests {
         let mut rom = vec![0u8; 0x8000];
         rom[..0x18].copy_from_slice(&[
             0x3E, 0x06, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, // R#0 <- 0x06
-            0x3E, 0x40, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, // R#1 <- 0x40
+            0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, // R#1 <- 0x00
             0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0xC0, 0x18, 0xFE, // CRAM addr 0; JR -2
         ]);
 
