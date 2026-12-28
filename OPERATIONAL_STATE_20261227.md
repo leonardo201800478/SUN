@@ -1,5 +1,29 @@
 # SUN V2 — Operational State — 28/12/2026
 
+## ATUALIZAÇÃO OPERACIONAL — 28/12/2026 (PREVALECE SOBRE OS REGISTROS ABAIXO)
+
+**Main confirmado:** `2b718d1291eda38d10a45f7ddcce94108a75cc7b`.
+
+### SUN-Z80-DIRECT-01
+
+- **F0 — PASS:** ADR-0011 integrada pela PR #2198. O workflow pós-merge documental não foi disparado (NOT RUN).
+- **F1 — primeira fatia PASS:** PR #2199 MERGED por squash no SHA `ed8beb0e0900265663c3ddf2c7a06b402217dce6`; PR HEAD `dde145354440ada577fdc3c78b69448dfb17afda`; CI PR run `52371119220` SUCCESS. O workflow pós-merge no SHA resultante não foi encontrado (NOT RUN). A fatia implementa lote de T-states internos com preview/commit CHRONOS e integração real SMS/PSG; M1, memória/I/O, WAIT e transações pendentes não são absorvidos pelo lote.
+- **F2 — IN PROGRESS:** PR #2200 MERGED por squash no SHA `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PR HEAD `afbfd2ed2233c221cd65ca72013a8158e752d390`; CI PR run `52375570342` SUCCESS. Os três testes DDCB/FDCB agora existem no V2 e o inventário exige seus símbolos e `PASS` em todas as 512 entradas. O workflow pós-merge no SHA resultante não foi encontrado (NOT RUN).
+- **DDCB/FDCB:** 512/512 probes PASS com modelo de referência test-only independente dos helpers de produção; cobertura de resultado/flags, destino de registrador, WZ, R, PC, leituras/escritas, 20/23 T-states, WAIT, snapshot/restore, replay e substituição de prefixo. Evidência de comportamento do software V2; não é prova de silício físico.
+- **Z80:** E7 CLOSED somente para `SMS1_NTSC_JAPAN`. E8 harness ZEXDOC/ZEXALL v0.21 IMPLEMENTED/MERGED; execução externa NOT RUN até ROMs locais autorizadas e SHA-1 confirmado. Não versionar ROMs/BIOS.
+- **F3–F7:** ainda não concluídos. Nenhuma evidência de gameplay, frame visível ou áudio físico é promovida por estas PRs.
+
+### Validação e limites
+
+- PR #2199: fmt, Clippy `-D warnings`, testes workspace, Release, regressões direcionadas e gates aplicáveis PASS no HEAD exato.
+- PR #2200: fmt, Clippy `-D warnings`, testes workspace, Release, regressões Z80 direcionadas, Linux A08-5, R3 source package, documentation hygiene e quality aggregate PASS no HEAD exato.
+- Jobs ROM/hardware e suites externas condicionais marcados SKIPPED não são PASS.
+- CHRONOS continua autoridade temporal única; execução serial; sem JIT, frame skipping, timing hacks ou clocks independentes. V1 permanece apenas referência comportamental, nunca arquitetura de produção.
+
+---
+
+
+
 **Main reconciliado:** `4dc0ac663a29cb917afaaab59470c96dcd818a53`.
 **CI do baseline:** SUN V2 CI run `52359380634` SUCCESS; Rust quality and unit regression SUCCESS.
 
