@@ -1416,7 +1416,7 @@ fn percentile_nearest_rank(values: &mut [u64], percentile: usize) -> u64 {
 fn unit_label(metric: ProfileMetric) -> &'static str {
     match metric {
         ProfileMetric::MachineTotal | ProfileMetric::PsgCaptureRun => "tstates",
-        ProfileMetric::AudioDsp => "digital_samples",
+        ProfileMetric::AudioDsp => "pcm_frames",
         ProfileMetric::AudioHostPipeline => "pcm_frames",
         ProfileMetric::VdpFrame
         | ProfileMetric::PresenterPack
@@ -1525,6 +1525,11 @@ fn build_report(
         output,
         "# audio_dsp_pcm_digest={:016x}",
         audio_dsp.pcm_digest
+    );
+    let _ = writeln!(output, "# vdp_microbenchmark_frame_digest={vdp_frame_digest:016x}");
+    let _ = writeln!(
+        output,
+        "# presenter_pack_digest={presenter_pack_digest:016x}"
     );
     let _ = writeln!(
         output,
