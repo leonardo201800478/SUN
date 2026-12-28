@@ -1,8 +1,8 @@
 # SMS1 — Classificação de mapper V1 → V2
 
-**Data:** 28/12/2026  
-**Baseline V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689`  
-**Contrato V2:** ADR-0012, classificação de mapper software separada da identidade física  
+**Data:** 28/12/2026
+**Baseline V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689`
+**Contrato V2:** ADR-0012, classificação de mapper software separada da identidade física
 **Classificação:** OBSERVATION — comportamento de software observado na V1
 
 ## Objetivo
