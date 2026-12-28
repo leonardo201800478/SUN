@@ -20,7 +20,11 @@ The builder writes four 32 KiB ROMs and JSON manifests to `tests/roms/` (Git-ign
 | `sun-smsvdptest-quick.sms` | VRAM write/read buffer and destructive status read | Blue while running; green + tone after status read completes |
 | `sun-smstestsuite-quick.sms` | 64 KiB banked ROM, slot-3 mapper switching, controller read, VCounter and PSG | Blue running screen + audible tone |
 
-Open each generated ROM in SUN with the SMS1 NTSC Japan profile. The SMSVDPTest clone deliberately reaches `IN $BF`, currently a known production blocker; a blue frozen screen and the CPU diagnostic at that instruction are a useful failure, not a PASS.
+Open each generated ROM in SUN with the SMS1 NTSC Japan profile. The SMSVDPTest clone reaches `IN A,($BF)` to exercise the destructive VDP status read. PR #2191 now connects this admitted SMS1 operation to the real CHRONOS/bus sample path using the profile compatibility byte and status-acknowledge effect; this is an implementation change, not yet a PASS until the integrated ROM rerun succeeds.
+
+The audio-session transition fixture deliberately keeps R1.D6 set (display blank) while the VDP mode is `Mode4M3ClearUnresolved`, selects the admitted Mode 4 combination with R0, and only then clears R1.D6 to unblank. R1.D6=1 means display blanked; it is not the display-enable bit.
+
+Current quick-ROM captures are solid-color result markers. They demonstrate frame publication and marker delivery, but do not yet prove background tile-pattern or sprite rendering; those visual checks remain open.
 
 ## Scope boundary
 
