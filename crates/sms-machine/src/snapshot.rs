@@ -11,7 +11,7 @@ use sun_sms_psg::SmsPsgSnapshotV1;
 use sun_sms_vdp::SmsVdpSnapshotV3;
 use sun_z80_chronos_bridge::Z80ChronosBridgeSnapshot;
 
-pub const SMS_MACHINE_SNAPSHOT_VERSION: u16 = 2;
+pub const SMS_MACHINE_SNAPSHOT_VERSION: u16 = 3;
 pub const SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION: u16 = 1;
 
 /// Snapshot of the reset-generation allocator owned by the runtime.
