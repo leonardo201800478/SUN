@@ -988,6 +988,33 @@ mod tests {
     }
 
     #[test]
+    fn pending_memory_read_reuses_descriptor_and_rejects_address_change() {
+        let read = |address| {
+            Z80Action::MemoryRead(sun_z80_core::MemoryReadPins {
+                transaction_id: 7,
+                phase: sun_z80_core::MemoryReadPhase::T1,
+                address,
+                m1_n: true,
+                mreq_n: false,
+                rd_n: false,
+                rfsh_n: true,
+                wait_sample: false,
+                data_sample: false,
+                transaction_complete: false,
+            })
+        };
+        let mut adapter = Z80BusAdapter::new(0x41, 2);
+        let key = adapter.admit_action(read(0xC000)).unwrap();
+
+        assert_eq!(adapter.admit_action(read(0xC000)), Ok(key));
+        assert_eq!(
+            adapter.admit_action(read(0xC001)),
+            Err(AdapterError::DescriptorMismatch)
+        );
+        assert!(adapter.has_pending_transaction());
+    }
+
+    #[test]
     fn m1_actions_reuse_one_ledger_and_complete_after_opcode_sample() {
         let mut cpu = Z80::new(Z80Registers::default());
         cpu.begin_instruction().unwrap();
@@ -1122,6 +1149,46 @@ mod tests {
         );
         assert_eq!(adapter.snapshot(), before);
         assert!(!adapter.has_pending_transaction());
+    }
+
+    #[test]
+    fn pending_io_read_reuses_only_the_exact_authorization() {
+        let action = Z80Action::IoRead(IoReadPins {
+            transaction_id: 32,
+            phase: IoCyclePhase::T1,
+            port_address: 0xA5BE,
+            iorq_n: true,
+            rd_n: true,
+            wait_sample: false,
+            data_sample: false,
+        });
+        let mut adapter = Z80BusAdapter::new(0x71, 4);
+        let authorization =
+            io_read_authorization(0x71, 4, 0xA5BE, IoReadEffectDisposition::NoStateMutation);
+        let key = adapter
+            .admit_action_with_io_read_authorization(action, Some(authorization))
+            .unwrap();
+
+        assert_eq!(
+            adapter.admit_action_with_io_read_authorization(action, Some(authorization)),
+            Ok(key)
+        );
+        let changed_authorization = io_read_authorization(
+            0x71,
+            4,
+            0xA5BE,
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new("alternate-read-effect").unwrap(),
+            },
+        );
+        assert_eq!(
+            adapter.admit_action_with_io_read_authorization(
+                action,
+                Some(changed_authorization)
+            ),
+            Err(AdapterError::DescriptorMismatch)
+        );
+        assert!(adapter.has_pending_transaction());
     }
 
     #[test]
