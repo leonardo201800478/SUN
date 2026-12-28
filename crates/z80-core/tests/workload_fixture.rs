@@ -2206,7 +2206,11 @@ fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
         let mut bus = FixtureBus::default();
         bus.load(ORIGIN, &program);
         bus.ram.insert(expected_address, 0x81);
-        let decoy_address = if expected_address == 0xA0FE { 0xB1FE } else { 0xA0FE };
+        let decoy_address = if expected_address == 0xA0FE {
+            0xB1FE
+        } else {
+            0xA0FE
+        };
         bus.ram.insert(decoy_address, 0x40);
         let mut state = Z80ArchitecturalState::synthetic_zeroed();
         state.ix = expected_ix;
