@@ -31,7 +31,19 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertIn(bytes((0xE6, 0xD5)), program)  # include carry in ADD flag check
         self.assertIn(bytes((0xE6, 0x17)), program)  # include carry in SUB flag check
         self.assertIn("ADD S/Z/H/PV/C", manifest["checks"])
-        self.assertEqual(manifest["failure_codes"], {"1": "ADD S/Z/H/PV/C", "2": "SUB H/PV/N/C"})
+        self.assertEqual(
+            manifest["failure_codes"],
+            {
+                "1": "ADD result (expected 0x80; actual in E)",
+                "2": "ADD S/Z/H/PV/C (actual F in E)",
+                "3": "SUB result (expected 0x7F; actual in E)",
+                "4": "SUB H/PV/N/C (actual F in E)",
+            },
+        )
+        self.assertIn(bytes((0x78, 0xFE, 0x80)), program)
+        self.assertIn(bytes((0x79, 0xE6, 0xD5, 0xFE, 0x94)), program)
+        self.assertIn(bytes((0x78, 0xFE, 0x7F)), program)
+        self.assertIn(bytes((0x79, 0xE6, 0x17, 0xFE, 0x16)), program)
         self.assertTrue(any(e["kind"] == "OUT" and e["port"] == 0x40 for e in manifest["events"]))
 
     def test_zexall_undocumented_flags_and_prefix_smoke_rom(self):
