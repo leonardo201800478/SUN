@@ -205,11 +205,14 @@ A integração deve preservar uma única timeline CHRONOS para CPU, VDP e PSG. V
 
 ### Fase 1 — Engine direto no crate existente
 - [ ] Implementar engine/dispatch estático por instrução dentro de `crates/z80-core`.
+- [x] Primeira fatia: cursor/token de lote para T-states `InternalTState` consecutivos, com preview/commit sem alocação por instrução; não inclui `NmiInternalTState`.
 - [ ] Reorganizar state/decode/execute/bus/timing/interrupt em módulos com código real, sem stubs.
 - [ ] Implementar cursor compacto e retomável para operações que cruzam horizontes.
 - [ ] Preservar bus transactions, WAIT e exactly-once.
 - [ ] Não integrar benchmark fixture como caminho de produção.
-- [ ] Adicionar testes de instruções simples, multi-cycle, memory read/write, I/O e horizonte.
+- [x] Testes discriminantes de `INC BC`, corte/retomada de horizonte, invariância por partição, rejeição de ação `MemoryRead` e token stale.
+- [x] Integração `sms-machine`: lote interno avança PSG e preserva timestamp de captura.
+- [ ] Adicionar testes adicionais de instruções simples, multi-cycle, memory read/write, I/O e horizonte.
 - **Aceite:** subset real executado pelo novo engine usando contratos reais, com estado/tempo/bus equivalentes e sem regressões do core anterior.
 
 ### Fase 2 — Cobertura completa e equivalência Z80
@@ -289,8 +292,8 @@ Cada benchmark deve declarar: SHA, CPU/ambiente, perfil, workload, ROM/hash quan
 
 | Fase | Estado | Evidência/critério para fechar |
 |---|---|---|
-| F0 — ADR e baseline | IN PROGRESS | ADR-0011 criado e revisado contra R1/R5/Bus; baseline `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; gates/merge documental pendentes |
-| F1 — engine direto | NOT STARTED | subset real + cursor/horizonte + bus real + testes |
+| F0 — ADR e baseline | PASS | ADR-0011 integrada na PR #2198; baseline original `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; docs merge `4dc0ac663a29cb917afaaab59470c96dcd818a53`; Documentation patch hygiene, R3 audit source package e Rust quality/unit regression PASS; workflow pós-merge documental NOT RUN |
+| F1 — engine direto | IN PROGRESS | PR #2199: batch interno em `z80-core` + preview/commit CHRONOS + integração SMS/PSG; CI e equivalência pendentes |
 | F2 — Z80 completo | NOT STARTED | sete espaços, prefixos, diferenciais, E7/E8 |
 | F3 — bus/memória/mapper | NOT STARTED | execução real sem portas fictícias |
 | F4 — VDP/PSG | NOT STARTED | timeline CHRONOS, IRQ, áudio digital e testes |
@@ -303,11 +306,12 @@ Atualizar esta tabela apenas com evidência do SHA e do ambiente correspondentes
 
 ## Baseline reconciliado — 28/12/2026
 
-- **Main confirmado:** `b2302debdb121a9b7368a514b983ef5e7bf79cbd` (commit `perf(bench): prototype instruction-batch Z80 execution`).
+- **Main confirmado antes da reconciliação documental:** `b2302debdb121a9b7368a514b983ef5e7bf79cbd` (commit `perf(bench): prototype instruction-batch Z80 execution`).
+- **Main após PR documental #2198:** `4dc0ac663a29cb917afaaab59470c96dcd818a53`; ADR-0011 e sprint substituta integradas.
 - **CI do baseline:** workflow `SUN V2 CI` run `52359380634` = SUCCESS; status `Rust quality and unit regression` = SUCCESS. Isso valida somente os checks reportados para esse commit, não gameplay.
 - **PR #2197:** protótipo CPU-only já integrado em main. Continua benchmark-only: workload ROM sintética, portas determinísticas e subset limitado; não usa o bus de produção, WAIT, IRQ/NMI, VDP/PSG reais, renderer ou PCM.
 - **PR #2191 / diagnósticos externos:** a validação de ROMs sintéticas e externas permanece ferramenta de diagnóstico. Harness e artefatos não substituem validação de gameplay sustentado.
 - **Estado funcional:** o README e o Operational State são atualizados nesta reconciliação; nenhum aceite de gameplay, áudio físico ou frame visível é promovido por este baseline.
 - **Histórico:** a PR #2171 estava baseada em `2eaae5a20a6582a0e0c512f93735fa66d7ef5151`, ancestral de main, mas seu diff documental conflita com atualizações posteriores em documentos SMS. Esta versão reaplica somente o plano substituto e a atualização de fontes de verdade sobre o main atual, sem sobrescrever evidências posteriores.
 
-O registro acima é uma reconciliação documental do baseline. As fases F0–F7 permanecem nos estados explicitados na tabela de execução até que existam evidências novas no SHA exato.
+O registro acima é uma reconciliação documental do baseline. O primeiro lote de produção em F1 está sendo implementado em PR própria; não confundir esta fatia com a conclusão do executor. As fases F0–F7 permanecem nos estados explicitados na tabela de execução até que existam evidências novas no SHA exato.

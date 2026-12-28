@@ -1102,6 +1102,7 @@ pub enum Z80Error {
     InvalidResetGeneration,
     ResetInProgress,
     InvalidSnapshot,
+    StaleInternalBatch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3104,6 +3105,28 @@ pub struct Z80 {
     execution: Execution,
 }
 
+/// A staged, allocation-free run of consecutive CPU-local internal T-states.
+///
+/// The token contains both source and resulting CPU values. It can be committed
+/// only to the exact source state from which it was previewed; stale tokens
+/// cannot overwrite newer CPU input or continuation state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Z80InternalTStateBatch {
+    source: Z80,
+    next: Z80,
+    tstates: u8,
+}
+
+impl Z80InternalTStateBatch {
+    pub const fn tstates(self) -> u8 {
+        self.tstates
+    }
+
+    pub fn source_matches(self, cpu: &Z80) -> bool {
+        *cpu == self.source
+    }
+}
+
 impl Z80 {
     /// Construct a CPU with an explicit synthetic or externally restored architectural state.
     ///
@@ -3359,6 +3382,57 @@ impl Z80 {
             purpose,
         });
         Ok(transaction_id)
+    }
+
+    /// Stage the maximal consecutive run of CPU-local internal T-states,
+    /// bounded by `max_tstates`.
+    ///
+    /// The preview stops before any M1, memory/I/O operation, NMI-specific
+    /// internal phase or instruction-boundary acknowledgement. It is read-only;
+    /// the token is committed separately after the temporal owner has validated
+    /// and committed the matching common-time interval.
+    pub fn preview_internal_tstate_batch(
+        &self,
+        max_tstates: u8,
+    ) -> Result<Option<Z80InternalTStateBatch>, Z80Error> {
+        if max_tstates == 0 {
+            return Ok(None);
+        }
+        let mut staged = *self;
+        let mut completed = 0_u8;
+        while completed < max_tstates {
+            let action = match staged.next_action() {
+                Ok(action) => action,
+                Err(Z80Error::NoInstructionActive) => break,
+                Err(error) => return Err(error),
+            };
+            if !matches!(action, Z80Action::InternalTState { .. }) {
+                break;
+            }
+            staged.complete_internal_tstate(Z80TStateInput::default())?;
+            completed = completed.checked_add(1).ok_or(Z80Error::InvalidSnapshot)?;
+        }
+        if completed == 0 {
+            return Ok(None);
+        }
+        Ok(Some(Z80InternalTStateBatch {
+            source: *self,
+            next: staged,
+            tstates: completed,
+        }))
+    }
+
+    /// Commit a previously staged internal run only if the CPU still matches
+    /// its exact source continuation.
+    pub fn commit_internal_tstate_batch(
+        &mut self,
+        batch: Z80InternalTStateBatch,
+    ) -> Result<u8, Z80Error> {
+        if !batch.source_matches(self) || batch.tstates == 0 {
+            return Err(Z80Error::StaleInternalBatch);
+        }
+        *self = batch.next;
+        Ok(batch.tstates)
     }
 
     /// Return the current CPU obligation without changing CPU or machine state.

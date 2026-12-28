@@ -1093,6 +1093,147 @@ impl SmsMachine {
                 None
             };
 
+            // Internal CPU-local spans can be consumed as one exact CHRONOS
+            // interval. The bridge rejects any span containing a bus transaction,
+            // pending adapter state, deadline, external boundary or causal limit.
+            // The PSG candidate/capture is staged first so a blocked PSG model or
+            // full capture buffer cannot leave CPU time partially advanced.
+            if !wait_required
+                && wait_input.is_none()
+                && matches!(action, Z80Action::InternalTState { .. })
+            {
+                let remaining = max_tstates - tstates_completed;
+                let max_batch = remaining.min(16) as u8;
+                if let Some(batch) = self
+                    .bridge
+                    .preview_internal_tstate_batch(max_batch, constraints)
+                    .map_err(SmsMachineError::Bridge)?
+                {
+                    let batch_tstates = batch.tstates();
+                    let phase_before = self.psg.input_divider_phase();
+                    let mut psg_after_batch = self.psg;
+                    let mut staged_outputs = [PsgDigitalOutput {
+                        channel_logic_levels: [false; 4],
+                        attenuation: [0; 4],
+                    }; 2];
+                    let mut staged_capture = [SmsPsgCaptureSample {
+                        at: MachineTime::ZERO,
+                        output: staged_outputs[0],
+                    }; 2];
+                    let mut sample_count = 0_usize;
+                    let mut capture_capacity_ok = true;
+
+                    if advance_psg_clock {
+                        if CAPTURE_PSG {
+                            match psg_after_batch.advance_input_clocks_into(
+                                u128::from(batch_tstates),
+                                &mut staged_outputs,
+                            ) {
+                                Ok(report) => {
+                                    sample_count = usize::try_from(report.internal_ticks)
+                                        .map_err(|_| SmsMachineError::PsgClockUnresolved)?;
+                                    let available_samples = psg_capture
+                                        .as_deref()
+                                        .map(|output| output.len().saturating_sub(*capture_written))
+                                        .unwrap_or(0);
+                                    if sample_count > available_samples {
+                                        capture_capacity_ok = false;
+                                    } else {
+                                        let first_sample_clock = u128::from(
+                                            INPUT_CLOCK_DIVIDER.saturating_sub(phase_before),
+                                        );
+                                        for (index, (sample, output)) in staged_capture
+                                            .iter_mut()
+                                            .zip(staged_outputs.iter().copied())
+                                            .take(sample_count)
+                                            .enumerate()
+                                        {
+                                            let clock_index = first_sample_clock
+                                                .checked_add(
+                                                    (index as u128)
+                                                        .checked_mul(u128::from(
+                                                            INPUT_CLOCK_DIVIDER,
+                                                        ))
+                                                        .ok_or(
+                                                            SmsMachineError::PsgClockUnresolved,
+                                                        )?,
+                                                )
+                                                .ok_or(SmsMachineError::PsgClockUnresolved)?;
+                                            *sample = SmsPsgCaptureSample {
+                                                at: self
+                                                    .bridge
+                                                    .edge_time_after_tstates(clock_index)
+                                                    .map_err(SmsMachineError::Bridge)?,
+                                                output,
+                                            };
+                                        }
+                                    }
+                                }
+                                Err(sun_sms_psg::PsgError::OutputBufferTooSmall { .. }) => {
+                                    // Fall back to single-T-state stepping. Its existing
+                                    // preflight stops exactly before the uncaptured /16 tick.
+                                    capture_capacity_ok = false;
+                                }
+                                Err(
+                                    sun_sms_psg::PsgError::Tone2NoiseClockBlocked
+                                    | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
+                                ) => {
+                                    return Ok(finish(
+                                        self,
+                                        tstates_completed,
+                                        instructions_completed,
+                                        SmsCpuRunStopReason::BlockUnresolved {
+                                            reason: MachineStepBlockReason::PsgClockUnresolved,
+                                        },
+                                    ));
+                                }
+                                Err(error) => return Err(SmsMachineError::PsgClock(error)),
+                            }
+                        } else {
+                            match psg_after_batch.advance_input_clocks(u128::from(batch_tstates)) {
+                                Ok(_) => {}
+                                Err(
+                                    sun_sms_psg::PsgError::Tone2NoiseClockBlocked
+                                    | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
+                                ) => {
+                                    return Ok(finish(
+                                        self,
+                                        tstates_completed,
+                                        instructions_completed,
+                                        SmsCpuRunStopReason::BlockUnresolved {
+                                            reason: MachineStepBlockReason::PsgClockUnresolved,
+                                        },
+                                    ));
+                                }
+                                Err(error) => return Err(SmsMachineError::PsgClock(error)),
+                            }
+                        }
+                    }
+
+                    if capture_capacity_ok {
+                        self.bridge
+                            .commit_internal_tstate_batch(batch)
+                            .map_err(SmsMachineError::Bridge)?;
+                        if advance_psg_clock {
+                            self.psg = psg_after_batch;
+                        }
+                        if CAPTURE_PSG && sample_count != 0 {
+                            let output = psg_capture.as_deref_mut().expect(
+                                "capture specialization requires caller-owned output storage",
+                            );
+                            let end = (*capture_written)
+                                .checked_add(sample_count)
+                                .ok_or(SmsMachineError::PsgClockUnresolved)?;
+                            output[*capture_written..end]
+                                .copy_from_slice(&staged_capture[..sample_count]);
+                            *capture_written = end;
+                        }
+                        tstates_completed += u64::from(batch_tstates);
+                        continue;
+                    }
+                }
+            }
+
             let psg_phase_before = if CAPTURE_PSG {
                 let output = psg_capture
                     .as_deref()
@@ -7356,6 +7497,177 @@ mod tests {
             (initial_psg.input_divider_phase + 4) % 16
         );
         assert_eq!(machine.vdp().snapshot(), initial_vdp);
+    }
+
+    #[test]
+    fn sms_runtime_internal_tstate_batches_preserve_cpu_psg_and_horizon_partition() {
+        fn machine() -> SmsMachine {
+            let mut rom = vec![0; 0x2000];
+            rom[0..3].copy_from_slice(&[0x03, 0x18, 0xFD]); // INC BC; JR -3
+            synthetic_machine_with(
+                rom,
+                0,
+                Z80Registers {
+                    bc: 0x00FF,
+                    ..Z80Registers::default()
+                },
+            )
+        }
+        let wait = |action| match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+
+        let mut whole = machine();
+        let mut partitioned = machine();
+        let whole_report = whole
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                18,
+                wait,
+            )
+            .unwrap();
+        let first = partitioned
+            .run_sms_until(AdvanceConstraints::new(MachineTime::from_ticks(5)), 5, wait)
+            .unwrap();
+        let second = partitioned
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                13,
+                wait,
+            )
+            .unwrap();
+
+        assert_eq!(whole_report.tstates_completed, 18);
+        assert_eq!(whole_report.instructions_completed, 2);
+        assert_eq!(first.tstates_completed, 5);
+        assert_eq!(second.tstates_completed, 13);
+        assert_eq!(whole.bridge().cpu().registers().bc, 0x0100);
+        assert_eq!(
+            whole.bridge().cpu().snapshot(),
+            partitioned.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            whole.bridge().adapter().snapshot(),
+            partitioned.bridge().adapter().snapshot()
+        );
+        assert_eq!(whole.psg().snapshot(), partitioned.psg().snapshot());
+        assert_eq!(whole.current_time(), MachineTime::from_ticks(18));
+        assert_eq!(whole.current_time(), partitioned.current_time());
+    }
+
+    #[test]
+    fn sms_runtime_internal_batch_capture_preserves_each_psg_timestamp() {
+        fn machine() -> SmsMachine {
+            let mut rom = vec![0; 0x2000];
+            rom[0..3].copy_from_slice(&[0x03, 0x18, 0xFD]); // INC BC; JR -3
+            synthetic_machine_with(rom, 0, Z80Registers::default())
+        }
+        let wait = |action| match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+        let empty_output = PsgDigitalOutput {
+            channel_logic_levels: [false; 4],
+            attenuation: [0; 4],
+        };
+        let placeholder = SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: empty_output,
+        };
+        let mut whole = machine();
+        let mut partitioned = machine();
+        let mut whole_samples = [placeholder; 1];
+        let mut first_samples = [placeholder; 1];
+        let mut second_samples = [placeholder; 1];
+
+        let whole_report = whole
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                18,
+                &mut whole_samples,
+                wait,
+            )
+            .unwrap();
+        let first_report = partitioned
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(5)),
+                5,
+                &mut first_samples,
+                wait,
+            )
+            .unwrap();
+        let second_report = partitioned
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                13,
+                &mut second_samples,
+                wait,
+            )
+            .unwrap();
+
+        assert_eq!(whole_report.samples_written, 1);
+        assert_eq!(first_report.samples_written, 0);
+        assert_eq!(second_report.samples_written, 1);
+        assert_eq!(whole_samples[0].at, MachineTime::from_ticks(16));
+        assert_eq!(whole_samples[0], second_samples[0]);
+        assert_eq!(
+            whole.bridge().cpu().snapshot(),
+            partitioned.bridge().cpu().snapshot()
+        );
+        assert_eq!(whole.psg().snapshot(), partitioned.psg().snapshot());
+        assert_eq!(whole.current_time(), partitioned.current_time());
+    }
+
+    #[test]
+    fn sms_runtime_batch_falls_back_before_uncaptured_psg_edge() {
+        let mut rom = vec![0; 0x2000];
+        rom[0..3].copy_from_slice(&[0x03, 0x18, 0xFD]); // INC BC; JR -3
+        let mut machine = synthetic_machine_with(rom, 0, Z80Registers::default());
+        let mut no_capture: [SmsPsgCaptureSample; 0] = [];
+        let report = machine
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                18,
+                &mut no_capture,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.samples_written, 0);
+        assert_eq!(
+            report.run.stop_reason,
+            SmsCpuRunStopReason::PsgCaptureBufferFull {
+                at: MachineTime::from_ticks(15),
+            }
+        );
+        assert_eq!(report.run.tstates_completed, 15);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(15));
+        assert_eq!(machine.psg().input_divider_phase(), 15);
     }
 
     #[test]

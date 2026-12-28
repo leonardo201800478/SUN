@@ -19,7 +19,7 @@ use sun_chronos_coordinator::{
     validate_outcome,
 };
 use sun_chronos_time::{
-    ClockDomain, ClockDomainSnapshot, ClockError, MachineTime, RationalInstant,
+    ClockDomain, ClockDomainAdvance, ClockDomainSnapshot, ClockError, MachineTime, RationalInstant,
 };
 use sun_device_contracts::{
     InterruptAcknowledgeAuthorization, InterruptAcknowledgeEffectDisposition, IoReadAuthorization,
@@ -28,7 +28,8 @@ use sun_device_contracts::{
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter, Z80BusAdapterSnapshot};
 use sun_z80_core::{
     InterruptAcknowledgePhase, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
-    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80ResetPolicy, Z80Snapshot, Z80TStateInput,
+    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80InternalTStateBatch, Z80ResetPolicy, Z80Snapshot,
+    Z80TStateInput,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +92,34 @@ impl TStateGrant {
     }
     pub const fn transaction_key(self) -> Option<TransactionKey> {
         self.key
+    }
+}
+
+/// A read-only preview of a consecutive CPU-local internal T-state run.
+///
+/// It couples a staged Z80 continuation to the exact CHRONOS clock preview.
+/// The token is transient and must be committed synchronously by the same bridge;
+/// it is not an additional pending grant or snapshot state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InternalTStateBatchPlan {
+    cpu_batch: Z80InternalTStateBatch,
+    clock_advance: ClockDomainAdvance,
+    advance_plan: AdvancePlan,
+    start: MachineTime,
+    end: MachineTime,
+}
+
+impl InternalTStateBatchPlan {
+    pub const fn tstates(self) -> u8 {
+        self.cpu_batch.tstates()
+    }
+
+    pub const fn start_time(self) -> MachineTime {
+        self.start
+    }
+
+    pub const fn end_time(self) -> MachineTime {
+        self.end
     }
 }
 
@@ -357,6 +386,151 @@ impl Z80ChronosBridge {
         }
         Ok(preview.elapsed_cycles())
     }
+    /// Return an exact future CPU edge in common machine time without
+    /// advancing the clock. This is used to timestamp batched PSG captures.
+    pub fn edge_time_after_tstates(&self, index: u128) -> Result<MachineTime, BridgeError> {
+        self.validate_operational()?;
+        let edge = self
+            .clock
+            .edge_time_after(index)
+            .map_err(BridgeError::Clock)?;
+        exact_machine_time(edge)
+    }
+
+    /// Preview a maximal safe prefix of consecutive CPU-local internal T-states.
+    ///
+    /// Batching is unavailable while any bus transaction/grant/endpoint is
+    /// pending. The selected endpoint must be strictly free of autonomous,
+    /// external and causal obligations; a safe-horizon tie is permitted because
+    /// no device effect or bus operation occurs inside the internal span.
+    pub fn preview_internal_tstate_batch(
+        &self,
+        max_tstates: u8,
+        constraints: AdvanceConstraints,
+    ) -> Result<Option<InternalTStateBatchPlan>, BridgeError> {
+        self.validate_operational()?;
+        if max_tstates == 0
+            || self.pending_grant.is_some()
+            || self.pending_plan.is_some()
+            || self.pending_endpoint.is_some()
+            || self.adapter.has_pending_transaction()
+        {
+            return Ok(None);
+        }
+
+        let Some(candidate_batch) = self
+            .cpu
+            .preview_internal_tstate_batch(max_tstates)
+            .map_err(BridgeError::Z80)?
+        else {
+            return Ok(None);
+        };
+        let available = candidate_batch.tstates();
+
+        let current = self.clock.current_time();
+        for tstates in (1..=available).rev() {
+            let edge = self
+                .clock
+                .edge_time_after(u128::from(tstates))
+                .map_err(BridgeError::Clock)?;
+            let target = exact_machine_time(edge)?;
+            let plan = plan_advance(current, target, constraints).map_err(|_| BridgeError::Plan)?;
+            if plan.limit() != target || has_endpoint_obligation(plan) {
+                continue;
+            }
+
+            let cpu_batch = if tstates == available {
+                candidate_batch
+            } else {
+                self.cpu
+                    .preview_internal_tstate_batch(tstates)
+                    .map_err(BridgeError::Z80)?
+                    .filter(|batch| batch.tstates() == tstates)
+                    .ok_or(BridgeError::Outcome)?
+            };
+            let clock_advance = self
+                .clock
+                .preview_advance_to(target)
+                .map_err(BridgeError::Clock)?;
+            let expected = u128::from(tstates);
+            if clock_advance.elapsed_cycles() != expected {
+                return Err(BridgeError::UnexpectedCycleCount {
+                    expected,
+                    actual: clock_advance.elapsed_cycles(),
+                });
+            }
+            validate_outcome(current, plan, AdvanceOutcome::Reached { at: target })
+                .map_err(|_| BridgeError::Outcome)?;
+            return Ok(Some(InternalTStateBatchPlan {
+                cpu_batch,
+                clock_advance,
+                advance_plan: plan,
+                start: current,
+                end: target,
+            }));
+        }
+        Ok(None)
+    }
+
+    /// Commit the exact CPU/CHRONOS interval previously returned by
+    /// `preview_internal_tstate_batch`. No bus transaction is admitted and no
+    /// device effect is replayed. A stale preview is rejected before mutation.
+    pub fn commit_internal_tstate_batch(
+        &mut self,
+        batch: InternalTStateBatchPlan,
+    ) -> Result<(), BridgeError> {
+        self.ensure_operational()?;
+        if self.pending_grant.is_some()
+            || self.pending_plan.is_some()
+            || self.pending_endpoint.is_some()
+            || self.adapter.has_pending_transaction()
+        {
+            return Err(BridgeError::GrantAlreadyPending);
+        }
+
+        let expected = u128::from(batch.tstates());
+        if self.clock.current_time() != batch.start
+            || batch.end != batch.advance_plan.limit()
+            || batch.end != batch.advance_plan.requested_target()
+            || has_endpoint_obligation(batch.advance_plan)
+            || !batch.cpu_batch.source_matches(&self.cpu)
+        {
+            return Err(BridgeError::StaleGrant);
+        }
+        validate_outcome(
+            batch.start,
+            batch.advance_plan,
+            AdvanceOutcome::Reached { at: batch.end },
+        )
+        .map_err(|_| BridgeError::Outcome)?;
+
+        let elapsed = self
+            .clock
+            .commit_advance(batch.clock_advance)
+            .map_err(BridgeError::Clock)?;
+        if elapsed != expected {
+            self.faulted = true;
+            return Err(BridgeError::UnexpectedCycleCount {
+                expected,
+                actual: elapsed,
+            });
+        }
+        match self.cpu.commit_internal_tstate_batch(batch.cpu_batch) {
+            Ok(committed) if u128::from(committed) == expected => Ok(()),
+            Ok(committed) => {
+                self.faulted = true;
+                Err(BridgeError::UnexpectedCycleCount {
+                    expected,
+                    actual: u128::from(committed),
+                })
+            }
+            Err(error) => {
+                self.faulted = true;
+                Err(BridgeError::Z80(error))
+            }
+        }
+    }
+
     pub const fn cpu(&self) -> &Z80 {
         &self.cpu
     }
@@ -3163,6 +3337,166 @@ mod tests {
             uninterrupted.acknowledge_instruction_boundary().unwrap();
             partitioned.acknowledge_instruction_boundary().unwrap();
             assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
+        }
+    }
+    #[test]
+    fn internal_tstate_batch_is_partition_invariant_at_safe_horizon() {
+        let registers = Z80Registers {
+            bc: 0x00FF,
+            ..Z80Registers::default()
+        };
+        let mut whole = bridge_with_registers(1, 1, registers);
+        whole.begin_instruction().unwrap();
+        execute_m1(&mut whole, 0x03); // INC BC: M1 + two CPU-local internal T-states.
+
+        let whole_batch = whole
+            .preview_internal_tstate_batch(2, AdvanceConstraints::new(MachineTime::from_ticks(6)))
+            .unwrap()
+            .expect("both internal T-states fit the exact safe horizon");
+        assert_eq!(whole_batch.tstates(), 2);
+        whole.commit_internal_tstate_batch(whole_batch).unwrap();
+
+        let mut partitioned = bridge_with_registers(1, 1, registers);
+        partitioned.begin_instruction().unwrap();
+        execute_m1(&mut partitioned, 0x03);
+
+        let first_batch = partitioned
+            .preview_internal_tstate_batch(2, AdvanceConstraints::new(MachineTime::from_ticks(5)))
+            .unwrap()
+            .expect("one internal T-state fits before the horizon");
+        assert_eq!(first_batch.tstates(), 1);
+        partitioned
+            .commit_internal_tstate_batch(first_batch)
+            .unwrap();
+        assert_eq!(partitioned.current_time(), MachineTime::from_ticks(5));
+        assert!(
+            partitioned
+                .preview_internal_tstate_batch(
+                    1,
+                    AdvanceConstraints::new(MachineTime::from_ticks(5)),
+                )
+                .unwrap()
+                .is_none(),
+            "the next T-state must remain pending beyond the closed horizon"
+        );
+        assert_eq!(
+            partitioned
+                .grant_next_tstate_with_constraints(AdvanceConstraints::new(
+                    MachineTime::from_ticks(5),
+                ))
+                .unwrap(),
+            GrantDecision::StoppedAtHorizon {
+                at: MachineTime::from_ticks(5),
+            }
+        );
+
+        let resumed = partitioned
+            .preview_internal_tstate_batch(1, AdvanceConstraints::new(MachineTime::from_ticks(6)))
+            .unwrap()
+            .expect("the same cursor resumes after the horizon advances");
+        assert_eq!(resumed.tstates(), 1);
+        partitioned.commit_internal_tstate_batch(resumed).unwrap();
+
+        assert_eq!(whole.snapshot(), partitioned.snapshot());
+        assert_eq!(whole.cpu().registers().bc, 0x0100);
+        assert_eq!(whole.current_time(), MachineTime::from_ticks(6));
+    }
+
+    #[test]
+    fn internal_batch_never_consumes_a_memory_bus_action() {
+        let mut bridge = bridge(1, 1);
+        bridge.begin_instruction().unwrap();
+        execute_m1(&mut bridge, 0x7E); // LD A,(HL) requires a real memory-read cycle.
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::MemoryRead(_)
+        ));
+        assert!(
+            bridge
+                .preview_internal_tstate_batch(
+                    16,
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                )
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(4));
+    }
+
+    #[test]
+    fn stale_internal_batch_does_not_advance_the_common_clock() {
+        let mut bridge = bridge_with_registers(1, 1, Z80Registers::default());
+        bridge.begin_instruction().unwrap();
+        execute_m1(&mut bridge, 0x03);
+        let batch = bridge
+            .preview_internal_tstate_batch(2, AdvanceConstraints::new(MachineTime::from_ticks(6)))
+            .unwrap()
+            .unwrap();
+
+        // The core token rejects stale CPU state directly; the bridge also
+        // rejects it before committing the paired common-time clock preview.
+        let mut cpu = *bridge.cpu();
+        let cpu_batch = cpu.preview_internal_tstate_batch(2).unwrap().unwrap();
+        cpu.set_interrupt_lines(true, false);
+        assert_eq!(
+            cpu.commit_internal_tstate_batch(cpu_batch),
+            Err(sun_z80_core::Z80Error::StaleInternalBatch)
+        );
+
+        bridge.set_interrupt_lines(true, false);
+        assert_eq!(
+            bridge.commit_internal_tstate_batch(batch),
+            Err(BridgeError::StaleGrant)
+        );
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(4));
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::InternalTState { .. }
+        ));
+    }
+    #[test]
+    fn internal_batch_never_crosses_deadline_external_or_causal_endpoint() {
+        let identity = sun_chronos_coordinator::TemporalIdentity {
+            owner: 7,
+            id: 11,
+            generation: 1,
+        };
+        let boundary = MachineTime::from_ticks(5);
+        let constraints = [
+            AdvanceConstraints::new(MachineTime::from_ticks(6)).with_deadline(
+                sun_chronos_coordinator::OwnedDeadline {
+                    identity,
+                    at: boundary,
+                },
+            ),
+            AdvanceConstraints::new(MachineTime::from_ticks(6)).with_external_boundary(
+                sun_chronos_coordinator::OwnedBoundary {
+                    identity,
+                    at: boundary,
+                },
+            ),
+            AdvanceConstraints::new(MachineTime::from_ticks(6)).with_causal_limit(
+                sun_chronos_coordinator::OwnedBoundary {
+                    identity,
+                    at: boundary,
+                },
+            ),
+        ];
+
+        for constraint in constraints {
+            let mut bridge = bridge(1, 1);
+            bridge.begin_instruction().unwrap();
+            execute_m1(&mut bridge, 0x03);
+            let before = bridge.snapshot();
+            assert!(
+                bridge
+                    .preview_internal_tstate_batch(2, constraint)
+                    .unwrap()
+                    .is_none(),
+                "an owned endpoint at T5 must not be consumed by a CPU-local batch"
+            );
+            assert_eq!(bridge.snapshot(), before);
+            assert_eq!(bridge.current_time(), MachineTime::from_ticks(4));
         }
     }
 }
