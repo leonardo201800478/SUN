@@ -7419,38 +7419,38 @@ fn execute_cb_register_instruction(cpu: &mut Z80, subopcode: u8) {
 #[test]
 fn cb_rotate_shift_register_matrix_updates_result_and_flags() {
     // (subopcode, register, value_before, f_before, value_after, f_after)
-    // F3/F5 (0x28) preserved verbatim; H=N=0; S/Z/PV from result; C = bit out.
+    // F3/F5 follow the result (V1 OBSERVATION); H=N=0; S/Z/PV from result; C = bit out.
     let cases: &[(u8, super::Z80Register8, u8, u8, u8, u8)] = &[
         // RLC B: 0x81 -> 0x03, C=1; PV: 0x03 has even parity (2 bits) -> 1
-        (0x00, super::Z80Register8::B, 0x81, 0xEA, 0x03, 0x2D),
+        (0x00, super::Z80Register8::B, 0x81, 0xEA, 0x03, 0x05),
         // RLC C: 0x00 -> 0x00, C=0, Z=1, PV=1 (zero has even parity)
-        (0x01, super::Z80Register8::C, 0x00, 0x28, 0x00, 0x6C),
+        (0x01, super::Z80Register8::C, 0x00, 0x28, 0x00, 0x44),
         // RRC D: 0x81 -> 0xC0, C=1, S=1; 0xC0 has 2 bits -> PV=1
-        (0x0A, super::Z80Register8::D, 0x81, 0x28, 0xC0, 0xAD),
+        (0x0A, super::Z80Register8::D, 0x81, 0x28, 0xC0, 0x85),
         // RL E with C-in=1: 0x80 -> 0x01, C=1 (old bit7); 0x01 odd parity -> PV=0
-        (0x13, super::Z80Register8::E, 0x80, 0x29, 0x01, 0x29),
+        (0x13, super::Z80Register8::E, 0x80, 0x29, 0x01, 0x01),
         // RL H with C-in=0: 0x01 -> 0x02, C=0; 0x02 odd parity -> PV=0
-        (0x14, super::Z80Register8::H, 0x01, 0x28, 0x02, 0x28),
+        (0x14, super::Z80Register8::H, 0x01, 0x28, 0x02, 0x00),
         // RR L with C-in=1: 0x00 -> 0x80, C=0, S=1; 0x80 odd -> PV=0
-        (0x1D, super::Z80Register8::L, 0x00, 0x29, 0x80, 0xA8),
+        (0x1D, super::Z80Register8::L, 0x00, 0x29, 0x80, 0x80),
         // RR A with C-in=0: 0x03 -> 0x01, C=1; 0x01 odd -> PV=0
-        (0x1F, super::Z80Register8::A, 0x03, 0x28, 0x01, 0x29),
+        (0x1F, super::Z80Register8::A, 0x03, 0x28, 0x01, 0x01),
         // SLA B: 0x40 -> 0x80, C=0, S=1; odd -> PV=0
-        (0x20, super::Z80Register8::B, 0x40, 0x28, 0x80, 0xA8),
+        (0x20, super::Z80Register8::B, 0x40, 0x28, 0x80, 0x80),
         // SLA C: 0xFF -> 0xFE, C=1, S=1; 0xFE has 7 bits -> PV=0
-        (0x21, super::Z80Register8::C, 0xFF, 0x28, 0xFE, 0xA9),
+        (0x21, super::Z80Register8::C, 0xFF, 0x28, 0xFE, 0x81),
         // SRA D: 0x81 -> 0xC0, C=1, S=1 (bit7 preserved); 0xC0 even -> PV=1
-        (0x2A, super::Z80Register8::D, 0x81, 0x28, 0xC0, 0xAD),
+        (0x2A, super::Z80Register8::D, 0x81, 0x28, 0xC0, 0x85),
         // SRA E: 0x02 -> 0x01, C=0; odd -> PV=0
-        (0x2B, super::Z80Register8::E, 0x02, 0x28, 0x01, 0x28),
+        (0x2B, super::Z80Register8::E, 0x02, 0x28, 0x01, 0x00),
         // SLL B (V1 OBSERVATION): 0x80 -> 0x01, bit 0 forced, C=1.
-        (0x30, super::Z80Register8::B, 0x80, 0x28, 0x01, 0x29),
+        (0x30, super::Z80Register8::B, 0x80, 0x28, 0x01, 0x01),
         // SLL C (V1 OBSERVATION): 0x40 -> 0x81, C=0, even parity.
-        (0x31, super::Z80Register8::C, 0x40, 0x28, 0x81, 0xAC),
+        (0x31, super::Z80Register8::C, 0x40, 0x28, 0x81, 0x84),
         // SRL H: 0x03 -> 0x01, C=1; odd -> PV=0
-        (0x3C, super::Z80Register8::H, 0x03, 0x28, 0x01, 0x29),
+        (0x3C, super::Z80Register8::H, 0x03, 0x28, 0x01, 0x01),
         // SRL L: 0x00 -> 0x00, C=0, Z=1, PV=1
-        (0x3D, super::Z80Register8::L, 0x00, 0x28, 0x00, 0x6C),
+        (0x3D, super::Z80Register8::L, 0x00, 0x28, 0x00, 0x44),
     ];
     for &(subopcode, register, before, f_before, after, f_after) in cases {
         let mut registers = super::Z80Registers {
@@ -7514,9 +7514,12 @@ fn cb2_bit_register_matrix_updates_documented_flags_and_preserves_unknown_flags(
 
                     execute_cb_register_instruction(&mut cpu, subopcode);
 
-                    let mut expected_flags = (flags_before & 0xAD) | 0x10;
+                    let mut expected_flags = (flags_before & 0x01) | 0x10 | (value & 0x28);
                     if !bit_set {
-                        expected_flags |= 0x40;
+                        expected_flags |= 0x44;
+                    }
+                    if bit == 7 && bit_set {
+                        expected_flags |= 0x80;
                     }
                     assert_eq!(
                         cpu.registers().read_register8(register),
@@ -7670,7 +7673,7 @@ fn expected_cb_rmw_hl(subopcode: u8, value: u8, previous_flags: u8) -> (u8, u8) 
                 0x38 => (value >> 1, value & 0x01),
                 _ => unreachable!(),
             };
-            let mut flags = previous_flags & 0x28;
+            let mut flags = result & 0x28;
             if result & 0x80 != 0 {
                 flags |= 0x80;
             }
@@ -8078,7 +8081,7 @@ fn cb1_all_56_register_subopcodes_cover_result_and_flag_matrix() {
                         _ => unreachable!(),
                     };
                     let parity = expected_value.count_ones() % 2 == 0;
-                    let mut expected_flags = flags_before & 0x28;
+                    let mut expected_flags = expected_value & 0x28;
                     if expected_value & 0x80 != 0 {
                         expected_flags |= 0x80;
                     }
@@ -8180,7 +8183,7 @@ fn cb_prefix_second_m1_snapshot_and_wait_extend_without_repeating_effect() {
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     // RLC B 0x81 -> 0x03 exactly once despite WAIT + restore.
     assert_eq!(cpu.registers().read_register8(super::Z80Register8::B), 0x03);
-    assert_eq!(cpu.architectural_state().f, 0x2D);
+    assert_eq!(cpu.architectural_state().f, 0x05);
     assert_eq!(cpu.registers().pc, 0x4002);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
 }
@@ -13413,7 +13416,12 @@ fn run_indexed_cb_e5_case(case: IndexedCbE5Case<'_>) -> (Z80, u32, u16, u8, u8, 
     )
 }
 
-fn expected_indexed_cb_e5(subopcode: u8, value: u8, previous_flags: u8) -> (u8, u8, bool) {
+fn expected_indexed_cb_e5(
+    subopcode: u8,
+    value: u8,
+    previous_flags: u8,
+    xy_source: u8,
+) -> (u8, u8, bool) {
     let group = subopcode >> 6;
     let bit_or_operation = (subopcode >> 3) & 0x07;
     match group {
@@ -13447,9 +13455,12 @@ fn expected_indexed_cb_e5(subopcode: u8, value: u8, previous_flags: u8) -> (u8, 
         }
         1 => {
             let bit_set = value & (1 << bit_or_operation) != 0;
-            let mut flags = (previous_flags & 0xAD) | 0x10;
+            let mut flags = (previous_flags & 0x01) | 0x10 | (xy_source & 0x28);
             if !bit_set {
-                flags |= 0x40;
+                flags |= 0x44;
+            }
+            if bit_or_operation == 7 && bit_set {
+                flags |= 0x80;
             }
             (value, flags, false)
         }
@@ -13486,7 +13497,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
                 if prefix == 0xFD { 0x3200 } else { 0x2468 }
             );
             let (expected_result, expected_flags, writes_memory) =
-                expected_indexed_cb_e5(subopcode, 0x96, 0xA5);
+                expected_indexed_cb_e5(subopcode, 0x96, 0xA5, (address >> 8) as u8);
             assert_eq!(result, expected_result, "{prefix:02X} {subopcode:02X}");
             assert_eq!(
                 cpu.architectural_state.f, expected_flags,
