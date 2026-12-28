@@ -197,7 +197,7 @@ A integração deve preservar uma única timeline CHRONOS para CPU, VDP e PSG. V
 ### Fase 0 — Contrato, baseline e ADR-0011
 - [ ] Confirmar origin/main, HEAD da PR, PRs abertas e ausência de PR de produção conflitante.
 - [ ] Revalidar README, PROJECT_INSTRUCTIONS, ROADMAP, OPERATIONAL_STATE vigente, AGENTS, ADRs e gates no baseline atual.
-- [ ] Criar ADR-0011: Z80 Direct Instruction Execution and Temporal Boundary Contract.
+- [x] Criar ADR-0011: `docs/adr/ADR-0011-z80-direct-instruction-execution.md` (revisada contra R1 v0.3.22, R5 Model F e os contratos reais do Bus/bridge; integração e gates desta PR ainda pendentes).
 - [ ] Especificar instruction boundary, cursor, T-states/M-cycles, instruções que cruzam horizonte, excedente, timestamps, SAMPLE/COMMIT, WAIT, IRQ/NMI, EI delay, snapshot/replay e causalidade.
 - [ ] Registrar contratos existentes que serão reutilizados e decisões explicitamente deferred/UNKNOWN.
 - [ ] Definir benchmarks representativos e baseline de produção, separando CPU, bus, CHRONOS, VDP, PSG, áudio e GUI.
@@ -289,7 +289,7 @@ Cada benchmark deve declarar: SHA, CPU/ambiente, perfil, workload, ROM/hash quan
 
 | Fase | Estado | Evidência/critério para fechar |
 |---|---|---|
-| F0 — ADR e baseline | NOT STARTED | ADR-0011 revisado contra R5/Bus e baseline no SHA exato |
+| F0 — ADR e baseline | IN PROGRESS | ADR-0011 criado e revisado contra R1/R5/Bus; baseline `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; gates/merge documental pendentes |
 | F1 — engine direto | NOT STARTED | subset real + cursor/horizonte + bus real + testes |
 | F2 — Z80 completo | NOT STARTED | sete espaços, prefixos, diferenciais, E7/E8 |
 | F3 — bus/memória/mapper | NOT STARTED | execução real sem portas fictícias |
