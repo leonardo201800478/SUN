@@ -342,6 +342,7 @@ pub fn compose_mode4_scanline(
         sprite_indices: [NO_SPRITE; 256],
         sprite_collision: sprites.collision,
         sprite_overflow: sprites.overflow,
+        sprite_overflow_index: sprites.overflow_index,
         sprites_on_line: sprites.sprites_on_line,
     };
 
