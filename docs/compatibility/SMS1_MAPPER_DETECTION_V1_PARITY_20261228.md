@@ -70,4 +70,3 @@ Nenhum teste usa ROM comercial versionada; todas as imagens são fixtures sinté
 - Código/teste incluídos na PR #2191, commit `08ae4f6a56830860e31baa91198d7175bae94717`.
 - Correção de higiene documental da mesma PR em `3ca0d8c71d973181f50f827ccc2140829df50e93`.
 - CI para o HEAD documental/código mais recente: pendente no momento desta atualização. Nenhum PASS de Cargo é declarado antes da conclusão dos jobs aplicáveis.
-
