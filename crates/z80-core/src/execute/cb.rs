@@ -134,8 +134,7 @@ fn dispatch_register_bit_res_set(
     };
 
     let value = cpu.registers.read_register8(register);
-    let (result, flags) =
-        apply_cb_bit_res_set(operation, value, cpu.architectural_state.f, value);
+    let (result, flags) = apply_cb_bit_res_set(operation, value, cpu.architectural_state.f, value);
     cpu.registers.write_register8(register, result);
     if matches!(operation, CbBitResSetOperation::Bit(_)) {
         cpu.write_flags(flags);
