@@ -2476,9 +2476,10 @@ impl SmsMachine {
         &self.vdp
     }
 
-    /// Latch sprite collision/overflow observations produced by the trusted
-    /// Mode 4 scanline evaluator. False inputs never clear previously latched
-    /// status; the VDP status-read operation owns acknowledgement.
+    /// Latch collision, overflow and the first additional SAT index produced
+    /// by the trusted Mode 4 scanline evaluator. The VDP status-read operation
+    /// owns acknowledgement; later line observations cannot replace the first
+    /// index while overflow remains pending.
     pub fn latch_vdp_sprite_scanline_status(
         &mut self,
         observation: &sun_sms_vdp::VdpComposedScanline,
