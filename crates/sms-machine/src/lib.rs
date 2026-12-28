@@ -9240,9 +9240,23 @@ mod tests {
         });
         assert_eq!(machine.software_modeled_wait_sample(bad_reg), None);
 
-        // Non-compatibility context must never synthesize SoftwareProfile /WAIT.
+        // Non-compatibility context must never synthesize SoftwareProfile /WAIT,
+        // including for the newly admitted status operation.
         let non_compat = synthetic_machine();
         assert_eq!(non_compat.software_modeled_wait_sample(m1_rom), None);
+        let non_compat_status = Z80Action::IoRead(IoReadPins {
+            transaction_id: 15,
+            phase: IoCyclePhase::T1,
+            port_address: 0x00BF,
+            iorq_n: false,
+            rd_n: false,
+            wait_sample: true,
+            data_sample: false,
+        });
+        assert_eq!(
+            non_compat.software_modeled_wait_sample(non_compat_status),
+            None
+        );
     }
 
     #[test]
