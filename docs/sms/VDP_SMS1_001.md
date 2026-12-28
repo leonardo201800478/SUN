@@ -32,7 +32,7 @@ However, the VDP does **not** autonomously advance from elapsed CHRONOS time. Th
 | VRAM data path | Buffered reads, read-ahead, writes, 14-bit wrap | IMPLEMENTED in device core |
 | CRAM data path | 32-byte SMS CRAM window and six-bit stored values | IMPLEMENTED in device core |
 | Registers | R0–R10 storage and register-write command | IMPLEMENTED as register state; not all raster-visible latch behavior is modeled |
-| Status | Frame, overflow and collision bits; destructive status read; lower bits unknown | IMPLEMENTED for documented logical flags; bits 4–0 and electrical bus drive remain UNKNOWN |
+| Status | Frame, overflow and collision flags; destructive status read; first overflow SAT index | SMS1 software-compatibility byte implemented in PR #2192 candidate; physical electrical drive and silicon behavior remain UNKNOWN |
 | IRQ source state | VINT/HINT pending flags and R0/R1 enable gating | IMPLEMENTED inside VDP state; not delivered to Z80 in production |
 | Line counter | Caller-supplied logical scanline transition, decrement/reload and frame flag | IMPLEMENTED as line-level transition; no HPos/sub-line phase |
 | VCounter | Pure sequence mapping for NTSC 192/224 and PAL 192/224/240 | IMPLEMENTED as a pure mapping; no live port read or current-line authority |
@@ -185,3 +185,7 @@ These are source-model observations, not hardware timing facts. The H/V/TH/IRQ s
 - [VDP observable boundaries](../architecture/VDP_OBSERVABLE_BOUNDARIES.md)
 - [SMS machine raster dispatch](../../crates/sms-machine/src/raster_dispatch.rs)
 - [SMS VDP core](../../crates/sms-vdp/src/lib.rs)
+
+## Status-read software-compatibility addendum — 28/12/2026
+
+The exact `SMS1_NTSC_JAPAN` software profile now has a separate status-read result contract in `docs/compatibility/SMS1_VDP_STATUS_READ_COMPATIBILITY_20261228.md`. The result byte carries the documented status flags in bits 7–5 and the first additional SAT index in bits 4–0 while overflow is pending, matching the retained V1 software behavior. This does not resolve physical electrical data-bus drive, board identity, or sub-scanline timing. The implementation is in Draft PR #2192 and is not part of `main` until merged.
