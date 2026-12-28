@@ -2898,8 +2898,7 @@ mod tests {
     ) -> SmsMachine {
         let mut rom = vec![0; 8 * 0x4000];
         rom[..program.len()].copy_from_slice(program);
-        let cartridge =
-            Cartridge::new_sega_with_sram(rom, [0, 1, 2], 0, sram_size).unwrap();
+        let cartridge = Cartridge::new_sega_with_sram(rom, [0, 1, 2], 0, sram_size).unwrap();
         let memory = SmsMemory::new(
             cartridge,
             MemoryControl::from_port_value(memory_control),
@@ -5028,19 +5027,15 @@ mod tests {
 
     #[test]
     fn dd_cb_00_46_effective_read_keeps_bus_transaction_pending_until_t4() {
-        let mut machine = software_mapper_machine(
-            &[0xDD, 0xCB, 0x00, 0x46],
-            Z80Registers::default(),
-            0xAB,
-        );
+        let mut machine =
+            software_mapper_machine(&[0xDD, 0xCB, 0x00, 0x46], Z80Registers::default(), 0xAB);
         machine.begin_instruction().unwrap();
 
         loop {
             let action = machine.bridge().cpu().next_action().unwrap();
             match action {
                 Z80Action::MemoryRead(pins)
-                    if pins.address == 0
-                        && pins.phase == sun_z80_core::MemoryReadPhase::T3 =>
+                    if pins.address == 0 && pins.phase == sun_z80_core::MemoryReadPhase::T3 =>
                 {
                     assert!(
                         !pins.transaction_complete,
@@ -5057,8 +5052,7 @@ mod tests {
                         }
                     ));
 
-                    let Z80Action::MemoryRead(t4) =
-                        machine.bridge().cpu().next_action().unwrap()
+                    let Z80Action::MemoryRead(t4) = machine.bridge().cpu().next_action().unwrap()
                     else {
                         panic!("indexed-CB effective read must continue with T4");
                     };
@@ -5091,7 +5085,8 @@ mod tests {
             match fixture_step_supported(&mut machine) {
                 MachineStepOutcome::TStateCompleted { .. } => {}
                 MachineStepOutcome::InstructionBoundary { opcode } => {
-                    assert_eq!(opcode, 0xDD);
+                    // Indexed-CB boundaries report the final opcode byte, not DD/FD.
+                    assert_eq!(opcode, 0x46);
                     assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
                     break;
                 }
@@ -8506,7 +8501,7 @@ mod tests {
         assert_eq!(
             fixture_step_supported(&mut machine),
             MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
             }
         );
         assert_eq!(machine.current_time(), before_time);
