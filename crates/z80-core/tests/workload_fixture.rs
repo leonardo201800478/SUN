@@ -2025,7 +2025,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
     const DISPLACEMENT: u8 = 0xFE;
 
     for prefix in [0xDD, 0xFD] {
-        let index_base = if prefix == 0xDD { 0xA100 } else { 0xB200 };
+        let index_base: u16 = if prefix == 0xDD { 0xA100 } else { 0xB200 };
         let effective_address = index_base.wrapping_add_signed(i16::from(DISPLACEMENT as i8));
         let other_index = if prefix == 0xDD { 0xB200 } else { 0xA100 };
 
@@ -2080,7 +2080,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
             }
 
             assert_eq!(
-                *cpu.registers(),
+                cpu.registers(),
                 expected_registers,
                 "{prefix:02X} CB {DISPLACEMENT:02X} {opcode:02X}: registers"
             );
