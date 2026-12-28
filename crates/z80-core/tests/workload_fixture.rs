@@ -89,6 +89,22 @@ fn wait_observation(
     sample_id: u32,
     automatic_tw: bool,
 ) -> WaitObservation {
+    wait_observation_with_final_assertion(
+        make_descriptor,
+        transaction_key,
+        sample_id,
+        automatic_tw,
+        false,
+    )
+}
+
+fn wait_observation_with_final_assertion(
+    make_descriptor: impl FnOnce() -> TransactionDescriptor,
+    transaction_key: TransactionKey,
+    sample_id: u32,
+    automatic_tw: bool,
+    final_asserted: bool,
+) -> WaitObservation {
     let mut ledger = PendingBusTransaction::new(make_descriptor()).unwrap();
     ledger.begin().unwrap();
     let mut observation = None;
@@ -107,9 +123,11 @@ fn wait_observation(
                     } else {
                         WaitBoundary::TwFalling
                     },
-                    // Intermediários afirmados apenas para satisfazer a cadeia
-                    // do ledger; o sample devolvido nunca afirma WAIT.
-                    index != sample_id,
+                    if index == sample_id {
+                        final_asserted
+                    } else {
+                        true
+                    },
                 )
                 .unwrap(),
         );
@@ -123,12 +141,29 @@ fn wait_input(
     sample_id: u32,
     automatic_tw: bool,
 ) -> Z80TStateInput {
+    wait_input_with_final_assertion(
+        make_descriptor,
+        transaction_key,
+        sample_id,
+        automatic_tw,
+        false,
+    )
+}
+
+fn wait_input_with_final_assertion(
+    make_descriptor: impl FnOnce() -> TransactionDescriptor,
+    transaction_key: TransactionKey,
+    sample_id: u32,
+    automatic_tw: bool,
+    final_asserted: bool,
+) -> Z80TStateInput {
     Z80TStateInput {
-        wait_observation: Some(wait_observation(
+        wait_observation: Some(wait_observation_with_final_assertion(
             make_descriptor,
             transaction_key,
             sample_id,
             automatic_tw,
+            final_asserted,
         )),
         ..Z80TStateInput::default()
     }
@@ -136,7 +171,15 @@ fn wait_input(
 
 /// WAIT de M1 / leitura de memória (ledger MemoryRead, sem Tw automático).
 fn wait_input_memory(transaction_key: TransactionKey, sample_id: u32) -> Z80TStateInput {
-    wait_input(
+    wait_input_memory_with_final_assertion(transaction_key, sample_id, false)
+}
+
+fn wait_input_memory_with_final_assertion(
+    transaction_key: TransactionKey,
+    sample_id: u32,
+    final_asserted: bool,
+) -> Z80TStateInput {
+    wait_input_with_final_assertion(
         || {
             TransactionDescriptor::new(
                 transaction_key,
@@ -156,6 +199,7 @@ fn wait_input_memory(transaction_key: TransactionKey, sample_id: u32) -> Z80TSta
         transaction_key,
         sample_id,
         false,
+        final_asserted,
     )
 }
 
@@ -166,11 +210,28 @@ fn wait_input_memory_write(
     data: u8,
     sample_id: u32,
 ) -> Z80TStateInput {
-    wait_input(
+    wait_input_memory_write_with_final_assertion(
+        transaction_key,
+        address,
+        data,
+        sample_id,
+        false,
+    )
+}
+
+fn wait_input_memory_write_with_final_assertion(
+    transaction_key: TransactionKey,
+    address: u16,
+    data: u8,
+    sample_id: u32,
+    final_asserted: bool,
+) -> Z80TStateInput {
+    wait_input_with_final_assertion(
         || TransactionDescriptor::memory_write(transaction_key, address, data).unwrap(),
         transaction_key,
         sample_id,
         false,
+        final_asserted,
     )
 }
 
@@ -415,6 +476,8 @@ struct FixtureBus {
     tstates: u64,
     /// Próximo sample_id de WAIT por chave de transação (fases Tw).
     wait_samples: BTreeMap<(u64, u64, u64), u32>,
+    memory_reads: Vec<u16>,
+    memory_writes: Vec<(u16, u8)>,
     executed: Vec<(u16, u8)>, // (endereço, opcode) de cada instrução concluída
 }
 
@@ -443,20 +506,35 @@ impl FixtureBus {
 /// Executa UMA instrução completa do início à fronteira, respondendo a cada ação.
 /// Retorna o opcode concluído. Propaga `UnsupportedOpcode` e demais erros.
 fn run_one_instruction(cpu: &mut Z80, bus: &mut FixtureBus) -> Result<u8, Z80Error> {
-    run_one_instruction_inner(cpu, bus, false)
+    run_one_instruction_inner(cpu, bus, false, false)
 }
 
 fn run_one_instruction_with_snapshot_roundtrip(
     cpu: &mut Z80,
     bus: &mut FixtureBus,
 ) -> Result<u8, Z80Error> {
-    run_one_instruction_inner(cpu, bus, true)
+    run_one_instruction_inner(cpu, bus, true, false)
+}
+
+fn run_one_instruction_with_memory_wait(
+    cpu: &mut Z80,
+    bus: &mut FixtureBus,
+) -> Result<u8, Z80Error> {
+    run_one_instruction_inner(cpu, bus, false, true)
+}
+
+fn run_one_instruction_with_memory_wait_and_snapshot_roundtrip(
+    cpu: &mut Z80,
+    bus: &mut FixtureBus,
+) -> Result<u8, Z80Error> {
+    run_one_instruction_inner(cpu, bus, true, true)
 }
 
 fn run_one_instruction_inner(
     cpu: &mut Z80,
     bus: &mut FixtureBus,
     snapshot_roundtrip: bool,
+    wait_memory_transactions: bool,
 ) -> Result<u8, Z80Error> {
     cpu.begin_instruction()?;
     let mut guard = 0u32;
@@ -507,12 +585,24 @@ fn run_one_instruction_inner(
                 bus.tstates += 1;
                 let input = match pins.phase {
                     MemoryReadPhase::T1 | MemoryReadPhase::T4 => Z80TStateInput::default(),
-                    MemoryReadPhase::T2 => wait_input_memory(key(pins.transaction_id), 0),
+                    MemoryReadPhase::T2 => {
+                        let final_asserted = wait_memory_transactions;
+                        wait_input_memory_with_final_assertion(
+                            key(pins.transaction_id),
+                            0,
+                            final_asserted,
+                        )
+                    }
                     MemoryReadPhase::Wait => {
                         let sid = bus.next_wait_sample(key(pins.transaction_id));
-                        wait_input_memory(key(pins.transaction_id), sid)
+                        wait_input_memory_with_final_assertion(
+                            key(pins.transaction_id),
+                            sid,
+                            false,
+                        )
                     }
                     MemoryReadPhase::T3 => {
+                        bus.memory_reads.push(pins.address);
                         memory_read_input(key(pins.transaction_id), bus.read(pins.address))
                     }
                 };
@@ -522,22 +612,25 @@ fn run_one_instruction_inner(
                 bus.tstates += 1;
                 let input = match pins.phase {
                     MemoryWritePhase::T1 => Z80TStateInput::default(),
-                    MemoryWritePhase::T2 => wait_input_memory_write(
+                    MemoryWritePhase::T2 => wait_input_memory_write_with_final_assertion(
                         key(pins.transaction_id),
                         pins.address,
                         pins.data,
                         0,
+                        wait_memory_transactions,
                     ),
                     MemoryWritePhase::Wait => {
                         let sid = bus.next_wait_sample(key(pins.transaction_id));
-                        wait_input_memory_write(
+                        wait_input_memory_write_with_final_assertion(
                             key(pins.transaction_id),
                             pins.address,
                             pins.data,
                             sid,
+                            false,
                         )
                     }
                     MemoryWritePhase::T3 => {
+                        bus.memory_writes.push((pins.address, pins.data));
                         bus.ram.insert(pins.address, pins.data);
                         memory_write_input(key(pins.transaction_id), pins.address, pins.data)
                     }
