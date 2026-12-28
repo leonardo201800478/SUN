@@ -1152,7 +1152,7 @@ mod tests {
         state.sprite_collision = true;
         state.line_counter = 0xD7;
         let source = SmsVdp::new(state).unwrap();
-        let snapshot: SmsVdpSnapshotV2 = source.snapshot();
+        let snapshot: SmsVdpSnapshotV3 = source.snapshot();
 
         assert_eq!(snapshot.schema_version, VDP_SNAPSHOT_VERSION);
         let mut restored = vdp();
