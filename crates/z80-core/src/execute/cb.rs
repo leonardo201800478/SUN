@@ -23,7 +23,7 @@ pub(crate) fn dispatch_m1_t4(
         // Register-only rotate/shift family.
         (0, _) => dispatch_register_rotate_shift(cpu, m1, opcode, next_pc),
         // Register-only BIT, RES and SET families.
-        (1 | 2 | 3, _) => dispatch_register_bit_res_set(cpu, m1, opcode, next_pc),
+        (1..=3, _) => dispatch_register_bit_res_set(cpu, m1, opcode, next_pc),
         _ => unsupported_opcode(cpu, m1, opcode, next_pc),
     }
 }
