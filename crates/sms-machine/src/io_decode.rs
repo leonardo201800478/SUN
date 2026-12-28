@@ -49,6 +49,8 @@ pub(crate) enum SmsIoWriteTarget {
     PsgSoftwareCompatibility,
     /// SMS1 high I/O write window with no selected peripheral effect ($C0-$DF).
     HighPortWriteNoEffect,
+    /// Optional Japanese FM ports when no YM2413 device is attached in this software profile.
+    FmPortNoEffectWithoutYm2413,
     VdpData,
     VdpControl,
     MemoryControlRamAndIoEnable,
@@ -61,6 +63,7 @@ impl SmsIoWriteTarget {
             Self::Psg(operation) => operation.operation_id(),
             Self::PsgSoftwareCompatibility => "sms1.psg.data-write",
             Self::HighPortWriteNoEffect => "sms1.io.high-port-write-no-effect",
+            Self::FmPortNoEffectWithoutYm2413 => "sms1.fm.port-write-no-effect-without-ym2413",
             Self::VdpData => "sms1.vdp.data-write",
             Self::VdpControl => "sms1.vdp.control-write",
             Self::MemoryControlRamAndIoEnable => "sms1.memory-control.ram-and-io-enable",
@@ -73,6 +76,7 @@ impl SmsIoWriteTarget {
             self,
             Self::PsgSoftwareCompatibility
                 | Self::HighPortWriteNoEffect
+                | Self::FmPortNoEffectWithoutYm2413
                 | Self::VdpData
                 | Self::VdpControl
                 | Self::MemoryControlRamAndIoEnable
@@ -98,6 +102,9 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
     }
     if low & 0xC0 == 0x40 {
         return Some(SmsIoWriteTarget::PsgSoftwareCompatibility);
+    }
+    if low >= 0xF0 && low <= 0xF2 {
+        return Some(SmsIoWriteTarget::FmPortNoEffectWithoutYm2413);
     }
     if low >= 0xC0 && low <= 0xDF {
         return Some(SmsIoWriteTarget::HighPortWriteNoEffect);
@@ -178,6 +185,59 @@ mod tests {
                     "data={data:#04X}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn software_sms1_high_output_window_decodes_as_no_effect() {
+        for low in 0xC0_u8..=0xDF {
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                Some(SmsIoWriteTarget::HighPortWriteNoEffect),
+                "low port={low:#04X}"
+            );
+        }
+        for low in 0xE0_u8..=0xFF {
+            if (0xF0..=0xF2).contains(&low) {
+                continue;
+            }
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                None,
+                "low port={low:#04X}"
+            );
+        }
+        for low in 0x00_u8..=0xBF {
+            if (low & 0xC1 == 0x00)
+                || (low & 0xC1 == 0x01)
+                || (low & 0xC0 == 0x40)
+                || matches!(low & 0xC1, 0x80 | 0x81)
+            {
+                continue;
+            }
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                None,
+                "low port={low:#04X}"
+            );
+        }
+    }
+
+    #[test]
+    fn software_sms1_fm_ports_are_no_effect_only_without_an_ym2413_device() {
+        for low in 0xF0_u8..=0xF2 {
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                Some(SmsIoWriteTarget::FmPortNoEffectWithoutYm2413),
+                "low port={low:#04X}"
+            );
+        }
+        for low in [0xEF_u8, 0xF3, 0xFF] {
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                None,
+                "low port={low:#04X}"
+            );
         }
     }
 
@@ -275,8 +335,19 @@ mod tests {
                 "controller B mirror={low:#04X}"
             );
         }
-        for low in [0xE0_u8, 0xEF, 0xF0, 0xF2, 0xF3, 0xFF] {
-            assert_eq!(decode_sms_io_write(0xAB00 | u16::from(low), 0x9F), None);
+        for low in [0xF0_u8, 0xF1, 0xF2] {
+            assert_eq!(
+                decode_sms_io_write(0xAB00 | u16::from(low), 0x9F),
+                Some(SmsIoWriteTarget::FmPortNoEffectWithoutYm2413),
+                "optional FM no-effect mirror={low:#04X}"
+            );
+        }
+        for low in [0xE0_u8, 0xEF, 0xF3, 0xFF] {
+            assert_eq!(
+                decode_sms_io_write(0xAB00 | u16::from(low), 0x9F),
+                None,
+                "unadmitted output port={low:#04X}"
+            );
         }
     }
 }

@@ -2110,7 +2110,8 @@ impl SmsMachine {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::HighPortWriteNoEffect => bridge
+                SmsIoWriteTarget::HighPortWriteNoEffect
+                | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => bridge
                     .commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
@@ -2283,6 +2284,9 @@ impl SmsMachine {
                         PortMatch::new(0x0000, 0x00C1).unwrap(),
                         PortMatch::new(0x0001, 0x00C1).unwrap(),
                         PortMatch::new(0x00C0, 0x00E0).unwrap(),
+                        PortMatch::new(0x00F0, 0x00FF).unwrap(),
+                        PortMatch::new(0x00F1, 0x00FF).unwrap(),
+                        PortMatch::new(0x00F2, 0x00FF).unwrap(),
                     ]
                     .contains(&authorization.port())
                     && matches!(
@@ -2293,6 +2297,7 @@ impl SmsMachine {
                             | "sms1.memory-control.ram-and-io-enable"
                             | "sms1.controller.port-control-write"
                             | "sms1.io.high-port-write-no-effect"
+                            | "sms1.fm.port-write-no-effect-without-ym2413"
                     )
             }
         }
@@ -2313,6 +2318,9 @@ impl SmsMachine {
         match decoded {
             SmsIoWriteTarget::PsgSoftwareCompatibility => PortMatch::new(0x0040, 0x00C0),
             SmsIoWriteTarget::HighPortWriteNoEffect => PortMatch::new(0x00C0, 0x00E0),
+            SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => {
+                PortMatch::new(u16::from(port_address as u8), 0x00FF)
+            }
             SmsIoWriteTarget::MemoryControlRamAndIoEnable => PortMatch::new(0x0000, 0x00C1),
             SmsIoWriteTarget::ControllerPortControl => PortMatch::new(0x0001, 0x00C1),
             SmsIoWriteTarget::VdpData => PortMatch::new(0x0080, 0x00C1),
@@ -2343,6 +2351,7 @@ impl SmsMachine {
         match decoded {
             SmsIoWriteTarget::PsgSoftwareCompatibility
             | SmsIoWriteTarget::HighPortWriteNoEffect
+            | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413
             | SmsIoWriteTarget::ControllerPortControl => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             }
@@ -7983,6 +7992,37 @@ mod tests {
         ));
         assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
         assert!(machine.pending_io_write_authorization.is_none());
+    }
+
+    #[test]
+    fn sms1_psg_only_profile_commits_optional_fm_ports_as_no_effect() {
+        for port in [0xF0_u8, 0xF1, 0xF2] {
+            let mut machine = synthetic_machine_with_context(
+                vec![0xD3, port],
+                0,
+                Z80Registers {
+                    a: 0x5A,
+                    ..Z80Registers::default()
+                },
+                software_compatibility_context(),
+            );
+            let vdp_before = machine.vdp().snapshot();
+            let psg_before = machine.psg().snapshot();
+            let memory_control_before = machine.memory().memory_control().port_value();
+
+            assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
+            assert_eq!(machine.vdp().snapshot(), vdp_before, "port={port:#04X}");
+            assert_eq!(machine.psg().snapshot(), psg_before, "port={port:#04X}");
+            assert_eq!(
+                machine.memory().memory_control().port_value(),
+                memory_control_before,
+                "port={port:#04X}"
+            );
+            assert!(!machine.bridge().adapter().has_pending_transaction());
+            let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+            assert!(terminal.is_committed(0), "port={port:#04X}");
+            assert!(terminal.commit_effect_id(0).is_some(), "port={port:#04X}");
+        }
     }
 
     #[test]
