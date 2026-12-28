@@ -1139,20 +1139,25 @@ impl SmsMachine {
                                         let first_sample_clock = u128::from(
                                             INPUT_CLOCK_DIVIDER.saturating_sub(phase_before),
                                         );
-                                        for index in 0..sample_count {
+                                        for (index, (sample, output)) in staged_capture
+                                            .iter_mut()
+                                            .zip(staged_outputs.iter().copied())
+                                            .take(sample_count)
+                                            .enumerate()
+                                        {
                                             let clock_index = first_sample_clock
                                                 .checked_add(
-                                                    (index as u128)
+                                                    u128::from(index)
                                                         .checked_mul(u128::from(INPUT_CLOCK_DIVIDER))
                                                         .ok_or(SmsMachineError::PsgClockUnresolved)?,
                                                 )
                                                 .ok_or(SmsMachineError::PsgClockUnresolved)?;
-                                            staged_capture[index] = SmsPsgCaptureSample {
+                                            *sample = SmsPsgCaptureSample {
                                                 at: self
                                                     .bridge
                                                     .edge_time_after_tstates(clock_index)
                                                     .map_err(SmsMachineError::Bridge)?,
-                                                output: staged_outputs[index],
+                                                output,
                                             };
                                         }
                                     }
