@@ -11,7 +11,7 @@ Main atual: `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d`. PR #2199 e #2200 MERGED;
 F1 — primeira fatia PASS: lote de T-states internos CHRONOS/SMS/PSG integrado por PR #2199. A branch `feat/z80-cb-dispatch-module-02` (PR de extração CB) isola o dispatch estático da família CB; isso ainda não é executor direto completo nem gameplay. F2: 512 probes DDCB/FDCB PASS no sequenciador atual; port das famílias para o executor direto ainda pendente.
 ## Estado atual — 28/12/2026
 
-- Main de referência da sprint SUN-Z80-DIRECT-01: `2b718d1291eda38d10a45f7ddcce94108a75cc7b`.
+- Main de referência da sprint SUN-Z80-DIRECT-01: `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d`.
 - PR #2189 recuperou a paridade V1 dos writes `$F0-$F2` sem YM2413; CI da PR #52198599252 e pós-merge #52200797797: SUCCESS.
 - PR #2188 integrou regressões Z80/snapshot para SRAM/ROM fail-closed; CI da PR #52201727169 e pós-merge #52202102786: SUCCESS no SHA exato.
 - Nova etapa ativa: classificador V1 de mapper em `sms-memory` e `sms-runtime`. Sega Standard é admitido; Codemasters/Sega Extended são detectados e rejeitados antes da sessão até haver implementação completa.
