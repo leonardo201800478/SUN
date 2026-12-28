@@ -11,11 +11,11 @@ O marco básico Z80 está integrado: sete espaços de opcode, RESET V2, interrup
 
 | Espaço | Implemented | Estado diferencial |
 |---|---:|---|
-| BASE | 252 | 2 partial-prefix; 2 missing-prefix |
+| BASE | 253 | 2 partial-prefix (DD/FD); 1 expected unsupported (ED) |
 | CB | 256 | implementado |
 | ED | 78 | 178 undefined/reserved EXPECTED_UNSUPPORTED |
-| DD | 252 | 3 partial-prefix; 1 missing |
-| FD | 252 | 3 partial-prefix; 1 missing |
+| DD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) |
+| FD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) |
 | DDCB | 256 | workload probes PASS (256/256) |
 | FDCB | 256 | workload probes PASS (256/256) |
 
@@ -23,7 +23,7 @@ O marco básico Z80 está integrado: sete espaços de opcode, RESET V2, interrup
 
 A matriz contém 1.792 linhas, 256 por espaço. `opcode_matrix_inventory.rs` exige cobertura única de todos os 256 bytes nos sete espaços, contagens de implementação e os 178 ED reservados EXPECTED_UNSUPPORTED.
 
-BASE tem 252 implementados, dois partial-prefix e dois missing-prefix. Os três probes BASE marcados FAIL são precisamente DD, ED e FD como bytes de prefixo (não instruções BASE ordinárias); o inventário fixa 253 PASS/3 FAIL. DDCB/FDCB têm 256 encodings implementados por espaço e as 512 entradas de workload agora PASS na PR #2200. Três testes V2 reais são exigidos pelo inventário: referência de todos os subopcodes, WAIT/snapshot/replay/prefix replacement e BIT read-only/signed wrap. O oracle é test-only e não constitui evidência de silício físico.
+BASE tem 253 probes PASS, dois PREFIX_PENDING (DD/FD) e um ED prefix EXPECTED_UNSUPPORTED; CB é rota de prefixo implementada. Não há encodings BASE missing. DD/FD têm 253 encodings implementados cada. DDCB/FDCB têm 256 encodings implementados por espaço e as 512 entradas de workload agora PASS na PR #2200. Três testes V2 reais são exigidos pelo inventário: referência de todos os subopcodes, WAIT/snapshot/replay/prefix replacement e BIT read-only/signed wrap. O modelo é test-only e não constitui evidência de silício físico.
 
 ## ED
 
