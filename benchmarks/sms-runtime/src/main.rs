@@ -260,7 +260,62 @@ fn build_runtime() -> Result<SmsRuntime, Box<dyn Error>> {
     Ok(SmsRuntime::from_media_with_explicit_state(media, config)?)
 }
 
-const fn raster_identity() -> TemporalIdentity {
+const fn build_sms1_runtime() -> Result<SmsRuntime, Box<dyn Error>> {
+    let media = SmsRuntimeMedia::from_bytes(
+        "sun-sms1-ntsc-full-frame-benchmark.sms",
+        synthetic_sms1_workload_rom(),
+    )?;
+    Ok(SmsRuntime::from_media_for_profile(
+        media,
+        SMS1_NTSC_JAPAN,
+        7,
+    )?)
+}
+
+fn synthetic_sms1_workload_rom() -> Vec<u8> {
+    const PSG_INITIALIZATION: [u8; 12] = [
+        0x3E, 0x8A, 0xD3, 0x7F, // Tone 0 period low nibble = 10.
+        0x3E, 0x00, 0xD3, 0x7F, // Tone 0 period high bits = 0.
+        0x3E, 0x90, 0xD3, 0x7F, // Tone 0 attenuation = 0 (active output).
+    ];
+    const VDP_BOOT_PROGRAM: [u8; 0x4D] = [
+        0x06, 0x30, 0x00, 0x10, 0xFD, 0x3E, 0x04, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, 0x3E,
+        0x40, 0xD3, 0xBF, 0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x06, 0xD3, 0xBF, 0x3E, 0x80, 0xD3,
+        0xBF, 0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x40, 0xD3, 0xBF, 0x3E, 0x00, 0xD3, 0xBE, 0x3E,
+        0x3F, 0xD3, 0xBE, 0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x40, 0xD3, 0xBF, 0x3E, 0x00, 0xD3,
+        0xBE, 0x3E, 0xA5, 0xD3, 0xBE, 0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x00, 0xD3, 0xBF, 0xDB,
+        0xBE, 0x18, 0xFE,
+    ];
+
+    let mut rom = vec![0x00; 0x8000];
+    rom[..PSG_INITIALIZATION.len()].copy_from_slice(&PSG_INITIALIZATION);
+    let boot_start = PSG_INITIALIZATION.len();
+    let boot_end = boot_start + VDP_BOOT_PROGRAM.len();
+    rom[boot_start..boot_end].copy_from_slice(&VDP_BOOT_PROGRAM);
+
+    // After configuring Mode 4, read the mapped ROM window and VDP data port
+    // continuously. The PSG tone configured above remains active and clocked.
+    let loop_start = boot_start + 0x49;
+    let loop_body = loop_start + 3;
+    let loop_program = [
+        0x21,
+        0x00,
+        0x40, // LD HL,$4000: mapped cartridge ROM window.
+        0x7E, // loop: LD A,(HL)
+        0xEE,
+        0x5A, // XOR $5A
+        0x23, // INC HL
+        0xDB,
+        0xBE, // IN A,($BE): VDP data read.
+        0xC3,
+        loop_body as u8,
+        (loop_body >> 8) as u8, // JP loop
+    ];
+    rom[loop_start..loop_start + loop_program.len()].copy_from_slice(&loop_program);
+    rom
+}
+
+fn raster_identity() -> TemporalIdentity {
     TemporalIdentity {
         owner: 42,
         id: 3,
