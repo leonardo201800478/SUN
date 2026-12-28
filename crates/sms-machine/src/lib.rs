@@ -7626,6 +7626,43 @@ mod tests {
     }
 
     #[test]
+    fn sms_runtime_batch_falls_back_before_uncaptured_psg_edge() {
+        let mut rom = vec![0; 0x2000];
+        rom[0..3].copy_from_slice(&[0x03, 0x18, 0xFD]); // INC BC; JR -3
+        let mut machine = synthetic_machine_with(rom, 0, Z80Registers::default());
+        let mut no_capture: [SmsPsgCaptureSample; 0] = [];
+        let report = machine
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(18)),
+                18,
+                &mut no_capture,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.samples_written, 0);
+        assert_eq!(
+            report.run.stop_reason,
+            SmsCpuRunStopReason::PsgCaptureBufferFull {
+                at: MachineTime::from_ticks(15),
+            }
+        );
+        assert_eq!(report.run.tstates_completed, 15);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(15));
+        assert_eq!(machine.psg().input_divider_phase(), 15);
+    }
+
+    #[test]
     fn sms_runtime_driver_is_chunk_invariant_for_psg_state() {
         let rom = vec![0x00; 0x2000];
         let mut whole = synthetic_machine_with(rom.clone(), 0, Z80Registers::default());
