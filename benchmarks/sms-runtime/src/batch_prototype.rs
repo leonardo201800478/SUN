@@ -244,6 +244,9 @@ pub fn run() -> Result<String, Box<dyn Error>> {
     if cpu.vdp_registers[0] & 0x04 == 0 || cpu.vdp_registers[1] & 0x40 == 0 {
         return Err("Mode 4/display-enable setup was not observed".into());
     }
+    if cpu.vdp_data_reads == 0 {
+        return Err("workload did not exercise VDP data-port reads".into());
+    }
 
     let mut times = Vec::with_capacity(SAMPLES);
     let mut instruction_delta = 0_u64;
