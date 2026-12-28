@@ -20,6 +20,7 @@ pub struct VdpRgbScanline {
     pub sprite_indices: [u8; VDP_SCANLINE_WIDTH],
     pub sprite_collision: bool,
     pub sprite_overflow: bool,
+    pub sprite_overflow_index: Option<u8>,
     pub sprites_on_line: u8,
 }
 
