@@ -263,13 +263,17 @@ impl SmsMemory {
         value: u8,
     ) -> Result<u64, SmsMemorySnapshotError> {
         let next_generation = self.validate_snapshot(snapshot)?;
-        if next_generation == u64::MAX || !(0xFFFC..=0xFFFF).contains(&address) {
+        let mapper_register = (0xFFFC..=0xFFFF).contains(&address);
+        let slot_two_sram = (0x8000..=0xBFFF).contains(&address);
+        let external_sram = (SYSTEM_RAM_START..=crate::SYSTEM_RAM_MIRROR_END).contains(&address);
+        if next_generation == u64::MAX || (!mapper_register && !slot_two_sram && !external_sram) {
             return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
         }
         let memory_control = MemoryControl::from_port_value(snapshot.memory_control);
         if memory_control.expansion_enabled()
             || !memory_control.cartridge_slot_selected()
             || memory_control.bios_slot_selected()
+            || (external_sram && memory_control.system_ram_enabled())
         {
             return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
         }
@@ -285,9 +289,20 @@ impl SmsMemory {
         else {
             return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
         };
-        // A pending write can be restored while the admitted ROM-write-enable
-        // bit is set; every other mapper control bit remains unresolved.
-        if control & !0x80 != 0 || (address == 0xFFFC && value & !0x80 != 0) {
+        if control & !0x9C != 0 || (control & 0x1C != 0 && cartridge.sram_size.is_none()) {
+            return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
+        }
+        if mapper_register {
+            if address == 0xFFFC
+                && (value & !0x9C != 0 || (value & 0x1C != 0 && cartridge.sram_size.is_none()))
+            {
+                return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
+            }
+        } else if slot_two_sram {
+            if control & 0x08 == 0 || cartridge.sram_size.is_none() {
+                return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
+            }
+        } else if control & 0x10 == 0 || cartridge.sram_size.is_none() {
             return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
         }
         Ok(next_generation)
@@ -322,6 +337,7 @@ impl SmsMemory {
                 memory_control: snapshot.memory_control,
                 expected_banks: banks,
                 expected_control: control,
+                sram_size: saved.sram_size,
                 generation: next_generation,
             })
         } else {
