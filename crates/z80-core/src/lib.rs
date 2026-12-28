@@ -7,6 +7,7 @@
 
 mod alu8;
 mod architectural_state;
+mod base;
 mod base_decode;
 mod cb_decode;
 mod ed_decode;
@@ -5146,18 +5147,12 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Some((operation, source)) = alu8_register_operation(opcode) {
-            let operand = self.registers.read_register8(source);
-            let result = apply_accumulator(
-                operation,
-                self.registers.a,
-                self.architectural_state.f,
-                operand,
-            );
-            if let Some(accumulator) = result.accumulator {
-                self.registers.a = accumulator;
-            }
-            self.write_flags(result.flags);
+        if let Some(flags) = base::dispatch_register_alu(
+            opcode,
+            &mut self.registers,
+            self.architectural_state.f,
+        ) {
+            self.write_flags(flags);
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
