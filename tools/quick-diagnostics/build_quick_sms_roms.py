@@ -139,10 +139,10 @@ def build_zexdoc() -> tuple[bytes, dict[str, object]]:
     video_start(z)
     # 7F + 01 = 80; test result and documented S/H/PV flags.
     z.emit(0x3E, 0x7F, 0xC6, 0x01)
-    z.emit(0xF5, 0xC1, 0x79, 0xE6, 0xD4, 0xFE, 0x94)
+    z.emit(0xF5, 0xC1, 0x79, 0xE6, 0xD5, 0xFE, 0x94)
     z.jp("fail", "nz")
     # 80 - 01 = 7F; H/PV/N set, C clear.
-    z.emit(0x3E, 0x80, 0xD6, 0x01, 0xF5, 0xC1, 0x79, 0xE6, 0x16, 0xFE, 0x16)
+    z.emit(0x3E, 0x80, 0xD6, 0x01, 0xF5, 0xC1, 0x79, 0xE6, 0x17, 0xFE, 0x16)
     z.jp("fail", "nz")
     z.label("pass")
     set_result(z, True)
@@ -151,7 +151,7 @@ def build_zexdoc() -> tuple[bytes, dict[str, object]]:
     set_result(z, False)
     z.emit(0x76)
     return package(z, "zexdoc-smoke", "Documented ALU result/flag subset; green + higher tone means pass.",
-                   ["ADD overflow/S/H/PV", "SUB H/PV/N", "PUSH AF / POP BC"])
+                   ["ADD S/Z/H/PV/C", "SUB H/PV/N/C", "PUSH AF / POP BC"])
 
 
 def build_zexall() -> tuple[bytes, dict[str, object]]:
@@ -165,6 +165,14 @@ def build_zexall() -> tuple[bytes, dict[str, object]]:
     z.emit(0xDD, 0x21, 0x00, 0xC1, 0xDD, 0xCB, 0x00, 0x46)  # LD IX,C100; BIT 0,(IX+0)
     z.jp("fail", "nz")  # bit zero is clear, therefore Z must be set
     z.emit(0xED, 0x43, 0x02, 0xC1)  # LD (C102),BC
+    z.emit(0x3A, 0x02, 0xC1, 0xFE, 0x38)  # verify C102 = C
+    z.jp("fail", "nz")
+    z.emit(0x3A, 0x03, 0xC1, 0xFE, 0x28)  # verify C103 = B
+    z.jp("fail", "nz")
+    z.events.extend([
+        {"kind": "MEM_READ", "stage": "ed_abs_bc_low_readback", "address": 0xC102, "expected": 0x38},
+        {"kind": "MEM_READ", "stage": "ed_abs_bc_high_readback", "address": 0xC103, "expected": 0x28},
+    ])
     z.label("pass")
     set_result(z, True)
     z.emit(0x76)
@@ -172,7 +180,7 @@ def build_zexall() -> tuple[bytes, dict[str, object]]:
     set_result(z, False)
     z.emit(0x76)
     return package(z, "zexall-smoke", "Focused undocumented flag, indexed-CB and ED smoke; not full ZEXALL.",
-                   ["BIT 3,A undocumented F3/F5", "DD-CB indexed BIT", "ED absolute BC store"])
+                   ["BIT 3,A undocumented F3/F5", "DD-CB indexed BIT", "ED absolute BC store/readback"])
 
 
 def build_vdp() -> tuple[bytes, dict[str, object]]:
@@ -227,7 +235,7 @@ def build_system() -> tuple[bytes, dict[str, object]]:
     set_result(z, False)
     z.emit(0x76)
     rom, manifest = package(z, "sms-test-suite-smoke", "Sega mapper bank probe, controller/VCounter and PSG.",
-                            ["mapper slot 3 bank 3/2 readback", "controller IN $DC", "VCounter IN $7E", "PSG tone", "blue running screen"],
+                            ["mapper slot 3 bank 3/2 readback", "controller IN $DC", "VCounter IN $7E", "PSG tone", "blue running, green pass, red failure markers"],
                             rom_size=0x10000, size_code=0x4E)
     # Distinct signatures in banks 2 and 3; the Z80 reads them through slot 3.
     image = bytearray(rom)
