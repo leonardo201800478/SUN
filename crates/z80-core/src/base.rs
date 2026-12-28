@@ -7,9 +7,7 @@
 use crate::{
     Z80Registers,
     alu8::{Alu8Result, apply_accumulator},
-    base_decode::{
-        alu8_immediate_operation, alu8_indirect_hl_operation, alu8_register_operation,
-    },
+    base_decode::{alu8_immediate_operation, alu8_indirect_hl_operation, alu8_register_operation},
 };
 
 /// Execute a register-source BASE ALU opcode after its M1 SAMPLE.
@@ -43,7 +41,12 @@ pub(crate) fn dispatch_immediate_alu(
     operand: u8,
 ) -> Option<Alu8Result> {
     let operation = alu8_immediate_operation(opcode)?;
-    Some(apply_accumulator(operation, accumulator, previous_flags, operand))
+    Some(apply_accumulator(
+        operation,
+        accumulator,
+        previous_flags,
+        operand,
+    ))
 }
 
 /// Execute a BASE (HL) ALU opcode after its memory-read SAMPLE.
