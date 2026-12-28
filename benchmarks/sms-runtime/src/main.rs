@@ -14,8 +14,8 @@ use std::convert::Infallible;
 use std::error::Error;
 use std::fmt::Write as _;
 use std::fs;
-use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
 use sun_bus_core::WaitSource;
@@ -1045,63 +1045,301 @@ fn run_audio_host_pipeline_benchmark(
     })
 }
 
+#[derive(Clone, Default)]
+struct BenchmarkSinkTelemetry {
+    submit_ns: Arc<AtomicU64>,
+    submit_calls: Arc<AtomicU64>,
+    submitted_frames: Arc<AtomicU64>,
+    nonzero_pcm_samples: Arc<AtomicU64>,
+    track_nonzero: Arc<AtomicBool>,
+}
+
+impl BenchmarkSinkTelemetry {
+    fn reset_submit_timing(&self) {
+        self.submit_ns.store(0, Ordering::Relaxed);
+        self.submit_calls.store(0, Ordering::Relaxed);
+    }
+}
+
+struct BenchmarkSink {
+    output_rate: RationalRate,
+    telemetry: BenchmarkSinkTelemetry,
+    status: PcmSinkStatus,
+}
+
+impl BenchmarkSink {
+    fn new(output_rate: RationalRate, telemetry: BenchmarkSinkTelemetry) -> Self {
+        Self {
+            output_rate,
+            telemetry,
+            status: PcmSinkStatus::Running,
+        }
+    }
+}
+
+impl PcmSink for BenchmarkSink {
+    type Error = Infallible;
+
+    fn output_rate(&self) -> RationalRate {
+        self.output_rate
+    }
+
+    fn try_submit(&mut self, samples: &[f32]) -> Result<PcmWriteReport, Self::Error> {
+        let started = Instant::now();
+        self.telemetry.submit_calls.fetch_add(1, Ordering::Relaxed);
+        self.telemetry
+            .submitted_frames
+            .fetch_add(samples.len() as u64, Ordering::Relaxed);
+        self.telemetry
+            .submit_ns
+            .fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
+
+        if self.telemetry.track_nonzero.load(Ordering::Relaxed) {
+            let nonzero = samples
+                .iter()
+                .filter(|sample| sample.abs() > f32::EPSILON)
+                .count() as u64;
+            self.telemetry
+                .nonzero_pcm_samples
+                .fetch_add(nonzero, Ordering::Relaxed);
+        }
+
+        Ok(PcmWriteReport {
+            accepted_frames: samples.len(),
+            dropped_frames: 0,
+        })
+    }
+
+    fn stats(&self) -> PcmSinkStats {
+        PcmSinkStats {
+            status: self.status,
+            queued_frames: 0,
+            underrun_frames: 0,
+            overflow_frames: 0,
+            rendered_frames: self
+                .telemetry
+                .submitted_frames
+                .load(Ordering::Relaxed),
+        }
+    }
+
+    fn set_master_volume(&mut self, volume: f32) -> bool {
+        volume.is_finite() && (0.0..=1.0).contains(&volume)
+    }
+
+    fn set_muted(&mut self, _muted: bool) {}
+
+    fn stop(&mut self) -> Result<(), Self::Error> {
+        self.status = PcmSinkStatus::Stopped;
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 struct IntegratedSummary {
     frame_digest: u64,
     frames: u64,
+    master_ticks_per_frame: u128,
+    cpu_tstates_per_frame: u64,
+    psg_samples_per_frame: u64,
+    pcm_frames_per_frame: u64,
+    total_cpu_tstates: u64,
+    total_psg_samples: u64,
+    total_pcm_frames_produced: u64,
+    total_pcm_frames_delivered: u64,
+    total_pcm_frames_dropped: u64,
+    sink_submit_ns_total: u64,
+    sink_submit_calls_total: u64,
+    sink_submitted_frames: u64,
+    sink_underrun_frames: u64,
+    sink_overflow_frames: u64,
+    nonzero_pcm_samples_observed: u64,
 }
 
-fn run_integrated_frame(
-    runtime: &mut SmsRuntime,
-    assembler: &mut SmsRuntimeFrameAssembler,
-    frame_index: u64,
-) -> Result<SmsRuntimeFrame, Box<dyn Error>> {
-    // Keep the integrated benchmark on the same proven serial boundary path as
-    // the VDP benchmark. A single implementation prevents the two harnesses
-    // from drifting in their supplied CHRONOS boundary sequence.
-    run_vdp_frame(runtime, assembler, frame_index)
+fn build_sms1_audio_session(
+    telemetry: BenchmarkSinkTelemetry,
+) -> Result<SmsAudioSession<BenchmarkSink, SMS1_FIR_TAPS, SMS1_FIR_PHASES>, Box<dyn Error>> {
+    let runtime = build_sms1_runtime()?;
+    let output_rate = RationalRate::new(BENCHMARK_OUTPUT_RATE, 1)?;
+    let source_rate = sms1_source_rate()?;
+    let config = SmsAudioSessionConfig {
+        source_rate,
+        coefficients: sms1_fir_coefficients(source_rate, output_rate),
+        transfer: PsgOutputTransfer::ares_v148_master_system(),
+        analog_stage: None,
+        capture_capacity: SMS1_CAPTURE_CAPACITY,
+        pcm_capacity: SMS1_PCM_CAPACITY,
+    };
+    let sink = BenchmarkSink::new(output_rate, telemetry);
+    Ok(SmsAudioSession::new(runtime, sink, config)?)
+}
+
+fn completed_mode4_digest(
+    frame: SmsRuntimeCompletedFrame,
+) -> Result<u64, Box<dyn Error>> {
+    match frame {
+        SmsRuntimeCompletedFrame::Mode4(frame) => Ok(frame_digest(&frame)),
+        SmsRuntimeCompletedFrame::Unconfigured { .. } => {
+            Err("integrated SMS1 workload published an unconfigured frame".into())
+        }
+    }
 }
 
 fn run_integrated_benchmark(
     profiler: &mut ProfileRecorder,
     stages: &mut [StageStats; ProfileMetric::COUNT],
-    expected_vdp_digest: u64,
+    expected_frame_digest: u64,
+    expected_psg_samples_per_frame: u64,
+    expected_pcm_frames_per_frame: u64,
 ) -> Result<IntegratedSummary, Box<dyn Error>> {
-    let mut runtime = build_runtime()?;
-    let mut assembler = new_frame_assembler()?;
+    let telemetry = BenchmarkSinkTelemetry::default();
+    telemetry.track_nonzero.store(true, Ordering::Relaxed);
+    let mut session = build_sms1_audio_session(telemetry.clone())?;
+    let mut expected_session_digest = None;
 
-    for frame_index in 0..WARMUP_RUNS as u64 {
-        let frame = run_integrated_frame(&mut runtime, &mut assembler, frame_index)?;
-        assembler
-            .recycle_frame(frame)
-            .map_err(|_| "integrated warmup frame buffer could not be recycled")?;
+    for _ in 0..WARMUP_RUNS {
+        match session.run_software_modeled_frame_with_software_wait_latched_scroll()? {
+            SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => {
+                if let SmsRuntimeCompletedFrame::Mode4(frame) = frame {
+                    expected_session_digest = Some(frame_digest(&frame));
+                }
+            }
+            SmsAudioSessionFrameOutcome::StoppedBeforeBoundary { .. } => {
+                return Err("integrated SMS1 audio session stopped during warmup".into());
+            }
+        }
     }
 
-    let mut summary = IntegratedSummary::default();
-    for sample in 0..MEASURED_RUNS {
-        let frame_index = (WARMUP_RUNS + sample) as u64;
-        let frame = measure_stage(
+    let session_digest =
+        expected_session_digest.ok_or("integrated SMS1 session did not reach Mode 4 in warmup")?;
+    if session_digest != expected_frame_digest {
+        return Err("integrated audio session frame differs from direct runtime capture digest".into());
+    }
+    let nonzero_pcm_samples_observed = telemetry.nonzero_pcm_samples.load(Ordering::Relaxed);
+    if nonzero_pcm_samples_observed == 0 {
+        return Err("SMS1 PSG tone workload produced only zero-valued PCM during warmup".into());
+    }
+
+    telemetry.track_nonzero.store(false, Ordering::Relaxed);
+    telemetry.reset_submit_timing();
+    let mut previous_audio = session.counters();
+    let mut previous_time = session.current_time().ticks();
+    let mut previous_submitted_frames = telemetry.submitted_frames.load(Ordering::Relaxed);
+    let mut previous_sink_stats = session.sink_stats();
+
+    let mut summary = IntegratedSummary {
+        frame_digest: session_digest,
+        master_ticks_per_frame: SMS1_NTSC_TICKS_PER_FRAME,
+        cpu_tstates_per_frame: SMS1_NTSC_TSTATES_PER_FRAME,
+        psg_samples_per_frame: expected_psg_samples_per_frame,
+        pcm_frames_per_frame: expected_pcm_frames_per_frame,
+        nonzero_pcm_samples_observed,
+        ..IntegratedSummary::default()
+    };
+
+    for _ in 0..MEASURED_RUNS {
+        let outcome = measure_stage(
             profiler,
             stages,
             ProfileMetric::IntegratedMachineFrame,
-            || {
-                run_integrated_frame(&mut runtime, &mut assembler, frame_index)
-                    .expect("integrated backend machine frame must complete")
-            },
-        );
+            || session.run_software_modeled_frame_with_software_wait_latched_scroll(),
+        )?;
+        let (frame, audio, sink_stats) = match outcome {
+            SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, sink } => {
+                (frame, audio, sink)
+            }
+            SmsAudioSessionFrameOutcome::StoppedBeforeBoundary { .. } => {
+                return Err("integrated SMS1 audio session stopped before frame completion".into());
+            }
+        };
+
+        let current_digest = completed_mode4_digest(frame)?;
+        if current_digest != expected_frame_digest {
+            return Err("integrated SMS1 frame digest changed during measured frames".into());
+        }
+
+        let current_time = session.current_time().ticks();
+        let elapsed_ticks = current_time
+            .checked_sub(previous_time)
+            .ok_or("integrated SMS1 session time regressed")?;
+        if elapsed_ticks != SMS1_NTSC_TICKS_PER_FRAME {
+            return Err(format!(
+                "integrated frame advanced {elapsed_ticks} master ticks; expected {}",
+                SMS1_NTSC_TICKS_PER_FRAME
+            )
+            .into());
+        }
+        let cpu_tstates = elapsed_ticks / SMS1_MASTER_TICKS_PER_TSTATE;
+        if cpu_tstates != u128::from(SMS1_NTSC_TSTATES_PER_FRAME) {
+            return Err("integrated frame Z80 T-state count differs from SMS1 NTSC profile".into());
+        }
+
+        let psg_samples = audio
+            .psg_samples_captured
+            .checked_sub(previous_audio.psg_samples_captured)
+            .ok_or("integrated PSG capture counter regressed")?;
+        let pcm_produced = audio
+            .pcm_frames_produced
+            .checked_sub(previous_audio.pcm_frames_produced)
+            .ok_or("integrated PCM production counter regressed")?;
+        let pcm_delivered = audio
+            .pcm_frames_delivered
+            .checked_sub(previous_audio.pcm_frames_delivered)
+            .ok_or("integrated PCM delivery counter regressed")?;
+        let pcm_dropped = audio
+            .pcm_frames_dropped
+            .checked_sub(previous_audio.pcm_frames_dropped)
+            .ok_or("integrated PCM drop counter regressed")?;
+        if psg_samples != expected_psg_samples_per_frame {
+            return Err(format!(
+                "integrated PSG samples/frame {psg_samples} differ from direct capture {expected_psg_samples_per_frame}"
+            )
+            .into());
+        }
+        if pcm_produced != expected_pcm_frames_per_frame || pcm_delivered != pcm_produced {
+            return Err("integrated PCM production/delivery differs from DSP full-frame result".into());
+        }
+        if pcm_dropped != 0 {
+            return Err("benchmark sink unexpectedly dropped PCM frames".into());
+        }
+
+        let submitted_frames = telemetry.submitted_frames.load(Ordering::Relaxed);
+        let submitted_delta = submitted_frames
+            .checked_sub(previous_submitted_frames)
+            .ok_or("benchmark sink submitted-frame counter regressed")?;
+        if submitted_delta != pcm_delivered {
+            return Err("benchmark sink accepted-frame count differs from session delivery".into());
+        }
+        let submit_ns = telemetry.submit_ns.load(Ordering::Relaxed);
+        let submit_calls = telemetry.submit_calls.load(Ordering::Relaxed);
+        summary.sink_submit_ns_total += submit_ns;
+        summary.sink_submit_calls_total += submit_calls;
+        summary.sink_submitted_frames += submitted_delta;
+        summary.sink_underrun_frames += sink_stats
+            .underrun_frames
+            .saturating_sub(previous_sink_stats.underrun_frames);
+        summary.sink_overflow_frames += sink_stats
+            .overflow_frames
+            .saturating_sub(previous_sink_stats.overflow_frames);
+
+        summary.frames += 1;
+        summary.total_cpu_tstates += cpu_tstates as u64;
+        summary.total_psg_samples += psg_samples;
+        summary.total_pcm_frames_produced += pcm_produced;
+        summary.total_pcm_frames_delivered += pcm_delivered;
+        summary.total_pcm_frames_dropped += pcm_dropped;
         stages[ProfileMetric::IntegratedMachineFrame as usize].work_units += 1;
 
-        let current_frame_digest = frame_digest(&frame);
-        if sample == 0 && current_frame_digest != expected_vdp_digest {
-            return Err("integrated machine frame differs from VDP-only frame digest".into());
-        }
-        summary.frame_digest = mix_digest(summary.frame_digest, current_frame_digest);
-        summary.frames += 1;
-        assembler
-            .recycle_frame(frame)
-            .map_err(|_| "integrated measured frame buffer could not be recycled")?;
+        previous_audio = audio;
+        previous_time = current_time;
+        previous_submitted_frames = submitted_frames;
+        previous_sink_stats = sink_stats;
     }
 
+    if let Some(error) = session.last_audio_error() {
+        return Err(format!("integrated SMS1 audio session reported an error: {error}").into());
+    }
+    session.stop()?;
     Ok(summary)
 }
 
