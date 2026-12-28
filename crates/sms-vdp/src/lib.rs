@@ -1470,15 +1470,17 @@ mod sprite_status_observation_tests {
 
     #[test]
     fn latches_sprite_flags_stickily_until_status_read() {
-        let mut vdp = vdp();
+        let mut state = initial_state();
+        state.frame_interrupt_pending = true;
+        let mut vdp = SmsVdp::new(state).unwrap();
 
         vdp.latch_sprite_scanline_status(&observation(true, false));
 
         // A second observation can raise overflow without clearing collision.
         vdp.latch_sprite_scanline_status(&observation(false, true));
         let status = vdp.read_status_port();
-        assert_eq!(status.value, 0x60);
-        assert_eq!(status.software_compatibility_value, 0x6A);
+        assert_eq!(status.value, 0xE0);
+        assert_eq!(status.software_compatibility_value, 0xEA);
         assert_eq!(status.known_mask, STATUS_KNOWN_MASK);
 
         // Status read clears both sticky sprite flags and the compatibility index.
