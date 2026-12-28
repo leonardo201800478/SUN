@@ -476,9 +476,7 @@ impl Cartridge {
         }
         let bank_offset = usize::from((mapper.control >> 2) & 1) * ROM_BANK_BYTES;
         let offset = usize::from(address - 0x8000);
-        let Some(sram) = self.cartridge_sram.as_mut() else {
-            return None;
-        };
+        let sram = self.cartridge_sram.as_mut()?;
         let index = (bank_offset + offset) % sram.len();
         let previous = sram[index];
         sram[index] = value;
@@ -495,9 +493,7 @@ impl Cartridge {
         if mapper.control & 0x10 == 0 {
             return None;
         }
-        let Some(sram) = self.cartridge_sram.as_mut() else {
-            return None;
-        };
+        let sram = self.cartridge_sram.as_mut()?;
         let index = usize::from(address - SYSTEM_RAM_START) % sram.len();
         let previous = sram[index];
         sram[index] = value;
@@ -1157,14 +1153,13 @@ impl SmsMemory {
             return BusRead::OpenBus;
         }
         if !self.memory_control.system_ram_enabled() {
-            if self.memory_control.cartridge_slot_selected() {
-                if let Some(value) = self
+            if self.memory_control.cartridge_slot_selected()
+                && let Some(value) = self
                     .cartridge
                     .as_ref()
                     .and_then(|cart| cart.read_external_sram(address))
-                {
-                    return BusRead::Driven(value);
-                }
+            {
+                return BusRead::Driven(value);
             }
             return BusRead::Unmapped;
         }
