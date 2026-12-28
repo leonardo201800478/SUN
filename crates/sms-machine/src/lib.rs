@@ -3243,7 +3243,7 @@ mod tests {
         let mut machine = synthetic_machine_with(vec![0], 0, Z80Registers::default());
         let mut vdp_state = machine.vdp().snapshot();
         vdp_state.registers[0] = 0x06;
-        vdp_state.registers[1] = 0x40;
+        vdp_state.registers[1] = 0x00;
         vdp_state.registers[2] = 0xFF;
         vdp_state.registers[3] = 0xFF;
         vdp_state.registers[4] = 0x07;

@@ -46,15 +46,21 @@ pub(super) fn apply_cb_bit_res_set(
     operation: CbBitResSetOperation,
     value: u8,
     previous_flags: u8,
+    xy_source: u8,
 ) -> (u8, u8) {
     match operation {
         CbBitResSetOperation::Bit(bit) => {
             let set = value & (1 << bit) != 0;
-            // Z/H/N/C are documented. S, P/V, F3 and F5 are UNKNOWN
-            // in UM008011-0816 and are preserved rather than guessed.
-            let mut flags = (previous_flags & 0xAD) | 0x10;
+            // ZiLOG documents S/Z/H/PV/N/C. F3/F5 are not specified by
+            // UM008011-0816. OBSERVATION from legacy/v1: register BIT takes
+            // F3/F5 from the operand; memory/indexed BIT takes them from
+            // WZ/effective-address high. The caller supplies that source.
+            let mut flags = (previous_flags & 0x01) | 0x10 | (xy_source & 0x28);
             if !set {
-                flags |= 0x40;
+                flags |= 0x44; // Z and P/V
+            }
+            if bit == 7 && set {
+                flags |= 0x80; // S
             }
             (value, flags)
         }
@@ -113,8 +119,9 @@ pub(super) fn apply_cb_rotate_shift(
     }
 }
 
-pub(super) fn cb_rotate_shift_flags(result: u8, carry_out: u8, previous_flags: u8) -> u8 {
-    let mut flags = previous_flags & 0x28;
+pub(super) fn cb_rotate_shift_flags(result: u8, carry_out: u8, _previous_flags: u8) -> u8 {
+    // OBSERVATION from legacy/v1: CB rotate/shift F3/F5 follow the result.
+    let mut flags = result & 0x28;
     if result & 0x80 != 0 {
         flags |= 0x80;
     }
@@ -144,7 +151,7 @@ pub(super) fn cb_memory_result_and_flags(
         }
         2 | 3 => {
             let operation = cb_bit_res_set_kind(subopcode)?;
-            Some(apply_cb_bit_res_set(operation, value, previous_flags))
+            Some(apply_cb_bit_res_set(operation, value, previous_flags, value))
         }
         _ => None,
     }
@@ -154,6 +161,7 @@ pub(super) fn indexed_cb_result_and_flags(
     subopcode: u8,
     value: u8,
     previous_flags: u8,
+    xy_source: u8,
 ) -> Option<(u8, u8, bool)> {
     match subopcode >> 6 {
         0 | 2 | 3 => {
@@ -165,6 +173,7 @@ pub(super) fn indexed_cb_result_and_flags(
                 CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
                 value,
                 previous_flags,
+                xy_source,
             );
             Some((result, flags, false))
         }
@@ -177,4 +186,45 @@ pub(super) fn indexed_cb_destination(subopcode: u8) -> Option<Z80Register8> {
         return None;
     }
     Z80Register8::from_opcode_field(subopcode & 0x07)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bit_register_sources_undocumented_xy_from_operand() {
+        let (result, flags) =
+            apply_cb_bit_res_set(CbBitResSetOperation::Bit(3), 0x28, 0x01, 0x28);
+        assert_eq!(result, 0x28);
+        assert_eq!(flags, 0x39);
+    }
+
+    #[test]
+    fn bit_hl_sources_undocumented_xy_from_wz_high_byte() {
+        let (_, flags) =
+            apply_cb_bit_res_set(CbBitResSetOperation::Bit(3), 0x00, 0x01, 0x28);
+        assert_eq!(flags, 0x7D);
+    }
+
+    #[test]
+    fn bit_sign_and_zero_parity_follow_tested_bit() {
+        let (_, set_flags) =
+            apply_cb_bit_res_set(CbBitResSetOperation::Bit(7), 0x80, 0x01, 0x80);
+        assert_eq!(set_flags, 0x91);
+
+        let (_, clear_flags) =
+            apply_cb_bit_res_set(CbBitResSetOperation::Bit(7), 0x00, 0x80, 0x00);
+        assert_eq!(clear_flags, 0x54);
+    }
+
+    #[test]
+    fn indexed_bit_sources_undocumented_xy_from_effective_address() {
+        let (result, flags, writes_memory) =
+            indexed_cb_result_and_flags(0x5E, 0x08, 0x01, 0x28).unwrap();
+        assert_eq!(result, 0x08);
+        assert_eq!(flags, 0x39);
+        assert!(!writes_memory);
+    }
 }

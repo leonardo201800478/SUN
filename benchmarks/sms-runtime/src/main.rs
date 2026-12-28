@@ -279,7 +279,7 @@ fn synthetic_wait_sample(action: Z80Action) -> Option<WaitSampleInput> {
 fn vdp_initial_state() -> SmsVdpInitialState {
     let mut registers = [0; REGISTER_COUNT];
     registers[0] = 0x06;
-    registers[1] = 0x40;
+    registers[1] = 0x00; // R1 D6 clear: display unblanked.
     registers[2] = 0xFF;
     registers[3] = 0xFF;
     registers[4] = 0x07;
