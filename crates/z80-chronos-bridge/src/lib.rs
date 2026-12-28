@@ -19,7 +19,7 @@ use sun_chronos_coordinator::{
     validate_outcome,
 };
 use sun_chronos_time::{
-    ClockDomain, ClockDomainSnapshot, ClockError, MachineTime, RationalInstant,
+    ClockDomain, ClockDomainAdvance, ClockDomainSnapshot, ClockError, MachineTime, RationalInstant,
 };
 use sun_device_contracts::{
     InterruptAcknowledgeAuthorization, InterruptAcknowledgeEffectDisposition, IoReadAuthorization,
@@ -28,7 +28,7 @@ use sun_device_contracts::{
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter, Z80BusAdapterSnapshot};
 use sun_z80_core::{
     InterruptAcknowledgePhase, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
-    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80ResetPolicy, Z80Snapshot, Z80TStateInput,
+    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80InternalTStateBatch, Z80ResetPolicy, Z80Snapshot, Z80TStateInput,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +91,34 @@ impl TStateGrant {
     }
     pub const fn transaction_key(self) -> Option<TransactionKey> {
         self.key
+    }
+}
+
+/// A read-only preview of a consecutive CPU-local internal T-state run.
+///
+/// It couples a staged Z80 continuation to the exact CHRONOS clock preview.
+/// The token is transient and must be committed synchronously by the same bridge;
+/// it is not an additional pending grant or snapshot state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InternalTStateBatchPlan {
+    cpu_batch: Z80InternalTStateBatch,
+    clock_advance: ClockDomainAdvance,
+    advance_plan: AdvancePlan,
+    start: MachineTime,
+    end: MachineTime,
+}
+
+impl InternalTStateBatchPlan {
+    pub const fn tstates(self) -> u8 {
+        self.cpu_batch.tstates()
+    }
+
+    pub const fn start_time(self) -> MachineTime {
+        self.start
+    }
+
+    pub const fn end_time(self) -> MachineTime {
+        self.end
     }
 }
 
@@ -357,6 +385,147 @@ impl Z80ChronosBridge {
         }
         Ok(preview.elapsed_cycles())
     }
+    /// Return an exact future CPU edge in common machine time without
+    /// advancing the clock. This is used to timestamp batched PSG captures.
+    pub fn edge_time_after_tstates(&self, index: u128) -> Result<MachineTime, BridgeError> {
+        self.validate_operational()?;
+        let edge = self
+            .clock
+            .edge_time_after(index)
+            .map_err(BridgeError::Clock)?;
+        exact_machine_time(edge)
+    }
+
+    /// Preview a maximal safe prefix of consecutive CPU-local internal T-states.
+    ///
+    /// Batching is unavailable while any bus transaction/grant/endpoint is
+    /// pending. The selected endpoint must be strictly free of autonomous,
+    /// external and causal obligations; a safe-horizon tie is permitted because
+    /// no device effect or bus operation occurs inside the internal span.
+    pub fn preview_internal_tstate_batch(
+        &self,
+        max_tstates: u8,
+        constraints: AdvanceConstraints,
+    ) -> Result<Option<InternalTStateBatchPlan>, BridgeError> {
+        self.validate_operational()?;
+        if max_tstates == 0
+            || self.pending_grant.is_some()
+            || self.pending_plan.is_some()
+            || self.pending_endpoint.is_some()
+            || self.adapter.has_pending_transaction()
+        {
+            return Ok(None);
+        }
+
+        let available = self
+            .cpu
+            .max_contiguous_internal_tstates(max_tstates)
+            .map_err(BridgeError::Z80)?;
+        if available == 0 {
+            return Ok(None);
+        }
+
+        let current = self.clock.current_time();
+        for tstates in (1..=available).rev() {
+            let edge = self
+                .clock
+                .edge_time_after(u128::from(tstates))
+                .map_err(BridgeError::Clock)?;
+            let target = exact_machine_time(edge)?;
+            let plan =
+                plan_advance(current, target, constraints).map_err(|_| BridgeError::Plan)?;
+            if plan.limit() != target || has_endpoint_obligation(plan) {
+                continue;
+            }
+
+            let cpu_batch = self
+                .cpu
+                .preview_internal_tstate_batch(tstates)
+                .map_err(BridgeError::Z80)?
+                .ok_or(BridgeError::Outcome)?;
+            let clock_advance = self
+                .clock
+                .preview_advance_to(target)
+                .map_err(BridgeError::Clock)?;
+            let expected = u128::from(tstates);
+            if clock_advance.elapsed_cycles() != expected {
+                return Err(BridgeError::UnexpectedCycleCount {
+                    expected,
+                    actual: clock_advance.elapsed_cycles(),
+                });
+            }
+            validate_outcome(current, plan, AdvanceOutcome::Reached { at: target })
+                .map_err(|_| BridgeError::Outcome)?;
+            return Ok(Some(InternalTStateBatchPlan {
+                cpu_batch,
+                clock_advance,
+                advance_plan: plan,
+                start: current,
+                end: target,
+            }));
+        }
+        Ok(None)
+    }
+
+    /// Commit the exact CPU/CHRONOS interval previously returned by
+    /// `preview_internal_tstate_batch`. No bus transaction is admitted and no
+    /// device effect is replayed. A stale preview is rejected before mutation.
+    pub fn commit_internal_tstate_batch(
+        &mut self,
+        batch: InternalTStateBatchPlan,
+    ) -> Result<(), BridgeError> {
+        self.ensure_operational()?;
+        if self.pending_grant.is_some()
+            || self.pending_plan.is_some()
+            || self.pending_endpoint.is_some()
+            || self.adapter.has_pending_transaction()
+        {
+            return Err(BridgeError::GrantAlreadyPending);
+        }
+
+        let expected = u128::from(batch.tstates());
+        if self.clock.current_time() != batch.start
+            || batch.end != batch.advance_plan.limit()
+            || batch.end != batch.advance_plan.requested_target()
+            || has_endpoint_obligation(batch.advance_plan)
+            || !batch.cpu_batch.source_matches(&self.cpu)
+        {
+            return Err(BridgeError::StaleGrant);
+        }
+        validate_outcome(
+            batch.start,
+            batch.advance_plan,
+            AdvanceOutcome::Reached { at: batch.end },
+        )
+        .map_err(|_| BridgeError::Outcome)?;
+
+        let elapsed = self
+            .clock
+            .commit_advance(batch.clock_advance)
+            .map_err(BridgeError::Clock)?;
+        if elapsed != expected {
+            self.faulted = true;
+            return Err(BridgeError::UnexpectedCycleCount {
+                expected,
+                actual: elapsed,
+            });
+        }
+        match self.cpu.commit_internal_tstate_batch(batch.cpu_batch) {
+            Ok(committed) if u128::from(committed) == expected => Ok(()),
+            Ok(committed) => {
+                self.faulted = true;
+                Err(BridgeError::UnexpectedCycleCount {
+                    expected,
+                    actual: u128::from(committed),
+                })
+            }
+            Err(error) => {
+                self.faulted = true;
+                Err(BridgeError::Z80(error))
+            }
+        }
+    }
+
     pub const fn cpu(&self) -> &Z80 {
         &self.cpu
     }
