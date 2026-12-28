@@ -509,6 +509,9 @@ jobs:
       - name: Run workspace Clippy for runtime probe
         shell: pwsh
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Build locked Release workspace for runtime probe
+        shell: pwsh
+        run: cargo build --release --workspace --locked
       - name: Execute all four ROMs through SmsRuntime (strict end-to-end)
         shell: pwsh
         run: |
