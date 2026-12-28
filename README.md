@@ -9,11 +9,11 @@ O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUT
 
 Baseline confirmado: `b2302debdb121a9b7368a514b983ef5e7bf79cbd`; CI `SUN V2 CI` run `52359380634` SUCCESS e status Rust quality/unit regression SUCCESS. O protótipo #2197 permanece exclusivamente CPU-only/benchmark; não prova execução SMS.
 
-ADR-0011 foi criado em `docs/adr/ADR-0011-z80-direct-instruction-execution.md`; F0 está IN PROGRESS até os gates documentais. Fases F0–F7 e estados de aceite estão no documento normativo. Gameplay, frame visível, áudio físico e desempenho integrado continuam NÃO VALIDADOS até evidência correspondente. `IMPLEMENTED != VALIDATED != MERGED != GAMEPLAY-VALIDATED`.
+ADR-0011 está em `docs/adr/ADR-0011-z80-direct-instruction-execution.md`; F0 permanece IN PROGRESS até os gates documentais. Fases F0–F7 e estados de aceite estão no documento normativo. Gameplay, frame visível, áudio físico e desempenho integrado continuam NÃO VALIDADOS até evidência correspondente. `IMPLEMENTED != VALIDATED != MERGED != GAMEPLAY-VALIDATED`. Tracker: PR #2198.
 
 ## Estado atual — 28/12/2026
 
-- Main após PR #2188: `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`.
+- Main de referência da sprint SUN-Z80-DIRECT-01: `b2302debdb121a9b7368a514b983ef5e7bf79cbd`.
 - PR #2189 recuperou a paridade V1 dos writes `$F0-$F2` sem YM2413; CI da PR #52198599252 e pós-merge #52200797797: SUCCESS.
 - PR #2188 integrou regressões Z80/snapshot para SRAM/ROM fail-closed; CI da PR #52201727169 e pós-merge #52202102786: SUCCESS no SHA exato.
 - Nova etapa ativa: classificador V1 de mapper em `sms-memory` e `sms-runtime`. Sega Standard é admitido; Codemasters/Sega Extended são detectados e rejeitados antes da sessão até haver implementação completa.
