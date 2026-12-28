@@ -10,6 +10,11 @@
 mod cartridge_image;
 pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError};
 
+mod mapper_detection;
+pub use mapper_detection::{
+    detect_sms_mapper, SmsMapperDetection, SmsMapperDetectionBasis, SmsSoftwareMapper,
+};
+
 mod snapshot;
 pub use snapshot::{SMS_MEMORY_SNAPSHOT_VERSION, SmsMemorySnapshot, SmsMemorySnapshotError};
 
