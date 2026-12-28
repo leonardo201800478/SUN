@@ -502,6 +502,12 @@ jobs:
         with:
           workspaces: . -> target
           shared-key: sun-v2-windows-x64
+      - name: Check Rust formatting for runtime probe
+        shell: pwsh
+        run: cargo fmt --all -- --check
+      - name: Run workspace Clippy for runtime probe
+        shell: pwsh
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Execute all four ROMs through SmsRuntime (strict end-to-end)
         shell: pwsh
         run: |
