@@ -181,9 +181,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         std::array::from_fn(|_| StageStats::with_capacity(MEASURED_RUNS));
 
     run_machine_total_benchmark(&mut profiler, &mut stages)?;
-    let (captured_digital_block, total_captured_samples) =
+    let (captured_digital_block, psg_capture_summary) =
         run_psg_capture_benchmark(&mut profiler, &mut stages)?;
-    let pcm_digest = run_audio_dsp_benchmark(&mut profiler, &mut stages, &captured_digital_block)?;
+    let audio_dsp_summary =
+        run_audio_dsp_benchmark(&mut profiler, &mut stages, &captured_digital_block)?;
 
     let (first_vdp_frame, vdp_frame_digest) = run_vdp_frame_benchmark(&mut profiler, &mut stages)?;
     let presenter_pack_digest =
@@ -193,16 +194,21 @@ fn main() -> Result<(), Box<dyn Error>> {
         run_presenter_upload_benchmark(&mut profiler, &mut stages, &first_vdp_frame)?;
     let audio_host_summary = run_audio_host_pipeline_benchmark(&mut profiler, &mut stages)?;
 
-    let integrated_summary =
-        run_integrated_benchmark(&mut profiler, &mut stages, vdp_frame_digest)?;
+    let integrated_summary = run_integrated_benchmark(
+        &mut profiler,
+        &mut stages,
+        psg_capture_summary.frame_digest,
+        psg_capture_summary.samples_per_frame,
+        audio_dsp_summary.pcm_frames_per_frame,
+    )?;
 
     let csv = build_report(
         &commit,
         &rustc_version,
         &profiler,
         &mut stages,
-        total_captured_samples,
-        pcm_digest,
+        &psg_capture_summary,
+        &audio_dsp_summary,
         vdp_frame_digest,
         presenter_pack_digest,
         &presenter_summary,
