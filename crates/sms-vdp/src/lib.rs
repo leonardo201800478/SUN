@@ -1453,10 +1453,13 @@ mod sprite_status_observation_tests {
         vdp.latch_sprite_scanline_status(&observation(false, true));
         let status = vdp.read_status_port();
         assert_eq!(status.value, 0x60);
+        assert_eq!(status.software_compatibility_value, 0x6A);
         assert_eq!(status.known_mask, STATUS_KNOWN_MASK);
 
-        // Status read clears both sticky sprite flags.
-        assert_eq!(vdp.read_status_port().value, 0);
+        // Status read clears both sticky sprite flags and the compatibility index.
+        let cleared = vdp.read_status_port();
+        assert_eq!(cleared.value, 0);
+        assert_eq!(cleared.software_compatibility_value, 0);
     }
 
     #[test]
