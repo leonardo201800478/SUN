@@ -1,15 +1,20 @@
-//! Deterministic SMS V2 component and integrated host-pipeline benchmark.
+//! Deterministic SMS V2 component and full-frame runtime-session benchmark.
 //!
-//! Every timing value in this executable is host wall-time. The software clock
-//! ratio, raster boundary interval, ROM, PSG snapshot and DSP configuration are
-//! synthetic benchmark inputs only; they are not SMS hardware timing, reset,
-//! boot, PSG source-rate or analog-filter claims.
+//! Every timing value in this executable is host wall-time. The integrated
+//! workload uses the SMS1_NTSC_JAPAN software-compatibility profile, a ROM
+//! generated at runtime, the full 262-line software raster, live Z80/CHRONOS
+//! execution, VDP Mode 4, PSG capture and the desktop 32x64 FIR configuration.
+//! These are software-compatibility inputs, not proof of physical silicon timing.
+//! The benchmark sink is a deterministic no-op; WASAPI and WGPU availability are
+//! reported separately and are never substituted for physical validation.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
+use std::convert::Infallible;
 use std::error::Error;
 use std::fmt::Write as _;
 use std::fs;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
@@ -19,12 +24,16 @@ use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
 use sun_performance::{ProfileMetric, ProfileRecorder};
 use sun_sms_audio_dsp::{PsgDigitalFrame, PsgPcmPipeline};
+use sun_sms_audio_session::{
+    PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport, SmsAudioSession,
+    SmsAudioSessionConfig, SmsAudioSessionFrameOutcome,
+};
 use sun_sms_audio_host::{
     OutputConfig, PsgOutputTransfer, RationalRate, SmsAudioOutput, WasapiOutput,
 };
 use sun_sms_machine::{
-    DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpLineBoundary, SmsVdpRasterCursor,
-    WaitSampleInput,
+    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachineContextAuthority, SmsVdpLineBoundary,
+    SmsVdpRasterCursor, WaitSampleInput,
 };
 use sun_sms_memory::{MemoryControl, SYSTEM_RAM_BYTES};
 use sun_sms_presenter::{
@@ -35,8 +44,11 @@ use sun_sms_psg::{
     ToneCounterWritePolicy,
 };
 use sun_sms_runtime::{
-    SmsCartridgeMapping, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrame,
-    SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome, SmsRuntimeMedia, SmsRuntimeSessionConfig,
+    SMS1_NTSC_LINES_PER_FRAME, SMS1_NTSC_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_LINE,
+    SMS1_NTSC_TSTATES_PER_FRAME, SmsCartridgeMapping, SmsPsgCaptureSample, SmsRuntime,
+    SmsRuntimeCompletedFrame, SmsRuntimeFrame, SmsRuntimeFrameAssembler,
+    SmsRuntimeFrameStepOutcome, SmsRuntimeMedia, SmsRuntimeSessionConfig,
+    SmsRuntimeSoftwareFrameCaptureOutcome,
 };
 use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, SpriteLimitMode, VRAM_BYTES,
