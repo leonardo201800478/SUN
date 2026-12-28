@@ -60,8 +60,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     if args.next().is_some() {
         return Err("too many positional arguments".into());
     }
-    if strict && frame_limit == 0 {
-        return Err("--strict requires a non-zero frame limit".into());
+    if (strict || acceptance) && frame_limit == 0 {
+        return Err("strict/acceptance mode requires a non-zero frame limit".into());
     }
     if let Some(directory) = &output_dir {
         fs::create_dir_all(directory)?;
@@ -78,9 +78,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         media.mapper_detection()
     );
     println!(
-        "BOOT profile={} mode=ExplicitCompatibilityFirmwareBypass initial_banks=[0,1,2] raster=software-modeled-NTSC strict={}",
+        "BOOT profile={} mode=ExplicitCompatibilityFirmwareBypass initial_banks=[0,1,2] raster=software-modeled-NTSC strict={} acceptance={} require_psg={}",
         SMS1_NTSC_JAPAN.id(),
-        strict
+        strict,
+        acceptance,
+        require_psg
     );
 
     let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
@@ -265,9 +267,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                     boundary,
                     after,
                 );
-                if strict {
+                if strict || acceptance {
                     return Err(format!(
-                        "strict ROM probe stopped before frame boundary at PC={:04X}",
+                        "strict/acceptance ROM probe stopped before frame boundary at PC={:04X}",
                         after.pc
                     )
                     .into());
@@ -279,8 +281,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                     "ERROR after requested_frame={} completed_frames={} before={:?} after={:?} error={error:?}",
                     request_index, completed_frames, before, after,
                 );
-                if strict {
-                    return Err(format!("strict ROM probe failed: {error:?}").into());
+                if strict || acceptance {
+                    return Err(format!("strict/acceptance ROM probe failed: {error:?}").into());
                 }
                 break;
             }
