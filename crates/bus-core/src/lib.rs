@@ -561,21 +561,22 @@ impl TransactionDescriptor {
         mode: u8,
         authorization: InterruptAcknowledgeAuthorization,
     ) -> Result<Self, TransactionError> {
+        let sample_plan = SamplePlan {
+            marker_id: 0,
+            boundary: BusBoundary::InterruptVectorT3,
+            evidence: EvidenceClass::Inference,
+        };
         let sample_plans = if authorization.requires_vector_sample() {
-            vec![SamplePlan {
-                marker_id: 0,
-                boundary: BusBoundary::InterruptVectorT3,
-                evidence: EvidenceClass::Inference,
-            }]
+            core::slice::from_ref(&sample_plan)
         } else {
-            Vec::new()
+            &[]
         };
         Self::new_with_io_read_authorization(
             key,
             BusOperation::InterruptAcknowledge,
             address,
             None,
-            &sample_plans,
+            sample_plans,
             &[],
             false,
             None,
@@ -601,35 +602,39 @@ impl TransactionDescriptor {
         )
     }
 
-    pub const fn key(self) -> TransactionKey {
+    pub const fn key(&self) -> TransactionKey {
         self.key
     }
 
-    pub const fn operation(self) -> BusOperation {
+    pub const fn operation(&self) -> BusOperation {
         self.operation
     }
 
-    pub const fn address(self) -> u16 {
+    pub const fn address(&self) -> u16 {
         self.address
     }
 
-    pub const fn write_data(self) -> Option<u8> {
+    pub const fn write_data(&self) -> Option<u8> {
         self.write_data
     }
 
-    pub const fn interrupt_ack_authorization(self) -> Option<InterruptAcknowledgeAuthorization> {
+    pub const fn interrupt_ack_authorization(&self) -> Option<InterruptAcknowledgeAuthorization> {
         self.interrupt_ack_authorization
     }
 
-    pub const fn interrupt_ack_mode(self) -> Option<u8> {
+    pub const fn io_read_authorization(&self) -> Option<IoReadAuthorization> {
+        self.io_read_authorization
+    }
+
+    pub const fn interrupt_ack_mode(&self) -> Option<u8> {
         self.interrupt_ack_mode
     }
 
-    pub const fn sample_count(self) -> u8 {
+    pub const fn sample_count(&self) -> u8 {
         self.sample_count
     }
 
-    pub const fn commit_count(self) -> u8 {
+    pub const fn commit_count(&self) -> u8 {
         self.commit_count
     }
 
