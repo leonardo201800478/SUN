@@ -617,16 +617,16 @@ impl Z80ChronosBridge {
             if let Some(port_address) = blocked_io_read_authorization(
                 action,
                 effective_read_authorization,
-                adapter_identity.owner,
-                adapter_identity.generation,
+                adapter_owner,
+                adapter_generation,
             )? {
                 return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
             }
             if blocked_interrupt_ack_authorization(
                 action,
                 effective_interrupt_ack_authorization,
-                adapter_identity.owner,
-                adapter_identity.generation,
+                adapter_owner,
+                adapter_generation,
             )? {
                 return Ok(GrantDecision::BlockedInterruptAcknowledgeAuthorization {
                     transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
@@ -707,16 +707,16 @@ impl Z80ChronosBridge {
         if let Some(port_address) = blocked_io_read_authorization(
             action,
             io_read_authorization,
-            adapter_identity.owner,
-            adapter_identity.generation,
+            adapter_owner,
+            adapter_generation,
         )? {
             return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
         }
         if blocked_interrupt_ack_authorization(
             action,
             interrupt_ack_authorization,
-            adapter_identity.owner,
-            adapter_identity.generation,
+            adapter_owner,
+            adapter_generation,
         )? {
             return Ok(GrantDecision::BlockedInterruptAcknowledgeAuthorization {
                 transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
