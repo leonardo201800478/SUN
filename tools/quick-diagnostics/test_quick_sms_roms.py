@@ -70,6 +70,13 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertTrue(any(e["kind"] == "IN" and e["port"] == 0xDC for e in events))
         self.assertTrue(any(e["kind"] == "IN" and e["port"] == 0x7E for e in events))
         self.assertTrue(any(e["kind"] == "OUT" and e["port"] == 0x40 for e in events))
+        cram_values = {
+            e["value"] for e in events
+            if e.get("stage") == "cram_color0"
+        }
+        self.assertIn(BUILDER.CRAM_BLUE, cram_values)
+        self.assertIn(BUILDER.CRAM_GREEN, cram_values)
+        self.assertIn(BUILDER.CRAM_RED, cram_values)
 
 
 if __name__ == "__main__":
