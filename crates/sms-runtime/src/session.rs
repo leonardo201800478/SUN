@@ -1206,4 +1206,26 @@ mod tests {
         assert_eq!(runtime.machine().context().generation(), 2);
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
+
+    #[test]
+    fn unknown_no_intro_fingerprint_does_not_block_sega_standard_runtime() {
+        use sun_sms_memory::{BusRead, NoIntroDat};
+
+        // A payload mutation makes this synthetic image absent from the pinned DAT.
+        // Content identification is advisory; Sega Standard compatibility is decided
+        // by the implemented mapper path, not by a whitelist of known fingerprints.
+        let mut bytes = vec![0x00; 0x8000];
+        bytes[0x0100] = 0x3C;
+        let media = SmsRuntimeMedia::from_bytes("unlisted-homebrew-hack.sms", bytes).unwrap();
+
+        let dat = NoIntroDat::sms_default().unwrap();
+        assert!(dat.identify_image(media.image()).unwrap().is_none());
+
+        let runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 0xA11).unwrap();
+        assert_eq!(
+            runtime.machine().memory().read(0x0100),
+            BusRead::Driven(0x3C)
+        );
+    }
+
 }
