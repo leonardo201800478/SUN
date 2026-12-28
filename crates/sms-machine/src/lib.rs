@@ -1514,7 +1514,10 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                     });
                 };
-                if matches!(decoded, SmsIoReadTarget::VdpStatus | SmsIoReadTarget::VdpHCounter) {
+                if matches!(
+                    decoded,
+                    SmsIoReadTarget::VdpStatus | SmsIoReadTarget::VdpHCounter
+                ) {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
@@ -1542,7 +1545,8 @@ impl SmsMachine {
                                 SmsIoReadTarget::VdpVCounter => {
                                     if self.current_v_counter_value().is_err() {
                                         return Ok(MachineStepOutcome::BlockUnresolved {
-                                            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                                            reason:
+                                                MachineStepBlockReason::IoReadAuthorizationMissing,
                                         });
                                     }
                                     (
@@ -2732,7 +2736,6 @@ impl std::error::Error for SmsMachineError {}
 mod tests {
     use super::*;
     use sun_bus_core::{EffectKind, EffectReversibility};
-    use sun_z80_core::{IoCyclePhase, IoReadPins};
     use sun_chronos_coordinator::{OwnedDeadline, TemporalIdentity};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{
@@ -2745,8 +2748,9 @@ mod tests {
         ToneCounterWritePolicy,
     };
     use sun_sms_vdp::{
-        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, VdpRegion, VRAM_BYTES,
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES, VdpRegion,
     };
+    use sun_z80_core::{IoCyclePhase, IoReadPins};
 
     fn hardware() -> DeviceIdentity {
         DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap()
@@ -8312,7 +8316,11 @@ mod tests {
                 Z80Registers::default(),
                 software_compatibility_context(),
             );
-            let identity = TemporalIdentity { owner: machine.context.z80_owner(), id: 1, generation: machine.context.generation() };
+            let identity = TemporalIdentity {
+                owner: machine.context.z80_owner(),
+                id: 1,
+                generation: machine.context.generation(),
+            };
             machine.vdp_raster_cursor = Some(
                 SmsVdpRasterCursor::new(
                     identity,
@@ -8339,29 +8347,21 @@ mod tests {
             Z80Registers::default(),
             software_compatibility_context(),
         );
-        let identity = TemporalIdentity { owner: machine.context.z80_owner(), id: 1, generation: machine.context.generation() };
+        let identity = TemporalIdentity {
+            owner: machine.context.z80_owner(),
+            id: 1,
+            generation: machine.context.generation(),
+        };
         machine.vdp_raster_cursor = Some(
-            SmsVdpRasterCursor::new(
-                identity,
-                VdpRegion::Ntsc,
-                DisplayHeight::Lines192,
-                0,
-                220,
-            )
-            .unwrap(),
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 220)
+                .unwrap(),
         );
         machine.last_vdp_boundary_at = Some(machine.current_time());
 
         let snapshot = machine.snapshot().unwrap();
         machine.vdp_raster_cursor = Some(
-            SmsVdpRasterCursor::new(
-                identity,
-                VdpRegion::Ntsc,
-                DisplayHeight::Lines192,
-                1,
-                0,
-            )
-            .unwrap(),
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 1, 0)
+                .unwrap(),
         );
         machine.last_vdp_boundary_at = None;
         machine.restore_snapshot(&snapshot).unwrap();
@@ -8390,16 +8390,18 @@ mod tests {
         });
         assert_eq!(machine.software_modeled_wait_sample(read), None);
 
-        let identity = TemporalIdentity { owner: machine.context.z80_owner(), id: 1, generation: machine.context.generation() };
+        let identity = TemporalIdentity {
+
+            owner: machine.context.z80_owner(),
+
+            id: 1,
+
+            generation: machine.context.generation(),
+
+        };
         machine.vdp_raster_cursor = Some(
-            SmsVdpRasterCursor::new(
-                identity,
-                VdpRegion::Ntsc,
-                DisplayHeight::Lines192,
-                0,
-                220,
-            )
-            .unwrap(),
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 220)
+                .unwrap(),
         );
         machine.last_vdp_boundary_at = Some(machine.current_time());
         let hcounter_read = Z80Action::IoRead(IoReadPins {
@@ -8424,7 +8426,11 @@ mod tests {
         );
         machine.vdp_raster_cursor = Some(
             SmsVdpRasterCursor::new(
-                TemporalIdentity { owner: 999, id: 999, generation: 999 },
+                TemporalIdentity {
+                    owner: 999,
+                    id: 999,
+                    generation: 999,
+                },
                 VdpRegion::Ntsc,
                 DisplayHeight::Lines192,
                 0,
