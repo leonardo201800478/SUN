@@ -105,6 +105,6 @@ A decodificação VDP por A7/A6/A0 agora reconhece mirrors de data/control; a le
 - **Nova etapa:** classificador V1 de mapper portado na branch `feat/sms-mapper-detection-v1-parity-20261228`; Sega Standard admitido, Codemasters/Sega Extended identificados e rejeitados antes da sessão. Nenhuma identidade física é inferida.
 
 
-## Candidate update — 28/12/2026 / PR #2192 (Draft)
+## Candidate update — 28/12/2026 / PR #2192 (Ready for review)
 
 The prior `$BF` status-read block is being superseded for the exact `SMS1_NTSC_JAPAN` software profile by a distinct `SoftwareCompatibilityByte` result disposition. The candidate carries the first overflow SAT index through the renderer and runtime, performs the destructive status sample at the existing inferred T3 boundary, clears pending VDP status/control state, and refreshes Z80 INT. VDP, machine and runtime snapshots are schema 3. Physical electrical bus drive, silicon identity and sub-scanline timing remain UNKNOWN. This candidate is not merged and does not promote the gameplay gate.
