@@ -11,7 +11,7 @@ use sun_sms_machine::{
 };
 use sun_sms_vdp::VdpRgbScanline;
 
-pub const SMS_RUNTIME_SNAPSHOT_VERSION: u16 = 2;
+pub const SMS_RUNTIME_SNAPSHOT_VERSION: u16 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SmsRuntimeFrameAssemblerSnapshot {
