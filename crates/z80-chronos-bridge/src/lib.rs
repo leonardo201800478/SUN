@@ -3440,7 +3440,7 @@ mod tests {
         cpu.set_interrupt_lines(true, false);
         assert_eq!(
             cpu.commit_internal_tstate_batch(cpu_batch),
-            Err(Z80Error::StaleInternalBatch)
+            Err(sun_z80_core::Z80Error::StaleInternalBatch)
         );
 
         bridge.set_interrupt_lines(true, false);
