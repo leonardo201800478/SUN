@@ -2284,6 +2284,9 @@ impl SmsMachine {
                         PortMatch::new(0x0000, 0x00C1).unwrap(),
                         PortMatch::new(0x0001, 0x00C1).unwrap(),
                         PortMatch::new(0x00C0, 0x00E0).unwrap(),
+                        PortMatch::new(0x00F0, 0x00FF).unwrap(),
+                        PortMatch::new(0x00F1, 0x00FF).unwrap(),
+                        PortMatch::new(0x00F2, 0x00FF).unwrap(),
                     ]
                     .contains(&authorization.port())
                     && matches!(
@@ -2294,6 +2297,7 @@ impl SmsMachine {
                             | "sms1.memory-control.ram-and-io-enable"
                             | "sms1.controller.port-control-write"
                             | "sms1.io.high-port-write-no-effect"
+                            | "sms1.fm.port-write-no-effect-without-ym2413"
                     )
             }
         }
