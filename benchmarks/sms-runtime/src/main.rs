@@ -1,3 +1,5 @@
+mod batch_prototype;
+
 //! Deterministic SMS V2 component and integrated host-pipeline benchmark.
 //!
 //! Every timing value in this executable is host wall-time. The software clock
@@ -153,6 +155,9 @@ fn measure_stage<R>(
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    let prototype_report = batch_prototype::run()?;
+    println!("{prototype_report}");
+
     let commit = std::env::var("SUN_BENCH_COMMIT").unwrap_or_else(|_| "local-unpinned".into());
     let rustc_version = std::env::var("RUSTC_VERSION").unwrap_or_else(|_| "not-recorded".into());
     let mut profiler = ProfileRecorder::new(true);
