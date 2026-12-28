@@ -22,6 +22,14 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertEqual(manifest["profile"], "SMS1_NTSC_JAPAN")
         return rom, manifest
 
+    def assert_comparison_branches_to_success(self, program: bytes, load: bytes, expected: int):
+        """Ensure a CP n is followed by JP Z before the failure path."""
+        offset = program.find(load)
+        self.assertGreaterEqual(offset, 0, f"missing comparison load {load.hex()}")
+        compare = offset + len(load)
+        self.assertEqual(program[compare:compare + 2], bytes((0xFE, expected)))
+        self.assertEqual(program[compare + 2], 0xCA, "comparison must branch on Z to its success path")
+
     def test_zexdoc_documented_alu_and_flags_smoke_rom(self):
         rom, manifest = self.build("zexdoc")
         program = rom[BUILDER.ENTRY:0x7FF0]
@@ -57,6 +65,14 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertTrue(any(e.get("stage") == "ed_abs_bc_low_readback" and e["expected"] == 0x38 for e in manifest["events"]))
         self.assertTrue(any(e.get("stage") == "ed_abs_bc_high_readback" and e["expected"] == 0x28 for e in manifest["events"]))
         self.assertIn("ED absolute BC store/readback", manifest["checks"])
+        self.assert_comparison_branches_to_success(
+            program, bytes((0x3E, 0x28, 0xCB, 0x5F, 0xF5, 0xC1, 0x79, 0xE6, 0x28)), 0x28
+        )
+        self.assert_comparison_branches_to_success(
+            program, bytes((0xDD, 0xCB, 0x00, 0x46, 0xF5, 0xC1, 0x79, 0xE6, 0x40)), 0x40
+        )
+        self.assert_comparison_branches_to_success(program, bytes((0x3A, 0x02, 0xC1)), 0x38)
+        self.assert_comparison_branches_to_success(program, bytes((0x3A, 0x03, 0xC1)), 0x28)
         self.assertEqual(
             manifest["failure_codes"],
             {
@@ -88,6 +104,9 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertIn(bytes((0x3A, 0x01, 0xC0, 0xFE, 0x5A)), program)
         self.assertIn(bytes((0x3A, 0x03, 0xC0, 0xFE, 0x00)), program)
         self.assertIn(bytes((0x3A, 0x02, 0xC0, 0xFE, 0xA5)), program)
+        self.assert_comparison_branches_to_success(program, bytes((0x3A, 0x01, 0xC0)), 0x5A)
+        self.assert_comparison_branches_to_success(program, bytes((0x3A, 0x02, 0xC0)), 0xA5)
+        self.assert_comparison_branches_to_success(program, bytes((0x3A, 0x03, 0xC0)), 0x00)
         self.assertEqual(
             manifest["failure_codes"],
             {
@@ -122,6 +141,10 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
                 "2": "Sega mapper bank 2 marker",
             },
         )
+        self.assert_comparison_branches_to_success(program, bytes((0x3A, 0x00, 0x80)), 0xA7)
+        # The second bank comparison follows the bank-2 selection sequence.
+        bank2_select = bytes((0x3E, 0x02, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80))
+        self.assert_comparison_branches_to_success(program, bank2_select, 0x52)
 
 
 if __name__ == "__main__":
