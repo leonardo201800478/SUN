@@ -3401,7 +3401,12 @@ impl Z80 {
         let mut staged = *self;
         let mut completed = 0_u8;
         while completed < max_tstates {
-            if !matches!(staged.next_action()?, Z80Action::InternalTState { .. }) {
+            let action = match staged.next_action() {
+                Ok(action) => action,
+                Err(Z80Error::NoInstructionActive) => break,
+                Err(error) => return Err(error),
+            };
+            if !matches!(action, Z80Action::InternalTState { .. }) {
                 break;
             }
             staged.complete_internal_tstate(Z80TStateInput::default())?;
