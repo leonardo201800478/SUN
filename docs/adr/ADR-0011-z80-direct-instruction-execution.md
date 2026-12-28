@@ -1,0 +1,170 @@
+# ADR-0011 — Z80 Direct Instruction Execution and Temporal Boundary Contract
+
+- **Status:** ACCEPTED FOR IMPLEMENTATION
+- **Date:** 2026-12-28
+- **Scope:** `crates/z80-core`, `crates/z80-bus-adapter`, `crates/z80-chronos-bridge`, SMS runtime integration
+- **Supersedes:** no existing ADR; this decision refines the execution strategy without changing R5/CHRONOS authority.
+- **Related:** SUN-Z80-DIRECT-01, R5 Model F, `sun-chronos-time`, `sun-chronos-coordinator`, `sun-bus-core`, `sun-device-contracts`.
+
+## 1. Context and verified baseline
+
+The production Z80 core is currently a resumable T-state sequencer. The following APIs and contracts were inspected on main `b2302debdb121a9b7368a514b983ef5e7bf79cbd`:
+
+- `Z80::begin_instruction()` reserves transaction identities and initializes the current execution continuation.
+- `Z80::next_action()` exposes a typed action for the current CPU obligation.
+- `Z80::complete_m1_tstate()`, `complete_memory_read_tstate()`, `complete_memory_write_tstate()`, `complete_io_read_tstate()`, `complete_io_write_tstate()`, `complete_internal_tstate()` and `complete_interrupt_acknowledge_tstate()` consume one granted local T-state.
+- `Z80::acknowledge_instruction_boundary()` acknowledges a completed instruction boundary.
+- `Z80::snapshot()` / `Z80::restore()` preserve the CPU continuation.
+- `Z80ChronosBridge::grant_next_tstate_with_constraints()` selects a constrained common-time endpoint and currently grants one T-state at a time; `complete_grant()` completes that grant exactly once.
+- `Z80BusAdapter` owns one in-flight transaction, its owner/generation identity, WAIT observations, SAMPLE/COMMIT markers and terminal receipt.
+- `ClockDomain` provides exact rational edge conversion and checked preview/commit operations. CHRONOS coordinator constraints carry the safe horizon, autonomous deadline, external boundary and causal limit without inventing precedence for ties.
+
+The current core already has typed continuations and static opcode/family matching, but its public integration path is T-state-granular. The benchmark-only batch prototype from PR #2197 is not a production executor: it uses a synthetic ROM, deterministic port fixtures and omits production bus, WAIT, IRQ/NMI, devices, snapshots, renderer and PCM.
+
+## 2. Decision
+
+### 2.1 One production Z80 core
+
+1. The migration remains inside the existing `crates/z80-core` crate. No second production Z80 crate is permitted.
+2. The public `Z80` ownership boundary remains the architectural CPU. New instruction-execution machinery is introduced incrementally inside this crate and is integrated through the existing typed bus/CHRONOS boundaries.
+3. The target hot path uses static `match opcode` dispatch and specialized instruction-family code. It must not use function-pointer dispatch tables, trait objects, heap-allocated micro-op lists, per-instruction `Vec`, or dynamic dispatch.
+4. The instruction cursor is a compact, fixed-size, snapshot-safe value. It records the active instruction, prefix/decode state, execution phase, consumed/remaining CPU-local timing, current bus operation identity, pending sample/commit state, WAIT state and any already-applied effects needed for exactly-once continuation.
+5. Do not create empty modules or duplicate the current implementation in a second production crate. During migration, differential reference logic may exist only in tests/fixtures; the runtime selects one production executor.
+
+### 2.2 Instruction boundary and dispatch
+
+An instruction boundary is the point at which the previous instruction's completion has been acknowledged and the CPU is eligible to begin the next opcode fetch, interrupt-acknowledge sequence or HALT refresh sequence.
+
+- Opcode fetch remains a typed M1 bus transaction. The opcode is not available to the dispatcher before its authorized SAMPLE.
+- Dispatch occurs only after the opcode/prefix bytes required by the existing decode contract have been sampled. No early decode from an unsampled bus value is allowed.
+- Prefix sequences, repeated prefixes, aliases, index substitution, DDCB/FDCB displacement and subopcode fetches remain explicit. The dispatcher must preserve the existing PC, R, WZ/MEMPTR, alternate-register, Q and flag behavior.
+- An instruction is complete only when the core reports its instruction-boundary action and the caller acknowledges that boundary. A host frame boundary is not an instruction boundary.
+
+### 2.3 Cursor and timing units
+
+- CHRONOS remains the only authority for common machine time. The CPU does not own a clock, timestamp accumulator, event queue or independent scheduler.
+- Preserve the existing integer/rational `MachineTime` and `ClockDomain` contracts. No floating-point timing or lossy conversion is permitted.
+- Preserve the existing Z80 T-state and M-cycle sequencing, including documented automatic TW states and externally sampled WAIT as separate concepts.
+- A local T-state is consumed only after the matching CHRONOS grant is completed. A bus transaction is not completed merely because the instruction cursor advances.
+- The cursor may represent a partially executed instruction across any scheduler call, frame boundary, safe horizon or snapshot. It must be sufficient to resume without refetching an already sampled byte, repeating a completed effect or losing a pending receipt.
+
+### 2.4 Safe-horizon crossing and batching
+
+An instruction is allowed to extend beyond the current CHRONOS safe horizon; the instruction itself is not rejected or rounded to fit.
+
+- The engine consumes only complete T-states actually granted by CHRONOS.
+- When the next required T-state edge is beyond the selected limit, execution stops with the cursor and all pending causal state intact. No CPU time or device effect beyond the limit is consumed.
+- The next call resumes from that exact continuation after the coordinator publishes a new valid grant.
+- The engine may batch CPU-local internal T-states only when the coordinator has established a single exact interval covering the entire batch and no autonomous deadline, external boundary, causal limit, bus SAMPLE/COMMIT, WAIT sample, interrupt sampling point or other observable event lies inside it.
+- The first implementation is conservative: if the absence of an intermediate observable boundary cannot be proved from the active constraints and the current instruction's documented sequence, process the T-state through the existing grant path.
+- Never batch across M1, memory/I/O transaction edges, WAIT observations, interrupt acknowledge, instruction-boundary acknowledgement or device commit.
+- No instruction may overrun the selected horizon. The unconsumed suffix remains in the cursor; it is not advanced as "excess" time and is not shifted to a later timestamp.
+
+This decision authorizes optimization of CPU-local spans only. It does not establish any new physical sub-T-state phase or timing fact.
+
+### 2.5 Bus transaction and device causality
+
+The CPU emits typed operations; it does not directly read/write SMS memory, ports, VDP or PSG.
+
+- Use `sun-bus-core`, `sun-device-contracts` and the concrete `Z80BusAdapter`/SMS adapters.
+- Preserve owner, generation, transaction ID, descriptor identity, marker order, WAIT source, sample boundary, commit boundary, receipts and terminal retry behavior.
+- SAMPLE and COMMIT remain distinct whenever the transaction contract declares them distinct.
+- Read side effects occur only through the authorized sample path; writes occur only through the authorized commit path.
+- A repeated action for the same in-flight transaction must reuse the same transaction identity and must not reconstruct or reapply already completed effects.
+- A blocked or unauthorized operation does not advance CHRONOS and does not mutate the device.
+- No synthetic benchmark port, memory mirror or fake bus is permitted in production execution.
+
+### 2.6 WAIT, interrupts and HALT
+
+- Automatic Z80 TW states and externally sampled WAIT are represented separately. WAIT samples are owned by the bus transaction and preserved in the cursor/snapshot.
+- WAIT assertion suspends the affected bus cycle. Resume must continue the same transaction and sample sequence; it must not restart the instruction or duplicate SAMPLE/COMMIT.
+- INT/NMI input levels are published at their causal boundaries. Preserve edge-latched NMI, interrupt modes, acknowledge transactions, vector sampling, EI delay, HALT refresh and the existing SMS1 profile restrictions.
+- Do not infer a new interrupt sample phase or service timing. Where service remains unsupported, preserve the current explicit blocked/fault state.
+
+### 2.7 Snapshot, restore and replay
+
+A compatible CPU snapshot must preserve:
+- architectural registers and extension state (including alternate registers, IX/IY, I/R, WZ, flags/Q, IFFs, IM and HALT);
+- the instruction cursor and prefix/decode progress;
+- consumed and remaining local timing;
+- pending bus transaction identity and operation phase;
+- WAIT samples and automatic TW progress;
+- sampled values, commit receipts and already-applied effect markers;
+- interrupt input/latch state and EI delay;
+- owner/generation and monotonic transaction identity.
+
+Restore must validate compatibility before mutation and reject invalid state atomically. Replaying the same inputs and grants in one interval or in equivalent partitions must produce identical architectural state, bus trace, device effects and digest.
+
+## 3. Migration strategy
+
+### F0 — Contract and baseline
+- This ADR defines the boundary above.
+- Record the exact main SHA and CI evidence; do not reuse the #2197 benchmark numbers as production baseline.
+- Inventory the current public API and tests before changing the executor.
+
+### F1 — First real instruction slice
+- Implement the new direct-dispatch/cursor path inside `z80-core`.
+- Begin with a bounded subset that exercises real opcode fetch, at least one register-only operation, a memory read/write path and one authorized I/O path.
+- Integrate the actual bus adapter and CHRONOS bridge; no synthetic ports.
+- Add differential tests against the pre-migration observable traces, including state, T-states, bus identities, samples/receipts and snapshot continuation.
+- Keep unsupported opcodes explicit and fail-closed.
+
+### F2 — Complete supported Z80 spaces
+- Cover BASE, CB, ED, DD, FD, DDCB and FDCB.
+- Preserve prefix repetition, aliases, flags, WZ/MEMPTR, alternate registers and R.
+- Run per-opcode and sequence differential tests. E7 must close before E8/ZEXDOC/ZEXALL are released; ROMs remain local and external.
+
+### F3–F6 — SMS integration and product acceptance
+- Integrate actual memory/mapper, VDP and PSG on the same CHRONOS timeline.
+- Validate atomic frame production and actual presenter delivery, not readiness counters.
+- Validate rendered PCM and physical audio output, not enqueue counters.
+- Validate keyboard/gamepad, pause/NMI, lifecycle, diagnostics and sustained gameplay.
+- Measure full runtime P50/P95/P99 on the Ryzen 7 5700X Release build, separating CPU, bus, CHRONOS, VDP, PSG, audio and host costs. P99 ≤ 2 ms/frame is the initial runtime target; ≤ 1 ms/frame is an optimization objective. 60 FPS is only the minimum presentation floor.
+
+### F7 — Retire the previous path
+- Switch every production consumer only after behavioral and temporal equivalence is demonstrated for the supported surface.
+- Remove the previous production path and experimental flags after migration is complete.
+- Retain only useful independent differential tests and fixtures. The final runtime has exactly one production Z80 executor.
+
+## 4. Validation gates
+
+Every implementation PR must validate the exact head SHA and report each applicable gate separately:
+
+- `cargo fmt --all -- --check`
+- `cargo clippy --workspace --all-targets --locked -- -D warnings`
+- `cargo test --workspace --all-targets --locked`
+- `cargo build --release --workspace --locked`
+- `git diff --check`
+
+Behavioral gates must include:
+1. action/bus trace equivalence for the migrated instruction subset;
+2. instruction state/flags/PC/R/WZ equivalence;
+3. exact T-state/M-cycle and WAIT accounting;
+4. sample/commit exactly-once and no mutation on blocked operations;
+5. horizon cut/resume and partition invariance;
+6. snapshot/restore at each supported cursor phase;
+7. IRQ/NMI/EI/HALT regression where relevant;
+8. fail-closed tests for unsupported operations/profile combinations.
+
+Statuses are `PASS`, `FAIL`, `BLOCKED` or `NOT RUN`; `SKIPPED` is never `PASS`.
+
+## 5. Explicit non-decisions and UNKNOWNs
+
+This ADR does not decide or infer:
+- new physical Z80 sub-T-state phases or undocumented microtiming;
+- a universal M-cycle-to-common-clock ratio beyond the admitted software profile contract;
+- physical silicon/board/ASIC identity;
+- drive masks or electrical bus resolution for unresolved SMS I/O bits;
+- HCounter latch phase or external TH/lightgun edge behavior;
+- behavior of unsupported mappers, cartridge RAM or unadmitted I/O;
+- that the #2197 benchmark represents production performance.
+
+Any such question remains `UNKNOWN` until supported by a source/contract and discriminating test. Existing fail-closed behavior remains for genuinely unsupported or unauthorized operations; admitted operations in the authorized SMS1 software profile must be implemented rather than artificially blocked.
+
+## 6. Consequences
+
+**Positive:** one architecture boundary, bounded resumable instruction execution, exact causal bus operations, and a measurable path to reduce per-T-state coordination overhead without sacrificing determinism.
+
+**Costs:** migration is incremental; a direct engine must preserve a large existing instruction surface and snapshot invariants. The first slice may not produce a measurable full-runtime speedup. No performance claim is accepted until measured on the real integrated runtime.
+
+**Decision:** proceed with F1 immediately after this contract is integrated. Do not stop at this ADR.
