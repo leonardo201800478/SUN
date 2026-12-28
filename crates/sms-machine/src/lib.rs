@@ -2110,7 +2110,8 @@ impl SmsMachine {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::HighPortWriteNoEffect | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => bridge
+                SmsIoWriteTarget::HighPortWriteNoEffect
+                | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => bridge
                     .commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
