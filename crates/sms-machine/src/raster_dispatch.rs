@@ -420,7 +420,7 @@ impl SmsMachine {
 
     /// Propagate the VDP's combined VBlank/H-IRQ output to the Z80 input latch.
     /// The NMI input is preserved; this update itself never advances time.
-    fn refresh_vdp_interrupt_line(&mut self) {
+    pub(super) fn refresh_vdp_interrupt_line(&mut self) {
         let nmi_active = self
             .bridge
             .cpu()
@@ -433,8 +433,8 @@ impl SmsMachine {
 
     /// Core-level status acknowledge used by the device regression tests.
     /// This helper bypasses bus authorization. Under the `software-modeled`
-    /// profile only canonical VDP `$BE` R/W and `$BF` W are admitted; `$BF`
-    /// read remains blocked.
+    /// profile canonical VDP `$BE` R/W and the software-compatible `$BF`
+    /// status read are admitted; physical electrical-drive behavior remains UNKNOWN.
     #[cfg(test)]
     fn read_vdp_status_and_refresh_int(&mut self) -> sun_sms_vdp::VdpStatusRead {
         let status = self.vdp.read_status_port();
