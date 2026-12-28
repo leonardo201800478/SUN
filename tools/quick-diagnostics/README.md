@@ -18,7 +18,7 @@ The builder writes four 32 KiB ROMs and JSON manifests to `tests/roms/` (Git-ign
 | `sun-zexdoc-quick.sms` | Documented ALU results and flags | Green + higher tone on pass; red + lower tone on explicit mismatch |
 | `sun-zexall-quick.sms` | Undocumented F3/F5, indexed-CB and ED transfer smoke | Same pass/fail marker |
 | `sun-smsvdptest-quick.sms` | VRAM write/read buffer and destructive status read | Blue while running; green + tone after status read completes |
-| `sun-smstestsuite-quick.sms` | Controller read, VCounter read and PSG output | Blue running screen + audible tone |
+| `sun-smstestsuite-quick.sms` | 64 KiB banked ROM, slot-3 mapper switching, controller read, VCounter and PSG | Blue running screen + audible tone |
 
 Open each generated ROM in SUN with the SMS1 NTSC Japan profile. The SMSVDPTest clone deliberately reaches `IN $BF`, currently a known production blocker; a blue frozen screen and the CPU diagnostic at that instruction are a useful failure, not a PASS.
 
