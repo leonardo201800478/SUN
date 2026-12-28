@@ -32,6 +32,7 @@ impl VdpRgbScanline {
             sprite_indices: scanline.sprite_indices,
             sprite_collision: scanline.sprite_collision,
             sprite_overflow: scanline.sprite_overflow,
+            sprite_overflow_index: scanline.sprite_overflow_index,
             sprites_on_line: scanline.sprites_on_line,
         }
     }
