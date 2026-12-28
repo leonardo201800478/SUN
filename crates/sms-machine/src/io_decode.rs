@@ -215,7 +215,11 @@ mod tests {
             {
                 continue;
             }
-            assert_eq!(decode_sms_io_write(u16::from(low), 0x5A), None, "low port={low:#04X}");
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                None,
+                "low port={low:#04X}"
+            );
         }
     }
 
@@ -229,7 +233,11 @@ mod tests {
             );
         }
         for low in [0xEF_u8, 0xF3, 0xFF] {
-            assert_eq!(decode_sms_io_write(u16::from(low), 0x5A), None, "low port={low:#04X}");
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                None,
+                "low port={low:#04X}"
+            );
         }
     }
 
