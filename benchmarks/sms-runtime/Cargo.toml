@@ -19,6 +19,7 @@ sun-device-contracts = { path = "../../crates/device-contracts" }
 sun-performance = { path = "../../crates/performance" }
 sun-sms-audio-dsp = { path = "../../crates/sms-audio-dsp" }
 sun-sms-audio-host = { path = "../../crates/sms-audio-host" }
+sun-sms-audio-session = { path = "../../crates/sms-audio-session" }
 sun-sms-machine = { path = "../../crates/sms-machine" }
 sun-sms-memory = { path = "../../crates/sms-memory" }
 sun-sms-psg = { path = "../../crates/sms-psg" }
