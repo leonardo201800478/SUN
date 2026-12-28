@@ -42,6 +42,7 @@ pub enum VdpError {
     InvalidAddress(u16),
     InvalidCode(u8),
     InvalidSnapshotVersion(u16),
+    InvalidSpriteOverflowIndex(u8),
     UnsupportedPartNumber(VdpPartNumber),
     IncompatibleSnapshotPartNumber {
         device: VdpPartNumber,
@@ -437,6 +438,13 @@ impl SmsVdp {
             });
         }
         validate_address_and_code(snapshot.address, snapshot.code)?;
+        if snapshot.sprite_overflow_index > 0x1F
+            || (!snapshot.sprite_overflow && snapshot.sprite_overflow_index != 0)
+        {
+            return Err(VdpError::InvalidSpriteOverflowIndex(
+                snapshot.sprite_overflow_index,
+            ));
+        }
 
         self.registers = snapshot.registers;
         self.vram = snapshot.vram;
@@ -449,7 +457,7 @@ impl SmsVdp {
         self.frame_interrupt_pending = snapshot.frame_interrupt_pending;
         self.line_interrupt_pending = snapshot.line_interrupt_pending;
         self.sprite_overflow = snapshot.sprite_overflow;
-        self.sprite_overflow_index = snapshot.sprite_overflow_index & 0x1F;
+        self.sprite_overflow_index = snapshot.sprite_overflow_index;
         self.sprite_collision = snapshot.sprite_collision;
         self.line_counter = snapshot.line_counter;
         Ok(())
@@ -1204,6 +1212,23 @@ mod tests {
         assert_eq!(
             target.restore(invalid_address),
             Err(super::VdpError::InvalidAddress(0x4000))
+        );
+        assert_eq!(target.snapshot(), before);
+
+        let mut invalid_overflow_index = before.clone();
+        invalid_overflow_index.sprite_overflow = true;
+        invalid_overflow_index.sprite_overflow_index = 0x20;
+        assert_eq!(
+            target.restore(invalid_overflow_index),
+            Err(super::VdpError::InvalidSpriteOverflowIndex(0x20))
+        );
+        assert_eq!(target.snapshot(), before);
+
+        let mut invalid_stale_overflow_index = before.clone();
+        invalid_stale_overflow_index.sprite_overflow_index = 1;
+        assert_eq!(
+            target.restore(invalid_stale_overflow_index),
+            Err(super::VdpError::InvalidSpriteOverflowIndex(1))
         );
         assert_eq!(target.snapshot(), before);
 
