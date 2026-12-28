@@ -145,13 +145,30 @@ def set_result(z: Z80, passed: bool) -> None:
 def build_zexdoc() -> tuple[bytes, dict[str, object]]:
     z = Z80()
     video_start(z)
-    # 7F + 01 = 80; test result and documented S/H/PV flags.
-    z.emit(0x3E, 0x7F, 0xC6, 0x01)
-    z.emit(0xF5, 0xC1, 0x79, 0xE6, 0xD5, 0xFE, 0x94)
-    z.fail_with(1, "ADD S/Z/H/PV/C")
+    # 7F + 01 = 80; check the result separately from the documented flags.
+    z.emit(0x3E, 0x7F, 0xC6, 0x01, 0xF5, 0xC1)
+    z.emit(0x78, 0xFE, 0x80)  # LD A,B; CP 80
+    z.jp("add_result_ok", "z")
+    z.emit(0x58)  # LD E,B: preserve the observed result for the failure trace.
+    z.fail_with(1, "ADD result (expected 0x80; actual in E)")
+    z.label("add_result_ok")
+    z.emit(0x79, 0xE6, 0xD5, 0xFE, 0x94)  # LD A,C; mask S/Z/H/PV/C
+    z.jp("add_flags_ok", "z")
+    z.emit(0x59)  # LD E,C: preserve the observed F register for the failure trace.
+    z.fail_with(2, "ADD S/Z/H/PV/C (actual F in E)")
+    z.label("add_flags_ok")
     # 80 - 01 = 7F; H/PV/N set, C clear.
-    z.emit(0x3E, 0x80, 0xD6, 0x01, 0xF5, 0xC1, 0x79, 0xE6, 0x17, 0xFE, 0x16)
-    z.fail_with(2, "SUB H/PV/N/C")
+    z.emit(0x3E, 0x80, 0xD6, 0x01, 0xF5, 0xC1)
+    z.emit(0x78, 0xFE, 0x7F)  # LD A,B; CP 7F
+    z.jp("sub_result_ok", "z")
+    z.emit(0x58)  # LD E,B: preserve the observed result for the failure trace.
+    z.fail_with(3, "SUB result (expected 0x7F; actual in E)")
+    z.label("sub_result_ok")
+    z.emit(0x79, 0xE6, 0x17, 0xFE, 0x16)  # LD A,C; mask H/PV/N/C
+    z.jp("sub_flags_ok", "z")
+    z.emit(0x59)  # LD E,C: preserve the observed F register for the failure trace.
+    z.fail_with(4, "SUB H/PV/N/C (actual F in E)")
+    z.label("sub_flags_ok")
     z.label("pass")
     z.emit(0x16, 0x00)  # LD D,0: no failure
     set_result(z, True)
@@ -160,7 +177,7 @@ def build_zexdoc() -> tuple[bytes, dict[str, object]]:
     set_result(z, False)
     z.emit(0x76)
     return package(z, "zexdoc-smoke", "Documented ALU result/flag subset; green + higher tone means pass.",
-                   ["ADD S/Z/H/PV/C", "SUB H/PV/N/C", "PUSH AF / POP BC"])
+                   ["ADD result/flags", "SUB result/flags", "PUSH AF / POP BC; failure detail preserved in E"])
 
 
 def build_zexall() -> tuple[bytes, dict[str, object]]:
