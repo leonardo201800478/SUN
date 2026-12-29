@@ -374,6 +374,8 @@ pub struct SmsMachinePerformanceCounters {
     pub io_write_transactions: u64,
     pub wait_samples_recorded: u64,
     pub psg_input_clocks_advanced: u64,
+    /// BASE, CB, ED, DD, FD, DDCB and FDCB instruction counts (DEEP only).
+    pub instruction_family_counts: [u64; 7],
 }
 
 /// First composition root for the SMS vertical slice.
@@ -411,6 +413,7 @@ pub struct SmsMachine {
     last_mapper_write_receipt: Option<SegaMapperWriteReceipt>,
     performance_counters: SmsMachinePerformanceCounters,
     profile_recorder: ProfileRecorder,
+    deep_prefix_state: u8,
 }
 
 impl SmsMachine {
@@ -483,6 +486,7 @@ impl SmsMachine {
             last_mapper_write_receipt: None,
             performance_counters: SmsMachinePerformanceCounters::default(),
             profile_recorder: ProfileRecorder::default(),
+            deep_prefix_state: 0,
         }
     }
 
@@ -849,6 +853,7 @@ impl SmsMachine {
     /// Set the host-only profiling detail level. NORMAL never reads the host clock.
     pub fn set_profile_mode(&mut self, mode: ProfileMode) {
         self.profile_recorder.set_mode(mode);
+        self.deep_prefix_state = 0;
     }
 
     pub const fn profile_mode(&self) -> ProfileMode {
@@ -861,6 +866,36 @@ impl SmsMachine {
 
     pub const fn profile_snapshot(&self) -> ProfileSnapshot {
         self.profile_recorder.snapshot()
+    }
+
+    fn observe_deep_opcode_sample(&mut self, opcode: u8) {
+        if self.profile_mode() != ProfileMode::Deep {
+            return;
+        }
+        self.deep_prefix_state = match self.deep_prefix_state {
+            0 => match opcode {
+                0xCB => 1,
+                0xED => 2,
+                0xDD => 3,
+                0xFD => 4,
+                _ => 0,
+            },
+            3 => match opcode {
+                0xCB => 5,
+                0xED => 2,
+                0xDD => 3,
+                0xFD => 4,
+                _ => 3,
+            },
+            4 => match opcode {
+                0xCB => 6,
+                0xED => 2,
+                0xDD => 3,
+                0xFD => 4,
+                _ => 4,
+            },
+            prefix => prefix,
+        };
     }
 
     /// Record a duration measured by an adjacent runtime/host stage.
@@ -882,6 +917,14 @@ impl SmsMachine {
             .performance_counters
             .z80_instructions_completed
             .saturating_add(1);
+        if self.profile_mode() == ProfileMode::Deep {
+            let family = usize::from(self.deep_prefix_state.min(6));
+            self.performance_counters.instruction_family_counts[family] = self
+                .performance_counters
+                .instruction_family_counts[family]
+                .saturating_add(1);
+        }
+        self.deep_prefix_state = 0;
         Ok(opcode)
     }
 
@@ -2422,9 +2465,13 @@ impl SmsMachine {
             }
         }
 
+        let deep_opcode_sample = input.opcode_sample.map(|sample| sample.value() as u8);
         self.profile_recorder.measure(ProfileMetric::Z80, || {
             self.bridge.complete_grant(grant, input)
         }).map_err(SmsMachineError::Bridge)?;
+        if let Some(opcode) = deep_opcode_sample {
+            self.observe_deep_opcode_sample(opcode);
+        }
         self.performance_counters.z80_tstates_completed = self
             .performance_counters
             .z80_tstates_completed
