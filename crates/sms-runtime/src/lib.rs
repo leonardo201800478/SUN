@@ -41,6 +41,7 @@ use sun_sms_machine::{
     SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
 };
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
+pub use sun_sms_machine::SmsVdpBoundaryRunOutcome;
 pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
