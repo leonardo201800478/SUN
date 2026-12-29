@@ -6,6 +6,7 @@ license-file.workspace = true
 publish = false
 
 [dependencies]
+sun-audio-policy = { path = "../audio-policy" }
 sun-chronos-coordinator = { path = "../chronos-coordinator" }
 sun-chronos-time = { path = "../chronos-time" }
 sun-sms-audio-dsp = { path = "../sms-audio-dsp" }
