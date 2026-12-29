@@ -959,8 +959,9 @@ impl SmsMachine {
         }
     }
 
-    /// Run only the supported CPU/bus/memory path. This diagnostic driver does
-    /// not advance the PSG; use [`run_sms_until`] for the integrated CPU/PSG path.
+    /// Run the supported CPU/bus/memory path without advancing PSG synthesis clocks.
+    /// This is used by diagnostics and by the shared Disabled audio policy; all
+    /// CPU T-states and non-audio effects still follow the same CHRONOS grants.
     pub fn run_cpu_until<F>(
         &mut self,
         constraints: AdvanceConstraints,
