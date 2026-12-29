@@ -626,6 +626,21 @@ where
         if self.stopped {
             return Err(SmsAudioSessionFrameError::Audio(SmsAudioSessionError::Stopped));
         }
+        self.last_backend_frame_time_ns = None;
+        self.last_integrated_frame_time_ns = None;
+        if self.runtime.profile_enabled() {
+            if self.backend_frame_tstates_start.is_none() {
+                self.backend_frame_tstates_start = Some(
+                    self.runtime
+                        .machine_performance_counters()
+                        .z80_tstates_completed,
+                );
+                self.backend_frame_active_ns = 0;
+                self.backend_frame_host_submit_ns = 0;
+            }
+            self.backend_frame_call_started = Some(Instant::now());
+        }
+
         let profile_enabled = self.runtime.profile_enabled();
         let started = profile_enabled.then(Instant::now);
         let tstates_before = self.runtime.machine_performance_counters().z80_tstates_completed;
@@ -650,13 +665,17 @@ where
             );
         }
         match outcome {
-            Err(error) => Err(SmsAudioSessionFrameError::RuntimeWithoutAudio(error)),
+            Err(error) => {
+                self.accumulate_backend_frame_call();
+                Err(SmsAudioSessionFrameError::RuntimeWithoutAudio(error))
+            },
             Ok(SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary {
                 boundary,
                 frame_index,
                 scanline_index,
                 collected_scanlines,
             }) => {
+                self.accumulate_backend_frame_call();
                 let (stop_reason, stop_at) = match *boundary {
                     sun_sms_runtime::SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { cpu }
                     | sun_sms_runtime::SmsVdpBoundaryRunOutcome::Dispatched { cpu, .. } => {
