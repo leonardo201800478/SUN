@@ -1039,6 +1039,42 @@ impl SmsMachine {
         }
     }
 
+    /// Run the CPU-only path with the admitted software-profile WAIT policy.
+    /// This preserves WAIT sampling while omitting all PSG input-clock work.
+    pub fn run_cpu_until_with_software_wait(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+    ) -> Result<SmsCpuRunReport, SmsMachineError> {
+        let mut capture_written = 0;
+        self.run_until_internal_with_wait_mode::<_, false, true>(
+            constraints,
+            max_tstates,
+            |_| None,
+            false,
+            None,
+            &mut capture_written,
+        )
+    }
+
+    /// Run under the software-profile WAIT policy and shared audio-processing mode.
+    pub fn run_sms_until_with_audio_policy_and_software_wait(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+    ) -> Result<SmsCpuRunReport, SmsMachineError> {
+        let mut capture_written = 0;
+        self.run_until_internal_with_wait_mode::<_, false, true>(
+            constraints,
+            max_tstates,
+            |_| None,
+            audio_policy.is_enabled(),
+            None,
+            &mut capture_written,
+        )
+    }
+
     /// Run the same serial CPU/CHRONOS/PSG path while capturing each committed
     /// digital PSG /16 tick into caller-owned storage.
     ///
