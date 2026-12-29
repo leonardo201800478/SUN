@@ -451,11 +451,11 @@ where
             });
         }
 
-        if self.pending_samples > 0 {
-            if let Err(error) = self.retry_pending_audio() {
-                self.accumulate_backend_frame_call();
-                return Err(SmsAudioSessionFrameError::Audio(error));
-            }
+        if self.pending_samples > 0
+            && let Err(error) = self.retry_pending_audio()
+        {
+            self.accumulate_backend_frame_call();
+            return Err(SmsAudioSessionFrameError::Audio(error));
         }
 
         let profile_enabled = self.runtime.profile_enabled();
