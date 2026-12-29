@@ -186,6 +186,35 @@ pub(crate) fn dispatch_immediate_register_pair_load(
     registers.write_register_pair(register, u16::from_le_bytes([low_byte, high_byte]));
 }
 
+/// Prepared BASE accumulator transfer through the BC or DE indirect address.
+///
+/// The sequencer still owns the real memory cycle, transaction identity,
+/// WAIT/SAMPLE/COMMIT, PC/R updates and instruction boundary.
+pub(crate) enum IndirectAccumulatorTransfer {
+    LoadA { address: u16 },
+    StoreA { address: u16, data: u8 },
+}
+
+/// Decode and prepare LD A,(BC)/(DE) and LD (BC)/(DE),A after opcode SAMPLE.
+pub(crate) fn dispatch_indirect_accumulator_transfer(
+    opcode: u8,
+    registers: &Z80Registers,
+) -> Option<IndirectAccumulatorTransfer> {
+    match opcode {
+        0x0A => Some(IndirectAccumulatorTransfer::LoadA { address: registers.bc }),
+        0x1A => Some(IndirectAccumulatorTransfer::LoadA { address: registers.de }),
+        0x02 => Some(IndirectAccumulatorTransfer::StoreA {
+            address: registers.bc,
+            data: registers.a,
+        }),
+        0x12 => Some(IndirectAccumulatorTransfer::StoreA {
+            address: registers.de,
+            data: registers.a,
+        }),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -332,6 +361,49 @@ mod tests {
             );
             assert_eq!(registers.read_register_pair(pair), expected);
         }
+    }
+
+    #[test]
+    fn indirect_accumulator_dispatch_prepares_bc_de_loads_and_stores_without_mutation() {
+        use super::{dispatch_indirect_accumulator_transfer, IndirectAccumulatorTransfer};
+
+        let registers = Z80Registers {
+            a: 0xA6,
+            bc: 0x1234,
+            de: 0x5678,
+            ..Z80Registers::default()
+        };
+        for (opcode, expected_address) in [(0x0A, 0x1234), (0x1A, 0x5678)] {
+            match dispatch_indirect_accumulator_transfer(opcode, &registers)
+                .expect("supported indirect load")
+            {
+                IndirectAccumulatorTransfer::LoadA { address } => {
+                    assert_eq!(address, expected_address, "{opcode:02X}");
+                }
+                IndirectAccumulatorTransfer::StoreA { .. } => {
+                    panic!("load opcode decoded as store: {opcode:02X}");
+                }
+            }
+        }
+        for (opcode, expected_address) in [(0x02, 0x1234), (0x12, 0x5678)] {
+            match dispatch_indirect_accumulator_transfer(opcode, &registers)
+                .expect("supported indirect store")
+            {
+                IndirectAccumulatorTransfer::StoreA { address, data } => {
+                    assert_eq!(address, expected_address, "{opcode:02X}");
+                    assert_eq!(data, 0xA6, "{opcode:02X}");
+                }
+                IndirectAccumulatorTransfer::LoadA { .. } => {
+                    panic!("store opcode decoded as load: {opcode:02X}");
+                }
+            }
+        }
+        for opcode in [0x00, 0x22, 0x32, 0x77, 0x7E] {
+            assert!(dispatch_indirect_accumulator_transfer(opcode, &registers).is_none());
+        }
+        assert_eq!(registers.a, 0xA6);
+        assert_eq!(registers.bc, 0x1234);
+        assert_eq!(registers.de, 0x5678);
     }
 
     #[test]
