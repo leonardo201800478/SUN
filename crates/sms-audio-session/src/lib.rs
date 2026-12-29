@@ -444,7 +444,7 @@ where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
         if !self.audio_enabled {
-            return self.run_software_modeled_frame_without_audio(
+            return self.run_software_modeled_frame_without_audio::<F, SOFTWARE_WAIT>(
                 latched_vertical_scroll,
                 &mut wait_sample_provider,
             );
@@ -598,7 +598,7 @@ where
         }
     }
 
-    fn run_software_modeled_frame_without_audio<F>(
+    fn run_software_modeled_frame_without_audio<F, const SOFTWARE_WAIT: bool>(
         &mut self,
         latched_vertical_scroll: u8,
         wait_sample_provider: F,
@@ -612,11 +612,18 @@ where
         let profile_enabled = self.runtime.profile_enabled();
         let started = profile_enabled.then(Instant::now);
         let tstates_before = self.runtime.machine_performance_counters().z80_tstates_completed;
-        let outcome = self.runtime.run_software_modeled_frame_with_audio_policy(
-            latched_vertical_scroll,
-            sun_audio_policy::AudioProcessingMode::Disabled,
-            wait_sample_provider,
-        );
+        let outcome = if SOFTWARE_WAIT {
+            self.runtime.run_software_modeled_frame_with_audio_policy_and_software_wait(
+                latched_vertical_scroll,
+                sun_audio_policy::AudioProcessingMode::Disabled,
+            )
+        } else {
+            self.runtime.run_software_modeled_frame_with_audio_policy(
+                latched_vertical_scroll,
+                sun_audio_policy::AudioProcessingMode::Disabled,
+                wait_sample_provider,
+            )
+        };
         if let Some(started) = started {
             let tstates_after = self.runtime.machine_performance_counters().z80_tstates_completed;
             self.runtime.record_profile_work(
