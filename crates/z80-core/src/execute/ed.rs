@@ -1,0 +1,253 @@
+use crate::{
+    Execution, InternalTStatePhase, InternalTStateState, M1Phase, M1Prefix, M1Purpose, M1State,
+    Z80, Z80Error, Z80TStateInput, next_internal_tstate_phase,
+};
+
+/// Execute the ED ADC/SBC HL,rr family after the subopcode has crossed M1 SAMPLE.
+///
+/// The family computes its CPU-local result here and owns its ED-specific
+/// continuation and final architectural commit. The sequencer remains the
+/// authority for each granted T-state and instruction-boundary acknowledgement.
+pub(crate) fn dispatch_adc_sbc_hl(
+    cpu: &mut Z80,
+    m1: M1State,
+    opcode: u8,
+    next_pc: u16,
+) -> Result<bool, Z80Error> {
+    let Some((register_pair, _)) = crate::ed_decode::ed_adc_sbc_hl_operation(opcode) else {
+        return Ok(false);
+    };
+
+    if m1.prefix != M1Prefix::Ed
+        || m1.purpose != M1Purpose::OpcodeFetch
+        || m1.phase != M1Phase::T4
+        || m1.opcode != Some(opcode)
+        || cpu.registers.pc != m1.address
+        || next_pc != m1.address.wrapping_add(1)
+        || m1.transaction_id.checked_add(1) != Some(m1.operand_transaction_id)
+        || m1.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
+    {
+        return Err(Z80Error::InvalidSnapshot);
+    }
+
+    let original_hl = cpu.registers.hl;
+    let source_value = cpu.registers.read_register_pair(register_pair);
+    let (result, result_flags) = crate::ed_decode::ed_adc_sbc_hl_result(
+        opcode,
+        original_hl,
+        source_value,
+        cpu.architectural_state.f,
+    )
+    .ok_or(Z80Error::InvalidSnapshot)?;
+
+    cpu.registers.pc = next_pc;
+    cpu.registers.r = m1.refresh_after_m1;
+    cpu.execution = Execution::InternalTState(InternalTStateState {
+        transaction_id: m1.transaction_id,
+        instruction_address: m1.address,
+        opcode,
+        register_pair,
+        index_target: None,
+        source_is_index: false,
+        original_value: original_hl,
+        source_value: Some(source_value),
+        result,
+        previous_flags: cpu.architectural_state.f,
+        result_flags,
+        refresh_after_m1: m1.refresh_after_m1,
+        phase: InternalTStatePhase::T5,
+    });
+    Ok(true)
+}
+
+/// Advance the ED ADC/SBC HL,rr continuation and commit its architectural
+/// effects on the final internal T-state. Returns false for other generic
+/// internal-T-state instructions so their existing executor path is untouched.
+pub(crate) fn complete_adc_sbc_hl_internal_tstate(
+    cpu: &mut Z80,
+    mut state: InternalTStateState,
+    input: Z80TStateInput,
+) -> Result<bool, Z80Error> {
+    if state.index_target.is_some() || state.source_is_index {
+        return Ok(false);
+    }
+    let Some((expected_pair, _)) = crate::ed_decode::ed_adc_sbc_hl_operation(state.opcode) else {
+        return Ok(false);
+    };
+    let Some(source_value) = state.source_value else {
+        return Err(Z80Error::InvalidSnapshot);
+    };
+    if input != Z80TStateInput::default() {
+        return Err(Z80Error::UnexpectedInput);
+    }
+
+    let phase_is_valid = matches!(
+        state.phase,
+        InternalTStatePhase::T5
+            | InternalTStatePhase::T6
+            | InternalTStatePhase::T7
+            | InternalTStatePhase::T8
+            | InternalTStatePhase::T9
+            | InternalTStatePhase::T10
+            | InternalTStatePhase::T11
+    );
+    let expected_pc = state.instruction_address.wrapping_add(1);
+    if !phase_is_valid
+        || state.register_pair != expected_pair
+        || cpu.registers.pc != expected_pc
+        || cpu.registers.r != state.refresh_after_m1
+        || state.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
+        || cpu.registers.hl != state.original_value
+        || cpu.registers.read_register_pair(expected_pair) != source_value
+        || cpu.architectural_state.f != state.previous_flags
+    {
+        return Err(Z80Error::InvalidSnapshot);
+    }
+
+    if state.phase == InternalTStatePhase::T11 {
+        cpu.registers.hl = state.result;
+        // OBSERVATION: V1 updates WZ to the pre-operation destination + 1.
+        cpu.architectural_state.wz = Some(state.original_value.wrapping_add(1));
+        cpu.write_flags(state.result_flags);
+        cpu.execution = Execution::InstructionBoundary {
+            opcode: state.opcode,
+        };
+    } else {
+        state.phase = next_internal_tstate_phase(state.phase).ok_or(Z80Error::InvalidSnapshot)?;
+        cpu.execution = Execution::InternalTState(state);
+    }
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dispatch_adc_sbc_hl;
+    use crate::{
+        Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
+        Z80ArchitecturalState, Z80Error, Z80RegisterPair, Z80Registers,
+    };
+
+    fn sampled_ed_m1(opcode: u8) -> M1State {
+        M1State {
+            transaction_id: 1,
+            operand_transaction_id: 2,
+            address: 0x4001,
+            refresh_address: 0x4082,
+            refresh_after_m1: 0x82,
+            phase: M1Phase::T4,
+            opcode: Some(opcode),
+            prefix: M1Prefix::Ed,
+            purpose: M1Purpose::OpcodeFetch,
+        }
+    }
+
+    #[test]
+    fn ed_adc_sbc_direct_dispatch_covers_all_pairs_and_preserves_the_resumable_cursor() {
+        let cases = [
+            (0x4A, Z80RegisterPair::BC),
+            (0x5A, Z80RegisterPair::DE),
+            (0x6A, Z80RegisterPair::HL),
+            (0x7A, Z80RegisterPair::SP),
+            (0x42, Z80RegisterPair::BC),
+            (0x52, Z80RegisterPair::DE),
+            (0x62, Z80RegisterPair::HL),
+            (0x72, Z80RegisterPair::SP),
+        ];
+
+        for (opcode, expected_pair) in cases {
+            let registers = Z80Registers {
+                pc: 0x4001,
+                r: 0x81,
+                hl: 0x7FFF,
+                bc: 0x0001,
+                de: 0x0002,
+                sp: 0x0003,
+                ..Z80Registers::default()
+            };
+            let mut cpu = Z80::new_with_identity_and_architectural_state(
+                registers,
+                Z80ArchitecturalState {
+                    f: 0x01,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+                7,
+                3,
+            );
+            cpu.next_transaction_id = 3;
+
+            assert_eq!(
+                dispatch_adc_sbc_hl(&mut cpu, sampled_ed_m1(opcode), opcode, 0x4002),
+                Ok(true),
+                "opcode {opcode:#04X}"
+            );
+            let Execution::InternalTState(cursor) = cpu.execution else {
+                panic!("ED arithmetic must enter the resumable internal-T-state cursor");
+            };
+            assert_eq!(cursor.transaction_id, 1);
+            assert_eq!(cursor.instruction_address, 0x4001);
+            assert_eq!(cursor.opcode, opcode);
+            assert_eq!(cursor.register_pair, expected_pair);
+            assert_eq!(cursor.index_target, None);
+            assert!(!cursor.source_is_index);
+            assert_eq!(cursor.original_value, 0x7FFF);
+            assert_eq!(
+                cursor.source_value,
+                Some(cpu.registers.read_register_pair(expected_pair))
+            );
+            assert_eq!(cursor.previous_flags, 0x01);
+            assert_eq!(cursor.phase, InternalTStatePhase::T5);
+            assert_eq!(cpu.registers.pc, 0x4002);
+            assert_eq!(cpu.registers.r, 0x82);
+            assert_eq!(cpu.registers.hl, 0x7FFF, "HL publication remains deferred");
+            assert_eq!(cpu.architectural_state.f, 0x01, "flags remain deferred");
+            let snapshot = cpu.snapshot();
+            assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+        }
+    }
+
+    #[test]
+    fn ed_direct_dispatch_rejects_non_family_opcodes_without_mutation() {
+        let registers = Z80Registers {
+            pc: 0x4001,
+            hl: 0x1234,
+            ..Z80Registers::default()
+        };
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            registers,
+            Z80ArchitecturalState::synthetic_zeroed(),
+            7,
+            3,
+        );
+        cpu.next_transaction_id = 3;
+        let before = cpu;
+        assert_eq!(
+            dispatch_adc_sbc_hl(&mut cpu, sampled_ed_m1(0x43), 0x43, 0x4002),
+            Ok(false)
+        );
+        assert_eq!(cpu, before);
+    }
+
+    #[test]
+    fn ed_direct_dispatch_rejects_mismatched_transaction_identity_atomically() {
+        let registers = Z80Registers {
+            pc: 0x4001,
+            hl: 0x1234,
+            ..Z80Registers::default()
+        };
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            registers,
+            Z80ArchitecturalState::synthetic_zeroed(),
+            7,
+            3,
+        );
+        cpu.next_transaction_id = 3;
+        let before = cpu;
+        let mut m1 = sampled_ed_m1(0x4A);
+        m1.operand_transaction_id = 99;
+        assert_eq!(
+            dispatch_adc_sbc_hl(&mut cpu, m1, 0x4A, 0x4002),
+            Err(Z80Error::InvalidSnapshot)
+        );
+        assert_eq!(cpu, before);
+    }
+}

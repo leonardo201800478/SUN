@@ -180,3 +180,12 @@ This section records implementation evidence without changing the architectural 
 - **Indexed-CB workload evidence:** PR #2200 merged as `2b718d1291eda38d10a45f7ddcce94108a75cc7b`; PR CI #52375570342 and post-merge CI #52376311951 = SUCCESS. All 256 DDCB and 256 FDCB subopcodes have workload probes covering state, flags, WZ, R, PC, memory effects, timing, WAIT, snapshot/restore and prefix replacement. This validates the current resumable executor only.
 - **Next migration slice:** branch `feat/z80-cb-dispatch-module-02` extracts the sampled CB family dispatch into `crates/z80-core/src/execute/cb.rs`, preserving the existing typed memory continuation and fail-closed fallback. It is an incremental structural step, not acceptance of the direct executor.
 - **Not validated:** direct execution across all seven spaces, full instruction cursor, integrated SMS gameplay, rendered PCM, physical audio, VDP frame presentation and GUI runtime remain open. No ROM/BIOS was used or versioned.
+
+
+## 8. Implementation evidence — 29/12/2026
+
+- PR #2215 merged on `main` as `7eda7b39dfa6124de3d0d9ac33325f0b30508eb3`; its PR-head CI and post-merge CI both completed SUCCESS. Conditional jobs reported SKIPPED remain non-PASS.
+- Candidate branch `feat/z80-ed-adc-sbc-direct-dispatch-01` transfers ED `ADC HL,rr` / `SBC HL,rr` (eight encodings) from the inline `complete_m1_t4` branch to `execute/ed.rs`.
+- The ED family module validates the sampled ED M1 T4 context and transaction sequence, computes the arithmetic result, advances its ED-specific internal-T-state continuation, and commits HL/flags/WZ at T11. The public `complete_internal_tstate` interface remains the granted-T-state boundary and delegates this family to the specialized executor; CHRONOS and bus ownership are unchanged.
+- New module tests cover all eight encodings/pairs, resumable cursor snapshot/restore, non-family rejection without mutation and transaction-identity mismatch atomicity. The existing integrated test continues to compare independent arithmetic vectors, seven internal T-states, deferred architectural publication and snapshot/restore at every phase.
+- Candidate validation is pending until CI completes on the exact PR HEAD. No performance, gameplay or complete-F1 claim is made.
