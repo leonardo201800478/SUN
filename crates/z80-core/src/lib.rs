@@ -5129,10 +5129,11 @@ impl Z80 {
             });
             return Ok(());
         }
-        // IM 0 supplies the opcode during INTACK rather than an ordinary M1
-        // fetch. Keep its established immediate-operand handoff here; the
-        // direct BASE executor owns only normal OpcodeFetch instructions.
-        if m1.purpose != M1Purpose::OpcodeFetch
+        // IM 0 injects the opcode without advancing PC. Keep that immediate
+        // operand handoff here; the direct BASE executor owns only ordinary
+        // M1 fetches whose next PC is the byte after the opcode.
+        if (m1.purpose != M1Purpose::OpcodeFetch
+            || next_pc != m1.address.wrapping_add(1))
             && let Some(register) = immediate_load_register(opcode)
         {
             self.registers.pc = next_pc;
