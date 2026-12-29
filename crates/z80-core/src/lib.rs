@@ -9758,6 +9758,12 @@ impl Z80 {
             return Ok(());
         }
 
+        if let Execution::InternalTState(state) = self.execution
+            && execute::ed::complete_adc_sbc_hl_internal_tstate(self, state, input)?
+        {
+            return Ok(());
+        }
+
         let Execution::InternalTState(mut state) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
         };
