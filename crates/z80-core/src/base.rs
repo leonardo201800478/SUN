@@ -71,7 +71,7 @@ pub(crate) fn dispatch_indirect_hl_alu(
 
 #[cfg(test)]
 mod tests {
-    use super::dispatch_register_alu;
+    use super::{dispatch_immediate_alu, dispatch_indirect_hl_alu, dispatch_register_alu};
     use crate::Z80Registers;
 
     #[test]
