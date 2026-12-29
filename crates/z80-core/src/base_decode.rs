@@ -184,7 +184,8 @@ pub(super) fn register_transfer_fields(opcode: u8) -> Option<(Z80Register8, Z80R
 #[cfg(test)]
 mod tests {
     use super::{
-        add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
+        add_hl_flags, add_hl_register_pair_operation, immediate_load_register,
+        immediate_load_register_pair, alu8_immediate_operation,
         alu8_indirect_hl_operation, alu8_register_operation, inc_dec_register_operation,
         inc_dec_register_pair_operation, index_add_register_pair_operation, jump_condition,
         jump_condition_matches, register_transfer_fields, relative_jump_condition,
