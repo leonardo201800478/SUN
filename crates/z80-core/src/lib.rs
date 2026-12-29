@@ -1872,7 +1872,9 @@ pub enum MemoryReadPurpose {
     LoadAIndirectDe,
     LoadAIndirectHl,
     LoadAAbsoluteAddressLow,
-    StoreAAbsoluteAddressLow { data: u8 },
+    StoreAAbsoluteAddressLow {
+        data: u8,
+    },
     StoreAAbsoluteAddressHigh {
         low_byte: u8,
         data: u8,
