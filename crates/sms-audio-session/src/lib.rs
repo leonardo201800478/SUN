@@ -315,15 +315,24 @@ where
         if !self.audio_enabled {
             let profile_enabled = self.runtime.profile_enabled();
             let started = profile_enabled.then(Instant::now);
-            let tstates_before = self.runtime.machine_performance_counters().z80_tstates_completed;
-            let run = self.runtime.run_sms_until_with_audio_policy(
-                constraints,
-                max_tstates,
-                sun_audio_policy::AudioProcessingMode::Disabled,
-                &mut wait_sample_provider,
-            ).map_err(|_| SmsAudioSessionError::MachineWithoutAudio)?;
+            let tstates_before = self
+                .runtime
+                .machine_performance_counters()
+                .z80_tstates_completed;
+            let run = self
+                .runtime
+                .run_sms_until_with_audio_policy(
+                    constraints,
+                    max_tstates,
+                    sun_audio_policy::AudioProcessingMode::Disabled,
+                    &mut wait_sample_provider,
+                )
+                .map_err(|_| SmsAudioSessionError::MachineWithoutAudio)?;
             if let Some(started) = started {
-                let tstates_after = self.runtime.machine_performance_counters().z80_tstates_completed;
+                let tstates_after = self
+                .runtime
+                .machine_performance_counters()
+                .z80_tstates_completed;
                 self.runtime.record_profile_work(
                     ProfileMetric::MachineTotal,
                     u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
@@ -635,7 +644,9 @@ where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
         if self.stopped {
-            return Err(SmsAudioSessionFrameError::Audio(SmsAudioSessionError::Stopped));
+            return Err(SmsAudioSessionFrameError::Audio(
+                SmsAudioSessionError::Stopped,
+            ));
         }
         self.last_backend_frame_time_ns = None;
         self.last_integrated_frame_time_ns = None;
@@ -654,12 +665,16 @@ where
 
         let profile_enabled = self.runtime.profile_enabled();
         let started = profile_enabled.then(Instant::now);
-        let tstates_before = self.runtime.machine_performance_counters().z80_tstates_completed;
+        let tstates_before = self
+            .runtime
+            .machine_performance_counters()
+            .z80_tstates_completed;
         let outcome = if SOFTWARE_WAIT {
-            self.runtime.run_software_modeled_frame_with_audio_policy_and_software_wait(
-                latched_vertical_scroll,
-                sun_audio_policy::AudioProcessingMode::Disabled,
-            )
+            self.runtime
+                .run_software_modeled_frame_with_audio_policy_and_software_wait(
+                    latched_vertical_scroll,
+                    sun_audio_policy::AudioProcessingMode::Disabled,
+                )
         } else {
             self.runtime.run_software_modeled_frame_with_audio_policy(
                 latched_vertical_scroll,
@@ -679,7 +694,7 @@ where
             Err(error) => {
                 self.accumulate_backend_frame_call();
                 Err(SmsAudioSessionFrameError::RuntimeWithoutAudio(error))
-            },
+            }
             Ok(SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary {
                 boundary,
                 frame_index,
@@ -1227,7 +1242,10 @@ mod tests {
         assert_eq!(session.frame_capture.capacity(), 0);
 
         let outcome = session.run_software_modeled_frame_with_software_wait_latched_scroll();
-        assert!(matches!(outcome, Ok(SmsAudioSessionFrameOutcome::FrameComplete { .. })));
+        assert!(matches!(
+            outcome,
+            Ok(SmsAudioSessionFrameOutcome::FrameComplete { .. })
+        ));
         assert!(session.runtime.machine().current_time() > MachineTime::ZERO);
         let machine = session.runtime.machine_performance_counters();
         assert!(machine.z80_tstates_completed > 0);
@@ -1254,10 +1272,8 @@ mod tests {
             vdp_registers[10],
         );
         runtime.enable_software_modeled_raster().unwrap();
-        let mut disabled = SmsAudioSession::<_, 1, 1>::new_without_audio(
-            runtime,
-            FakeSink::new(usize::MAX),
-        );
+        let mut disabled =
+            SmsAudioSession::<_, 1, 1>::new_without_audio(runtime, FakeSink::new(usize::MAX));
 
         let enabled_frame = match enabled
             .run_software_modeled_frame_with_software_wait_latched_scroll()
@@ -1275,7 +1291,10 @@ mod tests {
         };
 
         assert_eq!(enabled_frame, disabled_frame);
-        assert_eq!(enabled.runtime.machine().current_time(), disabled.runtime.machine().current_time());
+        assert_eq!(
+            enabled.runtime.machine().current_time(),
+            disabled.runtime.machine().current_time()
+        );
         let enabled_machine = enabled.runtime.machine_performance_counters();
         let disabled_machine = disabled.runtime.machine_performance_counters();
         assert_eq!(
