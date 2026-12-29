@@ -3797,6 +3797,23 @@ mod tests {
     }
 
     #[test]
+    fn profile_mode_records_real_machine_regions() {
+        let mut machine = synthetic_machine_with(vec![0x00], 0, Z80Registers::default());
+        machine.set_profile_mode(ProfileMode::Profile);
+        run_fixture_instruction(&mut machine);
+
+        let profile = machine.profile_snapshot();
+        assert!(profile.metric(ProfileMetric::Chronos).samples > 0);
+        assert!(profile.metric(ProfileMetric::Z80).samples > 0);
+        assert!(profile.metric(ProfileMetric::BusMemory).samples > 0);
+        assert!(profile.metric(ProfileMetric::Psg).samples > 0);
+        assert_eq!(
+            machine.performance_counters().z80_instructions_completed,
+            1
+        );
+    }
+
+    #[test]
     fn deep_profile_counts_instruction_families_without_changing_machine_state() {
         let rom = vec![0x00, 0xCB, 0x00];
         let mut normal = synthetic_machine_with(rom.clone(), 0, Z80Registers::default());
