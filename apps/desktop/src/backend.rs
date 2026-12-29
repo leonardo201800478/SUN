@@ -1023,6 +1023,7 @@ mod tests {
                 cmd_rx,
                 frame_tx,
                 status_tx,
+                ObservabilityConfig::default(),
                 move |session, _, _| {
                     assert_eq!(
                         session.runtime().machine().controller_input(),
@@ -1088,6 +1089,7 @@ mod tests {
                 cmd_rx,
                 frame_tx,
                 status_tx,
+                ObservabilityConfig::default(),
                 move |session, _, _| {
                     assert_eq!(session.runtime().machine().controller_input(), input);
                     assert_eq!(session.current_time().ticks(), 0);
@@ -1128,6 +1130,7 @@ mod tests {
                 cmd_rx,
                 frame_tx,
                 status_tx,
+                ObservabilityConfig::default(),
                 |_, _, _| Ok(()),
             );
         });
@@ -1164,6 +1167,7 @@ mod tests {
                 cmd_rx,
                 frame_tx,
                 status_tx,
+                ObservabilityConfig::default(),
                 |_, _, _| Ok(()),
             );
         });
