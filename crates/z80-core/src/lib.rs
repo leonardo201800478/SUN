@@ -5184,13 +5184,11 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Some((register_pair, is_increment)) = inc_dec_register_pair_operation(opcode) {
-            let original_value = self.registers.read_register_pair(register_pair);
-            let result = if is_increment {
-                original_value.wrapping_add(1)
-            } else {
-                original_value.wrapping_sub(1)
-            };
+        if let Some(prepared) = base::dispatch_inc_dec_register_pair(
+            opcode,
+            &self.registers,
+            self.architectural_state.f,
+        ) {
             let previous_flags = self.architectural_state.f;
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
@@ -5198,40 +5196,37 @@ impl Z80 {
                 transaction_id: m1.transaction_id,
                 instruction_address: m1.address,
                 opcode,
-                register_pair,
+                register_pair: prepared.register_pair,
                 index_target: None,
                 source_is_index: false,
-                original_value,
-                source_value: None,
-                result,
+                original_value: prepared.original_value,
+                source_value: prepared.source_value,
+                result: prepared.result,
                 previous_flags,
-                result_flags: previous_flags,
+                result_flags: prepared.result_flags,
                 refresh_after_m1: m1.refresh_after_m1,
                 phase: InternalTStatePhase::T5,
             });
             return Ok(());
         }
 
-        if let Some(register_pair) = add_hl_register_pair_operation(opcode) {
-            let original_value = self.registers.hl;
-            let source_value = self.registers.read_register_pair(register_pair);
-            let result = original_value.wrapping_add(source_value);
-            let previous_flags = self.architectural_state.f;
-            let result_flags = add_hl_flags(previous_flags, original_value, source_value);
+        if let Some(prepared) =
+            base::dispatch_add_hl_register_pair(opcode, &self.registers, self.architectural_state.f)
+        {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InternalTState(InternalTStateState {
                 transaction_id: m1.transaction_id,
                 instruction_address: m1.address,
                 opcode,
-                register_pair,
+                register_pair: prepared.register_pair,
                 index_target: None,
                 source_is_index: false,
-                original_value,
-                source_value: Some(source_value),
-                result,
-                previous_flags,
-                result_flags,
+                original_value: prepared.original_value,
+                source_value: prepared.source_value,
+                result: prepared.result,
+                previous_flags: self.architectural_state.f,
+                result_flags: prepared.result_flags,
                 refresh_after_m1: m1.refresh_after_m1,
                 phase: InternalTStatePhase::T5,
             });

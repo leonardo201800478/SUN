@@ -8,8 +8,9 @@ use crate::{
     Z80Registers,
     alu8::{Alu8Result, apply_accumulator, decrement, increment},
     base_decode::{
-        alu8_immediate_operation, alu8_indirect_hl_operation, alu8_register_operation,
-        immediate_load_register, inc_dec_register_operation,
+        add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
+        alu8_indirect_hl_operation, alu8_register_operation, immediate_load_register,
+        inc_dec_register_operation, inc_dec_register_pair_operation,
     },
 };
 
@@ -107,6 +108,61 @@ pub(crate) fn dispatch_register_transfer(opcode: u8, registers: &mut Z80Register
     true
 }
 
+/// Result staged by the sequencer for a BASE 16-bit register operation.
+///
+/// Register writes and flags publication remain deferred until the existing
+/// internal-T-state completion point; this value only prepares CPU-local ALU
+/// effects after the opcode SAMPLE.
+pub(crate) struct PairArithmeticResult {
+    pub(crate) register_pair: crate::Z80RegisterPair,
+    pub(crate) original_value: u16,
+    pub(crate) source_value: Option<u16>,
+    pub(crate) result: u16,
+    pub(crate) result_flags: u8,
+}
+
+/// Prepare INC rr / DEC rr without publishing the result before its
+/// documented internal T-state has completed.
+pub(crate) fn dispatch_inc_dec_register_pair(
+    opcode: u8,
+    registers: &Z80Registers,
+    previous_flags: u8,
+) -> Option<PairArithmeticResult> {
+    let (register_pair, is_increment) = inc_dec_register_pair_operation(opcode)?;
+    let original_value = registers.read_register_pair(register_pair);
+    let result = if is_increment {
+        original_value.wrapping_add(1)
+    } else {
+        original_value.wrapping_sub(1)
+    };
+    Some(PairArithmeticResult {
+        register_pair,
+        original_value,
+        source_value: None,
+        result,
+        result_flags: previous_flags,
+    })
+}
+
+/// Prepare ADD HL,rr after the opcode SAMPLE. The sequencer retains the
+/// internal-T-state timing and commits HL/flags only at the existing boundary.
+pub(crate) fn dispatch_add_hl_register_pair(
+    opcode: u8,
+    registers: &Z80Registers,
+    previous_flags: u8,
+) -> Option<PairArithmeticResult> {
+    let register_pair = add_hl_register_pair_operation(opcode)?;
+    let original_value = registers.hl;
+    let source_value = registers.read_register_pair(register_pair);
+    Some(PairArithmeticResult {
+        register_pair,
+        original_value,
+        source_value: Some(source_value),
+        result: original_value.wrapping_add(source_value),
+        result_flags: add_hl_flags(previous_flags, original_value, source_value),
+    })
+}
+
 /// Apply a sampled BASE immediate byte to its encoded 8-bit register.
 pub(crate) fn dispatch_immediate_register_load(
     opcode: u8,
@@ -133,11 +189,100 @@ pub(crate) fn dispatch_immediate_register_pair_load(
 #[cfg(test)]
 mod tests {
     use super::{
-        dispatch_immediate_alu, dispatch_immediate_register_load,
-        dispatch_immediate_register_pair_load, dispatch_inc_dec_register, dispatch_indirect_hl_alu,
-        dispatch_register_alu, dispatch_register_transfer,
+        dispatch_add_hl_register_pair, dispatch_immediate_alu, dispatch_immediate_register_load,
+        dispatch_immediate_register_pair_load, dispatch_inc_dec_register,
+        dispatch_inc_dec_register_pair, dispatch_indirect_hl_alu, dispatch_register_alu,
+        dispatch_register_transfer,
     };
     use crate::Z80Registers;
+
+    #[test]
+    fn pair_inc_dec_dispatch_prepares_all_pairs_without_mutating_state() {
+        let cases = [
+            (0x03, crate::Z80RegisterPair::BC, 0xFFFF, 0x0000),
+            (0x13, crate::Z80RegisterPair::DE, 0x1234, 0x1235),
+            (0x23, crate::Z80RegisterPair::HL, 0x0000, 0x0001),
+            (0x33, crate::Z80RegisterPair::SP, 0xFFFF, 0x0000),
+            (0x0B, crate::Z80RegisterPair::BC, 0x0000, 0xFFFF),
+            (0x1B, crate::Z80RegisterPair::DE, 0x1235, 0x1234),
+            (0x2B, crate::Z80RegisterPair::HL, 0xFFFF, 0xFFFE),
+            (0x3B, crate::Z80RegisterPair::SP, 0x0000, 0xFFFF),
+        ];
+        for (opcode, pair, original, expected) in cases {
+            let mut registers = Z80Registers::default();
+            registers.write_register_pair(pair, original);
+            let before = registers;
+            let prepared = dispatch_inc_dec_register_pair(opcode, &registers, 0xD7)
+                .expect("opcode belongs to pair INC/DEC subset");
+            assert_eq!(prepared.register_pair, pair, "{opcode:02X}");
+            assert_eq!(prepared.original_value, original, "{opcode:02X}");
+            assert_eq!(prepared.source_value, None, "{opcode:02X}");
+            assert_eq!(prepared.result, expected, "{opcode:02X}");
+            assert_eq!(prepared.result_flags, 0xD7, "flags are preserved");
+            assert_eq!(registers, before, "dispatch must not commit early");
+        }
+        let registers = Z80Registers::default();
+        assert!(dispatch_inc_dec_register_pair(0x09, &registers, 0).is_none());
+    }
+
+    #[test]
+    fn add_hl_pair_dispatch_prepares_result_flags_and_preserves_registers() {
+        let cases = [
+            (
+                0x09,
+                crate::Z80RegisterPair::BC,
+                0x0FFF,
+                0x0001,
+                0x1000,
+                0x10,
+            ),
+            (
+                0x19,
+                crate::Z80RegisterPair::DE,
+                0xFFFF,
+                0x0001,
+                0x0000,
+                0x11,
+            ),
+            (
+                0x29,
+                crate::Z80RegisterPair::HL,
+                0x1234,
+                0x1234,
+                0x2468,
+                0x00,
+            ),
+            (
+                0x39,
+                crate::Z80RegisterPair::SP,
+                0x7FFF,
+                0x0001,
+                0x8000,
+                0x10,
+            ),
+        ];
+        for (opcode, pair, lhs, rhs, expected, expected_flags) in cases {
+            let mut registers = Z80Registers {
+                hl: lhs,
+                ..Z80Registers::default()
+            };
+            registers.write_register_pair(pair, rhs);
+            let before = registers;
+            let prepared = dispatch_add_hl_register_pair(opcode, &registers, 0xC4)
+                .expect("opcode belongs to ADD HL,rr subset");
+            assert_eq!(prepared.register_pair, pair, "{opcode:02X}");
+            assert_eq!(prepared.original_value, lhs, "{opcode:02X}");
+            assert_eq!(prepared.source_value, Some(rhs), "{opcode:02X}");
+            assert_eq!(prepared.result, expected, "{opcode:02X}");
+            assert_eq!(
+                prepared.result_flags,
+                expected_flags | (0xC4 & 0xEC),
+                "{opcode:02X}"
+            );
+            assert_eq!(registers, before, "dispatch must not commit early");
+        }
+        assert!(dispatch_add_hl_register_pair(0x08, &Z80Registers::default(), 0).is_none());
+    }
 
     #[test]
     fn immediate_register_load_dispatch_covers_all_targets() {

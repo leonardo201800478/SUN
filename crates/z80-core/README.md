@@ -8,7 +8,7 @@ O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede T-state
 - alu8.rs: operações ALU de 8 bits e flags.
 - base_decode.rs / cb_decode.rs / ed_decode.rs: classificadores e helpers de famílias.
 - index_prefix.rs: classificadores DD/FD e operações IX/IY.
-- base.rs / base_decode.rs: dispatch especializado e classificadores puros BASE, incluindo ALU, transferências entre registradores e loads imediatos; o sequenciador retém transações e fronteiras temporais.
+- base.rs / base_decode.rs: dispatch especializado e classificadores puros BASE, incluindo ALU, transferências entre registradores, loads imediatos e preparação de aritmética de pares; o sequenciador retém transações, T-states internos e fronteiras temporais.
 - execute/cb.rs: dispatch estático da família CB após o SAMPLE autorizado do segundo M1; operações de registrador são CPU-local e operações em (HL) criam continuação tipada de memória.
 - execute/mod.rs: módulos especializados do caminho de execução.
 - lib.rs: sequenciador, estados suspensos, transações, WAIT, snapshots e integração dos decoders.
