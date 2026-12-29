@@ -367,7 +367,18 @@ mod tests {
         };
         assert_eq!(state.data, 0);
         assert_eq!(state.port_address, 0xABCD);
-        assert_eq!(state.source, crate::IoWriteSource::EdZero(ed_io_alias_context(&cpu, sampled_ed_m1(0x71))));
+        assert_eq!(
+            state.source,
+            crate::IoWriteSource::EdZero(crate::EdIoAliasContext {
+                instruction_address: 0x4000,
+                second_m1_transaction_id: 1,
+                refresh_after_m1: 0x82,
+                previous_flags: 0xD3,
+                previous_q: Some(0x12),
+                previous_q_previous: Some(0x34),
+                previous_wz: Some(0x5678),
+            })
+        );
         cpu.execution = Execution::Ready;
         cpu.registers.pc = 0x4001;
         cpu.registers.r = 0x81;
@@ -381,7 +392,18 @@ mod tests {
         };
         assert_eq!(state.port_address, 0xABCD);
         assert_eq!(state.previous_flags, 0xD3);
-        assert!(matches!(state.source, crate::IoReadSource::EdDiscard(_)));
+        assert_eq!(
+            state.source,
+            crate::IoReadSource::EdDiscard(crate::EdIoAliasContext {
+                instruction_address: 0x4000,
+                second_m1_transaction_id: 1,
+                refresh_after_m1: 0x82,
+                previous_flags: 0xD3,
+                previous_q: Some(0x12),
+                previous_q_previous: Some(0x34),
+                previous_wz: Some(0x5678),
+            })
+        );
     }
 
     #[test]
