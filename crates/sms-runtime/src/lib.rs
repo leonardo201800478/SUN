@@ -2373,6 +2373,10 @@ impl SmsRuntime {
                             );
                         }
                         let scanline_result = rendered.map(|scanline| {
+                            self.performance_counters.vdp_scanlines_rendered = self
+                                .performance_counters
+                                .vdp_scanlines_rendered
+                                .saturating_add(1);
                             if assembler.unconfigured_lines() > 0 {
                                 None
                             } else {
@@ -2381,10 +2385,6 @@ impl SmsRuntime {
                         });
                         match scanline_result {
                             Ok(Some(scanline)) => {
-                                self.performance_counters.vdp_scanlines_rendered = self
-                                    .performance_counters
-                                    .vdp_scanlines_rendered
-                                    .saturating_add(1);
                                 match assembler.accept_dispatched_line(boundary, scanline) {
                                     Ok(Some(frame)) => self.pending_completed_frame = Some(frame),
                                     Ok(None) => {}
@@ -2397,10 +2397,6 @@ impl SmsRuntime {
                                 }
                             }
                             Ok(None) => {
-                                self.performance_counters.unconfigured_scanlines = self
-                                    .performance_counters
-                                    .unconfigured_scanlines
-                                    .saturating_add(1);
                                 if let Err(error) =
                                     assembler.accept_unconfigured_mode4_line(boundary)
                                 {

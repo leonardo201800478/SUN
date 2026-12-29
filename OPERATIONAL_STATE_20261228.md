@@ -115,5 +115,5 @@ Jobs ROM/runtime e ferramentas condicionais dos workflows recentes foram SKIPPED
 - **F1:** the ED real-I/O cursor integration is preserved. Do not restart Z80 BASE/CB/ED or create a second cursor.
 - **Telemetry candidate:** branch `feat/runtime-telemetry-observability-01`; implementation and docs are being assembled. It is not merged and no validation gate is PASS until run on its exact HEAD.
 - **Architecture:** `sun-performance` is reused and connected to machine/runtime/audio/presenter paths. `sun-observability` remains the RAM-only diagnostic ring. Host operational summaries use a bounded writer thread; machine/CHRONOS/hardware paths do no file I/O (ADR-0013).
-- **Performance evidence:** no gameplay baseline or 10x claim is made. The new profiling-overhead A/B is explicitly synthetic machine-only and has no arbitrary CI threshold.
+- **Performance evidence:** no gameplay baseline or 10x claim is made. Synthetic profiling benchmarks are excluded from this telemetry PR; performance measurement is deferred to local commercial-ROM gameplay.
 - **Next:** finish the telemetry candidate, run all applicable workspace gates on its exact SHA, merge only after PASS, then continue F1 from the existing state using measured bottlenecks.

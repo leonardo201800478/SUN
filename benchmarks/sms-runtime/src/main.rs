@@ -37,7 +37,7 @@ use sun_sms_psg::{
     ToneCounterWritePolicy,
 };
 use sun_sms_runtime::{
-    ProfileMode, SmsCartridgeMapping, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrame,
+    SmsCartridgeMapping, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrame,
     SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome, SmsRuntimeMedia, SmsRuntimeSessionConfig,
 };
 use sun_sms_vdp::{
@@ -155,10 +155,6 @@ fn measure_stage<R>(
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    if std::env::args().any(|argument| argument == "--profile-overhead-only") {
-        println!("{}", run_profile_overhead_benchmark()?);
-        return Ok(());
-    }
     let prototype_report = batch_prototype::run()?;
     println!("{prototype_report}");
     if std::env::args().any(|argument| argument == "--batch-prototype-only") {
@@ -391,76 +387,6 @@ fn run_machine_batch(runtime: &mut SmsRuntime, tstates: u64) -> u64 {
     report.tstates_completed
 }
 
-fn run_profile_overhead_benchmark() -> Result<String, Box<dyn Error>> {
-    let mut normal = build_runtime()?;
-    let mut profiled = build_runtime()?;
-    profiled.set_profile_mode(ProfileMode::Profile);
-
-    for _ in 0..WARMUP_RUNS {
-        run_machine_batch(&mut normal, CPU_TSTATES_PER_SAMPLE);
-        run_machine_batch(&mut profiled, CPU_TSTATES_PER_SAMPLE);
-    }
-
-    let mut normal_samples = Vec::with_capacity(MEASURED_RUNS);
-    let mut profiled_samples = Vec::with_capacity(MEASURED_RUNS);
-    for sample in 0..MEASURED_RUNS {
-        if sample % 2 == 0 {
-            let started = Instant::now();
-            run_machine_batch(&mut normal, CPU_TSTATES_PER_SAMPLE);
-            normal_samples.push(started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64);
-
-            let started = Instant::now();
-            run_machine_batch(&mut profiled, CPU_TSTATES_PER_SAMPLE);
-            profiled_samples.push(started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64);
-        } else {
-            let started = Instant::now();
-            run_machine_batch(&mut profiled, CPU_TSTATES_PER_SAMPLE);
-            profiled_samples.push(started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64);
-
-            let started = Instant::now();
-            run_machine_batch(&mut normal, CPU_TSTATES_PER_SAMPLE);
-            normal_samples.push(started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64);
-        }
-    }
-
-    let normal_snapshot = normal.machine().snapshot()?;
-    let profiled_snapshot = profiled.machine().snapshot()?;
-    let deterministic_match = normal.current_time() == profiled.current_time()
-        && format!("{normal_snapshot:?}") == format!("{profiled_snapshot:?}")
-        && normal.machine_performance_counters() == profiled.machine_performance_counters();
-    if !deterministic_match {
-        return Err("profiling changed deterministic SMS machine state".into());
-    }
-
-    let normal_total: u128 = normal_samples.iter().map(|value| u128::from(*value)).sum();
-    let profiled_total: u128 = profiled_samples
-        .iter()
-        .map(|value| u128::from(*value))
-        .sum();
-    let normal_mean = (normal_total / normal_samples.len() as u128) as u64;
-    let profiled_mean = (profiled_total / profiled_samples.len() as u128) as u64;
-    let overhead_percent = if normal_mean == 0 {
-        0.0
-    } else {
-        (profiled_mean as f64 / normal_mean as f64 - 1.0) * 100.0
-    };
-    let normal_p50 = percentile_nearest_rank(&mut normal_samples, 50);
-    let normal_p95 = percentile_nearest_rank(&mut normal_samples, 95);
-    let normal_p99 = percentile_nearest_rank(&mut normal_samples, 99);
-    let profiled_p50 = percentile_nearest_rank(&mut profiled_samples, 50);
-    let profiled_p95 = percentile_nearest_rank(&mut profiled_samples, 95);
-    let profiled_p99 = percentile_nearest_rank(&mut profiled_samples, 99);
-    let profile = profiled.profile_snapshot();
-
-    Ok(format!(
-        "PROFILE OVERHEAD A/B | workload=SYNTHETIC_NOP_RUNTIME | tstates_per_sample={CPU_TSTATES_PER_SAMPLE} | samples={MEASURED_RUNS} | normal_mean_ns={normal_mean} p50={normal_p50} p95={normal_p95} p99={normal_p99} | profile_mean_ns={profiled_mean} p50={profiled_p50} p95={profiled_p95} p99={profiled_p99} | overhead={overhead_percent:+.2}% | deterministic_state_match=PASS | profile_chronos_ns={} | profile_z80_ns={} | profile_bus_memory_ns={} | profile_bus_io_ns={} | profile_psg_ns={} | CLASSIFICATION=SYNTHETIC_NOT_GAMEPLAY",
-        profile.metric(ProfileMetric::Chronos).total_ns,
-        profile.metric(ProfileMetric::Z80).total_ns,
-        profile.metric(ProfileMetric::BusMemory).total_ns,
-        profile.metric(ProfileMetric::BusIo).total_ns,
-        profile.metric(ProfileMetric::Psg).total_ns,
-    ))
-}
 
 fn run_machine_total_benchmark(
     profiler: &mut ProfileRecorder,

@@ -111,11 +111,9 @@ The current increment does not yet measure:
 
 The pending bus request is currently a 0/1 gauge, not a historical pending-transaction counter. The sink queue depth is a host gauge, not virtual audio work.
 
-## 7. Profiling overhead and deterministic equivalence
+## 7. Measurement policy
 
-The benchmark executable adds `--profile-overhead-only`. It runs paired NORMAL/PROFILE measurements against the synthetic NOP runtime workload, alternates run order, and reports mean/p50/p95/p99 plus the measured overhead. It compares machine snapshots, CHRONOS time and machine counters between modes. This isolates the additional PROFILE clock/histogram cost over NORMAL's always-on counters; it does not measure the cost of those always-on counters against a pre-instrumentation build.
-
-The CI step has no arbitrary performance threshold because shared runners are noisy. The output is classified as **SYNTHETIC MACHINE-ONLY**. It does not represent gameplay, desktop presentation or audio callback overhead.
+This PR delivers instrumentation and reporting tools only. It does not run synthetic performance benchmarks or claim a measured runtime overhead. Performance measurement is deferred to local execution with commercial ROMs and representative gameplay, under the user's control. Unit tests may use deterministic fixtures only to verify counter semantics, profiling isolation and reporting correctness; fixture timings are not performance evidence.
 
 ## 8. Validation status
 
@@ -128,4 +126,4 @@ The implementation candidate includes discriminating tests for:
 - deterministic machine state under NORMAL versus DEEP profiling;
 - host log configuration, bounded queueing and orderly file flush.
 
-These tests and the A/B benchmark must pass on the exact PR HEAD before the implementation is considered delivered. No runtime cost or profiling overhead is claimed as measured until the corresponding CI/local output is available. No gameplay baseline is claimed without the accepted real workload.
+The deterministic instrumentation and reporting tests must pass on the exact PR HEAD before the implementation is considered delivered. No runtime cost or profiling overhead is claimed as measured until the corresponding CI/local output is available. No gameplay baseline is claimed without the accepted real workload.

@@ -326,8 +326,6 @@ jobs:
           shared-key: sun-v2-windows-release
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
-      - name: Measure runtime profiling overhead (synthetic A/B; no performance gate)
-        run: cargo run --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench -- --profile-overhead-only
 
   linux-a08-5-determinism:
     name: Linux A08-5 canonical byte/digest regression

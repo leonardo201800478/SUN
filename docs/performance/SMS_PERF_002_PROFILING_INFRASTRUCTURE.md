@@ -99,6 +99,6 @@ This addendum records the current implementation candidate; it does not promote 
 
 ### Overhead and evidence boundary
 
-The benchmark executable now has `--profile-overhead-only`, which runs paired NORMAL/PROFILE measurements against the existing synthetic NOP runtime workload, alternates run order, checks machine snapshot/time/counter equivalence and prints mean/p50/p95/p99 plus measured overhead. CI runs it without an arbitrary performance threshold. This is explicitly **synthetic machine-only evidence**, not gameplay.
+This PR delivers instrumentation and reporting tools only. Synthetic timing benchmarks are not part of acceptance. Performance measurement is deferred to local execution with commercial ROMs and representative gameplay, under the user's control. Deterministic fixtures may validate counter semantics and profiling isolation, but their timings are not performance evidence.
 
 No gameplay baseline, OutRun throughput, full desktop end-to-end overhead or 10x improvement is claimed by this candidate. Those require the corresponding accepted workload and exact-SHA measurements.
