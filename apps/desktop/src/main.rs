@@ -103,6 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
     window.set_crop_left_column(preferences.borrow().crop_left_column);
     window.set_sprite_limit_enabled(preferences.borrow().sprite_limit_enabled);
+    window.set_audio_enabled(preferences.borrow().audio_enabled);
     video_presenter
         .borrow_mut()
         .set_crop_left_column(preferences.borrow().crop_left_column);
@@ -497,12 +498,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     sprite_mode,
                                     initial_controller_input,
                                     boot_mode,
+                                    if command_preferences.borrow().audio_enabled {
+                                        sun_audio_policy::AudioProcessingMode::Enabled
+                                    } else {
+                                        sun_audio_policy::AudioProcessingMode::Disabled
+                                    },
                                 ) {
                                     Ok(worker) => {
                                         *command_worker.borrow_mut() = Some(worker);
                                         window.set_session_ready(false);
                                         window.set_can_start(false);
-                                        window.set_backend_status(format!("Inicializando runtime SMS1, {boot_label} e saída WASAPI…").into());
+                                        let audio_enabled = command_preferences.borrow().audio_enabled;
+                                        window.set_audio_status(if audio_enabled {
+                                            "PSG/WASAPI inicializando".into()
+                                        } else {
+                                            "Processamento de áudio totalmente desativado".into()
+                                        });
+                                        window.set_backend_status(format!(
+                                            "Inicializando runtime SMS1, {boot_label} e {}…",
+                                            if audio_enabled { "saída WASAPI" } else { "áudio desativado" }
+                                        ).into());
                                     window.set_status_text("Composição SMS1 solicitada; o worker revalidará firmware e ROM antes de publicar a sessão. Identidade física permanece UNKNOWN.".into());
                                 }
                                 Err(error) => {
@@ -545,7 +560,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_session_ready(false);
                     window.set_can_start(false);
                     window.set_status_text(
-                        "Parada solicitada; aguardando o encerramento do worker e da saída WASAPI.".into(),
+                        "Parada solicitada; aguardando o encerramento do worker e da saída de áudio, se ativa.".into(),
                     );
                 } else {
                     window.set_can_start(!window.get_rom_path().is_empty());
@@ -575,6 +590,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_status_text(if muted { "Saída de áudio silenciada no host; PSG e CHRONOS continuam." } else { "Saída de áudio reativada no host." }.into());
                 }
             }
+            CommandId::SetAudioProcessingEnabled(enabled) => {
+                let mut updated = command_preferences.borrow().clone();
+                updated.audio_enabled = enabled;
+                match updated.save() {
+                    Ok(()) => {
+                        *command_preferences.borrow_mut() = updated;
+                        window.set_audio_enabled(enabled);
+                        window.set_status_text(if enabled {
+                            "Processamento de áudio ativado; será aplicado na próxima sessão.".into()
+                        } else {
+                            "Processamento de áudio totalmente desativado; será aplicado na próxima sessão.".into()
+                        });
+                    }
+                    Err(error) => window.set_status_text(
+                        format!("Não foi possível salvar a preferência de áudio: {error}").into(),
+                    ),
+                }
+            }
+
         }
     });
 
@@ -691,10 +725,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .as_ref()
                         .map(|log| log.path().display().to_string())
                         .unwrap_or_else(|| "indisponível".to_owned());
+                    let audio_disabled = message.contains("processamento de áudio totalmente desativado");
+                    window.set_audio_status(if audio_disabled {
+                        "Processamento de áudio totalmente desativado".into()
+                    } else {
+                        "PSG/WASAPI conectado".into()
+                    });
                     if startup {
                         if let Some(log) = poll_log.borrow_mut().as_mut() {
                             let _ = log.write_line(&format!(
-                                "SUN V2 | SMS | SOFTWARE_PROFILE=SMS1_NTSC_JAPAN | PHYSICAL_IDENTITY=UNKNOWN | RUNNING | Z80=active | VDP=software raster Mode4 | PSG=SN76489 | CHRONOS=serial | PRESENT=WGPU30 | AUDIO=WASAPI | OBSERVABILITY={} | INTERVAL_MS={} | BACKEND_BUDGET_US={} | LOG={}",
+                                "SUN V2 | SMS | SOFTWARE_PROFILE=SMS1_NTSC_JAPAN | PHYSICAL_IDENTITY=UNKNOWN | RUNNING | Z80=active | VDP=software raster Mode4 | PSG=SN76489 | CHRONOS=serial | PRESENT=WGPU30 | AUDIO={} | OBSERVABILITY={} | INTERVAL_MS={} | BACKEND_BUDGET_US={} | LOG={}",
+                                if audio_disabled { "DISABLED" } else { "WASAPI" },
                                 poll_config.mode_label(),
                                 poll_config.interval.as_millis(),
                                 poll_config.frame_budget.as_micros(),
@@ -785,7 +826,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                             telemetry.last_submission_at = Some(now);
                             format!(
-                                "Frame {frame_index} (Mode4) enviado ao presenter; áudio e vídeo avançaram no mesmo CHRONOS."
+                                "Frame {frame_index} (Mode4) enviado ao presenter; runtime e vídeo avançaram no mesmo CHRONOS, áudio conforme a política da sessão."
                             )
                         }
                         Err(error) => {
@@ -802,7 +843,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     total_lines,
                 } => format!(
                     "Frame {frame_index} (Unconfigured): {unconfigured_lines} linhas fora de Mode 4, \
-                     {mode4_lines} em Mode 4 (total {total_lines}); áudio PSG publicado sem fabricar pixels."
+                     {mode4_lines} em Mode 4 (total {total_lines}); áudio conforme a política da sessão, sem fabricar pixels."
                 ),
             };
 

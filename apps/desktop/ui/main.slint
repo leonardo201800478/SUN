@@ -37,6 +37,7 @@ export component MainWindow inherits Window {
     in-out property <string> aspect-ratio: "4:3";
     in-out property <bool> crop-left-column: false;
     in-out property <bool> sprite-limit-enabled: true;
+    in-out property <bool> audio-enabled: true;
     in-out property <string> selected-system: "Master System · SMS1";
     in-out property <bool> has-media: false;
     in-out property <image> frame-image;
@@ -190,6 +191,7 @@ export component MainWindow inherits Window {
                     aspect-ratio: root.aspect-ratio;
                     crop-left-column: root.crop-left-column;
                     sprite-limit-enabled: root.sprite-limit-enabled;
+                    audio-enabled: root.audio-enabled;
                     selected-system: root.selected-system;
                     graphics-backend: root.graphics-backend;
                     graphics-mode: root.graphics-mode;

@@ -6,6 +6,8 @@ pub struct Preferences {
     pub graphics_mode: String,
     pub crop_left_column: bool,
     pub sprite_limit_enabled: bool,
+    /// Project-wide emulated audio processing policy; defaults to enabled.
+    pub audio_enabled: bool,
     /// User-selected directory scanned explicitly by the host firmware manager.
     pub firmware_directory: String,
     /// Software region used to filter firmware choices; this is not video timing.
@@ -38,6 +40,7 @@ impl Default for Preferences {
             graphics_mode: "vulkan".to_owned(),
             crop_left_column: false,
             sprite_limit_enabled: true,
+            audio_enabled: true,
             firmware_directory: String::new(),
             firmware_region: "japan".to_owned(),
             firmware_console: "sms1".to_owned(),
@@ -80,6 +83,8 @@ impl Preferences {
                 preferences.crop_left_column = value == "true";
             } else if key == "sprite_limit_enabled" && matches!(value, "true" | "false") {
                 preferences.sprite_limit_enabled = value == "true";
+            } else if key == "audio_enabled" && matches!(value, "true" | "false") {
+                preferences.audio_enabled = value == "true";
             } else if key == "firmware_directory" {
                 preferences.firmware_directory = value.to_owned();
             } else if key == "firmware_region"
@@ -130,11 +135,12 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\naudio_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
             self.sprite_limit_enabled,
+            self.audio_enabled,
             self.firmware_directory,
             self.firmware_region,
             self.firmware_console,
@@ -291,6 +297,7 @@ mod tests {
         assert_eq!(preferences.graphics_mode, "vulkan");
         assert!(!preferences.crop_left_column);
         assert!(preferences.sprite_limit_enabled);
+        assert!(preferences.audio_enabled);
         assert_eq!(preferences.firmware_region, "japan");
         assert_eq!(preferences.firmware_boot_mode, "selected_firmware");
         assert_eq!(preferences.firmware_console, "sms1");
@@ -306,12 +313,13 @@ mod tests {
     #[test]
     fn loads_video_and_firmware_preferences_without_losing_safe_defaults() {
         let preferences = Preferences::parse(
-            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\nfirmware_directory=C:\\BIOS\nfirmware_region=europe\nfirmware_console=sms2\nfirmware_boot_mode=compatibility_bypass\nfirmware_selection_sms2_europe=sms2-sonic-europe|C:\\BIOS\\sonic.sms\nunknown=value\n",
+            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\naudio_enabled=false\nfirmware_directory=C:\\BIOS\nfirmware_region=europe\nfirmware_console=sms2\nfirmware_boot_mode=compatibility_bypass\nfirmware_selection_sms2_europe=sms2-sonic-europe|C:\\BIOS\\sonic.sms\nunknown=value\n",
         );
         assert_eq!(preferences.aspect_ratio, "16:9");
         assert_eq!(preferences.graphics_mode, "vulkan");
         assert!(preferences.crop_left_column);
         assert!(!preferences.sprite_limit_enabled);
+        assert!(!preferences.audio_enabled);
         assert_eq!(preferences.firmware_directory, "C:\\BIOS");
         assert_eq!(preferences.firmware_region, "europe");
         assert_eq!(preferences.firmware_console, "sms2");

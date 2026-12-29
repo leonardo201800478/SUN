@@ -959,8 +959,9 @@ impl SmsMachine {
         }
     }
 
-    /// Run only the supported CPU/bus/memory path. This diagnostic driver does
-    /// not advance the PSG; use [`run_sms_until`] for the integrated CPU/PSG path.
+    /// Run the supported CPU/bus/memory path without advancing PSG synthesis clocks.
+    /// This is used by diagnostics and by the shared Disabled audio policy; all
+    /// CPU T-states and non-audio effects still follow the same CHRONOS grants.
     pub fn run_cpu_until<F>(
         &mut self,
         constraints: AdvanceConstraints,
@@ -1009,6 +1010,49 @@ impl SmsMachine {
             max_tstates,
             wait_sample_provider,
             true,
+            None,
+            &mut capture_written,
+        )
+    }
+
+    /// Run the CPU under CHRONOS using the shared system audio policy.
+    ///
+    /// Disabled audio selects the existing CPU/bus path with PSG input-clock
+    /// advancement omitted. All CPU T-states and non-audio machine effects
+    /// remain governed by the same CHRONOS grants.
+    pub fn run_sms_until_with_audio_policy<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+        wait_sample_provider: F,
+    ) -> Result<SmsCpuRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        match audio_policy {
+            sun_audio_policy::AudioProcessingMode::Enabled => {
+                self.run_sms_until(constraints, max_tstates, wait_sample_provider)
+            }
+            sun_audio_policy::AudioProcessingMode::Disabled => {
+                self.run_cpu_until(constraints, max_tstates, wait_sample_provider)
+            }
+        }
+    }
+
+    /// Run under the software-profile WAIT policy and shared audio-processing mode.
+    pub fn run_sms_until_with_audio_policy_and_software_wait(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+    ) -> Result<SmsCpuRunReport, SmsMachineError> {
+        let mut capture_written = 0;
+        self.run_until_internal_with_wait_mode::<_, false, true>(
+            constraints,
+            max_tstates,
+            |_| None,
+            audio_policy.is_enabled(),
             None,
             &mut capture_written,
         )

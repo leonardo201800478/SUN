@@ -21,7 +21,8 @@ pub use sun_sms_runtime::{
     SmsDiagnosticSnapshot, SmsMachinePerformanceCounters, SmsPendingIoOperation,
     SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeCompletedFrame,
     SmsRuntimeFrame, SmsRuntimePerformanceCounters, SmsRuntimeSoftwareFrameCaptureError,
-    SmsRuntimeSoftwareFrameCaptureOutcome, WaitSampleInput,
+    SmsRuntimeSoftwareFrameCaptureOutcome, SmsRuntimeSoftwareFrameError,
+    SmsRuntimeSoftwareFramePolicyOutcome, WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
 
@@ -40,6 +41,8 @@ pub enum PcmSinkStatus {
     #[default]
     Starting,
     Running,
+    /// No endpoint is intentionally present because global audio processing is disabled.
+    Disabled,
     Stopped,
     Failed,
 }
@@ -139,6 +142,7 @@ pub enum SmsAudioSessionFrameOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmsAudioSessionFrameError {
     Runtime(SmsRuntimeSoftwareFrameCaptureError),
+    RuntimeWithoutAudio(SmsRuntimeSoftwareFrameError),
     Audio(SmsAudioSessionError),
 }
 
@@ -156,6 +160,8 @@ pub enum SmsAudioSessionError {
     /// The original runtime capture error is preserved, including its committed
     /// sample count. Audio-side secondary failures remain in session telemetry.
     Machine(SmsPsgCaptureRunError),
+    /// The machine rejected a CPU-only advancement while audio was disabled.
+    MachineWithoutAudio,
     /// The capture block remains pending and can be retried without advancing
     /// the machine or replaying already committed DSP state.
     Pcm(PsgPcmPipelineError),
@@ -183,7 +189,8 @@ where
 {
     runtime: SmsRuntime,
     sink: S,
-    pipeline: PsgPcmPipeline<TAPS, PHASES>,
+    pipeline: Option<PsgPcmPipeline<TAPS, PHASES>>,
+    audio_enabled: bool,
     capture: Vec<SmsPsgCaptureSample>,
     digital_scratch: Vec<PsgDigitalFrame>,
     pcm_scratch: Vec<f32>,
@@ -237,7 +244,8 @@ where
         Ok(Self {
             runtime,
             sink,
-            pipeline,
+            pipeline: Some(pipeline),
+            audio_enabled: true,
             capture: vec![silent; config.capture_capacity],
             digital_scratch: vec![silent.output; config.capture_capacity],
             pcm_scratch: vec![0.0; config.pcm_capacity],
@@ -260,6 +268,36 @@ where
         })
     }
 
+    /// Construct a CPU/video session without capture or DSP buffer allocation.
+    /// The sink is retained for uniform lifecycle handling but is never submitted to.
+    pub fn new_without_audio(runtime: SmsRuntime, sink: S) -> Self {
+        Self {
+            runtime,
+            sink,
+            pipeline: None,
+            audio_enabled: false,
+            capture: Vec::new(),
+            digital_scratch: Vec::new(),
+            pcm_scratch: Vec::new(),
+            pending_samples: 0,
+            frame_capture: Vec::new(),
+            frame_audio_offset: 0,
+            pending_frame: None,
+            frame_capture_counted: false,
+            frame_vertical_scroll_latch: None,
+            last_capture_ticks: None,
+            counters: SmsAudioCounters::default(),
+            last_audio_error: None,
+            backend_frame_call_started: None,
+            backend_frame_active_ns: 0,
+            backend_frame_tstates_start: None,
+            backend_frame_host_submit_ns: 0,
+            last_backend_frame_time_ns: None,
+            last_integrated_frame_time_ns: None,
+            stopped: false,
+        }
+    }
+
     /// Advance only through the runtime/CHRONOS path, draining every committed
     /// PSG capture block before resuming a capture-buffer-full stop.
     pub fn run_until<F>(
@@ -273,6 +311,39 @@ where
     {
         if self.stopped {
             return Err(SmsAudioSessionError::Stopped);
+        }
+        if !self.audio_enabled {
+            let profile_enabled = self.runtime.profile_enabled();
+            let started = profile_enabled.then(Instant::now);
+            let tstates_before = self
+                .runtime
+                .machine_performance_counters()
+                .z80_tstates_completed;
+            let run = self
+                .runtime
+                .run_sms_until_with_audio_policy(
+                    constraints,
+                    max_tstates,
+                    sun_audio_policy::AudioProcessingMode::Disabled,
+                    &mut wait_sample_provider,
+                )
+                .map_err(|_| SmsAudioSessionError::MachineWithoutAudio)?;
+            if let Some(started) = started {
+                let tstates_after = self
+                    .runtime
+                    .machine_performance_counters()
+                    .z80_tstates_completed;
+                self.runtime.record_profile_work(
+                    ProfileMetric::MachineTotal,
+                    u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                    tstates_after.saturating_sub(tstates_before),
+                );
+            }
+            return Ok(SmsAudioSessionReport {
+                run,
+                audio: self.counters,
+                sink: self.sink.stats(),
+            });
         }
         self.retry_pending_audio()?;
 
@@ -409,6 +480,13 @@ where
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        if !self.audio_enabled {
+            return self.run_software_modeled_frame_without_audio::<F, SOFTWARE_WAIT>(
+                latched_vertical_scroll,
+                wait_sample_provider,
+            );
+        }
+
         if self.stopped {
             return Err(SmsAudioSessionFrameError::Audio(
                 SmsAudioSessionError::Stopped,
@@ -557,6 +635,104 @@ where
         }
     }
 
+    fn run_software_modeled_frame_without_audio<F, const SOFTWARE_WAIT: bool>(
+        &mut self,
+        latched_vertical_scroll: u8,
+        wait_sample_provider: F,
+    ) -> Result<SmsAudioSessionFrameOutcome, SmsAudioSessionFrameError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        if self.stopped {
+            return Err(SmsAudioSessionFrameError::Audio(
+                SmsAudioSessionError::Stopped,
+            ));
+        }
+        self.last_backend_frame_time_ns = None;
+        self.last_integrated_frame_time_ns = None;
+        if self.runtime.profile_enabled() {
+            if self.backend_frame_tstates_start.is_none() {
+                self.backend_frame_tstates_start = Some(
+                    self.runtime
+                        .machine_performance_counters()
+                        .z80_tstates_completed,
+                );
+                self.backend_frame_active_ns = 0;
+                self.backend_frame_host_submit_ns = 0;
+            }
+            self.backend_frame_call_started = Some(Instant::now());
+        }
+
+        let profile_enabled = self.runtime.profile_enabled();
+        let started = profile_enabled.then(Instant::now);
+        let tstates_before = self
+            .runtime
+            .machine_performance_counters()
+            .z80_tstates_completed;
+        let outcome = if SOFTWARE_WAIT {
+            self.runtime
+                .run_software_modeled_frame_with_audio_policy_and_software_wait(
+                    latched_vertical_scroll,
+                    sun_audio_policy::AudioProcessingMode::Disabled,
+                )
+        } else {
+            self.runtime.run_software_modeled_frame_with_audio_policy(
+                latched_vertical_scroll,
+                sun_audio_policy::AudioProcessingMode::Disabled,
+                wait_sample_provider,
+            )
+        };
+        if let Some(started) = started {
+            let tstates_after = self
+                .runtime
+                .machine_performance_counters()
+                .z80_tstates_completed;
+            self.runtime.record_profile_work(
+                ProfileMetric::MachineTotal,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                tstates_after.saturating_sub(tstates_before),
+            );
+        }
+        match outcome {
+            Err(error) => {
+                self.accumulate_backend_frame_call();
+                Err(SmsAudioSessionFrameError::RuntimeWithoutAudio(error))
+            }
+            Ok(SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary {
+                boundary,
+                frame_index,
+                scanline_index,
+                collected_scanlines,
+            }) => {
+                self.accumulate_backend_frame_call();
+                let (stop_reason, stop_at) = match *boundary {
+                    sun_sms_runtime::SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { cpu }
+                    | sun_sms_runtime::SmsVdpBoundaryRunOutcome::Dispatched { cpu, .. } => {
+                        (cpu.stop_reason, cpu.end_time)
+                    }
+                };
+                Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary {
+                    frame_index,
+                    scanline_index,
+                    collected_scanlines,
+                    buffered_psg_samples: 0,
+                    stop_reason,
+                    stop_at,
+                    audio: self.counters,
+                    sink: self.sink.stats(),
+                })
+            }
+            Ok(SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete { frame }) => {
+                self.finish_profiled_frame();
+                Ok(SmsAudioSessionFrameOutcome::FrameComplete {
+                    frame,
+                    audio: self.counters,
+                    sink: self.sink.stats(),
+                })
+            }
+        }
+    }
+
     /// Convert and submit staged frame samples in bounded blocks after frame
     /// completion. A failed DSP block remains pending for a later retry without
     /// advancing the runtime.
@@ -648,10 +824,14 @@ where
         }
 
         let dsp_started = self.runtime.profile_enabled().then(Instant::now);
-        let pipeline_result = self.pipeline.process_into(
-            &self.digital_scratch[..self.pending_samples],
-            &mut self.pcm_scratch,
-        );
+        let pipeline_result = self
+            .pipeline
+            .as_mut()
+            .expect("audio-enabled sessions own a DSP pipeline")
+            .process_into(
+                &self.digital_scratch[..self.pending_samples],
+                &mut self.pcm_scratch,
+            );
         if let Some(started) = dsp_started {
             self.runtime.record_profile_work(
                 ProfileMetric::AudioDsp,
@@ -817,6 +997,11 @@ where
 
     pub const fn counters(&self) -> SmsAudioCounters {
         self.counters
+    }
+
+    /// Whether this session performs emulated audio and downstream processing.
+    pub const fn is_audio_enabled(&self) -> bool {
+        self.audio_enabled
     }
 
     /// Whether this session has entered its terminal stopped state.
@@ -1039,6 +1224,90 @@ mod tests {
             pcm_capacity: capture_capacity,
         };
         SmsAudioSession::new(runtime, sink, config).unwrap()
+    }
+
+    #[test]
+    fn disabled_session_runs_cpu_and_raster_without_allocating_or_processing_audio() {
+        let mut runtime = make_runtime(991, MachineTime::ZERO, 0);
+        runtime.enable_software_modeled_raster().unwrap();
+        let sink = FakeSink::new(usize::MAX);
+        let mut session = SmsAudioSession::<_, 1, 1>::new_without_audio(runtime, sink);
+
+        assert!(!session.is_audio_enabled());
+        assert!(session.pipeline.is_none());
+        assert!(session.capture.is_empty());
+        assert_eq!(session.capture.capacity(), 0);
+        assert!(session.digital_scratch.is_empty());
+        assert_eq!(session.digital_scratch.capacity(), 0);
+        assert!(session.pcm_scratch.is_empty());
+        assert_eq!(session.pcm_scratch.capacity(), 0);
+        assert!(session.frame_capture.is_empty());
+        assert_eq!(session.frame_capture.capacity(), 0);
+
+        let outcome = session.run_software_modeled_frame_with_software_wait_latched_scroll();
+        assert!(matches!(
+            outcome,
+            Ok(SmsAudioSessionFrameOutcome::FrameComplete { .. })
+        ));
+        assert!(session.runtime.machine().current_time() > MachineTime::ZERO);
+        let machine = session.runtime.machine_performance_counters();
+        assert!(machine.z80_tstates_completed > 0);
+        assert_eq!(machine.psg_input_clocks_advanced, 0);
+        assert_eq!(session.counters, SmsAudioCounters::default());
+        assert_eq!(session.capture.len(), 0);
+        assert_eq!(session.frame_capture.len(), 0);
+        assert!(session.sink.samples.is_empty());
+    }
+
+    #[test]
+    fn disabling_audio_preserves_frame_chronos_and_cpu_progress() {
+        let mut enabled = make_frame_session(992, MachineTime::ZERO, 0);
+
+        let mut vdp_registers = [0; REGISTER_COUNT];
+        vdp_registers[0] = 0x16;
+        vdp_registers[1] = 0x00;
+        vdp_registers[10] = 0xFF;
+        let mut runtime = make_runtime_with_vdp_registers(
+            993,
+            MachineTime::ZERO,
+            0,
+            vdp_registers,
+            vdp_registers[10],
+        );
+        runtime.enable_software_modeled_raster().unwrap();
+        let mut disabled =
+            SmsAudioSession::<_, 1, 1>::new_without_audio(runtime, FakeSink::new(usize::MAX));
+
+        let enabled_frame = match enabled
+            .run_software_modeled_frame_with_software_wait_latched_scroll()
+            .unwrap()
+        {
+            SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => frame,
+            _ => panic!("enabled audio session did not complete a frame"),
+        };
+        let disabled_frame = match disabled
+            .run_software_modeled_frame_with_software_wait_latched_scroll()
+            .unwrap()
+        {
+            SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => frame,
+            _ => panic!("disabled audio session did not complete a frame"),
+        };
+
+        assert_eq!(enabled_frame, disabled_frame);
+        assert_eq!(
+            enabled.runtime.machine().current_time(),
+            disabled.runtime.machine().current_time()
+        );
+        let enabled_machine = enabled.runtime.machine_performance_counters();
+        let disabled_machine = disabled.runtime.machine_performance_counters();
+        assert_eq!(
+            enabled_machine.z80_tstates_completed,
+            disabled_machine.z80_tstates_completed
+        );
+        assert!(enabled_machine.psg_input_clocks_advanced > 0);
+        assert_eq!(disabled_machine.psg_input_clocks_advanced, 0);
+        assert_eq!(disabled.counters, SmsAudioCounters::default());
+        assert!(disabled.sink.samples.is_empty());
     }
 
     fn make_frame_session(

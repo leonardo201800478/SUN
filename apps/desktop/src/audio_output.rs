@@ -5,16 +5,99 @@
 //! boot mode. Unresolved mapper/I/O operations remain fail-closed in the runtime.
 
 pub use sun_sms_audio_host::{
-    AnalogStageConfig, OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus,
-    PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline, PsgPcmPipelineError, PsgPcmReport,
-    RationalRate, SmsAudioOutput, SmsAudioOutputError, SmsAudioOutputReport, WasapiOutput,
-    WasapiPcmSink, WriteReport,
+    AnalogStageConfig, DisabledPcmSink, OutputConfig, OutputError, OutputInfo, OutputStats,
+    OutputStatus, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline, PsgPcmPipelineError,
+    PsgPcmReport, RationalRate, SmsAudioOutput, SmsAudioOutputError, SmsAudioOutputReport,
+    WasapiOutput, WasapiPcmSink, WriteReport,
 };
 pub use sun_sms_audio_session::{
     PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport, SmsAudioCounters, SmsAudioSession,
     SmsAudioSessionConfig, SmsAudioSessionError, SmsAudioSessionFrameError,
     SmsAudioSessionFrameOutcome, SmsAudioSessionReport,
 };
+
+/// Desktop sink selection. Disabled has no endpoint, worker, queue, or PCM buffer.
+pub enum DesktopPcmSink {
+    Wasapi(WasapiPcmSink),
+    Disabled(DisabledPcmSink),
+}
+
+impl PcmSink for DesktopPcmSink {
+    type Error = String;
+
+    fn output_rate(&self) -> RationalRate {
+        match self {
+            Self::Wasapi(sink) => sink.output_rate(),
+            Self::Disabled(sink) => sink.output_rate(),
+        }
+    }
+
+    fn try_submit(&mut self, samples: &[f32]) -> Result<PcmWriteReport, Self::Error> {
+        match self {
+            Self::Wasapi(sink) => sink.try_submit(samples).map_err(|error| error.to_string()),
+            Self::Disabled(sink) => sink.try_submit(samples).map_err(|error| match error {}),
+        }
+    }
+
+    fn stats(&self) -> PcmSinkStats {
+        match self {
+            Self::Wasapi(sink) => sink.stats(),
+            Self::Disabled(sink) => sink.stats(),
+        }
+    }
+
+    fn set_master_volume(&mut self, volume: f32) -> bool {
+        match self {
+            Self::Wasapi(sink) => sink.set_master_volume(volume),
+            Self::Disabled(sink) => sink.set_master_volume(volume),
+        }
+    }
+
+    fn set_muted(&mut self, muted: bool) {
+        match self {
+            Self::Wasapi(sink) => sink.set_muted(muted),
+            Self::Disabled(sink) => sink.set_muted(muted),
+        }
+    }
+
+    fn stop(&mut self) -> Result<(), Self::Error> {
+        match self {
+            Self::Wasapi(sink) => sink.stop().map_err(|error| error.to_string()),
+            Self::Disabled(sink) => sink.stop().map_err(|error| match error {}),
+        }
+    }
+}
+
+/// Construct an SMS session according to the project-wide audio policy.
+pub fn create_sms1_session_with_audio_policy(
+    runtime: sun_sms_runtime::SmsRuntime,
+    host_config: OutputConfig,
+    audio_policy: sun_audio_policy::AudioProcessingMode,
+) -> Result<SmsAudioSession<DesktopPcmSink, 32, 64>, String> {
+    if audio_policy.is_disabled() {
+        return Ok(SmsAudioSession::new_without_audio(
+            runtime,
+            DesktopPcmSink::Disabled(DisabledPcmSink),
+        ));
+    }
+
+    const CAPTURE_CAPACITY: usize = 1024;
+    const PCM_CAPACITY: usize = 4096;
+    let sink = WasapiPcmSink::new(host_config, PCM_CAPACITY).map_err(|error| error.to_string())?;
+    let source_rate = RationalRate::new(3_579_545, 16)
+        .map_err(|error| format!("Invalid SMS1 PSG source rate: {error}"))?;
+    let coefficients = software_modeled_fir_coefficients(source_rate, sink.output_rate());
+    let config = SmsAudioSessionConfig {
+        source_rate,
+        coefficients,
+        transfer: PsgOutputTransfer::ares_v148_master_system(),
+        analog_stage: None,
+        capture_capacity: CAPTURE_CAPACITY,
+        pcm_capacity: PCM_CAPACITY,
+    };
+    SmsAudioSession::new(runtime, DesktopPcmSink::Wasapi(sink), config)
+        .map_err(|error| error.to_string())
+}
 
 /// Construct the SMS1 software-modeled PSG session with the negotiated endpoint rate.
 ///

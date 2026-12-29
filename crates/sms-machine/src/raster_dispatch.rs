@@ -492,6 +492,47 @@ impl SmsMachine {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        self.run_until_vdp_line_boundary_with_audio_policy(
+            boundary,
+            safe_horizon,
+            max_tstates,
+            sun_audio_policy::AudioProcessingMode::Enabled,
+            wait_sample_provider,
+        )
+    }
+
+    /// Advance CPU and dispatch one raster boundary using the shared audio policy.
+    pub fn run_until_vdp_line_boundary_with_audio_policy<F>(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+        wait_sample_provider: F,
+    ) -> Result<SmsVdpBoundaryRunOutcome, SmsVdpBoundaryRunError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.run_until_vdp_line_boundary_with_audio_policy_mode::<F, false>(
+            boundary,
+            safe_horizon,
+            max_tstates,
+            audio_policy,
+            wait_sample_provider,
+        )
+    }
+
+    fn run_until_vdp_line_boundary_with_audio_policy_mode<F, const SOFTWARE_WAIT: bool>(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+        wait_sample_provider: F,
+    ) -> Result<SmsVdpBoundaryRunOutcome, SmsVdpBoundaryRunError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
         let cursor = self
             .vdp_raster_cursor
             .ok_or(SmsVdpBoundaryRunError::Raster(
@@ -537,9 +578,21 @@ impl SmsMachine {
                 at: boundary.at(),
             },
         );
-        let cpu = self
-            .run_sms_until(constraints, max_tstates, wait_sample_provider)
-            .map_err(SmsVdpBoundaryRunError::Machine)?;
+        let cpu_result = if SOFTWARE_WAIT {
+            self.run_sms_until_with_audio_policy_and_software_wait(
+                constraints,
+                max_tstates,
+                audio_policy,
+            )
+        } else {
+            self.run_sms_until_with_audio_policy(
+                constraints,
+                max_tstates,
+                audio_policy,
+                wait_sample_provider,
+            )
+        };
+        let cpu = cpu_result.map_err(SmsVdpBoundaryRunError::Machine)?;
 
         let plan = match cpu.stop_reason {
             SmsCpuRunStopReason::TemporalBoundary { at, plan }
@@ -557,6 +610,23 @@ impl SmsMachine {
             .dispatch_vdp_line_boundary(boundary, plan)
             .map_err(SmsVdpBoundaryRunError::Raster)?;
         Ok(SmsVdpBoundaryRunOutcome::Dispatched { cpu, vdp })
+    }
+
+    /// Same policy-aware raster advance using the admitted software-profile WAIT policy.
+    pub fn run_until_vdp_line_boundary_with_audio_policy_and_software_wait(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+    ) -> Result<SmsVdpBoundaryRunOutcome, SmsVdpBoundaryRunError> {
+        self.run_until_vdp_line_boundary_with_audio_policy_mode::<_, true>(
+            boundary,
+            safe_horizon,
+            max_tstates,
+            audio_policy,
+            |_| None,
+        )
     }
 }
 

@@ -21,6 +21,42 @@ pub use sun_host_wasapi::{
     OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus, WasapiOutput, WriteReport,
 };
 
+/// Inert sink used when global audio processing is disabled.
+///
+/// It owns no endpoint, thread, queue, or PCM buffer. The session's disabled
+/// constructor does not query its sample rate or call try_submit.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct DisabledPcmSink;
+
+impl PcmSink for DisabledPcmSink {
+    type Error = core::convert::Infallible;
+
+    fn output_rate(&self) -> RationalRate {
+        unreachable!("disabled sink must never negotiate an output rate")
+    }
+
+    fn try_submit(&mut self, _samples: &[f32]) -> Result<PcmWriteReport, Self::Error> {
+        Ok(PcmWriteReport::default())
+    }
+
+    fn stats(&self) -> PcmSinkStats {
+        PcmSinkStats {
+            status: PcmSinkStatus::Disabled,
+            ..PcmSinkStats::default()
+        }
+    }
+
+    fn set_master_volume(&mut self, volume: f32) -> bool {
+        volume.is_finite() && (0.0..=1.0).contains(&volume)
+    }
+
+    fn set_muted(&mut self, _muted: bool) {}
+
+    fn stop(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
 /// WASAPI-backed implementation of the host-independent PCM sink contract.
 ///
 /// The session owns the DSP pipeline; this adapter owns only endpoint
@@ -395,5 +431,23 @@ mod tests {
                 current_ticks: 40,
             })
         );
+    }
+}
+
+#[cfg(test)]
+mod disabled_sink_tests {
+    use super::DisabledPcmSink;
+    use sun_sms_audio_session::{PcmSink, PcmSinkStatus};
+
+    #[test]
+    fn disabled_sink_has_no_running_endpoint_and_never_accepts_pcm() {
+        let mut sink = DisabledPcmSink;
+        assert_eq!(sink.stats().status, PcmSinkStatus::Disabled);
+        assert_eq!(sink.try_submit(&[0.25, -0.25]).unwrap().accepted_frames, 0);
+        assert_eq!(sink.try_submit(&[0.25, -0.25]).unwrap().dropped_frames, 0);
+        assert!(sink.set_master_volume(0.5));
+        sink.set_muted(true);
+        sink.stop().unwrap();
+        assert_eq!(sink.stats().status, PcmSinkStatus::Disabled);
     }
 }
