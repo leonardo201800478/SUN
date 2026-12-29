@@ -20,13 +20,15 @@ pub(crate) fn dispatch_m1_t4(
     m1: M1State,
     opcode: u8,
     next_pc: u16,
+    advance_pc: bool,
 ) -> Result<bool, Z80Error> {
     let immediate_register = crate::base_decode::immediate_load_register(opcode);
     // IM 0 supplies the opcode during INTACK; unlike a normal M1 fetch, its
     // injected byte does not advance PC, so the immediate operand is read at
     // the unchanged PC by the established interrupt-handoff path.
     if immediate_register.is_some()
-        && (m1.purpose != M1Purpose::OpcodeFetch
+        && (!advance_pc
+            || m1.purpose != M1Purpose::OpcodeFetch
             || cpu.registers.pc != m1.address
             || next_pc != m1.address.wrapping_add(1))
     {
@@ -161,7 +163,7 @@ mod tests {
             0xD3,
         );
         assert_eq!(
-            dispatch_m1_t4(&mut load, sampled_base_m1(0x41), 0x41, 0x4001),
+            dispatch_m1_t4(&mut load, sampled_base_m1(0x41), 0x41, 0x4001, true),
             Ok(true)
         );
         assert_eq!(load.registers.bc, 0xA5A5);
@@ -182,7 +184,7 @@ mod tests {
             0x01,
         );
         assert_eq!(
-            dispatch_m1_t4(&mut increment, sampled_base_m1(0x04), 0x04, 0x4001),
+            dispatch_m1_t4(&mut increment, sampled_base_m1(0x04), 0x04, 0x4001, true),
             Ok(true)
         );
         assert_eq!(increment.registers.bc, 0x8000);
@@ -201,7 +203,7 @@ mod tests {
             0xFF,
         );
         assert_eq!(
-            dispatch_m1_t4(&mut add, sampled_base_m1(0x81), 0x81, 0x4001),
+            dispatch_m1_t4(&mut add, sampled_base_m1(0x81), 0x81, 0x4001, true),
             Ok(true)
         );
         assert_eq!(add.registers.a, 0x80);
@@ -230,7 +232,7 @@ mod tests {
         for (opcode, register) in cases {
             let mut cpu = cpu_with_registers(Z80Registers::default(), 0xA5);
             assert_eq!(
-                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001),
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
                 Ok(true),
                 "opcode {opcode:#04X}"
             );
@@ -256,7 +258,7 @@ mod tests {
         let mut cpu = cpu_with_registers(Z80Registers::default(), 0x5A);
         let before = cpu;
         assert_eq!(
-            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x36), 0x36, 0x4001),
+            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x36), 0x36, 0x4001, true),
             Ok(false)
         );
         assert_eq!(cpu, before);
@@ -264,7 +266,7 @@ mod tests {
         let mut invalid_m1 = sampled_base_m1(0x06);
         invalid_m1.phase = M1Phase::T3;
         assert_eq!(
-            dispatch_m1_t4(&mut cpu, invalid_m1, 0x06, 0x4001),
+            dispatch_m1_t4(&mut cpu, invalid_m1, 0x06, 0x4001, true),
             Err(Z80Error::InvalidSnapshot)
         );
         assert_eq!(cpu, before);
@@ -284,7 +286,7 @@ mod tests {
         injected_m1.address = 0x4566;
 
         assert_eq!(
-            dispatch_m1_t4(&mut cpu, injected_m1, 0x3E, 0x4567),
+            dispatch_m1_t4(&mut cpu, injected_m1, 0x3E, 0x4567, false),
             Ok(false)
         );
         assert_eq!(cpu, before);
@@ -294,7 +296,7 @@ mod tests {
     fn base_relative_branch_executor_prepares_the_existing_displacement_read() {
         let mut cpu = cpu_with_registers(Z80Registers::default(), 0x00);
         assert_eq!(
-            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x20), 0x20, 0x4001),
+            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x20), 0x20, 0x4001, true),
             Ok(true)
         );
         let Execution::MemoryRead(state) = cpu.execution else {
@@ -329,12 +331,12 @@ mod tests {
         );
         let before = cpu;
         assert_eq!(
-            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x86), 0x86, 0x4001),
+            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x86), 0x86, 0x4001, true),
             Ok(false)
         );
         assert_eq!(cpu, before);
         assert_eq!(
-            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x46), 0x46, 0x4001),
+            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x46), 0x46, 0x4001, true),
             Ok(false)
         );
         assert_eq!(cpu, before);
@@ -342,7 +344,7 @@ mod tests {
         let mut invalid_m1 = sampled_base_m1(0x41);
         invalid_m1.phase = M1Phase::T3;
         assert_eq!(
-            dispatch_m1_t4(&mut cpu, invalid_m1, 0x41, 0x4001),
+            dispatch_m1_t4(&mut cpu, invalid_m1, 0x41, 0x4001, true),
             Err(Z80Error::InvalidSnapshot)
         );
         assert_eq!(cpu, before);
