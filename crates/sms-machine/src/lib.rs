@@ -10621,14 +10621,8 @@ mod tests {
         // write commit, even when every CHRONOS horizon ends after one T-state.
         assert_eq!(run_fixture_instruction(&mut continuous), 0x77);
         assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x77);
-        assert_eq!(
-            continuous.memory().read(0xC000),
-            BusRead::Driven(0x5A)
-        );
-        assert_eq!(
-            partitioned.memory().read(0xC000),
-            BusRead::Driven(0x5A)
-        );
+        assert_eq!(continuous.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(partitioned.memory().read(0xC000), BusRead::Driven(0x5A));
 
         let continuous_write_receipt = continuous
             .bridge()
@@ -10652,14 +10646,8 @@ mod tests {
         assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x7E);
         assert_eq!(continuous.bridge().cpu().registers().a, 0x5A);
         assert_eq!(partitioned.bridge().cpu().registers().a, 0x5A);
-        assert_eq!(
-            continuous.memory().read(0xC000),
-            BusRead::Driven(0x5A)
-        );
-        assert_eq!(
-            partitioned.memory().read(0xC000),
-            BusRead::Driven(0x5A)
-        );
+        assert_eq!(continuous.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(partitioned.memory().read(0xC000), BusRead::Driven(0x5A));
         assert_eq!(partitioned.current_time(), continuous.current_time());
         assert_eq!(
             partitioned.bridge().cpu().snapshot(),
