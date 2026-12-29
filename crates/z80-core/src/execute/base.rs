@@ -7,13 +7,15 @@
 
 use crate::{
     Execution, InternalTStatePhase, InternalTStateState, M1Phase, M1Prefix, M1Purpose, M1State,
-    MemoryReadPhase, MemoryReadPurpose, MemoryReadState, Z80, Z80Error,
+    MemoryReadPhase, MemoryReadPurpose, MemoryReadState, MemoryWritePhase, MemoryWritePurpose,
+    MemoryWriteState, Z80, Z80Error,
 };
 
 /// Execute the direct BASE subset after M1 T4 SAMPLE.
 ///
 /// The subset contains JR/JR cc request preparation, register-to-register LD,
-/// register INC/DEC, register-source ALU, INC/DEC rr, and ADD HL,rr. Memory
+/// register INC/DEC, register-source ALU, INC/DEC rr, ADD HL,rr, and BC/DE
+/// indirect accumulator transfers. Other memory operands
 /// operands and all other BASE instructions retain their existing typed paths.
 pub(crate) fn dispatch_m1_t4(
     cpu: &mut Z80,
@@ -29,6 +31,7 @@ pub(crate) fn dispatch_m1_t4(
     }
     let immediate_register = crate::base_decode::immediate_load_register(opcode);
     let immediate_register_pair = crate::base_decode::immediate_load_register_pair(opcode);
+    let indirect_accumulator = crate::base::dispatch_indirect_accumulator_transfer(opcode, &cpu.registers);
     let relative_branch = crate::base::dispatch_relative_branch(opcode, cpu.architectural_state.f);
     let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
     let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
@@ -38,6 +41,7 @@ pub(crate) fn dispatch_m1_t4(
     if relative_branch.is_none()
         && immediate_register.is_none()
         && immediate_register_pair.is_none()
+        && indirect_accumulator.is_none()
         && !is_register_alu
         && !is_register_inc_dec
         && !is_register_transfer
@@ -80,6 +84,43 @@ pub(crate) fn dispatch_m1_t4(
             phase: MemoryReadPhase::T1,
             purpose: MemoryReadPurpose::LoadRegisterPairImmediateLow(register),
         });
+        return Ok(true);
+    }
+
+    if let Some(transfer) = indirect_accumulator {
+        match transfer {
+            crate::base::IndirectAccumulatorTransfer::LoadA { address } => {
+                let purpose = match opcode {
+                    0x0A => MemoryReadPurpose::LoadAIndirectBc,
+                    0x1A => MemoryReadPurpose::LoadAIndirectDe,
+                    _ => return Err(Z80Error::InvalidSnapshot),
+                };
+                cpu.registers.pc = next_pc;
+                cpu.registers.r = m1.refresh_after_m1;
+                cpu.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: m1.operand_transaction_id,
+                    address,
+                    phase: MemoryReadPhase::T1,
+                    purpose,
+                });
+            }
+            crate::base::IndirectAccumulatorTransfer::StoreA { address, data } => {
+                let purpose = match opcode {
+                    0x02 => MemoryWritePurpose::StoreAIndirectBc,
+                    0x12 => MemoryWritePurpose::StoreAIndirectDe,
+                    _ => return Err(Z80Error::InvalidSnapshot),
+                };
+                cpu.registers.pc = next_pc;
+                cpu.registers.r = m1.refresh_after_m1;
+                cpu.execution = Execution::MemoryWrite(MemoryWriteState {
+                    transaction_id: m1.operand_transaction_id,
+                    address,
+                    data,
+                    phase: MemoryWritePhase::T1,
+                    purpose,
+                });
+            }
+        }
         return Ok(true);
     }
 
@@ -329,6 +370,90 @@ mod tests {
             Ok(false)
         );
         assert_eq!(cpu, before);
+    }
+
+    #[test]
+    fn base_bc_de_indirect_accumulator_transfers_prepare_real_bus_cycles() {
+        let cases = [
+            (0x0A, 0x1234, true),
+            (0x1A, 0x5678, true),
+            (0x02, 0x9ABC, false),
+            (0x12, 0xDEF0, false),
+        ];
+
+        for (opcode, address, is_load) in cases {
+            let mut cpu = cpu_with_registers(
+                Z80Registers {
+                    a: 0xA6,
+                    bc: 0x1234,
+                    de: 0x5678,
+                    ..Z80Registers::default()
+                },
+                0xD5,
+            );
+            let expected_address = match opcode {
+                0x0A | 0x02 => 0x1234,
+                _ => 0x5678,
+            };
+            assert_eq!(address, expected_address);
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
+                Ok(true),
+                "opcode {opcode:#04X}"
+            );
+            if is_load {
+                let Execution::MemoryRead(state) = cpu.execution else {
+                    panic!("LD A,(BC/DE) must prepare a real memory read");
+                };
+                assert_eq!(state.transaction_id, 2);
+                assert_eq!(state.address, address);
+                assert_eq!(state.phase, MemoryReadPhase::T1);
+                assert_eq!(
+                    state.purpose,
+                    if opcode == 0x0A {
+                        MemoryReadPurpose::LoadAIndirectBc
+                    } else {
+                        MemoryReadPurpose::LoadAIndirectDe
+                    }
+                );
+            } else {
+                let Execution::MemoryWrite(state) = cpu.execution else {
+                    panic!("LD (BC/DE),A must prepare a real memory write");
+                };
+                assert_eq!(state.transaction_id, 2);
+                assert_eq!(state.address, address);
+                assert_eq!(state.data, 0xA6);
+                assert_eq!(state.phase, MemoryWritePhase::T1);
+                assert_eq!(
+                    state.purpose,
+                    if opcode == 0x02 {
+                        MemoryWritePurpose::StoreAIndirectBc
+                    } else {
+                        MemoryWritePurpose::StoreAIndirectDe
+                    }
+                );
+            }
+            assert_eq!(cpu.registers.pc, 0x4001);
+            assert_eq!(cpu.registers.r, 0x82);
+            assert_eq!(cpu.architectural_state.f, 0xD5);
+            assert_eq!(cpu.next_transaction_id, 3);
+        }
+    }
+
+    #[test]
+    fn base_bc_de_indirect_accumulator_transfers_leave_im0_handoff_untouched() {
+        for opcode in [0x0A, 0x1A, 0x02, 0x12] {
+            let mut cpu = cpu_with_registers(Z80Registers::default(), 0xA5);
+            let before = cpu;
+            let mut injected_m1 = sampled_base_m1(opcode);
+            injected_m1.address = 0x4566;
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, injected_m1, opcode, 0x4567, false),
+                Ok(false),
+                "opcode {opcode:#04X}"
+            );
+            assert_eq!(cpu, before, "opcode {opcode:#04X}");
+        }
     }
 
     #[test]
