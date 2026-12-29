@@ -6509,8 +6509,12 @@ impl Z80 {
                         });
                     }
                     MemoryReadPurpose::LoadRegisterImmediate(register) => {
-                        self.registers
-                            .write_register8(register, sample.value() as u8);
+                        let opcode = register.immediate_load_opcode();
+                        if !base::dispatch_immediate_register_load(
+                            opcode, sample.value() as u8, &mut self.registers,
+                        ) {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.immediate_load_opcode(),
