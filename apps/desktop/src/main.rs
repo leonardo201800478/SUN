@@ -692,7 +692,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if startup {
                         if let Some(log) = poll_log.borrow_mut().as_mut() {
                             let _ = log.write_line(&format!(
-                                "SUN V2 | SMS1_NTSC_JAPAN | RUNNING | Z80=active | VDP=software raster Mode4 | PSG=SN76489 | CHRONOS=serial | PRESENT=WGPU30 | AUDIO=WASAPI | TELEMETRY={} | INTERVAL_MS={} | FRAME_BUDGET_US={} | LOG={}",
+                                "SUN V2 | SMS | SOFTWARE_PROFILE=SMS1_NTSC_JAPAN | PHYSICAL_IDENTITY=UNKNOWN | RUNNING | Z80=active | VDP=software raster Mode4 | PSG=SN76489 | CHRONOS=serial | PRESENT=WGPU30 | AUDIO=WASAPI | OBSERVABILITY={} | INTERVAL_MS={} | BACKEND_BUDGET_US={} | LOG={}",
                                 poll_config.mode_label(),
                                 poll_config.interval.as_millis(),
                                 poll_config.frame_budget.as_micros(),
