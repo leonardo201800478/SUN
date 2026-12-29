@@ -9,13 +9,9 @@
 
 # SUN V2 — roadmap operacional
 
-## Checkpoint operacional — 29/12/2026
+## Histórico do checkpoint anterior à integração das PRs #2212–#2213
 
-- Main confirmado: `9cad212c46c792363849ab022062d470ec936131`.
-- PR #2210 (loads imediatos BASE) e PR #2211 (aritmética de pares BASE) estão integradas. PR #2211: gates da PR PASS no HEAD `0258b30773da50ff11628785184a394ab6a3d33e`; CI pós-merge no SHA acima: NOT RUN.
-- F1 continua IN PROGRESS. A extração de dispatchers BASE não conclui o executor direto nem remove o sequenciador antigo.
-- Próxima fatia: preparar por dispatch BASE as operações `LD A,(BC)/(DE)` e `LD (BC)/(DE),A`, mantendo o sequenciador como dono das transações reais, WAIT, SAMPLE/COMMIT, PC/R e fronteiras.
-- Esta PR também preserva a limitação: testes condicionais de ROM não executados; nenhum gameplay ou ganho de desempenho é declarado.
+O checkpoint que segue foi supersedido pelas integrações #2212 e #2213. O estado atual está registrado no checkpoint operacional no início deste arquivo.
 
 
 **Atualizado:** 28/12/2026

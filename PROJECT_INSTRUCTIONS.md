@@ -1,5 +1,10 @@
 ## Sprint ativa — SUN-Z80-DIRECT-01 (28/12/2026)
 
+# Checkpoint de execução — 29/12/2026
+
+Main após PR #2213: `ef09fafafc0ad68b0c02c1a6bd2a9bce9ee65c43`. PRs #2210–#2213 MERGED; F1 permanece IN PROGRESS e não há executor direto completo. CI pós-merge #2213: NOT RUN. O checkpoint operacional mais recente e a evidência detalhada estão em `README.md`, `ROADMAP.md`, `OPERATIONAL_STATE_20261228.md` e `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`.
+
+
 O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
 
 Main confirmado em 29/12/2026: `9cad212c46c792363849ab022062d470ec936131`. PR #2210 e #2211 MERGED. CI pós-merge de #2211: NOT RUN; não promover como PASS. F1 continua em migração incremental; F2 tem 512 probes DDCB/FDCB PASS no sequenciador atual.
