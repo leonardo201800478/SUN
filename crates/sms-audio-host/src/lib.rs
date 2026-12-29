@@ -31,8 +31,8 @@ pub struct DisabledPcmSink;
 impl PcmSink for DisabledPcmSink {
     type Error = core::convert::Infallible;
 
-    fn output_rate(&self) -> Option<RationalRate> {
-        None
+    fn output_rate(&self) -> RationalRate {
+        unreachable!("disabled sink must never negotiate an output rate")
     }
 
     fn try_submit(&mut self, _samples: &[f32]) -> Result<PcmWriteReport, Self::Error> {
@@ -99,8 +99,8 @@ impl WasapiPcmSink {
 impl PcmSink for WasapiPcmSink {
     type Error = OutputError;
 
-    fn output_rate(&self) -> Option<RationalRate> {
-        Some(self.output_rate)
+    fn output_rate(&self) -> RationalRate {
+        self.output_rate
     }
 
     fn try_submit(&mut self, samples: &[f32]) -> Result<PcmWriteReport, Self::Error> {
