@@ -62,11 +62,8 @@ impl WgpuFramePresenter {
         device: &slint::wgpu_30::wgpu::Device,
         queue: &slint::wgpu_30::wgpu::Queue,
     ) {
-        let mut presenter = SmsWgpuPresenter::from_shared_device(
-            device,
-            queue,
-            self.crop_left_column,
-        );
+        let mut presenter =
+            SmsWgpuPresenter::from_shared_device(device, queue, self.crop_left_column);
         presenter.set_profile_mode(self.profile_mode);
         self.presenter = Some(presenter);
         self.imported_image = None;
