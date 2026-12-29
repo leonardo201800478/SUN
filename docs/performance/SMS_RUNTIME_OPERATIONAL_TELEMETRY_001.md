@@ -53,7 +53,7 @@ Host log timestamps are wall-clock timestamps. They are not CHRONOS timestamps a
 | VDP | dispatched scanlines, rendered scanlines, unconfigured scanlines and completed frames |
 | PSG / audio | PSG input clocks, captured/consumed samples, PCM frames produced/delivered/dropped |
 | Audio host | queued frames, underrun and overflow counters exposed by the sink |
-| Presentation | generated/presented/dropped frames, CPU-side RGBA pack and upload-submission spans |
+| Presentation | generated/submitted-to-presenter/dropped frames; display-presented is N/A, CPU-side RGBA pack and upload-submission spans |
 
 A counter is reported only when its source is available. Missing counters are `N/A`, not estimated.
 
