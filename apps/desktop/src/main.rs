@@ -699,9 +699,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_backend_status(format!("{message} · log: {log_path}").into());
                 }
                 WorkerStatus::ResetComplete => {
+                    let presenter_profile = poll_presenter.borrow().profile_snapshot();
                     *poll_telemetry.borrow_mut() = GuiTelemetry {
                         session_started: true,
                         last_reported_at: Some(Instant::now()),
+                        previous_profile: presenter_profile,
+                        latest_profile: presenter_profile,
                         ..GuiTelemetry::default()
                     };
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
@@ -907,6 +910,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ),
                 }
             }
+            {
+                let mut telemetry = poll_telemetry.borrow_mut();
+                if telemetry.session_started {
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&format!(
+                            "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | integrated frame={}",
+                            telemetry.frames_presented,
+                            telemetry.presenter_dropped,
+                            telemetry.deadline_misses,
+                            telemetry.latest_runtime.frames_completed,
+                            telemetry.latest_machine.z80_instructions_completed,
+                            telemetry.latest_machine.chronos_clock_cycles_advanced,
+                            metric_summary(&telemetry.latest_profile, ProfileMetric::IntegratedMachineFrame),
+                        ));
+                    }
+                    telemetry.session_started = false;
+                    telemetry.last_reported_at = None;
+                }
+            }
             window.set_session_ready(false);
             window.set_firmware_controls_enabled(true);
             window.set_can_start(!window.get_rom_path().is_empty());
@@ -923,6 +945,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::thread::sleep(Duration::from_millis(1));
         }
         worker.join()?;
+    }
+    {
+        let mut telemetry = gui_telemetry.borrow_mut();
+        if telemetry.session_started {
+            if let Some(log) = operational_log.borrow_mut().as_mut() {
+                let _ = log.write_line(&format!(
+                    "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | integrated frame={}",
+                    telemetry.frames_presented,
+                    telemetry.presenter_dropped,
+                    telemetry.deadline_misses,
+                    telemetry.latest_runtime.frames_completed,
+                    telemetry.latest_machine.z80_instructions_completed,
+                    telemetry.latest_machine.chronos_clock_cycles_advanced,
+                    metric_summary(&telemetry.latest_profile, ProfileMetric::IntegratedMachineFrame),
+                ));
+            }
+            telemetry.session_started = false;
+        }
     }
     event_loop_result?;
     Ok(())
