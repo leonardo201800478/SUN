@@ -143,8 +143,8 @@ pub(crate) fn dispatch_m1_t4(
 mod tests {
     use super::dispatch_m1_t4;
     use crate::{
-        Execution, M1Phase, M1Prefix, M1Purpose, M1State, Z80, Z80ArchitecturalState, Z80Error,
-        Z80Registers,
+        Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
+        Z80ArchitecturalState, Z80Error, Z80Registers,
     };
 
     fn sampled_base_m1(opcode: u8) -> M1State {
