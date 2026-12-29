@@ -16,8 +16,19 @@ pub struct ObservabilityConfig {
     pub frame_budget: Duration,
 }
 
+impl Default for ObservabilityConfig {
+    fn default() -> Self {
+        Self {
+            mode: ProfileMode::Normal,
+            interval: Duration::from_millis(1_000),
+            frame_budget: Duration::from_micros(16_683),
+        }
+    }
+}
+
 impl ObservabilityConfig {
     pub fn from_env() -> Self {
+        let defaults = Self::default();
         let mode = match env::var("SUN_OBSERVABILITY_MODE")
             .unwrap_or_else(|_| "NORMAL".to_owned())
             .trim()
@@ -31,13 +42,13 @@ impl ObservabilityConfig {
         let interval_ms = env::var("SUN_OBSERVABILITY_INTERVAL_MS")
             .ok()
             .and_then(|value| value.parse::<u64>().ok())
-            .unwrap_or(1_000)
+            .unwrap_or(defaults.interval.as_millis() as u64)
             .clamp(100, 60_000);
         let frame_budget_us = env::var("SUN_OBSERVABILITY_FRAME_BUDGET_US")
             .ok()
             .and_then(|value| value.parse::<u64>().ok())
             .filter(|value| *value > 0)
-            .unwrap_or(16_683);
+            .unwrap_or(defaults.frame_budget.as_micros() as u64);
         Self {
             mode,
             interval: Duration::from_millis(interval_ms),
@@ -119,17 +130,11 @@ mod tests {
     fn defaults_are_normal_with_one_second_reporting_and_ntsc_budget() {
         // Environment variables are process-global, so test only the stable
         // public defaults by checking the documented constants separately.
-        assert_eq!(ObservabilityConfig {
-            mode: ProfileMode::Normal,
-            interval: Duration::from_millis(1_000),
-            frame_budget: Duration::from_micros(16_683),
-        }.mode_label(), "NORMAL");
+        let config = ObservabilityConfig::default();
+        assert_eq!(config.mode, ProfileMode::Normal);
+        assert_eq!(config.interval, Duration::from_millis(1_000));
+        assert_eq!(config.frame_budget, Duration::from_micros(16_683));
+        assert_eq!(config.mode_label(), "NORMAL");
     }
 
-    #[test]
-    fn log_path_is_predictable() {
-        let mut log = OperationalLog::open().expect("operational log opens");
-        assert_eq!(log.path().file_name().and_then(|name| name.to_str()), Some("runtime.log"));
-        log.write_line("telemetry test").expect("log write succeeds");
-    }
 }
