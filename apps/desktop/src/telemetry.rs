@@ -229,7 +229,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_are_normal_with_one_second_reporting_and_ntsc_budget() {
+    fn defaults_are_normal_with_one_second_reporting_and_backend_frame_budget() {
         let config = ObservabilityConfig::from_values(None, None, None);
         assert_eq!(config.mode, ProfileMode::Normal);
         assert_eq!(config.interval, Duration::from_millis(1_000));
@@ -247,7 +247,7 @@ mod tests {
         let invalid = ObservabilityConfig::from_values(Some("invalid"), Some("bad"), Some("0"));
         assert_eq!(invalid.mode, ProfileMode::Normal);
         assert_eq!(invalid.interval, Duration::from_millis(1_000));
-        assert_eq!(invalid.frame_budget, Duration::from_micros(16_683));
+        assert_eq!(invalid.frame_budget, Duration::from_micros(8_000));
     }
 
     #[test]
