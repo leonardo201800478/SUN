@@ -1,6 +1,6 @@
 use crate::{
     Execution, InternalTStatePhase, InternalTStateState, M1Phase, M1Prefix, M1Purpose, M1State,
-    Z80, Z80Error,
+    Z80, Z80Error, Z80TStateInput, next_internal_tstate_phase,
 };
 
 /// Execute the ED ADC/SBC HL,rr family after the subopcode has crossed M1 SAMPLE.
@@ -56,6 +56,72 @@ pub(crate) fn dispatch_adc_sbc_hl(
         refresh_after_m1: m1.refresh_after_m1,
         phase: InternalTStatePhase::T5,
     });
+    Ok(true)
+}
+
+/// Advance the ED ADC/SBC HL,rr continuation and commit its architectural
+/// effects on the final internal T-state. Returns false for other generic
+/// internal-T-state instructions so their existing executor path is untouched.
+pub(crate) fn complete_adc_sbc_hl_internal_tstate(
+    cpu: &mut Z80,
+    mut state: InternalTStateState,
+    input: Z80TStateInput,
+) -> Result<bool, Z80Error> {
+    if state.index_target.is_some() || state.source_is_index {
+        return Ok(false);
+    }
+    let Some((expected_pair, _)) = crate::ed_decode::ed_adc_sbc_hl_operation(state.opcode) else {
+        return Ok(false);
+    };
+    let Some(source_value) = state.source_value else {
+        return Err(Z80Error::InvalidSnapshot);
+    };
+    if input != Z80TStateInput::default() {
+        return Err(Z80Error::UnexpectedInput);
+    }
+
+    let phase_is_valid = matches!(
+        state.phase,
+        InternalTStatePhase::T5
+            | InternalTStatePhase::T6
+            | InternalTStatePhase::T7
+            | InternalTStatePhase::T8
+            | InternalTStatePhase::T9
+            | InternalTStatePhase::T10
+            | InternalTStatePhase::T11
+    );
+    let expected_pc = state.instruction_address.wrapping_add(1);
+    let expected_result = crate::ed_decode::ed_adc_sbc_hl_result(
+        state.opcode,
+        state.original_value,
+        source_value,
+        state.previous_flags,
+    );
+    if !phase_is_valid
+        || state.register_pair != expected_pair
+        || cpu.registers.pc != expected_pc
+        || cpu.registers.r != state.refresh_after_m1
+        || state.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
+        || cpu.registers.hl != state.original_value
+        || cpu.registers.read_register_pair(expected_pair) != source_value
+        || cpu.architectural_state.f != state.previous_flags
+        || expected_result != Some((state.result, state.result_flags))
+    {
+        return Err(Z80Error::InvalidSnapshot);
+    }
+
+    if state.phase == InternalTStatePhase::T11 {
+        cpu.registers.hl = state.result;
+        // OBSERVATION: V1 updates WZ to the pre-operation destination + 1.
+        cpu.architectural_state.wz = Some(state.original_value.wrapping_add(1));
+        cpu.write_flags(state.result_flags);
+        cpu.execution = Execution::InstructionBoundary {
+            opcode: state.opcode,
+        };
+    } else {
+        state.phase = next_internal_tstate_phase(state.phase).ok_or(Z80Error::InvalidSnapshot)?;
+        cpu.execution = Execution::InternalTState(state);
+    }
     Ok(true)
 }
 
