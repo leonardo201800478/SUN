@@ -201,8 +201,7 @@ pub(crate) fn dispatch_m1_t4(
 
     if absolute_jump {
         let condition_taken = opcode == 0xC3
-            || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f)
-                == Some(true);
+            || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f) == Some(true);
         cpu.registers.pc = next_pc;
         cpu.registers.r = m1.refresh_after_m1;
         cpu.execution = Execution::MemoryRead(MemoryReadState {
