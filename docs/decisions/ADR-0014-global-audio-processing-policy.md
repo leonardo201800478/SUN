@@ -19,7 +19,7 @@ A host mute is not equivalent: it silences the endpoint while emulated synthesis
 4. The policy is consumed by machine/runtime execution, not interpreted by the GUI. The GUI only selects and persists the policy.
 5. CPU T-states, bus operations, mapper and I/O semantics, CHRONOS grants, video devices, frame assembly, snapshots, and replay remain governed by their existing contracts.
 6. Device register writes and any sound-device behavior that is externally observable by the CPU must retain the existing bus and machine semantics. Disabling synthesis must not silently suppress unrelated I/O side effects.
-7. A policy change is applied at a session/reset boundary. It must not switch execution modes halfway through a machine transaction or frame.
+7. The policy is immutable for a running session and is selected when a new session is constructed from persisted preferences. Changing the preference does not mutate an active machine or its partial frame; the new mode takes effect on the next session. This avoids switching execution modes halfway through a machine transaction or frame.
 8. Each future system integration must consume this same policy; no per-console duplicate switch is accepted.
 
 ## Non-goals
@@ -36,7 +36,7 @@ A host mute is not equivalent: it silences the endpoint while emulated synthesis
 - Disabled preserves CPU T-states, CHRONOS time, bus effects, video state, and framebuffer for identical inputs while omitting synthesis clocks and all downstream audio work.
 - Disabled does not open an audio endpoint or create an audio worker.
 - No audio capture, DSP, PCM, or endpoint buffers are allocated in the disabled session.
-- Reset and persisted GUI preferences preserve the selected mode.
+- A newly created session reads the persisted GUI preference and retains that mode through its lifetime and resets.
 - Benchmarks compare Enabled and Disabled on the same deterministic workload and report subsystem costs separately.
 
 ## Implementation status
