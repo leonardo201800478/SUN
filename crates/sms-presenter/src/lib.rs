@@ -9,7 +9,8 @@
 
 use std::time::Instant;
 
-use sun_host_wgpu::{Rgba8Frame, VideoOutputError, WgpuVideoOutput};
+pub use sun_host_wgpu::Rgba8Frame;
+use sun_host_wgpu::{VideoOutputError, WgpuVideoOutput};
 use sun_performance::{ProfileMetric, ProfileMode, ProfileRecorder, ProfileSnapshot};
 use sun_sms_runtime::SmsRuntimeFrame;
 
