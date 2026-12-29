@@ -1206,7 +1206,9 @@ mod tests {
         assert!(profile.metric(ProfileMetric::AudioHostPipeline).samples > 0);
         assert_eq!(profile.metric(ProfileMetric::BackendFrame).samples, 1);
         assert_eq!(profile.metric(ProfileMetric::IntegratedMachineFrame).samples, 1);
-        let backend_frame_ns = session.last_backend_frame_time_ns().expect("profiled backend frame");
+        let backend_frame_ns = session
+            .last_backend_frame_time_ns()
+            .expect("profiled backend frame");
         let integrated_frame_ns = session
             .last_integrated_frame_time_ns()
             .expect("profiled integrated frame");
