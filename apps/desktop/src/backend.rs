@@ -800,6 +800,18 @@ fn run_sms_worker_loop<S, R>(
                     ),
                 ));
             }
+            Err(SmsAudioSessionFrameError::RuntimeWithoutAudio(error)) => {
+                paused = true;
+                let snapshot = session.runtime().diagnostic_snapshot();
+                let _ = statuses.send(WorkerStatus::RuntimeError(
+                    StructuredRuntimeDiagnostic::from_snapshot(
+                        format!("RuntimeError::{error:?}"),
+                        "Frame interrompido no caminho sem áudio; estado parcial preservado. Use Reset para reiniciar.".to_owned(),
+                        snapshot,
+                        0,
+                    ),
+                ));
+            }
             Err(SmsAudioSessionFrameError::Audio(error)) => {
                 paused = true;
                 let snapshot = session.runtime().diagnostic_snapshot();
