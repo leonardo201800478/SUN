@@ -1,3 +1,14 @@
+## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
+
+- Main após squash merge da PR #2223: `fba4e0168314bc166c3906cbb8aa64c28692a502`.
+- PR #2223 validada no HEAD exato `e4abd6fe3f2dc0069b8bf693178b798b36042941`; workflow #52603240359 = SUCCESS. Change-impact, Windows SMS targeted, Windows workspace (fmt/Clippy/testes), Windows Release e Linux A08-5 = PASS. R3, R4, ROM, PowerShell e documentação condicionais SKIPPED permanecem SKIPPED, nunca PASS.
+- F1 fecha o primeiro subconjunto real: lote CPU-local de T-states internos sob preview/commit e safe horizon (PR #2199); dispatch BASE de registradores/branches relativos (PR #2219); I/O SMS real com execução particionada e snapshot/receipt (PR #2220); INC B + LD (HL),A + LD A,(HL) através de SmsMachine/CHRONOS/Bus, com RAM real, receipts, round-trip de snapshots durante MemoryRead/MemoryWrite e equivalência contínua/particionada (PR #2223).
+- **F1 = COMPLETE no escopo bounded first real instruction slice do ADR-0011.** Isso não significa cobertura completa das sete spaces (F2), fechamento de E7, gameplay, frame apresentado, áudio físico ou ganho de desempenho.
+- CHRONOS continua autoridade temporal única; CPU não acessa diretamente memória/dispositivos; WAIT, SAMPLE/COMMIT, owner/generation/transaction identity, receipts, snapshots e replay preservam os contratos existentes.
+- Próxima etapa: continuar F2 e a integração funcional SMS, mantendo profiling do runtime real. E8/ZEXDOC/ZEXALL continuam bloqueados até E7 e os pré-requisitos locais; PR #2050 continua HOLD.
+
+---
+
 ## Checkpoint operacional — 29/12/2026 (PR #2218 integrada; BASE direct executor em implementação)
 
 - `main` confirmado após PR #2218: `dbc73d9d94cbdc762a8aa2037ff090617740d133`; PR #2218 MERGED por squash a partir do HEAD validado `4df59886caa77227675d6760962f47c11c7a482a`.
@@ -227,3 +238,16 @@ This section records implementation evidence without changing the architectural 
 - The ED family module validates the sampled ED M1 T4 context and transaction sequence, computes the arithmetic result, advances its ED-specific internal-T-state continuation, and commits HL/flags/WZ at T11. The public `complete_internal_tstate` interface remains the granted-T-state boundary and delegates this family to the specialized executor; CHRONOS and bus ownership are unchanged.
 - New module tests cover all eight encodings/pairs, resumable cursor snapshot/restore, non-family rejection without mutation and transaction-identity mismatch atomicity. The existing integrated test continues to compare independent arithmetic vectors, seven internal T-states, deferred architectural publication and snapshot/restore at every phase.
 - Candidate validation is pending until CI completes on the exact PR HEAD. No performance, gameplay or complete-F1 claim is made.
+
+
+## 9. F1 first-slice acceptance closeout — 29/12/2026
+
+The bounded F1 acceptance slice is COMPLETE after PR #2223. The production path has evidence for:
+- exact CHRONOS preview/commit of consecutive CPU-local internal T-states, horizon cut/resume and stale-token rejection (#2199);
+- real BASE register-only dispatch and relative-branch preparation (#2219);
+- authorized SMS ED I/O through SmsMachine, Z80ChronosBridge and Z80BusAdapter, including one-T-state horizon partitioning, snapshot continuation and terminal receipts (#2220);
+- real SMS System RAM write/read through the same production composition, plus BASE INC B, continuous-versus-partitioned equivalence, and bridge snapshot round-trips during pending memory transactions (#2223).
+
+PR #2223 HEAD `e4abd6fe3f2dc0069b8bf693178b798b36042941` passed change-impact classification, Windows SMS targeted regression, Windows workspace formatting/Clippy/tests, Windows Release build and Linux A08-5 in workflow #52603240359. Conditional jobs reported SKIPPED are not PASS. The squash merge is `fba4e0168314bc166c3906cbb8aa64c28692a502`.
+
+F1 completion is limited to the bounded first real instruction slice defined in §3. It does not assert complete BASE/CB/ED/DD/FD/DDCB/FDCB coverage, full Z80 conformance, E7 closure, gameplay, presented video, physical audio, or measured throughput. Those remain separate F2/E7 and SMS product-acceptance work. CHRONOS remains the sole temporal authority and the existing bus causality contracts remain unchanged.
