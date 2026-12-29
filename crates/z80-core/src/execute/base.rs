@@ -25,7 +25,10 @@ pub(crate) fn dispatch_m1_t4(
     // IM 0 supplies the opcode during INTACK; unlike a normal M1 fetch, its
     // injected byte does not advance PC, so the immediate operand is read at
     // the unchanged PC by the established interrupt-handoff path.
-    if immediate_register.is_some() && m1.purpose != M1Purpose::OpcodeFetch {
+    if immediate_register.is_some()
+        && (m1.purpose != M1Purpose::OpcodeFetch
+            || next_pc != m1.address.wrapping_add(1))
+    {
         return Ok(false);
     }
     let relative_branch = crate::base::dispatch_relative_branch(opcode, cpu.architectural_state.f);
