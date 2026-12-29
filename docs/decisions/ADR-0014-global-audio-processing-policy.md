@@ -41,4 +41,4 @@ A host mute is not equivalent: it silences the endpoint while emulated synthesis
 
 ## Implementation status
 
-The first implementation increment adds the shared policy crate and policy-aware SMS machine/raster/runtime entry points. The desktop preference, audio-session bypass, null sink, GUI, and full equivalence/performance tests remain part of the implementation work and must be completed before this ADR is considered fully delivered.
+The implementation candidate now includes the shared policy crate, SMS machine/raster/runtime paths, an audio-session constructor that allocates no capture/DSP buffers, an inert sink that opens no endpoint, persisted desktop preference, and GUI control. A discriminating session test verifies CPU/raster progress with zero PSG input clocks and zero audio buffers. Exact-SHA workspace validation, framebuffer equivalence against Enabled, Windows endpoint non-creation evidence, and a representative A/B benchmark remain pending; the ADR is not considered fully delivered until those checks pass.
