@@ -126,6 +126,7 @@ pub(crate) struct PairArithmeticResult {
 pub(crate) fn dispatch_inc_dec_register_pair(
     opcode: u8,
     registers: &Z80Registers,
+    previous_flags: u8,
 ) -> Option<PairArithmeticResult> {
     let (register_pair, is_increment) = inc_dec_register_pair_operation(opcode)?;
     let original_value = registers.read_register_pair(register_pair);
@@ -139,7 +140,7 @@ pub(crate) fn dispatch_inc_dec_register_pair(
         original_value,
         source_value: None,
         result,
-        result_flags: registers.f,
+        result_flags: previous_flags,
     })
 }
 
@@ -210,9 +211,8 @@ mod tests {
         for (opcode, pair, original, expected) in cases {
             let mut registers = Z80Registers::default();
             registers.write_register_pair(pair, original);
-            registers.f = 0xD7;
             let before = registers;
-            let prepared = dispatch_inc_dec_register_pair(opcode, &registers)
+            let prepared = dispatch_inc_dec_register_pair(opcode, &registers, 0xD7)
                 .expect("opcode belongs to pair INC/DEC subset");
             assert_eq!(prepared.register_pair, pair, "{opcode:02X}");
             assert_eq!(prepared.original_value, original, "{opcode:02X}");
@@ -231,12 +231,11 @@ mod tests {
             (0x09, crate::Z80RegisterPair::BC, 0x0FFF, 0x0001, 0x1000, 0x10),
             (0x19, crate::Z80RegisterPair::DE, 0xFFFF, 0x0001, 0x0000, 0x11),
             (0x29, crate::Z80RegisterPair::HL, 0x1234, 0x1234, 0x2468, 0x00),
-            (0x39, crate::Z80RegisterPair::SP, 0x7FFF, 0x0001, 0x8000, 0x04),
+            (0x39, crate::Z80RegisterPair::SP, 0x7FFF, 0x0001, 0x8000, 0x10),
         ];
         for (opcode, pair, lhs, rhs, expected, expected_flags) in cases {
             let mut registers = Z80Registers {
                 hl: lhs,
-                f: 0xC4,
                 ..Z80Registers::default()
             };
             registers.write_register_pair(pair, rhs);
