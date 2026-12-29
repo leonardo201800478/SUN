@@ -123,8 +123,8 @@ pub(crate) fn complete_adc_sbc_hl_internal_tstate(
 mod tests {
     use super::dispatch_adc_sbc_hl;
     use crate::{
-        Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State,
-        Z80, Z80ArchitecturalState, Z80Error, Z80RegisterPair, Z80Registers,
+        Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
+        Z80ArchitecturalState, Z80Error, Z80RegisterPair, Z80Registers,
     };
 
     fn sampled_ed_m1(opcode: u8) -> M1State {
