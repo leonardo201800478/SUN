@@ -6216,14 +6216,13 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        let operation = alu8_indirect_hl_operation(context.opcode)
-                            .ok_or(Z80Error::InvalidSnapshot)?;
-                        let result = apply_accumulator(
-                            operation,
+                        let result = base::dispatch_indirect_hl_alu(
+                            context.opcode,
                             accumulator,
                             self.architectural_state.f,
                             sample.value() as u8,
-                        );
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
                         if let Some(accumulator) = result.accumulator {
                             self.registers.a = accumulator;
                         }
@@ -6557,14 +6556,13 @@ impl Z80 {
                     }
 
                     MemoryReadPurpose::Alu8Immediate { opcode } => {
-                        let operation =
-                            alu8_immediate_operation(opcode).ok_or(Z80Error::InvalidSnapshot)?;
-                        let result = apply_accumulator(
-                            operation,
+                        let result = base::dispatch_immediate_alu(
+                            opcode,
                             self.registers.a,
                             self.architectural_state.f,
                             sample.value() as u8,
-                        );
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
                         if let Some(accumulator) = result.accumulator {
                             self.registers.a = accumulator;
                         }
@@ -6573,14 +6571,13 @@ impl Z80 {
                         self.execution = Execution::InstructionBoundary { opcode };
                     }
                     MemoryReadPurpose::Alu8IndirectHl { opcode } => {
-                        let operation =
-                            alu8_indirect_hl_operation(opcode).ok_or(Z80Error::InvalidSnapshot)?;
-                        let result = apply_accumulator(
-                            operation,
+                        let result = base::dispatch_indirect_hl_alu(
+                            opcode,
                             self.registers.a,
                             self.architectural_state.f,
                             sample.value() as u8,
-                        );
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
                         if let Some(accumulator) = result.accumulator {
                             self.registers.a = accumulator;
                         }
