@@ -1283,14 +1283,14 @@ mod tests {
             .unwrap()
         {
             SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => frame,
-            outcome => panic!("enabled audio session did not complete a frame: {outcome:?}"),
+            _ => panic!("enabled audio session did not complete a frame"),
         };
         let disabled_frame = match disabled
             .run_software_modeled_frame_with_software_wait_latched_scroll()
             .unwrap()
         {
             SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => frame,
-            outcome => panic!("disabled audio session did not complete a frame: {outcome:?}"),
+            _ => panic!("disabled audio session did not complete a frame"),
         };
 
         assert_eq!(enabled_frame, disabled_frame);
