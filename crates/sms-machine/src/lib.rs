@@ -2519,10 +2519,10 @@ impl SmsMachine {
                 self.bridge.complete_grant(grant, input)
             })
             .map_err(SmsMachineError::Bridge)?;
-        if self.profile_mode() == ProfileMode::Deep {
-            if let Some(sample) = input.opcode_sample {
-                self.observe_deep_opcode_sample(sample.value() as u8);
-            }
+        if self.profile_mode() == ProfileMode::Deep
+            && let Some(sample) = input.opcode_sample
+        {
+            self.observe_deep_opcode_sample(sample.value() as u8);
         }
         self.performance_counters.z80_tstates_completed = self
             .performance_counters
