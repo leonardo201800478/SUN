@@ -162,6 +162,15 @@ pub enum SmsMachineSnapshotError {
     RasterStateMismatch,
 }
 
+impl core::fmt::Display for SmsMachineSnapshotError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsMachineSnapshotError {}
+
+
 impl From<BridgeError> for SmsMachineSnapshotError {
     fn from(value: BridgeError) -> Self {
         Self::Bridge(value)
