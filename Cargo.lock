@@ -4214,9 +4214,9 @@ name = "sun-sms-presenter"
 version = "0.1.0"
 dependencies = [
  "sun-host-wgpu",
+ "sun-performance",
  "sun-sms-runtime",
  "wgpu",
- "sun-performance",
 ]
 
 [[package]]
