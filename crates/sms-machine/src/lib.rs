@@ -3853,7 +3853,42 @@ mod tests {
     fn profile_mode_records_real_machine_regions() {
         let mut machine = synthetic_machine_with(vec![0x00], 0, Z80Registers::default());
         machine.set_profile_mode(ProfileMode::Profile);
-        run_fixture_instruction(&mut machine);
+        let report = machine
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(4_000)),
+                4,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::IoRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::InterruptAcknowledge(pins) if pins.wait_sample => {
+                        Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: false,
+                        })
+                    }
+                    _ => None,
+                },
+            )
+            .unwrap();
+        assert_eq!(report.instructions_completed, 1);
 
         let profile = machine.profile_snapshot();
         assert!(profile.metric(ProfileMetric::Chronos).samples > 0);
