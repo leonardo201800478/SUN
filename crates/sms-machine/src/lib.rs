@@ -910,6 +910,10 @@ impl SmsMachine {
         self.performance_counters
     }
 
+    pub const fn has_pending_bus_transaction(&self) -> bool {
+        self.pending_request.is_some()
+    }
+
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, SmsMachineError> {
         let opcode = self
             .bridge
