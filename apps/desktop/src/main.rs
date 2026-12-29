@@ -1165,8 +1165,10 @@ fn operational_summary(
     } else {
         "N/A (DEEP PROFILE only)".to_owned()
     };
-    let deadline_status = if profile.metric(ProfileMetric::BackendFrame).samples == 0 {
+    let deadline_status = if config.mode == sun_sms_runtime::ProfileMode::Normal {
         "N/A (PROFILE/DEEP PROFILE required)"
+    } else if profile.metric(ProfileMetric::BackendFrame).samples == 0 {
+        "N/A (no completed backend frame in interval)"
     } else if interval_deadline_misses == 0 {
         "no backend frame budget misses"
     } else {
