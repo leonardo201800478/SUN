@@ -1,9 +1,9 @@
 //! Direct BASE-family instruction dispatch after the terminal opcode SAMPLE.
  //!
- //! The executor owns CPU-local instruction selection and effects for the
- //! register-only slice and the relative-branch displacement request. The
- //! sequencer/bus adapter continue to own the real memory transaction and
- //! all granted T-state timing.
+//! The executor owns CPU-local instruction selection and effects for the
+//! register-only slice and the relative-branch displacement request. The
+//! sequencer/bus adapter continue to own the real memory transaction and
+//! all granted T-state timing.
 
 use crate::{
     Execution, M1Phase, M1Prefix, M1Purpose, M1State, MemoryReadPhase, MemoryReadPurpose,
@@ -25,11 +25,7 @@ pub(crate) fn dispatch_m1_t4(
     let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
     let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
     let is_register_transfer = crate::base_decode::register_transfer_fields(opcode).is_some();
-    if relative_branch.is_none()
-        && !is_register_alu
-        && !is_register_inc_dec
-        && !is_register_transfer
-    {
+    if relative_branch.is_none() && !is_register_alu && !is_register_inc_dec && !is_register_transfer {
         return Ok(false);
     }
 
@@ -134,10 +130,17 @@ mod tests {
     #[test]
     fn base_register_executor_commits_ld_inc_and_alu_without_changing_timing() {
         let mut load = cpu_with_registers(
-            Z80Registers { b: 0x12, c: 0xA5, ..Z80Registers::default() },
+            Z80Registers {
+                b: 0x12,
+                c: 0xA5,
+                ..Z80Registers::default()
+            },
             0xD3,
         );
-        assert_eq!(dispatch_m1_t4(&mut load, sampled_base_m1(0x41), 0x41, 0x4001), Ok(true));
+        assert_eq!(
+            dispatch_m1_t4(&mut load, sampled_base_m1(0x41), 0x41, 0x4001),
+            Ok(true)
+        );
         assert_eq!(load.registers.b, 0xA5);
         assert_eq!(load.architectural_state.f, 0xD3);
         assert_eq!(load.registers.pc, 0x4001);
@@ -146,19 +149,32 @@ mod tests {
         assert_eq!(load.execution, Execution::InstructionBoundary { opcode: 0x41 });
 
         let mut increment = cpu_with_registers(
-            Z80Registers { b: 0x7F, ..Z80Registers::default() },
+            Z80Registers {
+                b: 0x7F,
+                ..Z80Registers::default()
+            },
             0x01,
         );
-        assert_eq!(dispatch_m1_t4(&mut increment, sampled_base_m1(0x04), 0x04, 0x4001), Ok(true));
+        assert_eq!(
+            dispatch_m1_t4(&mut increment, sampled_base_m1(0x04), 0x04, 0x4001),
+            Ok(true)
+        );
         assert_eq!(increment.registers.b, 0x80);
         assert_eq!(increment.architectural_state.f, 0x95);
         assert_eq!(increment.execution, Execution::InstructionBoundary { opcode: 0x04 });
 
         let mut add = cpu_with_registers(
-            Z80Registers { a: 0x7F, c: 0x01, ..Z80Registers::default() },
+            Z80Registers {
+                a: 0x7F,
+                c: 0x01,
+                ..Z80Registers::default()
+            },
             0xFF,
         );
-        assert_eq!(dispatch_m1_t4(&mut add, sampled_base_m1(0x81), 0x81, 0x4001), Ok(true));
+        assert_eq!(
+            dispatch_m1_t4(&mut add, sampled_base_m1(0x81), 0x81, 0x4001),
+            Ok(true)
+        );
         assert_eq!(add.registers.a, 0x80);
         assert_eq!(add.architectural_state.f, 0x94);
         assert_eq!(add.execution, Execution::InstructionBoundary { opcode: 0x81 });
@@ -167,7 +183,10 @@ mod tests {
     #[test]
     fn base_relative_branch_executor_prepares_the_existing_displacement_read() {
         let mut cpu = cpu_with_registers(Z80Registers::default(), 0x00);
-        assert_eq!(dispatch_m1_t4(&mut cpu, sampled_base_m1(0x20), 0x20, 0x4001), Ok(true));
+        assert_eq!(
+            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x20), 0x20, 0x4001),
+            Ok(true)
+        );
         let Execution::MemoryRead(state) = cpu.execution else {
             panic!("JR NZ must prepare the real displacement memory read");
         };
@@ -191,11 +210,23 @@ mod tests {
 
     #[test]
     fn base_executor_rejects_memory_operands_and_invalid_context_without_mutation() {
-        let mut cpu = cpu_with_registers(Z80Registers { hl: 0x1234, ..Z80Registers::default() }, 0);
+        let mut cpu = cpu_with_registers(
+            Z80Registers {
+                hl: 0x1234,
+                ..Z80Registers::default()
+            },
+            0,
+        );
         let before = cpu;
-        assert_eq!(dispatch_m1_t4(&mut cpu, sampled_base_m1(0x86), 0x86, 0x4001), Ok(false));
+        assert_eq!(
+            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x86), 0x86, 0x4001),
+            Ok(false)
+        );
         assert_eq!(cpu, before);
-        assert_eq!(dispatch_m1_t4(&mut cpu, sampled_base_m1(0x46), 0x46, 0x4001), Ok(false));
+        assert_eq!(
+            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x46), 0x46, 0x4001),
+            Ok(false)
+        );
         assert_eq!(cpu, before);
 
         let mut invalid_m1 = sampled_base_m1(0x41);
