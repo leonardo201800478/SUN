@@ -23,9 +23,10 @@ pub use session::{
     build_bios_rom,
 };
 
+use std::time::Instant;
+
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
-use std::time::Instant;
 pub use sun_sms_machine::VdpRasterDispatchError;
 mod snapshot;
 pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV3};
