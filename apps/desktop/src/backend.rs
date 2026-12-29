@@ -218,6 +218,7 @@ pub struct DesktopFramePacket {
     pub runtime_performance: SmsRuntimePerformanceCounters,
     pub chronos_ticks: u128,
     pub pending_psg_samples: usize,
+    pub pending_bus_transaction: bool,
 }
 
 enum WorkerCommand {
@@ -700,6 +701,7 @@ fn run_sms_worker_loop<S, R>(
                     runtime_performance: session.runtime_performance_counters(),
                     chronos_ticks: session.current_time().ticks(),
                     pending_psg_samples: session.staged_frame_psg_samples(),
+                    pending_bus_transaction: session.has_pending_bus_transaction(),
                     produced_frames,
                     mode4_frames,
                     unconfigured_frames,
