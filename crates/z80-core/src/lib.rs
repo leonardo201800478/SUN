@@ -4463,33 +4463,7 @@ impl Z80 {
         }
 
         if m1.prefix == M1Prefix::Ed {
-            if let Some((register_pair, _)) = ed_adc_sbc_hl_operation(opcode) {
-                let original_hl = self.registers.hl;
-                let source_value = self.registers.read_register_pair(register_pair);
-                let (result, result_flags) = ed_adc_sbc_hl_result(
-                    opcode,
-                    original_hl,
-                    source_value,
-                    self.architectural_state.f,
-                )
-                .ok_or(Z80Error::InvalidSnapshot)?;
-                self.registers.pc = next_pc;
-                self.registers.r = m1.refresh_after_m1;
-                self.execution = Execution::InternalTState(InternalTStateState {
-                    transaction_id: m1.transaction_id,
-                    instruction_address: m1.address,
-                    opcode,
-                    register_pair,
-                    index_target: None,
-                    source_is_index: false,
-                    original_value: original_hl,
-                    source_value: Some(source_value),
-                    result,
-                    previous_flags: self.architectural_state.f,
-                    result_flags,
-                    refresh_after_m1: m1.refresh_after_m1,
-                    phase: InternalTStatePhase::T5,
-                });
+            if execute::ed::dispatch_adc_sbc_hl(self, m1, opcode, next_pc)? {
                 return Ok(());
             }
             if let Some(mode) = ed_interrupt_mode(opcode) {
