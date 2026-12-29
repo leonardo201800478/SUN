@@ -417,7 +417,7 @@ mod tests {
                     panic!("LD (BC/DE),A must prepare a real memory write");
                 };
                 assert_eq!(state.transaction_id, 2);
-                assert_eq!(state.address, address);
+                assert_eq!(state.address, expected_address);
                 assert_eq!(state.data, 0xA6);
                 assert_eq!(state.phase, MemoryWritePhase::T1);
                 assert_eq!(
