@@ -460,7 +460,10 @@ where
 
         let profile_enabled = self.runtime.profile_enabled();
         let started = profile_enabled.then(Instant::now);
-        let tstates_before = self.runtime.machine_performance_counters().z80_tstates_completed;
+        let tstates_before = self
+            .runtime
+            .machine_performance_counters()
+            .z80_tstates_completed;
         let outcome = if SOFTWARE_WAIT {
             self.runtime
                 .run_software_modeled_frame_with_psg_capture_and_software_wait(
@@ -477,7 +480,10 @@ where
             )
         };
         if let Some(started) = started {
-            let tstates_after = self.runtime.machine_performance_counters().z80_tstates_completed;
+            let tstates_after = self
+                .runtime
+                .machine_performance_counters()
+                .z80_tstates_completed;
             self.runtime.record_profile_work(
                 ProfileMetric::MachineTotal,
                 u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
@@ -580,8 +586,7 @@ where
     fn accumulate_backend_frame_call(&mut self) {
         if let Some(started) = self.backend_frame_call_started.take() {
             let elapsed_ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
-            self.backend_frame_active_ns =
-                self.backend_frame_active_ns.saturating_add(elapsed_ns);
+            self.backend_frame_active_ns = self.backend_frame_active_ns.saturating_add(elapsed_ns);
         }
     }
 
@@ -597,7 +602,8 @@ where
             .machine_performance_counters()
             .z80_tstates_completed
             .saturating_sub(tstates_start);
-        self.runtime.record_profile_work(ProfileMetric::BackendFrame, backend_ns, tstates);
+        self.runtime
+            .record_profile_work(ProfileMetric::BackendFrame, backend_ns, tstates);
         self.runtime.record_profile_work(
             ProfileMetric::IntegratedMachineFrame,
             integrated_ns,
@@ -676,8 +682,7 @@ where
             .sink
             .try_submit(&self.pcm_scratch[..report.output_frames]);
         if let Some(started) = host_started {
-            let host_elapsed_ns =
-                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+            let host_elapsed_ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
             if self.backend_frame_tstates_start.is_some() {
                 self.backend_frame_host_submit_ns = self
                     .backend_frame_host_submit_ns
@@ -785,7 +790,8 @@ where
     }
 
     pub fn record_profile_work(&mut self, metric: ProfileMetric, elapsed_ns: u64, work_units: u64) {
-        self.runtime.record_profile_work(metric, elapsed_ns, work_units);
+        self.runtime
+            .record_profile_work(metric, elapsed_ns, work_units);
     }
 
     pub const fn machine_performance_counters(&self) -> SmsMachinePerformanceCounters {
@@ -1205,7 +1211,12 @@ mod tests {
         assert!(profile.metric(ProfileMetric::AudioDsp).samples > 0);
         assert!(profile.metric(ProfileMetric::AudioHostPipeline).samples > 0);
         assert_eq!(profile.metric(ProfileMetric::BackendFrame).samples, 1);
-        assert_eq!(profile.metric(ProfileMetric::IntegratedMachineFrame).samples, 1);
+        assert_eq!(
+            profile
+                .metric(ProfileMetric::IntegratedMachineFrame)
+                .samples,
+            1
+        );
         let backend_frame_ns = session
             .last_backend_frame_time_ns()
             .expect("profiled backend frame");
