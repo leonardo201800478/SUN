@@ -2222,6 +2222,22 @@ impl SmsRuntime {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        self.run_software_modeled_frame_with_audio_policy_mode::<F, false>(
+            latched_vertical_scroll,
+            audio_policy,
+            wait_sample_provider,
+        )
+    }
+
+    fn run_software_modeled_frame_with_audio_policy_mode<F, const SOFTWARE_WAIT: bool>(
+        &mut self,
+        latched_vertical_scroll: u8,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+        wait_sample_provider: F,
+    ) -> Result<SmsRuntimeSoftwareFramePolicyOutcome, SmsRuntimeSoftwareFrameError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
         const MAX_TSTATES_PER_LINE: u64 = 229;
         let mut wait_sample_provider = wait_sample_provider;
         let assembler = self
@@ -2257,16 +2273,24 @@ impl SmsRuntime {
                     .validate_boundary(boundary)
                     .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
             }
-            let outcome = self
-                .machine
-                .run_until_vdp_line_boundary_with_audio_policy(
+            let boundary_result = if SOFTWARE_WAIT {
+                self.machine
+                    .run_until_vdp_line_boundary_with_audio_policy_and_software_wait(
+                        boundary,
+                        boundary.at(),
+                        MAX_TSTATES_PER_LINE,
+                        audio_policy,
+                    )
+            } else {
+                self.machine.run_until_vdp_line_boundary_with_audio_policy(
                     boundary,
                     boundary.at(),
                     MAX_TSTATES_PER_LINE,
                     audio_policy,
                     &mut wait_sample_provider,
                 )
-                .map_err(SmsRuntimeSoftwareFrameError::Boundary)?;
+            };
+            let outcome = boundary_result.map_err(SmsRuntimeSoftwareFrameError::Boundary)?;
 
             match outcome {
                 stopped @ SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
@@ -2388,166 +2412,12 @@ impl SmsRuntime {
         &mut self,
         latched_vertical_scroll: u8,
         audio_policy: sun_audio_policy::AudioProcessingMode,
-    ) -> Result<SmsRuntimeSoftwareFramePolicyOutcome, SmsRuntimeSoftwareFrameError>
-    {
-        const MAX_TSTATES_PER_LINE: u64 = 229;
-        let assembler = self
-            .frame_assembler
-            .as_mut()
-            .ok_or(SmsRuntimeSoftwareFrameError::SoftwareRasterNotEnabled)?;
-
-        let start_cursor =
-            self.machine
-                .vdp_raster_cursor()
-                .ok_or(SmsRuntimeSoftwareFrameError::Raster(
-                    VdpRasterDispatchError::NotConfigured,
-                ))?;
-        let target_frame = start_cursor.next_position().0;
-        loop {
-            let cursor =
-                self.machine
-                    .vdp_raster_cursor()
-                    .ok_or(SmsRuntimeSoftwareFrameError::Raster(
-                        VdpRasterDispatchError::NotConfigured,
-                    ))?;
-            let (frame_index, scanline_index) = cursor.next_position();
-            if frame_index != target_frame {
-                break;
-            }
-
-            let boundary = self
-                .machine
-                .next_software_modeled_line_boundary()
-                .map_err(SmsRuntimeSoftwareFrameError::Raster)?;
-            if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
-                assembler
-                    .validate_boundary(boundary)
-                    .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
-            }
-            let outcome = self
-                .machine
-                .run_until_vdp_line_boundary_with_audio_policy_and_software_wait(
-                    boundary,
-                    boundary.at(),
-                    MAX_TSTATES_PER_LINE,
-                    audio_policy,
-                )
-                .map_err(SmsRuntimeSoftwareFrameError::Boundary)?;
-
-            match outcome {
-                stopped @ SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
-                    return Ok(SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary {
-                        boundary: Box::new(stopped),
-                        frame_index,
-                        scanline_index,
-                        collected_scanlines: assembler.collected_scanlines(),
-                    });
-                }
-                dispatched @ SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
-                    self.performance_counters.scanlines_dispatched = self
-                        .performance_counters
-                        .scanlines_dispatched
-                        .saturating_add(1);
-                    if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
-                        let display_height = cursor.display_height();
-                        let render_started = self.machine.profile_enabled().then(Instant::now);
-                        let rendered = Self::render_mode4_rgb8_scanline(
-                            &mut self.machine,
-                            scanline_index,
-                            display_height,
-                            latched_vertical_scroll,
-                            self.sprite_limit_mode,
-                        );
-                        if let Some(started) = render_started {
-                            self.machine.record_profile_work(
-                                ProfileMetric::Vdp,
-                                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
-                                1,
-                            );
-                        }
-                        let scanline_result = rendered.map(|scanline| {
-                            self.performance_counters.vdp_scanlines_rendered = self
-                                .performance_counters
-                                .vdp_scanlines_rendered
-                                .saturating_add(1);
-                            if assembler.unconfigured_lines() > 0 {
-                                None
-                            } else {
-                                Some(scanline)
-                            }
-                        });
-                        match scanline_result {
-                            Ok(Some(scanline)) => {
-                                match assembler.accept_dispatched_line(boundary, scanline) {
-                                    Ok(Some(frame)) => self.pending_completed_frame = Some(frame),
-                                    Ok(None) => {}
-                                    Err(error) => {
-                                        assembler.poison_after_dispatch_failure();
-                                        return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
-                                    }
-                                }
-                            }
-                            Ok(None) => {
-                                if let Err(error) = assembler.accept_unconfigured_mode4_line(boundary) {
-                                    assembler.poison_after_dispatch_failure();
-                                    return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
-                                }
-                            }
-                            Err(VdpRenderError::BlockUnresolved(
-                                VdpRenderBlockReason::Mode4NotEnabled
-                                | VdpRenderBlockReason::Mode4M3ClearUnresolved,
-                            )) => {
-                                self.performance_counters.unconfigured_scanlines = self
-                                    .performance_counters
-                                    .unconfigured_scanlines
-                                    .saturating_add(1);
-                                if let Err(error) = assembler.accept_unconfigured_line(boundary) {
-                                    assembler.poison_after_dispatch_failure();
-                                    return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
-                                }
-                            }
-                            Err(error) => {
-                                assembler.poison_after_dispatch_failure();
-                                return Err(SmsRuntimeSoftwareFrameError::Line(
-                                    SmsRuntimeLineError::RenderAfterDispatch {
-                                        boundary: Box::new(dispatched),
-                                        error,
-                                    },
-                                ));
-                            }
-                        }
-                    }
-                }
-            }
-
-            let next =
-                self.machine
-                    .vdp_raster_cursor()
-                    .ok_or(SmsRuntimeSoftwareFrameError::Raster(
-                        VdpRasterDispatchError::NotConfigured,
-                    ))?;
-            if next.next_position().0 != target_frame {
-                break;
-            }
-        }
-
-        if let Some(frame) = self.pending_completed_frame.take() {
-            self.performance_counters.frames_completed =
-                self.performance_counters.frames_completed.saturating_add(1);
-            return Ok(SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete {
-                frame: SmsRuntimeCompletedFrame::Mode4(frame),
-            });
-        }
-        if assembler.unconfigured_lines() > 0 {
-            let total_lines = start_cursor.region().frame_lines();
-            let frame = assembler
-                .complete_unconfigured_frame(target_frame, total_lines)
-                .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
-            self.performance_counters.frames_completed =
-                self.performance_counters.frames_completed.saturating_add(1);
-            return Ok(SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete { frame });
-        }
-        Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
+    ) -> Result<SmsRuntimeSoftwareFramePolicyOutcome, SmsRuntimeSoftwareFrameError> {
+        self.run_software_modeled_frame_with_audio_policy_mode::<_, true>(
+            latched_vertical_scroll,
+            audio_policy,
+            |_| None,
+        )
     }
 
     /// Return the explicit inactive `/WAIT` observation for the `sms1-ntsc-japan`
