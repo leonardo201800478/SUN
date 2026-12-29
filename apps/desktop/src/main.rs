@@ -1162,7 +1162,7 @@ fn operational_summary(
          CHRONOS: ticks={chronos_ticks} | cycles +{} | events=N/A | host grant path: {}\n\
          Z80: instructions +{} ({instructions_per_second:.0}/s) | T-states +{} ({tstates_per_second:.0}/s) | completion: {}\n\
          Z80 families: {family_summary}\n\
-         BUS/MEM: bus tx +{} (memory +{}, I/O +{}) | memory R/W +{}/+{} | endpoint: {} | I/O R/W +{}/+{} | I/O path: {}\n\
+         BUS/MEM: pending_request={} | bus tx +{} (memory +{}, I/O +{}) | memory R/W +{}/+{} | endpoint: {} | I/O R/W +{}/+{} | I/O path: {}\n\
          VDP: frames +{} | scanlines +{} | rendered +{} | unconfigured +{} | render: {} | device advance: N/A\n\
          PSG: input clocks +{} | samples captured/consumed +{}/+{} | clock: {}\n\
          AUDIO: DSP {} | host delivery {} | PCM produced/delivered/dropped +{}/{}/{} | queue={} | underruns +{} | pending samples={}\n\
