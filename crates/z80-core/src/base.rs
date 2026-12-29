@@ -9,7 +9,7 @@ use crate::{
     alu8::{Alu8Result, apply_accumulator, decrement, increment},
     base_decode::{
         alu8_immediate_operation, alu8_indirect_hl_operation, alu8_register_operation,
-        inc_dec_register_operation, immediate_load_register,
+        immediate_load_register, inc_dec_register_operation,
     },
 };
 
@@ -142,19 +142,30 @@ mod tests {
     #[test]
     fn immediate_register_load_dispatch_covers_all_targets() {
         let cases = [
-            (0x06, crate::Z80Register8::B), (0x0E, crate::Z80Register8::C),
-            (0x16, crate::Z80Register8::D), (0x1E, crate::Z80Register8::E),
-            (0x26, crate::Z80Register8::H), (0x2E, crate::Z80Register8::L),
+            (0x06, crate::Z80Register8::B),
+            (0x0E, crate::Z80Register8::C),
+            (0x16, crate::Z80Register8::D),
+            (0x1E, crate::Z80Register8::E),
+            (0x26, crate::Z80Register8::H),
+            (0x2E, crate::Z80Register8::L),
             (0x3E, crate::Z80Register8::A),
         ];
         for (opcode, register) in cases {
             let mut registers = Z80Registers::default();
-            assert!(dispatch_immediate_register_load(opcode, 0xA5, &mut registers));
+            assert!(dispatch_immediate_register_load(
+                opcode,
+                0xA5,
+                &mut registers
+            ));
             assert_eq!(registers.read_register8(register), 0xA5, "{opcode:02X}");
         }
         let mut registers = Z80Registers::default();
         let before = registers;
-        assert!(!dispatch_immediate_register_load(0x36, 0xA5, &mut registers));
+        assert!(!dispatch_immediate_register_load(
+            0x36,
+            0xA5,
+            &mut registers
+        ));
         assert_eq!(registers, before);
     }
 
@@ -169,7 +180,10 @@ mod tests {
         for (pair, expected) in cases {
             let mut registers = Z80Registers::default();
             dispatch_immediate_register_pair_load(
-                pair, expected as u8, (expected >> 8) as u8, &mut registers,
+                pair,
+                expected as u8,
+                (expected >> 8) as u8,
+                &mut registers,
             );
             assert_eq!(registers.read_register_pair(pair), expected);
         }
