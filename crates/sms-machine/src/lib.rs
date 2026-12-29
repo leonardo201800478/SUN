@@ -3793,6 +3793,27 @@ mod tests {
         }
     }
 
+    #[test]
+    fn deep_profile_counts_instruction_families_without_changing_machine_state() {
+        let rom = vec![0x00, 0xCB, 0x00];
+        let mut normal = synthetic_machine_with(rom.clone(), 0, Z80Registers::default());
+        let mut deep = synthetic_machine_with(rom, 0, Z80Registers::default());
+        deep.set_profile_mode(ProfileMode::Deep);
+
+        for _ in 0..2 {
+            assert_eq!(run_fixture_instruction(&mut normal), run_fixture_instruction(&mut deep));
+        }
+
+        assert_eq!(normal.snapshot(), deep.snapshot());
+        assert_eq!(
+            normal.performance_counters().z80_instructions_completed,
+            deep.performance_counters().z80_instructions_completed
+        );
+        assert_eq!(deep.performance_counters().instruction_family_counts[0], 1);
+        assert_eq!(deep.performance_counters().instruction_family_counts[1], 1);
+        assert_eq!(deep.profile_mode(), ProfileMode::Deep);
+    }
+
     fn run_authorized_psg_out(
         machine: &mut SmsMachine,
         authorization: IoCommitAuthorization,
