@@ -894,23 +894,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let deadline_delta = telemetry
                         .deadline_misses
                         .saturating_sub(telemetry.previous_deadline_misses);
-                    let summary = operational_summary(
-                        poll_config,
-                        interval,
-                        &profile_delta,
-                        machine_delta,
-                        runtime_delta,
-                        audio_delta,
-                        sink_delta,
-                        packet.chronos_ticks,
-                        packet.pending_psg_samples,
-                        packet.pending_bus_transaction,
-                        produced_delta,
-                        submitted_delta,
-                        dropped_delta,
-                        telemetry.deadline_misses,
-                        deadline_delta,
-                    );
+                    let summary = operational_summary(OperationalSummaryInput {
+                        config: poll_config,
+                        elapsed: interval,
+                        profile: &profile_delta,
+                        machine: machine_delta,
+                        runtime: runtime_delta,
+                        audio: audio_delta,
+                        sink: sink_delta,
+                        chronos_ticks: packet.chronos_ticks,
+                        pending_psg_samples: packet.pending_psg_samples,
+                        pending_bus_transaction: packet.pending_bus_transaction,
+                        produced_frames: produced_delta,
+                        submitted_frames: submitted_delta,
+                        dropped_frames: dropped_delta,
+                        deadline_misses: telemetry.deadline_misses,
+                        interval_deadline_misses: deadline_delta,
+                    });
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
                         let _ = log.write_line(&summary);
                     }
@@ -1213,10 +1213,10 @@ fn format_optional_ms(value: Option<u64>) -> String {
         .unwrap_or_else(|| "N/A".to_owned())
 }
 
-fn operational_summary(
+struct OperationalSummaryInput<'a> {
     config: ObservabilityConfig,
     elapsed: Duration,
-    profile: &ProfileSnapshot,
+    profile: &'a ProfileSnapshot,
     machine: SmsMachinePerformanceCounters,
     runtime: SmsRuntimePerformanceCounters,
     audio: SmsAudioCounters,
@@ -1229,7 +1229,26 @@ fn operational_summary(
     dropped_frames: u64,
     deadline_misses: u64,
     interval_deadline_misses: u64,
-) -> String {
+}
+
+fn operational_summary(input: OperationalSummaryInput<'_>) -> String {
+    let OperationalSummaryInput {
+        config,
+        elapsed,
+        profile,
+        machine,
+        runtime,
+        audio,
+        sink,
+        chronos_ticks,
+        pending_psg_samples,
+        pending_bus_transaction,
+        produced_frames,
+        submitted_frames,
+        dropped_frames,
+        deadline_misses,
+        interval_deadline_misses,
+    } = input;
     let seconds = elapsed.as_secs_f64().max(0.001);
     let submission_rate_hz = submitted_frames as f64 / seconds;
     let instructions_per_second = machine.z80_instructions_completed as f64 / seconds;
