@@ -33,6 +33,8 @@ pub(crate) fn dispatch_m1_t4(
     let immediate_register_pair = crate::base_decode::immediate_load_register_pair(opcode);
     let indirect_accumulator =
         crate::base::dispatch_indirect_accumulator_transfer(opcode, &cpu.registers);
+    let absolute_accumulator =
+        crate::base::dispatch_absolute_accumulator_transfer(opcode, &cpu.registers);
     let relative_branch = crate::base::dispatch_relative_branch(opcode, cpu.architectural_state.f);
     let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
     let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
@@ -43,6 +45,7 @@ pub(crate) fn dispatch_m1_t4(
         && immediate_register.is_none()
         && immediate_register_pair.is_none()
         && indirect_accumulator.is_none()
+        && absolute_accumulator.is_none()
         && !is_register_alu
         && !is_register_inc_dec
         && !is_register_transfer
@@ -84,6 +87,26 @@ pub(crate) fn dispatch_m1_t4(
             address: next_pc,
             phase: MemoryReadPhase::T1,
             purpose: MemoryReadPurpose::LoadRegisterPairImmediateLow(register),
+        });
+        return Ok(true);
+    }
+
+    if let Some(transfer) = absolute_accumulator {
+        let purpose = match transfer {
+            crate::base::AbsoluteAccumulatorTransfer::LoadA => {
+                MemoryReadPurpose::LoadAAbsoluteAddressLow
+            }
+            crate::base::AbsoluteAccumulatorTransfer::StoreA { data } => {
+                MemoryReadPurpose::StoreAAbsoluteAddressLow { data }
+            }
+        };
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::MemoryRead(MemoryReadState {
+            transaction_id: m1.operand_transaction_id,
+            address: next_pc,
+            phase: MemoryReadPhase::T1,
+            purpose,
         });
         return Ok(true);
     }
@@ -433,6 +456,60 @@ mod tests {
             assert_eq!(cpu.registers.r, 0x82);
             assert_eq!(cpu.architectural_state.f, 0xD5);
             assert_eq!(cpu.next_transaction_id, 3);
+        }
+    }
+
+    #[test]
+    fn base_absolute_accumulator_transfers_prepare_address_operand_reads() {
+        let cases = [(0x3A, true), (0x32, false)];
+
+        for (opcode, is_load) in cases {
+            let mut cpu = cpu_with_registers(
+                Z80Registers {
+                    a: 0xA6,
+                    ..Z80Registers::default()
+                },
+                0xD5,
+            );
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
+                Ok(true),
+                "opcode {opcode:#04X}"
+            );
+            let Execution::MemoryRead(state) = cpu.execution else {
+                panic!("LD A,(nn) and LD (nn),A must begin with the low address-byte read");
+            };
+            assert_eq!(state.transaction_id, 2);
+            assert_eq!(state.address, 0x4001);
+            assert_eq!(state.phase, MemoryReadPhase::T1);
+            assert_eq!(
+                state.purpose,
+                if is_load {
+                    MemoryReadPurpose::LoadAAbsoluteAddressLow
+                } else {
+                    MemoryReadPurpose::StoreAAbsoluteAddressLow { data: 0xA6 }
+                }
+            );
+            assert_eq!(cpu.registers.pc, 0x4001);
+            assert_eq!(cpu.registers.r, 0x82);
+            assert_eq!(cpu.architectural_state.f, 0xD5);
+            assert_eq!(cpu.next_transaction_id, 3);
+        }
+    }
+
+    #[test]
+    fn base_absolute_accumulator_transfers_leave_im0_handoff_untouched() {
+        for opcode in [0x3A, 0x32] {
+            let mut cpu = cpu_with_registers(Z80Registers::default(), 0xA5);
+            let before = cpu;
+            let mut injected_m1 = sampled_base_m1(opcode);
+            injected_m1.address = 0x4566;
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, injected_m1, opcode, 0x4567, false),
+                Ok(false),
+                "opcode {opcode:#04X}"
+            );
+            assert_eq!(cpu, before, "opcode {opcode:#04X}");
         }
     }
 
