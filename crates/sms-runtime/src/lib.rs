@@ -31,7 +31,6 @@ pub use sun_sms_machine::VdpRasterDispatchError;
 mod snapshot;
 pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV3};
 
-pub use sun_performance::ProfileRecorder;
 pub use sun_sms_machine::{
     DeviceModelIdentity, ProfileMetric, ProfileMode, ProfileSnapshot, SMS1_NTSC_JAPAN,
     SmsControllerInput, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
