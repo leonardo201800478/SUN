@@ -715,7 +715,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         ..GuiTelemetry::default()
                     };
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
-                        let _ = log.write_line("SESSION RESET | counters and profile interval restarted");
+                        let _ = log.write_line(
+                            "SESSION RESET | counters and profile interval restarted",
+                        );
                     }
                     window.set_backend_status("Sessão SMS1 reiniciada.".into());
                     window.set_diagnostic_error("".into());
@@ -742,7 +744,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 | WorkerStatus::RuntimeError(diagnostic)
                 | WorkerStatus::AudioError(diagnostic) => {
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
-                        let _ = log.write_line(&format!("RUNTIME STATUS: {}", diagnostic.summary()));
+                        let _ = log.write_line(&format!(
+                            "RUNTIME STATUS: {}",
+                            diagnostic.summary()
+                        ));
                     }
                     // The session still exists but is paused; keep Stop/Reset available.
                     window.set_session_ready(true);
