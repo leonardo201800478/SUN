@@ -308,6 +308,19 @@ where
         if self.stopped {
             return Err(SmsAudioSessionError::Stopped);
         }
+        if !self.audio_enabled {
+            let run = self.runtime.run_sms_until_with_audio_policy(
+                constraints,
+                max_tstates,
+                sun_audio_policy::AudioProcessingMode::Disabled,
+                &mut wait_sample_provider,
+            ).map_err(SmsAudioSessionError::Machine)?;
+            return Ok(SmsAudioSessionReport {
+                run,
+                audio: self.counters,
+                sink: self.sink.stats(),
+            });
+        }
         self.retry_pending_audio()?;
 
         let start_time = self.runtime.current_time();
