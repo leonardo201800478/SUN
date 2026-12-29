@@ -456,12 +456,11 @@ impl SmsRuntime {
                         1,
                     );
                 }
-                let scanline = rendered.map_err(|error| {
-                    SmsRuntimeLineError::RenderAfterDispatch {
+                let scanline =
+                    rendered.map_err(|error| SmsRuntimeLineError::RenderAfterDispatch {
                         boundary: Box::new(outcome),
                         error,
-                    }
-                })?;
+                    })?;
                 self.performance_counters.vdp_scanlines_rendered = self
                     .performance_counters
                     .vdp_scanlines_rendered
@@ -2166,10 +2165,8 @@ impl SmsRuntime {
         }
 
         if let Some(frame) = self.pending_completed_frame.take() {
-            self.performance_counters.frames_completed = self
-                .performance_counters
-                .frames_completed
-                .saturating_add(1);
+            self.performance_counters.frames_completed =
+                self.performance_counters.frames_completed.saturating_add(1);
             Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame })
         } else {
             Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
@@ -2551,15 +2548,13 @@ impl SmsRuntime {
                     .map_err(SmsRuntimeFrameStepError::Assembly)?
                 {
                     Some(frame) => {
-                        self.performance_counters.frames_completed = self
-                            .performance_counters
-                            .frames_completed
-                            .saturating_add(1);
+                        self.performance_counters.frames_completed =
+                            self.performance_counters.frames_completed.saturating_add(1);
                         Ok(SmsRuntimeFrameStepOutcome::FrameComplete {
                             boundary: run,
                             frame,
                         })
-                    },
+                    }
                     None => Ok(SmsRuntimeFrameStepOutcome::FrameIncomplete {
                         boundary: run,
                         collected_scanlines: assembler.collected_scanlines(),

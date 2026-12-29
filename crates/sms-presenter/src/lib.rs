@@ -218,16 +218,14 @@ impl SmsWgpuPresenter {
             self.profile_recorder.record_work(
                 ProfileMetric::PresenterPack,
                 u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
-                u64::try_from(
-                    frame.scanlines().iter().fold(0_usize, |total, scanline| {
-                        total.saturating_add(
-                            scanline
-                                .pixels
-                                .len()
-                                .saturating_sub(if self.crop_left_column { 8 } else { 0 }),
-                        )
-                    }),
-                )
+                u64::try_from(frame.scanlines().iter().fold(0_usize, |total, scanline| {
+                    total.saturating_add(
+                        scanline
+                            .pixels
+                            .len()
+                            .saturating_sub(if self.crop_left_column { 8 } else { 0 }),
+                    )
+                }))
                 .unwrap_or(u64::MAX),
             );
         }

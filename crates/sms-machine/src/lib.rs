@@ -3928,12 +3928,8 @@ mod tests {
     #[test]
     fn cpu_reset_clears_transient_deep_prefix_tracking() {
         let (mut authority, machine_context) = sms1_reset_authority_context();
-        let mut machine = synthetic_machine_with_context(
-            vec![0],
-            0,
-            Z80Registers::default(),
-            machine_context,
-        );
+        let mut machine =
+            synthetic_machine_with_context(vec![0], 0, Z80Registers::default(), machine_context);
         machine.set_profile_mode(ProfileMode::Deep);
         machine.deep_prefix_state = 3;
 
