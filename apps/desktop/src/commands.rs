@@ -27,6 +27,7 @@ pub enum CommandId {
     StepFrame,
     SetAudioVolume(u8),
     SetAudioMuted(bool),
+    SetAudioProcessingEnabled(bool),
 }
 
 impl CommandId {
@@ -92,6 +93,8 @@ impl CommandId {
             "session.step-frame" => Self::StepFrame,
             "audio.mute.on" => Self::SetAudioMuted(true),
             "audio.mute.off" => Self::SetAudioMuted(false),
+            "audio.processing.on" => Self::SetAudioProcessingEnabled(true),
+            "audio.processing.off" => Self::SetAudioProcessingEnabled(false),
             _ => return None,
         })
     }
@@ -157,6 +160,10 @@ mod tests {
         assert_eq!(
             CommandId::parse("audio.mute.on"),
             Some(CommandId::SetAudioMuted(true))
+        );
+        assert_eq!(
+            CommandId::parse("audio.processing.off"),
+            Some(CommandId::SetAudioProcessingEnabled(false))
         );
         assert_eq!(CommandId::parse("audio.volume:101"), None);
         assert_eq!(CommandId::parse("system.sg1000"), None);
