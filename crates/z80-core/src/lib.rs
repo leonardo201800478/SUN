@@ -4876,23 +4876,6 @@ impl Z80 {
             return Ok(());
         }
 
-        if base::dispatch_relative_branch(opcode, self.architectural_state.f).is_some() {
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::MemoryRead(MemoryReadState {
-                transaction_id: m1.operand_transaction_id,
-                address: next_pc,
-                phase: MemoryReadPhase::T1,
-                purpose: MemoryReadPurpose::RelativeJumpDisplacement {
-                    instruction_address: m1.address,
-                    opcode,
-                    previous_flags: self.architectural_state.f,
-                    m1_transaction_id: m1.transaction_id,
-                    refresh_after_m1: m1.refresh_after_m1,
-                },
-            });
-            return Ok(());
-        }
 
         if opcode == 0xE9 {
             self.registers.pc = self.registers.hl;
@@ -5034,13 +5017,8 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Some(flags) =
-            base::dispatch_register_alu(opcode, &mut self.registers, self.architectural_state.f)
-        {
-            self.write_flags(flags);
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
+
+        if execute::base::dispatch_m1_t4(self, m1, opcode, next_pc)? {
             return Ok(());
         }
 
@@ -5119,15 +5097,6 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Some(flags) =
-            base::dispatch_inc_dec_register(opcode, &mut self.registers, self.architectural_state.f)
-        {
-            self.write_flags(flags);
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
-            return Ok(());
-        }
 
         if alu8_immediate_operation(opcode).is_some() {
             self.registers.pc = next_pc;
@@ -5356,12 +5325,6 @@ impl Z80 {
                 phase: MemoryWritePhase::T1,
                 purpose: MemoryWritePurpose::StoreAIndirectHl,
             });
-            return Ok(());
-        }
-        if base::dispatch_register_transfer(opcode, &mut self.registers) {
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
             return Ok(());
         }
         self.registers.pc = next_pc;
