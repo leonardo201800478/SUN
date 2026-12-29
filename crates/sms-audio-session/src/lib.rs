@@ -23,8 +23,8 @@ pub use sun_sms_runtime::{
     ProfileMetric, ProfileMode, ProfileSnapshot, SmsCpuRunReport, SmsCpuRunStopReason,
     SmsDiagnosticSnapshot, SmsMachinePerformanceCounters, SmsPendingIoOperation,
     SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeCompletedFrame,
-    SmsRuntimeFrame, SmsRuntimeFrameCaptureError, SmsRuntimeFrameCaptureOutcome,
-    SmsRuntimePerformanceCounters, WaitSampleInput,
+    SmsRuntimeFrame, SmsRuntimePerformanceCounters, SmsRuntimeSoftwareFrameCaptureError,
+    SmsRuntimeSoftwareFrameCaptureOutcome, WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
 
