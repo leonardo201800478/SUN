@@ -1,5 +1,5 @@
 use super::{
-    SMS1_NTSC_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_LINE, SMS1_NTSC_TSTATES_PER_FRAME,
+    ProfileMetric, ProfileMode, SMS1_NTSC_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_LINE, SMS1_NTSC_TSTATES_PER_FRAME,
     SMS1_NTSC_TSTATES_PER_LINE, SMS1_PAL_LINES_PER_FRAME, SMS1_PAL_TICKS_PER_FRAME,
     SMS1_PAL_TSTATES_PER_FRAME, SmsRuntime, SmsRuntimeSoftwareFrameOutcome,
 };
@@ -128,8 +128,16 @@ fn complete_frame(runtime: &mut SmsRuntime) -> super::SmsRuntimeFrame {
 #[test]
 fn ntsc_autonomous_raster_dispatches_262_lines_and_assembles_192_visible_lines() {
     let mut runtime = runtime(VdpRegion::Ntsc, vec![0; 0x8000]);
+    runtime.set_profile_mode(ProfileMode::Profile);
     let frame = complete_frame(&mut runtime);
 
+    let runtime_counters = runtime.performance_counters();
+    assert_eq!(runtime_counters.frames_completed, 1);
+    assert_eq!(runtime_counters.scanlines_dispatched, 262);
+    assert_eq!(runtime_counters.unconfigured_scanlines, 192);
+    assert_eq!(runtime_counters.vdp_scanlines_rendered, 0);
+    assert_eq!(runtime.profile_snapshot().metric(ProfileMetric::Vdp).samples, 192);
+    assert!(runtime.machine_performance_counters().z80_tstates_completed > 0);
     assert_eq!(frame.frame_index(), 0);
     assert_eq!(frame.scanlines().len(), 192);
     assert_eq!(SMS1_NTSC_TSTATES_PER_LINE, 228);
