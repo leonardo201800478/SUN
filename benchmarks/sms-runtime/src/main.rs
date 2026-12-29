@@ -1014,6 +1014,8 @@ fn unit_label(metric: ProfileMetric) -> &'static str {
         | ProfileMetric::BusMemory
         | ProfileMetric::Vdp
         | ProfileMetric::Psg => "unspecified",
+        ProfileMetric::BusIo => "transactions",
+        ProfileMetric::BackendFrame => "frames",
     }
 }
 
