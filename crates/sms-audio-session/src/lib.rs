@@ -195,8 +195,9 @@ where
     last_capture_ticks: Option<u128>,
     counters: SmsAudioCounters,
     last_audio_error: Option<String>,
-    backend_frame_started: Option<Instant>,
-    backend_frame_tstates_start: u64,
+    backend_frame_call_started: Option<Instant>,
+    backend_frame_active_ns: u64,
+    backend_frame_tstates_start: Option<u64>,
     backend_frame_host_submit_ns: u64,
     last_backend_frame_time_ns: Option<u64>,
     last_integrated_frame_time_ns: Option<u64>,
@@ -248,8 +249,9 @@ where
             last_capture_ticks: None,
             counters: SmsAudioCounters::default(),
             last_audio_error: None,
-            backend_frame_started: None,
-            backend_frame_tstates_start: 0,
+            backend_frame_call_started: None,
+            backend_frame_active_ns: 0,
+            backend_frame_tstates_start: None,
             backend_frame_host_submit_ns: 0,
             last_backend_frame_time_ns: None,
             last_integrated_frame_time_ns: None,
@@ -563,17 +565,26 @@ where
         Ok(())
     }
 
+    fn accumulate_backend_frame_call(&mut self) {
+        if let Some(started) = self.backend_frame_call_started.take() {
+            let elapsed_ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+            self.backend_frame_active_ns =
+                self.backend_frame_active_ns.saturating_add(elapsed_ns);
+        }
+    }
+
     fn finish_profiled_frame(&mut self) {
-        let Some(started) = self.backend_frame_started.take() else {
+        self.accumulate_backend_frame_call();
+        let Some(tstates_start) = self.backend_frame_tstates_start.take() else {
             return;
         };
-        let integrated_ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        let integrated_ns = self.backend_frame_active_ns;
         let backend_ns = integrated_ns.saturating_sub(self.backend_frame_host_submit_ns);
         let tstates = self
             .runtime
             .machine_performance_counters()
             .z80_tstates_completed
-            .saturating_sub(self.backend_frame_tstates_start);
+            .saturating_sub(tstates_start);
         self.runtime.record_profile_work(ProfileMetric::BackendFrame, backend_ns, tstates);
         self.runtime.record_profile_work(
             ProfileMetric::IntegratedMachineFrame,
@@ -582,6 +593,7 @@ where
         );
         self.last_backend_frame_time_ns = Some(backend_ns);
         self.last_integrated_frame_time_ns = Some(integrated_ns);
+        self.backend_frame_active_ns = 0;
         self.backend_frame_host_submit_ns = 0;
     }
 
@@ -654,7 +666,7 @@ where
         if let Some(started) = host_started {
             let host_elapsed_ns =
                 u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
-            if self.backend_frame_started.is_some() {
+            if self.backend_frame_tstates_start.is_some() {
                 self.backend_frame_host_submit_ns = self
                     .backend_frame_host_submit_ns
                     .saturating_add(host_elapsed_ns);
@@ -732,7 +744,9 @@ where
     /// Set the host profiling mode. NORMAL keeps cheap counters and avoids host-clock reads.
     pub fn set_profile_mode(&mut self, mode: ProfileMode) {
         self.runtime.set_profile_mode(mode);
-        self.backend_frame_started = None;
+        self.backend_frame_call_started = None;
+        self.backend_frame_active_ns = 0;
+        self.backend_frame_tstates_start = None;
         self.backend_frame_host_submit_ns = 0;
         self.last_backend_frame_time_ns = None;
         self.last_integrated_frame_time_ns = None;
