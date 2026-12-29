@@ -1204,6 +1204,13 @@ mod tests {
         assert!(profile.metric(ProfileMetric::MachineTotal).samples > 0);
         assert!(profile.metric(ProfileMetric::AudioDsp).samples > 0);
         assert!(profile.metric(ProfileMetric::AudioHostPipeline).samples > 0);
+        assert_eq!(profile.metric(ProfileMetric::BackendFrame).samples, 1);
+        assert_eq!(profile.metric(ProfileMetric::IntegratedMachineFrame).samples, 1);
+        let backend_frame_ns = session.last_backend_frame_time_ns().expect("profiled backend frame");
+        let integrated_frame_ns = session
+            .last_integrated_frame_time_ns()
+            .expect("profiled integrated frame");
+        assert!(backend_frame_ns <= integrated_frame_ns);
         assert_eq!(
             profile.metric(ProfileMetric::MachineTotal).work_units,
             session.machine_performance_counters().z80_tstates_completed
