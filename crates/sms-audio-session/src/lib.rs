@@ -1065,6 +1065,7 @@ mod tests {
     #[test]
     fn unified_frame_capture_processes_audio_only_after_complete_raster() {
         let mut session = make_frame_session(720, MachineTime::ZERO, 0);
+        session.set_profile_mode(ProfileMode::Profile);
         let outcome = session
             .run_software_modeled_frame_with_audio(0, |_| {
                 Some(WaitSampleInput {
@@ -1105,6 +1106,15 @@ mod tests {
             audio.pcm_frames_delivered as usize
         );
         assert!(audio.pcm_frames_delivered > 0);
+        let profile = session.profile_snapshot();
+        assert!(profile.metric(ProfileMetric::MachineTotal).samples > 0);
+        assert!(profile.metric(ProfileMetric::AudioDsp).samples > 0);
+        assert!(profile.metric(ProfileMetric::AudioHostPipeline).samples > 0);
+        assert_eq!(
+            profile.metric(ProfileMetric::MachineTotal).work_units,
+            session.machine_performance_counters().z80_tstates_completed
+        );
+        assert_eq!(session.runtime_performance_counters().frames_completed, 1);
         assert_eq!(session.pending_capture_samples(), 0);
         assert!(session.frame_capture.is_empty());
     }
