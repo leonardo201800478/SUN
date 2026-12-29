@@ -58,6 +58,7 @@ use sun_sms_memory::{
     SegaMapperWriteError, SegaMapperWriteReceipt, SmsMemory,
 };
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
+use sun_performance::{ProfileMode, ProfileMetric, ProfileRecorder, ProfileSnapshot};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80BridgeResetReceipt, Z80ChronosBridge};
@@ -358,6 +359,22 @@ impl SmsControllerInput {
     }
 }
 
+/// Cheap cumulative counters for work completed by the composed SMS machine.
+/// These are host-side diagnostics only and are deliberately excluded from snapshots.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SmsMachinePerformanceCounters {
+    pub z80_tstates_completed: u64,
+    pub z80_instructions_completed: u64,
+    pub chronos_clock_cycles_advanced: u64,
+    pub bus_transactions_completed: u64,
+    pub memory_read_transactions: u64,
+    pub memory_write_transactions: u64,
+    pub io_read_transactions: u64,
+    pub io_write_transactions: u64,
+    pub wait_samples_recorded: u64,
+    pub psg_input_clocks_advanced: u64,
+}
+
 /// First composition root for the SMS vertical slice.
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
@@ -391,6 +408,8 @@ pub struct SmsMachine {
     pending_io_read_authorization: Option<PendingIoReadAuthorization>,
     pending_mapper_write_authorization: Option<PendingMapperWriteAuthorization>,
     last_mapper_write_receipt: Option<SegaMapperWriteReceipt>,
+    performance_counters: SmsMachinePerformanceCounters,
+    profile_recorder: ProfileRecorder,
 }
 
 impl SmsMachine {
@@ -461,6 +480,8 @@ impl SmsMachine {
             pending_io_read_authorization: None,
             pending_mapper_write_authorization: None,
             last_mapper_write_receipt: None,
+            performance_counters: SmsMachinePerformanceCounters::default(),
+            profile_recorder: ProfileRecorder::default(),
         }
     }
 
@@ -824,12 +845,42 @@ impl SmsMachine {
         Ok(receipt)
     }
 
+    /// Set the host-only profiling detail level. NORMAL never reads the host clock.
+    pub fn set_profile_mode(&mut self, mode: ProfileMode) {
+        self.profile_recorder.set_mode(mode);
+    }
+
+    pub const fn profile_mode(&self) -> ProfileMode {
+        self.profile_recorder.mode()
+    }
+
+    pub const fn profile_enabled(&self) -> bool {
+        self.profile_recorder.is_enabled()
+    }
+
+    pub const fn profile_snapshot(&self) -> ProfileSnapshot {
+        self.profile_recorder.snapshot()
+    }
+
+    /// Record a duration measured by an adjacent runtime/host stage.
+    pub fn record_profile_work(&mut self, metric: ProfileMetric, elapsed_ns: u64, work_units: u64) {
+        self.profile_recorder.record_work(metric, elapsed_ns, work_units);
+    }
+
+    pub const fn performance_counters(&self) -> SmsMachinePerformanceCounters {
+        self.performance_counters
+    }
+
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, SmsMachineError> {
         let opcode = self
             .bridge
             .acknowledge_instruction_boundary()
             .map_err(SmsMachineError::Bridge)?;
         self.active_instruction_id = None;
+        self.performance_counters.z80_instructions_completed = self
+            .performance_counters
+            .z80_instructions_completed
+            .saturating_add(1);
         Ok(opcode)
     }
 
@@ -1485,10 +1536,10 @@ impl SmsMachine {
         _allow_io_write: bool,
         advance_psg_clock: bool,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        let action = self
-            .bridge
-            .cpu()
-            .next_action()
+        let action_result = self.profile_recorder.measure(ProfileMetric::Z80, || {
+            self.bridge.cpu().next_action()
+        });
+        let action = action_result
             .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
 
         if let Z80Action::InstructionBoundary { opcode } = action {
@@ -1539,7 +1590,10 @@ impl SmsMachine {
                 let sample_value = if pins.phase == M1Phase::T4 {
                     None
                 } else {
-                    match self.memory.read(pins.address) {
+                    let read = self.profile_recorder.measure(ProfileMetric::BusMemory, || {
+                        self.memory.read(pins.address)
+                    });
+                    match read {
                         BusRead::Driven(value) => pins.opcode_sample.then_some(value),
                         BusRead::OpenBus => pins.opcode_sample.then_some(0xFF),
                         BusRead::Unmapped => {
@@ -1561,7 +1615,10 @@ impl SmsMachine {
                 }
             }
             Z80Action::MemoryRead(pins) => {
-                let sample_value = match self.memory.read(pins.address) {
+                let read = self.profile_recorder.measure(ProfileMetric::BusMemory, || {
+                    self.memory.read(pins.address)
+                });
+                let sample_value = match read {
                     BusRead::Driven(value) => pins.data_sample.then_some(value),
                     BusRead::OpenBus => pins.data_sample.then_some(0xFF),
                     BusRead::Unmapped => {
@@ -1943,10 +2000,9 @@ impl SmsMachine {
         };
 
         let z80_cycles_before = self.bridge.clock().total_cycles();
-        let expected_clock_cycles = self
-            .bridge
-            .preview_next_tstate_clock_cycles(constraints)
-            .map_err(SmsMachineError::Bridge)?;
+        let expected_clock_cycles = self.profile_recorder.measure(ProfileMetric::Chronos, || {
+            self.bridge.preview_next_tstate_clock_cycles(constraints)
+        }).map_err(SmsMachineError::Bridge)?;
         if expected_clock_cycles > 1 {
             return Err(SmsMachineError::PsgClockAdvanceMismatch(
                 expected_clock_cycles,
@@ -1992,12 +2048,14 @@ impl SmsMachine {
             }
             _ => None,
         };
-        let grant_decision_result = self.bridge.grant_next_tstate_with_device_authorizations(
-            constraints,
-            io_write_commit_plan,
-            io_read_authorization,
-            interrupt_ack_authorization,
-        );
+        let grant_decision_result = self.profile_recorder.measure(ProfileMetric::Chronos, || {
+            self.bridge.grant_next_tstate_with_device_authorizations(
+                constraints,
+                io_write_commit_plan,
+                io_read_authorization,
+                interrupt_ack_authorization,
+            )
+        });
 
         let grant_decision = match grant_decision_result {
             Ok(decision) => decision,
@@ -2095,6 +2153,10 @@ impl SmsMachine {
                 .bridge
                 .record_wait_sample(grant, sample_id, wait.source, wait.asserted)
                 .map_err(SmsMachineError::Bridge)?;
+            self.performance_counters.wait_samples_recorded = self
+                .performance_counters
+                .wait_samples_recorded
+                .saturating_add(1);
             input.wait_observation = Some(observation);
             self.wait_sample_cursor = Some(WaitSampleCursor {
                 transaction_id: transaction_id.ok_or(SmsMachineError::MissingWaitTransactionId)?,
@@ -2344,9 +2406,42 @@ impl SmsMachine {
             }
         }
 
-        self.bridge
-            .complete_grant(grant, input)
-            .map_err(SmsMachineError::Bridge)?;
+        self.profile_recorder.measure(ProfileMetric::Z80, || {
+            self.bridge.complete_grant(grant, input)
+        }).map_err(SmsMachineError::Bridge)?;
+        self.performance_counters.z80_tstates_completed = self
+            .performance_counters
+            .z80_tstates_completed
+            .saturating_add(1);
+        if transaction_complete {
+            self.performance_counters.bus_transactions_completed = self
+                .performance_counters
+                .bus_transactions_completed
+                .saturating_add(1);
+            match action {
+                Z80Action::M1(_) | Z80Action::MemoryRead(_) => {
+                    self.performance_counters.memory_read_transactions = self
+                        .performance_counters.memory_read_transactions
+                        .saturating_add(1);
+                }
+                Z80Action::MemoryWrite(_) => {
+                    self.performance_counters.memory_write_transactions = self
+                        .performance_counters.memory_write_transactions
+                        .saturating_add(1);
+                }
+                Z80Action::IoRead(_) => {
+                    self.performance_counters.io_read_transactions = self
+                        .performance_counters.io_read_transactions
+                        .saturating_add(1);
+                }
+                Z80Action::IoWrite(_) => {
+                    self.performance_counters.io_write_transactions = self
+                        .performance_counters.io_write_transactions
+                        .saturating_add(1);
+                }
+                _ => {}
+            }
+        }
         if psg_write_committed {
             self.psg = psg_after_tstate;
         }
@@ -2367,7 +2462,10 @@ impl SmsMachine {
 
     fn prepare_psg_clock_candidate(&self) -> Result<SmsPsg, SmsMachineError> {
         let mut candidate = self.psg;
-        match candidate.advance_input_clocks(1) {
+        let advance = self.profile_recorder.measure(ProfileMetric::Psg, || {
+            candidate.advance_input_clocks(1)
+        });
+        match advance {
             Ok(_) => Ok(candidate),
             Err(
                 sun_sms_psg::PsgError::Tone2NoiseClockBlocked
@@ -2412,9 +2510,23 @@ impl SmsMachine {
             0 => Ok(()),
             1 if advance_psg_clock => {
                 self.psg = candidate;
+                self.performance_counters.chronos_clock_cycles_advanced = self
+                    .performance_counters
+                    .chronos_clock_cycles_advanced
+                    .saturating_add(1);
+                self.performance_counters.psg_input_clocks_advanced = self
+                    .performance_counters
+                    .psg_input_clocks_advanced
+                    .saturating_add(1);
                 Ok(())
             }
-            1 => Ok(()),
+            1 => {
+                self.performance_counters.chronos_clock_cycles_advanced = self
+                    .performance_counters
+                    .chronos_clock_cycles_advanced
+                    .saturating_add(1);
+                Ok(())
+            },
             unexpected => Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
         }
     }
