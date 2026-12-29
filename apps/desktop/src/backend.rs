@@ -17,10 +17,10 @@ use crate::audio_output::{
 use crate::telemetry::ObservabilityConfig;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
-    SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput, SmsCpuRunStopReason,
-    SmsDiagnosticSnapshot, SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode,
-    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode,
-    ProfileSnapshot, SmsMachinePerformanceCounters, SmsRuntimePerformanceCounters,
+    ProfileSnapshot, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput,
+    SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsMachinePerformanceCounters,
+    SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeCompletedFrame,
+    SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
