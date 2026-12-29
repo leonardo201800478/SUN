@@ -2476,10 +2476,20 @@ impl SmsRuntime {
         if let Some(frame) = self.pending_completed_frame.take() {
             self.performance_counters.frames_completed =
                 self.performance_counters.frames_completed.saturating_add(1);
-            Ok(SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete { frame })
-        } else {
-            Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
+            return Ok(SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete {
+                frame: SmsRuntimeCompletedFrame::Mode4(frame),
+            });
         }
+        if assembler.unconfigured_lines() > 0 {
+            let total_lines = start_cursor.region().frame_lines();
+            let frame = assembler
+                .complete_unconfigured_frame(target_frame, total_lines)
+                .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
+            self.performance_counters.frames_completed =
+                self.performance_counters.frames_completed.saturating_add(1);
+            return Ok(SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete { frame });
+        }
+        Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
     }
 
     /// Return the explicit inactive `/WAIT` observation for the `sms1-ntsc-japan`
