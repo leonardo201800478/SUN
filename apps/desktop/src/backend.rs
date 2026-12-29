@@ -19,7 +19,7 @@ use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
     SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput, SmsCpuRunStopReason,
     SmsDiagnosticSnapshot, SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode,
-    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode, ProfileMode, ProfileMetric,
+    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode, ProfileMetric,
     ProfileSnapshot, SmsMachinePerformanceCounters, SmsRuntimePerformanceCounters,
 };
 
