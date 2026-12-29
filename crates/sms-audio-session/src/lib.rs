@@ -1202,6 +1202,56 @@ mod tests {
         assert!(session.sink.samples.is_empty());
     }
 
+    #[test]
+    fn disabling_audio_preserves_frame_chronos_and_cpu_progress() {
+        let mut enabled = make_frame_session(992, MachineTime::ZERO, 0);
+
+        let mut vdp_registers = [0; REGISTER_COUNT];
+        vdp_registers[0] = 0x16;
+        vdp_registers[1] = 0x00;
+        vdp_registers[10] = 0xFF;
+        let mut runtime = make_runtime_with_vdp_registers(
+            993,
+            MachineTime::ZERO,
+            0,
+            vdp_registers,
+            vdp_registers[10],
+        );
+        runtime.enable_software_modeled_raster().unwrap();
+        let mut disabled = SmsAudioSession::<_, 1, 1>::new_without_audio(
+            runtime,
+            FakeSink::new(usize::MAX),
+        );
+
+        let enabled_frame = match enabled
+            .run_software_modeled_frame_with_software_wait_latched_scroll()
+            .unwrap()
+        {
+            SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => frame,
+            outcome => panic!("enabled audio session did not complete a frame: {outcome:?}"),
+        };
+        let disabled_frame = match disabled
+            .run_software_modeled_frame_with_software_wait_latched_scroll()
+            .unwrap()
+        {
+            SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => frame,
+            outcome => panic!("disabled audio session did not complete a frame: {outcome:?}"),
+        };
+
+        assert_eq!(enabled_frame, disabled_frame);
+        assert_eq!(enabled.current_time(), disabled.current_time());
+        let enabled_machine = enabled.machine_performance_counters();
+        let disabled_machine = disabled.machine_performance_counters();
+        assert_eq!(
+            enabled_machine.z80_tstates_completed,
+            disabled_machine.z80_tstates_completed
+        );
+        assert!(enabled_machine.psg_input_clocks_advanced > 0);
+        assert_eq!(disabled_machine.psg_input_clocks_advanced, 0);
+        assert_eq!(disabled.counters(), SmsAudioCounters::default());
+        assert!(disabled.sink.samples.is_empty());
+    }
+
     fn make_frame_session(
         owner: u64,
         start_time: MachineTime,
