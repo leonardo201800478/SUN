@@ -477,6 +477,7 @@ fn run_sms_worker(
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_sms_worker_loop<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     media_path: PathBuf,
@@ -832,6 +833,7 @@ fn reset_session(
 #[cfg(test)]
 mod tests {
     use super::{BackendCapabilities, NEXT_SESSION_OWNER};
+    use crate::ObservabilityConfig;
 
     #[test]
     fn selected_firmware_is_revalidated_before_runtime_or_audio_host_creation() {
