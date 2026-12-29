@@ -412,6 +412,17 @@ where
             ));
         }
 
+        self.last_backend_frame_time_ns = None;
+        self.last_integrated_frame_time_ns = None;
+        if self.runtime.profile_enabled() && self.backend_frame_started.is_none() {
+            self.backend_frame_started = Some(Instant::now());
+            self.backend_frame_tstates_start = self
+                .runtime
+                .machine_performance_counters()
+                .z80_tstates_completed;
+            self.backend_frame_host_submit_ns = 0;
+        }
+
         if self.frame_capture.capacity() < SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY {
             self.frame_capture
                 .reserve_exact(SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY - self.frame_capture.len());
@@ -420,6 +431,7 @@ where
         if self.pending_frame.is_some() {
             self.finish_pending_frame_audio()
                 .map_err(SmsAudioSessionFrameError::Audio)?;
+            self.finish_profiled_frame();
             let frame = self
                 .pending_frame
                 .take()
@@ -510,6 +522,7 @@ where
                 }
                 self.finish_pending_frame_audio()
                     .map_err(SmsAudioSessionFrameError::Audio)?;
+                self.finish_profiled_frame();
                 let frame = self
                     .pending_frame
                     .take()
