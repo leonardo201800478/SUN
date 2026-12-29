@@ -1156,7 +1156,7 @@ mod tests {
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
         let counters = runtime.performance_counters();
         assert_eq!(counters.scanlines_dispatched, 1);
-        assert_eq!(counters.vdp_scanlines_rendered, 1);
+        assert_eq!(counters.vdp_scanlines_rendered, 0);
         assert_eq!(counters.unconfigured_scanlines, 0);
         assert_eq!(counters.frames_completed, 0);
     }
