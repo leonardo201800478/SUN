@@ -67,7 +67,7 @@ pub trait PcmSink {
     type Error: fmt::Display;
 
     /// Exact rational output rate selected by the sink/endpoint.
-    fn output_rate(&self) -> RationalRate;
+    fn output_rate(&self) -> Option<RationalRate>;
 
     /// Submit mono f32 frames without blocking. Partial acceptance is explicit.
     fn try_submit(&mut self, samples: &[f32]) -> Result<PcmWriteReport, Self::Error>;
@@ -1020,8 +1020,8 @@ mod tests {
     impl PcmSink for FakeSink {
         type Error = &'static str;
 
-        fn output_rate(&self) -> RationalRate {
-            RationalRate::new(1, 1).unwrap()
+        fn output_rate(&self) -> Option<RationalRate> {
+            Some(RationalRate::new(1, 1).unwrap())
         }
 
         fn try_submit(&mut self, samples: &[f32]) -> Result<PcmWriteReport, Self::Error> {
