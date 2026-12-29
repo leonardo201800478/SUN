@@ -1218,9 +1218,13 @@ mod tests {
         assert!(!session.is_audio_enabled());
         assert!(session.pipeline.is_none());
         assert!(session.capture.is_empty());
+        assert_eq!(session.capture.capacity(), 0);
         assert!(session.digital_scratch.is_empty());
+        assert_eq!(session.digital_scratch.capacity(), 0);
         assert!(session.pcm_scratch.is_empty());
+        assert_eq!(session.pcm_scratch.capacity(), 0);
         assert!(session.frame_capture.is_empty());
+        assert_eq!(session.frame_capture.capacity(), 0);
 
         let outcome = session.run_software_modeled_frame_with_software_wait_latched_scroll();
         assert!(matches!(outcome, Ok(SmsAudioSessionFrameOutcome::FrameComplete { .. })));
