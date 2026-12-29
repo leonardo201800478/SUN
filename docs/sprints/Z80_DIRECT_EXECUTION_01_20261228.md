@@ -1,12 +1,17 @@
-# SUN-Z80-DIRECT-01 — Execução direta por instrução e recuperação funcional do SMS
-
 ## Checkpoint operacional — 29/12/2026
 
-- Main confirmado: `9cad212c46c792363849ab022062d470ec936131`.
-- PR #2210 (loads imediatos BASE) e #2211 (aritmética de pares BASE) MERGED. Para #2211, gates de PR PASS no HEAD `0258b30773da50ff11628785184a394ab6a3d33e`; CI pós-merge: NOT RUN.
-- F1 segue IN PROGRESS. O sequenciador permanece proprietário do fluxo normal; as extrações BASE ainda não constituem engine direto completo.
-- Incremento em revisão: PR #2212 prepara `LD A,(BC)/(DE)` e `LD (BC)/(DE),A` no dispatch BASE, deixando MemoryRead/MemoryWrite, WAIT, SAMPLE/COMMIT, transaction IDs e fronteiras no sequenciador.
-- Não declarar gameplay, equivalência integral ou ganho de desempenho a partir dessas extrações.
+- Main confirmado após PR #2213: `ef09fafafc0ad68b0c02c1a6bd2a9bce9ee65c43`.
+- PRs #2210–#2213 integradas; #2213 moveu `LD A,(nn)`/`LD (nn),A` para dispatch BASE. CI da PR PASS no HEAD `5c4aa26b10385cc67367857012cbbb4bff502edb`; CI pós-merge: NOT RUN.
+- F1 permanece IN PROGRESS: dispatch BASE incremental não é o executor direto completo; cursor geral retomável e migração do fluxo normal ainda pendentes.
+- Próxima fatia em implementação: dispatch CPU-local de `LD HL,(nn)` e `LD (nn),HL`, preservando no sequenciador os fetches, transações reais, WAIT, SAMPLE/COMMIT, PC/R, timestamps e snapshot.
+- CI da PR #2213: workspace Rust, componentes SMS, Release e A08-5 PASS; R4 PASS; R3 e higiene documental SKIPPED por não aplicabilidade. Pós-merge NOT RUN.
+- Nenhum ganho de desempenho, equivalência integral ou gameplay é declarado.
+
+# SUN-Z80-DIRECT-01 — Execução direta por instrução e recuperação funcional do SMS
+
+## Histórico do checkpoint anterior à integração das PRs #2212–#2213
+
+O checkpoint que segue foi supersedido pelas integrações #2212 e #2213. O estado atual está registrado no checkpoint operacional no início deste arquivo.
 
 
 **Substitui integralmente:** SMS-FUNCTIONAL-01 (plano anterior em `SMS_FUNCTIONAL_01_20261227.md`).

@@ -5342,26 +5342,20 @@ impl Z80 {
             });
             return Ok(());
         }
-        if opcode == 0x2A {
+        if let Some(transfer) = base::dispatch_absolute_hl_transfer(opcode, &self.registers) {
+            let purpose = match transfer {
+                base::AbsoluteHlTransfer::LoadHl => MemoryReadPurpose::LoadHlAbsoluteAddressLow,
+                base::AbsoluteHlTransfer::StoreHl { data } => {
+                    MemoryReadPurpose::StoreHlAbsoluteAddressLow { data }
+                }
+            };
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::MemoryRead(MemoryReadState {
                 transaction_id: m1.operand_transaction_id,
                 address: next_pc,
                 phase: MemoryReadPhase::T1,
-                purpose: MemoryReadPurpose::LoadHlAbsoluteAddressLow,
-            });
-            return Ok(());
-        }
-        if opcode == 0x22 {
-            let data = self.registers.hl;
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::MemoryRead(MemoryReadState {
-                transaction_id: m1.operand_transaction_id,
-                address: next_pc,
-                phase: MemoryReadPhase::T1,
-                purpose: MemoryReadPurpose::StoreHlAbsoluteAddressLow { data },
+                purpose,
             });
             return Ok(());
         }

@@ -228,6 +228,26 @@ pub(crate) enum AbsoluteAccumulatorTransfer {
     StoreA { data: u8 },
 }
 
+/// Prepared BASE transfer between HL and an absolute 16-bit address.
+pub(crate) enum AbsoluteHlTransfer {
+    LoadHl,
+    StoreHl { data: u16 },
+}
+
+/// Decode LD HL,(nn) and LD (nn),HL after opcode SAMPLE.
+/// Store data is captured here so a suspended operand fetch cannot observe a
+/// later accumulator-pair mutation.
+pub(crate) fn dispatch_absolute_hl_transfer(
+    opcode: u8,
+    registers: &Z80Registers,
+) -> Option<AbsoluteHlTransfer> {
+    match opcode {
+        0x2A => Some(AbsoluteHlTransfer::LoadHl),
+        0x22 => Some(AbsoluteHlTransfer::StoreHl { data: registers.hl }),
+        _ => None,
+    }
+}
+
 /// Decode LD A,(nn) and LD (nn),A after opcode SAMPLE.
 pub(crate) fn dispatch_absolute_accumulator_transfer(
     opcode: u8,
@@ -243,11 +263,11 @@ pub(crate) fn dispatch_absolute_accumulator_transfer(
 #[cfg(test)]
 mod tests {
     use super::{
-        AbsoluteAccumulatorTransfer, dispatch_absolute_accumulator_transfer,
-        dispatch_add_hl_register_pair, dispatch_immediate_alu, dispatch_immediate_register_load,
-        dispatch_immediate_register_pair_load, dispatch_inc_dec_register,
-        dispatch_inc_dec_register_pair, dispatch_indirect_hl_alu, dispatch_register_alu,
-        dispatch_register_transfer,
+        AbsoluteAccumulatorTransfer, AbsoluteHlTransfer, dispatch_absolute_accumulator_transfer,
+        dispatch_absolute_hl_transfer, dispatch_add_hl_register_pair, dispatch_immediate_alu,
+        dispatch_immediate_register_load, dispatch_immediate_register_pair_load,
+        dispatch_inc_dec_register, dispatch_inc_dec_register_pair, dispatch_indirect_hl_alu,
+        dispatch_register_alu, dispatch_register_transfer,
     };
     use crate::Z80Registers;
 
@@ -272,6 +292,29 @@ mod tests {
             );
         }
         assert_eq!(registers.a, 0xA6, "dispatch must not mutate registers");
+    }
+
+    #[test]
+    fn absolute_hl_dispatch_captures_store_data_and_rejects_other_opcodes() {
+        let registers = Z80Registers {
+            hl: 0xBEEF,
+            ..Z80Registers::default()
+        };
+        assert!(matches!(
+            dispatch_absolute_hl_transfer(0x2A, &registers),
+            Some(AbsoluteHlTransfer::LoadHl)
+        ));
+        assert!(matches!(
+            dispatch_absolute_hl_transfer(0x22, &registers),
+            Some(AbsoluteHlTransfer::StoreHl { data: 0xBEEF })
+        ));
+        for opcode in [0x00, 0x02, 0x21, 0x32, 0x3A, 0x77] {
+            assert!(
+                dispatch_absolute_hl_transfer(opcode, &registers).is_none(),
+                "opcode {opcode:#04X} is outside the absolute HL subset"
+            );
+        }
+        assert_eq!(registers.hl, 0xBEEF, "dispatch must not mutate registers");
     }
 
     #[test]
