@@ -1210,7 +1210,8 @@ mod tests {
 
     #[test]
     fn disabled_session_runs_cpu_and_raster_without_allocating_or_processing_audio() {
-        let runtime = make_runtime(991, MachineTime::ZERO, 0);
+        let mut runtime = make_runtime(991, MachineTime::ZERO, 0);
+        runtime.enable_software_modeled_raster().unwrap();
         let sink = FakeSink::new(usize::MAX);
         let mut session = SmsAudioSession::<_, 1, 1>::new_without_audio(runtime, sink);
 
