@@ -5129,17 +5129,6 @@ impl Z80 {
             });
             return Ok(());
         }
-        if let Some(register) = immediate_load_register(opcode) {
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::MemoryRead(MemoryReadState {
-                transaction_id: m1.operand_transaction_id,
-                address: next_pc,
-                phase: MemoryReadPhase::T1,
-                purpose: MemoryReadPurpose::LoadRegisterImmediate(register),
-            });
-            return Ok(());
-        }
         if let Some(register) = immediate_load_register_pair(opcode) {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
