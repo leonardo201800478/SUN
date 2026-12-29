@@ -829,13 +829,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.sink.overflow_frames,
             ).into());
             window.set_audio_status(format!(
-                "PSG → WASAPI · capturados {} · DSP {} · PCM entregues {} · descartadas {} · fila {} · underruns {}",
+                "PSG → WASAPI · capturados {} · DSP {} · PCM aceitos {} · host renderizados {} · descartados {} · fila {} · underruns {} · overflows {}",
                 packet.audio.psg_samples_captured,
                 packet.audio.psg_samples_consumed,
                 packet.audio.pcm_frames_delivered,
+                packet.sink.rendered_frames,
                 packet.audio.pcm_frames_dropped,
                 packet.sink.queued_frames,
                 packet.sink.underrun_frames,
+                packet.sink.overflow_frames,
             ).into());
             window.set_status_text(status_message.into());
 
