@@ -1,9 +1,19 @@
+## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
+
+- Main após PR #2223: `fba4e0168314bc166c3906cbb8aa64c28692a502`; PR #2223 integrada por squash.
+- HEAD validado da PR: `e4abd6fe3f2dc0069b8bf693178b798b36042941`; CI #52603240359 SUCCESS. Change-impact, SMS targeted, workspace fmt/Clippy/testes, Release e A08-5 = PASS. Gates condicionais SKIPPED permanecem SKIPPED.
+- F1 bounded first real instruction slice COMPLETE: batching interno com horizonte CHRONOS (#2199), dispatch BASE register/relative (#2219), I/O SMS real com snapshots/receipts (#2220), e INC B + leitura/escrita de RAM na composição SmsMachine/CHRONOS/Bus, com equivalência contínua/particionada e snapshot durante transações pendentes (#2223).
+- Limite: F1 não significa cobertura total das sete spaces, E7 fechado, gameplay, frame apresentado, áudio físico ou ganho de desempenho. F2 e aceitação do produto SMS continuam separados.
+- CHRONOS permanece autoridade temporal única; WAIT, SAMPLE/COMMIT, identidades de transação, receipts, snapshot e replay preservados. E8/ZEXDOC/ZEXALL seguem bloqueados até E7; PR #2050 permanece HOLD.
+
+---
+
 ## Contrato global de processamento de áudio — ADR-0014 / PR #2222
 
 - Todo sistema/runtime do SUN V2 deve consumir o contrato compartilhado `sun-audio-policy::AudioProcessingMode`; não criar controles de áudio específicos por console.
 - `Enabled` é o padrão. `Disabled` omite clocks de síntese, captura, DSP/resampling, PCM e endpoint/worker, preservando CPU, CHRONOS, barramento, I/O observável e vídeo.
 - O modo é escolhido ao construir a sessão e permanece imutável durante sua execução; uma preferência alterada aplica-se à próxima sessão.
-- A implementação SMS está em PR #2222 (Draft); não declarar merge ou validação concluída antes dos gates no SHA exato. Ver `docs/decisions/ADR-0014-global-audio-processing-policy.md`.
+- PR #2222 está MERGED na main (`2143e66c4b01facf01ce5554409aa6d5c0d0c23f`); CI pós-merge #52601827224 = SUCCESS. Ver `docs/decisions/ADR-0014-global-audio-processing-policy.md`.
 
 ## Checkpoint operacional — 29/12/2026 (PR #2218 integrada; BASE direct executor em implementação)
 
