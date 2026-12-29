@@ -1207,7 +1207,10 @@ mod tests {
                 error: VdpRenderError::BlockUnresolved(
                     sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
                 )
-            }) if matches!(boundary.as_ref(), sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. })
+            }) if matches!(
+                boundary.as_ref(),
+                sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. }
+            )
         ));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
     }
