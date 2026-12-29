@@ -41,6 +41,7 @@ pub enum PcmSinkStatus {
     #[default]
     Starting,
     Running,
+    Disabled,
     Stopped,
     Failed,
 }
