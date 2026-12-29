@@ -1,0 +1,111 @@
+# SMS Runtime Operational Telemetry — 001
+
+- **Status:** implementation candidate; PR/CI validation pending
+- **Date:** 2026-12-29
+- **Scope:** SMS1 NTSC runtime, audio session, desktop presenter and host reporting
+- **Architecture decision:** [ADR-0013](../decisions/ADR-0013-host-operational-telemetry.md)
+- **Profiler foundation:** [SMS-PERF-002](SMS_PERF_002_PROFILING_INFRASTRUCTURE.md)
+- **Frame budget:** [SMS-PERF-BUDGET-001](SMS_PERF_BUDGET_001.md)
+
+## 1. Purpose
+
+Expose measured operational costs during a desktop session without changing guest-visible state, CHRONOS time, device timing, snapshots or replay. The report is host-side observability, not a hardware timing authority.
+
+The current increment connects the existing `sun-performance::ProfileRecorder` to actual SMS machine/runtime/audio/presenter boundaries. It does not replace `sun-observability`, whose bounded RAM diagnostic event ring remains separate.
+
+## 2. Configuration
+
+Configuration is read at application/worker startup. It does not require recompilation.
+
+| Environment variable | Default | Meaning |
+|---|---:|---|
+| `SUN_OBSERVABILITY_MODE` | `NORMAL` | `NORMAL`, `PROFILE` or `DEEP` |
+| `SUN_OBSERVABILITY_INTERVAL_MS` | `1000` | Aggregate report interval; clamped to 100–60,000 ms |
+| `SUN_OBSERVABILITY_FRAME_BUDGET_US` | `8000` | Backend frame budget in microseconds |
+
+The 8 ms default is the backend frame ceiling already defined by SMS-PERF-BUDGET-001. The 16.67 ms NTSC display period is a separate outer presentation deadline.
+
+### Modes
+
+- **NORMAL:** cumulative counters and queue gauges. No profiler clock reads or histogram updates in the machine recorder.
+- **PROFILE:** duration spans, fixed histograms, sample counts, mean and approximate p50/p95/p99 upper bounds.
+- **DEEP:** PROFILE plus Z80 instruction-family counts: BASE, CB, ED, DD, FD, DDCB and FDCB. Per-family duration attribution is not yet available.
+
+## 3. Output
+
+The host emits a startup summary, one aggregate report per configured interval while frames are received, diagnostics when the worker reports an error, and a final session summary.
+
+- Console-attached launch: the writer mirrors accepted summaries to stdout.
+- Windows desktop launch: `%LOCALAPPDATA%\SUN\logs\runtime.log` (falls back to APPDATA when LOCALAPPDATA is absent).
+- Linux desktop launch: `$XDG_STATE_HOME/sun/logs/runtime.log`, or `~/.local/state/sun/logs/runtime.log`.
+- The GUI status text exposes the resolved log path.
+
+The UI performs only a non-blocking enqueue to a bounded queue (capacity four). A dedicated host writer thread owns file and console I/O. If the queue fills, a summary is dropped and the writer records the number of dropped summaries on the next accepted line. No machine, CHRONOS, Z80, bus, memory, VDP, PSG or DSP path performs filesystem I/O.
+
+Host log timestamps are wall-clock timestamps. They are not CHRONOS timestamps and never control virtual time.
+
+## 4. Measured counters
+
+| Area | Current measured counters |
+|---|---|
+| CHRONOS / Z80 | CHRONOS clock cycles, Z80 completed T-states and instructions |
+| BUS / MEMORY | completed bus transactions, memory read/write and I/O read/write transactions, WAIT samples, pending request gauge (0/1) |
+| VDP | dispatched scanlines, rendered scanlines, unconfigured scanlines and completed frames |
+| PSG / audio | PSG input clocks, captured/consumed samples, PCM frames produced/delivered/dropped |
+| Audio host | queued frames, underrun and overflow counters exposed by the sink |
+| Presentation | generated/presented/dropped frames, CPU-side RGBA pack and upload-submission spans |
+
+A counter is reported only when its source is available. Missing counters are `N/A`, not estimated.
+
+## 5. Duration boundaries
+
+| Metric | Boundary | Classification |
+|---|---|---|
+| CHRONOS | preview/grant path in the Z80 bridge | Inclusive; do not sum with Z80/bus spans |
+| Z80 | bridge grant completion | Completion span, not full decoder/executor time |
+| BUS/MEM | memory endpoint read and write-commit regions | Measured transaction subregions |
+| BUS I/O | I/O sample and commit regions | Measured transaction subregions |
+| VDP | Mode 4 scanline render call | Does not include all VDP device advancement |
+| PSG | input-clock candidate advancement | Does not represent complete analog/DSP audio cost |
+| Machine runtime slice | runtime call | Inclusive slice; can be multiple slices for a resumable frame |
+| Backend frame | active backend frame work, host sink submission subtracted | Inclusive backend frame boundary; used for the 8 ms budget |
+| Integrated frame | active frame processing including host sink submission | Inclusive; not an exclusive subsystem |
+| Audio DSP | PCM pipeline processing | DSP span |
+| Audio host | sink queue submission | Host submission span; callback execution is not measured |
+| Presenter pack/upload | CPU-side pixel packing and upload submission | Does not measure GPU completion or VSync presentation |
+
+Inclusive spans are not added to exclusive components. The bottleneck selector considers only measured, separately bounded component spans; it excludes CHRONOS, machine runtime slices, backend-frame total and integrated-frame total.
+
+## 6. Explicit N/A boundaries
+
+The current increment does not yet measure:
+
+- CHRONOS event-dispatch count or pending event queue depth.
+- Full bus adapter time outside the measured sample/commit regions.
+- VDP device-advance duration.
+- Full Z80 decode/execute duration or per-family duration (DEEP reports family counts only).
+- GPU completion, VSync or actual scanout latency.
+- Host audio callback execution duration where the sink does not expose it.
+- Reliable allocation counts/bytes.
+- Gameplay-specific throughput or the project-wide 10x performance target.
+
+The pending bus request is currently a 0/1 gauge, not a historical pending-transaction counter. The sink queue depth is a host gauge, not virtual audio work.
+
+## 7. Profiling overhead and deterministic equivalence
+
+The benchmark executable adds `--profile-overhead-only`. It runs paired NORMAL/PROFILE measurements against the synthetic NOP runtime workload, alternates run order, and reports mean/p50/p95/p99 plus the measured overhead. It compares machine snapshots, CHRONOS time and machine counters between modes.
+
+The CI step has no arbitrary performance threshold because shared runners are noisy. The output is classified as **SYNTHETIC MACHINE-ONLY**. It does not represent gameplay, desktop presentation or audio callback overhead.
+
+## 8. Validation status
+
+The implementation candidate includes discriminating tests for:
+
+- actual Z80/CHRONOS/bus/PSG machine spans and instruction-family counters;
+- VDP scanline/frame counters and render spans;
+- audio-session runtime, DSP, host-submit and complete-frame boundaries;
+- profile snapshot merge/delta correctness;
+- deterministic machine state under NORMAL versus DEEP profiling;
+- host log configuration, bounded queueing and orderly file flush.
+
+These tests and the A/B benchmark must pass on the exact PR HEAD before the implementation is considered delivered. No runtime cost or profiling overhead is claimed as measured until the corresponding CI/local output is available. No gameplay baseline is claimed without the accepted real workload.
