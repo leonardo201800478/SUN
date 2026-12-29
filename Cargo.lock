@@ -4173,6 +4173,7 @@ dependencies = [
  "sun-sms-runtime",
  "sun-sms-vdp",
  "sun-z80-core",
+ "sun-audio-policy",
 ]
 
 [[package]]
