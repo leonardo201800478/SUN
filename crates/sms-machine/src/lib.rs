@@ -2248,17 +2248,17 @@ impl SmsMachine {
         {
             let sample = match decode_sms_io_read(pins.port_address) {
                 Some(SmsIoReadTarget::VdpData) => {
-                    let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
-                    bridge
-                        .sample_read_staged(grant, vdp, 0xD001, |candidate| {
+                    let (profile, bridge, vdp) =
+                        (&mut self.profile_recorder, &mut self.bridge, &mut self.vdp);
+                    profile.measure(ProfileMetric::BusIo, || {
+                        bridge.sample_read_staged(grant, vdp, 0xD001, |candidate| {
                             Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
                         })
-                        .map_err(|error| match error {
-                            CommitError::Transaction(error) => {
-                                SmsMachineError::VdpReadSampleCommit(error)
-                            }
-                            CommitError::Effect(never) => match never {},
-                        })?
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::VdpReadSampleCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?
                 }
                 Some(SmsIoReadTarget::ControllerPortA) => {
                     let value = if self.memory.memory_control().io_enabled() {
@@ -2266,9 +2266,9 @@ impl SmsMachine {
                     } else {
                         0xFF
                     };
-                    self.bridge
-                        .sample_read(grant, value)
-                        .map_err(SmsMachineError::Bridge)?
+                    self.profile_recorder.measure(ProfileMetric::BusIo, || {
+                        self.bridge.sample_read(grant, value)
+                    }).map_err(SmsMachineError::Bridge)?
                 }
                 Some(SmsIoReadTarget::ControllerPortB) => {
                     let value = if self.memory.memory_control().io_enabled() {
@@ -2293,19 +2293,19 @@ impl SmsMachine {
                 Some(SmsIoReadTarget::VdpStatus) => {
                     let mut stage = self.vdp.status_read_stage();
                     let sample = {
-                        let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
-                        let sample = bridge
-                            .sample_read_staged(grant, &mut stage, 0xD003, |candidate| {
+                        let (profile, bridge, vdp) =
+                            (&mut self.profile_recorder, &mut self.bridge, &mut self.vdp);
+                        let sample = profile.measure(ProfileMetric::BusIo, || {
+                            bridge.sample_read_staged(grant, &mut stage, 0xD003, |candidate| {
                                 Ok::<u64, Infallible>(u64::from(
                                     candidate.read_status_port().software_compatibility_value,
                                 ))
                             })
-                            .map_err(|error| match error {
-                                CommitError::Transaction(error) => {
-                                    SmsMachineError::VdpReadSampleCommit(error)
-                                }
-                                CommitError::Effect(never) => match never {},
-                            })?;
+                        })
+                        .map_err(|error| match error {
+                            CommitError::Transaction(error) => SmsMachineError::VdpReadSampleCommit(error),
+                            CommitError::Effect(never) => match never {},
+                        })?;
                         vdp.apply_status_read_stage(stage);
                         sample
                     };
@@ -2328,20 +2328,20 @@ impl SmsMachine {
         if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
-            let (bridge, vdp, memory, controller_port_3f) = (
+            let (profile, bridge, vdp, memory, controller_port_3f) = (
+                &mut self.profile_recorder,
                 &mut self.bridge,
                 &mut self.vdp,
                 &mut self.memory,
                 &mut self.controller_port_3f,
             );
             let receipt = match target {
-                SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => bridge
-                    .commit_io_write(
+                SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
                         effect_id,
                         || psg_after_tstate.write_data(data).map(|_| ()),
-                    )
+                    ))
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
                         CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
@@ -2355,7 +2355,7 @@ impl SmsMachine {
                             let _ = vdp.write_data_port(data);
                             Ok::<(), Infallible>(())
                         },
-                    )
+                    ))
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
                         CommitError::Effect(never) => match never {},
@@ -2369,7 +2369,7 @@ impl SmsMachine {
                             let _ = vdp.write_control_port(data);
                             Ok::<(), Infallible>(())
                         },
-                    )
+                    ))
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
                         CommitError::Effect(never) => match never {},
@@ -2383,7 +2383,7 @@ impl SmsMachine {
                             memory.write_memory_control_port(data);
                             Ok::<(), Infallible>(())
                         },
-                    )
+                    ))
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
@@ -2397,7 +2397,7 @@ impl SmsMachine {
                             *controller_port_3f = data;
                             Ok::<(), Infallible>(())
                         },
-                    )
+                    ))
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
@@ -2409,7 +2409,7 @@ impl SmsMachine {
                         BusBoundary::IoWriteOperationCompletion,
                         effect_id,
                         || Ok::<(), Infallible>(()),
-                    )
+                    ))
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
