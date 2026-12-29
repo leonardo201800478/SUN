@@ -560,7 +560,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_session_ready(false);
                     window.set_can_start(false);
                     window.set_status_text(
-                        "Parada solicitada; aguardando o encerramento do worker e da saída WASAPI.".into(),
+                        "Parada solicitada; aguardando o encerramento do worker e da saída de áudio, se ativa.".into(),
                     );
                 } else {
                     window.set_can_start(!window.get_rom_path().is_empty());
@@ -826,7 +826,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                             telemetry.last_submission_at = Some(now);
                             format!(
-                                "Frame {frame_index} (Mode4) enviado ao presenter; áudio e vídeo avançaram no mesmo CHRONOS."
+                                "Frame {frame_index} (Mode4) enviado ao presenter; runtime e vídeo avançaram no mesmo CHRONOS, áudio conforme a política da sessão."
                             )
                         }
                         Err(error) => {
@@ -843,7 +843,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     total_lines,
                 } => format!(
                     "Frame {frame_index} (Unconfigured): {unconfigured_lines} linhas fora de Mode 4, \
-                     {mode4_lines} em Mode 4 (total {total_lines}); áudio PSG publicado sem fabricar pixels."
+                     {mode4_lines} em Mode 4 (total {total_lines}); áudio conforme a política da sessão, sem fabricar pixels."
                 ),
             };
 
