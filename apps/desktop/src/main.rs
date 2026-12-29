@@ -1478,7 +1478,7 @@ fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, as
 #[cfg(test)]
 mod runtime_profile_gate_tests {
     use super::{profile_bottleneck, supports_current_runtime_console};
-    use sun_sms_runtime::{ProfileMetric, ProfileRecorder, ProfileSnapshot};
+    use sun_performance::{ProfileMetric, ProfileRecorder, ProfileSnapshot};
 
     #[test]
     fn sms1_runtime_gate_does_not_depend_on_firmware_region() {
