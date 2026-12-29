@@ -1975,6 +1975,21 @@ pub enum SmsRuntimeSoftwareFrameOutcome {
     },
 }
 
+/// Complete frame result for execution under the project-wide audio policy.
+/// Unlike the legacy frame API, this preserves both Mode 4 and unconfigured outcomes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SmsRuntimeSoftwareFramePolicyOutcome {
+    FrameComplete {
+        frame: SmsRuntimeCompletedFrame,
+    },
+    StoppedBeforeBoundary {
+        boundary: Box<SmsVdpBoundaryRunOutcome>,
+        frame_index: u64,
+        scanline_index: u16,
+        collected_scanlines: usize,
+    },
+}
+
 /// Errors from the autonomous software-modeled raster path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmsRuntimeSoftwareFrameError {
@@ -2193,16 +2208,7 @@ impl SmsRuntime {
         if let Some(frame) = self.pending_completed_frame.take() {
             self.performance_counters.frames_completed =
                 self.performance_counters.frames_completed.saturating_add(1);
-            return Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame });
-        }
-        if assembler.unconfigured_lines() > 0 {
-            let total_lines = start_cursor.region().frame_lines();
-            let frame = assembler
-                .complete_unconfigured_frame(target_frame, total_lines)
-                .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
-            self.performance_counters.frames_completed =
-                self.performance_counters.frames_completed.saturating_add(1);
-            return Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame });
+            Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame })
         }
         Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
     }
@@ -2212,7 +2218,7 @@ impl SmsRuntime {
         latched_vertical_scroll: u8,
         audio_policy: sun_audio_policy::AudioProcessingMode,
         wait_sample_provider: F,
-    ) -> Result<SmsRuntimeSoftwareFrameOutcome, SmsRuntimeSoftwareFrameError>
+    ) -> Result<SmsRuntimeSoftwareFramePolicyOutcome, SmsRuntimeSoftwareFrameError>
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
@@ -2264,7 +2270,7 @@ impl SmsRuntime {
 
             match outcome {
                 stopped @ SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
-                    return Ok(SmsRuntimeSoftwareFrameOutcome::StoppedBeforeBoundary {
+                    return Ok(SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary {
                         boundary: Box::new(stopped),
                         frame_index,
                         scanline_index,
@@ -2333,7 +2339,7 @@ impl SmsRuntime {
         if let Some(frame) = self.pending_completed_frame.take() {
             self.performance_counters.frames_completed =
                 self.performance_counters.frames_completed.saturating_add(1);
-            Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame })
+            Ok(SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete { frame })
         } else {
             Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
         }
@@ -2343,7 +2349,7 @@ impl SmsRuntime {
         &mut self,
         latched_vertical_scroll: u8,
         audio_policy: sun_audio_policy::AudioProcessingMode,
-    ) -> Result<SmsRuntimeSoftwareFrameOutcome, SmsRuntimeSoftwareFrameError>
+    ) -> Result<SmsRuntimeSoftwareFramePolicyOutcome, SmsRuntimeSoftwareFrameError>
     {
         const MAX_TSTATES_PER_LINE: u64 = 229;
         let assembler = self
@@ -2391,7 +2397,7 @@ impl SmsRuntime {
 
             match outcome {
                 stopped @ SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
-                    return Ok(SmsRuntimeSoftwareFrameOutcome::StoppedBeforeBoundary {
+                    return Ok(SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary {
                         boundary: Box::new(stopped),
                         frame_index,
                         scanline_index,
@@ -2460,7 +2466,7 @@ impl SmsRuntime {
         if let Some(frame) = self.pending_completed_frame.take() {
             self.performance_counters.frames_completed =
                 self.performance_counters.frames_completed.saturating_add(1);
-            Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame })
+            Ok(SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete { frame })
         } else {
             Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
         }
