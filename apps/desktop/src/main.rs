@@ -7,6 +7,7 @@ mod firmware_manager;
 mod input;
 mod media;
 mod preferences;
+mod telemetry;
 pub mod video_presenter;
 
 use std::{
@@ -20,6 +21,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use audio_output::{PcmSinkStats, SmsAudioCounters};
 use backend::{BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus};
 use commands::CommandId;
 use firmware_manager::{
@@ -32,12 +34,18 @@ use preferences::Preferences;
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
-use sun_sms_runtime::{SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode};
+use sun_sms_runtime::{
+    ProfileMetric, ProfileSnapshot, SmsMachinePerformanceCounters, SmsRuntimeCompletedFrame,
+    SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
+};
+use telemetry::{ObservabilityConfig, OperationalLog};
 use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let observability_config = ObservabilityConfig::from_env();
+    let operational_log = Rc::new(RefCell::new(OperationalLog::open().ok()));
     let preferences = Rc::new(RefCell::new(Preferences::load()));
     let graphics_backend = match select_graphics_backend() {
         Ok(selection) => selection,
@@ -61,6 +69,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let firmware_entries = Arc::new(Mutex::new(Vec::<SmsFirmwareScanEntry>::new()));
     let firmware_scan_generation = Arc::new(AtomicU64::new(0));
     let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
+    video_presenter
+        .borrow_mut()
+        .set_profile_mode(observability_config.mode);
     let session_worker = Rc::new(RefCell::new(None::<SmsDesktopWorker>));
     let gui_telemetry = Rc::new(RefCell::new(GuiTelemetry::default()));
     let backend = BackendCapabilities::integrated_idle();
@@ -106,7 +117,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window
         .set_firmware_status("Selecione uma pasta e execute o scan explícito de firmware.".into());
     refresh_firmware_options(&window, &firmware_entries, &preferences.borrow());
-    window.set_backend_status(backend.status().into());
+    let log_path = operational_log
+        .borrow()
+        .as_ref()
+        .map(|log| log.path().display().to_string())
+        .unwrap_or_else(|| "indisponível".to_owned());
+    window.set_backend_status(format!("{} · log: {}", backend.status(), log_path).into());
     window.set_session_ready(backend.sms_session);
     window.set_status_text(
         "Interface pronta. Selecione uma ROM SMS; a sessão só será marcada como pronta após a confirmação do worker."
@@ -639,6 +655,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let poll_worker = Rc::clone(&session_worker);
     let poll_presenter = Rc::clone(&video_presenter);
     let poll_telemetry = Rc::clone(&gui_telemetry);
+    let poll_log = Rc::clone(&operational_log);
+    let poll_config = observability_config;
     let weak_window = window.as_weak();
     let ui_timer = Timer::default();
     ui_timer.start(TimerMode::Repeated, Duration::from_millis(5), move || {
@@ -652,9 +670,57 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // The worker emits its first Info only after the runtime and audio session exist.
                     window.set_session_ready(true);
                     window.set_can_start(true);
-                    window.set_backend_status(message.into());
+                    let presenter_profile = poll_presenter.borrow().profile_snapshot();
+                    let startup = {
+                        let mut telemetry = poll_telemetry.borrow_mut();
+                        if telemetry.session_started {
+                            false
+                        } else {
+                            *telemetry = GuiTelemetry {
+                                session_started: true,
+                                last_reported_at: Some(Instant::now()),
+                                previous_profile: presenter_profile,
+                                latest_profile: presenter_profile,
+                                ..GuiTelemetry::default()
+                            };
+                            true
+                        }
+                    };
+                    let log_path = poll_log
+                        .borrow()
+                        .as_ref()
+                        .map(|log| log.path().display().to_string())
+                        .unwrap_or_else(|| "indisponível".to_owned());
+                    if startup {
+                        if let Some(log) = poll_log.borrow_mut().as_mut() {
+                            let _ = log.write_line(&format!(
+                                "SUN V2 | SMS | SOFTWARE_PROFILE=SMS1_NTSC_JAPAN | PHYSICAL_IDENTITY=UNKNOWN | RUNNING | Z80=active | VDP=software raster Mode4 | PSG=SN76489 | CHRONOS=serial | PRESENT=WGPU30 | AUDIO=WASAPI | OBSERVABILITY={} | INTERVAL_MS={} | BACKEND_BUDGET_US={} | LOG={}",
+                                poll_config.mode_label(),
+                                poll_config.interval.as_millis(),
+                                poll_config.frame_budget.as_micros(),
+                                log_path,
+                            ));
+                        }
+                    } else if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&format!("WORKER STATUS: {message}"));
+                    }
+                    window.set_backend_status(format!("{message} · log: {log_path}").into());
                 }
                 WorkerStatus::ResetComplete => {
+                    poll_presenter.borrow_mut().reset_profile();
+                    let presenter_profile = poll_presenter.borrow().profile_snapshot();
+                    *poll_telemetry.borrow_mut() = GuiTelemetry {
+                        session_started: true,
+                        last_reported_at: Some(Instant::now()),
+                        previous_profile: presenter_profile,
+                        latest_profile: presenter_profile,
+                        ..GuiTelemetry::default()
+                    };
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(
+                            "SESSION RESET | counters and profile interval restarted",
+                        );
+                    }
                     window.set_backend_status("Sessão SMS1 reiniciada.".into());
                     window.set_diagnostic_error("".into());
                     window.set_diagnostic_pc("".into());
@@ -665,6 +731,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
                 WorkerStatus::InitFailed(diagnostic) => {
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&format!("INIT FAILED: {}", diagnostic.summary()));
+                    }
                     window.set_session_ready(false);
                     window.set_can_start(false);
                     window.set_diagnostic_error(diagnostic.error_kind.clone().into());
@@ -676,6 +745,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 WorkerStatus::Stopped(diagnostic)
                 | WorkerStatus::RuntimeError(diagnostic)
                 | WorkerStatus::AudioError(diagnostic) => {
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&format!(
+                            "RUNTIME STATUS: {}",
+                            diagnostic.summary()
+                        ));
+                    }
                     // The session still exists but is paused; keep Stop/Reset available.
                     window.set_session_ready(true);
                     window.set_can_start(true);
@@ -690,7 +765,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         if let Ok(packet) = worker.try_recv_frame() {
             let mut telemetry = poll_telemetry.borrow_mut();
-            let mut fps = 0.0_f64;
+            let mut submission_rate_hz = 0.0_f64;
             let status_message = match &packet.frame {
                 SmsRuntimeCompletedFrame::Mode4(frame) => {
                     let frame_index = frame.frame_index();
@@ -699,24 +774,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .present_sms_frame(&window, frame);
                     match present_result {
                         Ok(()) => {
-                            telemetry.frames_presented =
-                                telemetry.frames_presented.saturating_add(1);
+                            telemetry.frames_submitted_to_presenter =
+                                telemetry.frames_submitted_to_presenter.saturating_add(1);
                             let now = Instant::now();
-                            if let Some(previous) = telemetry.last_presented_at {
+                            if let Some(previous) = telemetry.last_submission_at {
                                 let interval = now.duration_since(previous).as_secs_f64();
                                 if interval > 0.0 {
-                                    fps = 1.0 / interval;
+                                    submission_rate_hz = 1.0 / interval;
                                 }
                             }
-                            telemetry.last_presented_at = Some(now);
+                            telemetry.last_submission_at = Some(now);
                             format!(
-                                "Frame {frame_index} (Mode4) publicado; áudio e vídeo avançaram no mesmo CHRONOS."
+                                "Frame {frame_index} (Mode4) enviado ao presenter; áudio e vídeo avançaram no mesmo CHRONOS."
                             )
                         }
                         Err(error) => {
-                            telemetry.presenter_dropped =
-                                telemetry.presenter_dropped.saturating_add(1);
-                            format!("Frame {frame_index} descartado na apresentação: {error}")
+                            telemetry.presenter_submission_failures =
+                                telemetry.presenter_submission_failures.saturating_add(1);
+                            format!("Falha ao enviar frame {frame_index} ao presenter: {error}")
                         }
                     }
                 }
@@ -733,7 +808,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let total_dropped = packet
                 .dropped_frames
-                .saturating_add(telemetry.presenter_dropped);
+                .saturating_add(telemetry.presenter_submission_failures);
             window.set_video_counters_text(format!(
                 "Mode4: {} · Unconfigured: {} · linhas fora Mode4: {} (Mode4: {}, total: {})",
                 packet.mode4_frames,
@@ -743,29 +818,118 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.last_total_lines,
             ).into());
             window.set_telemetry_text(format!(
-                "FPS {fps:.1} · frame {:.2} ms · gerados {} (M4 {} / Uncfg {}) · apresentados {} · descartados {} · PSG {}/{} · PCM {}/{} · underruns {}",
+                "SUBMIT/s {submission_rate_hz:.1} · worker slice {:.2} ms · backend frame {} ms · integrated {} ms · gerados {} (M4 {} / Uncfg {}) · submetidos {} (display=N/A) · descartados {} · PSG {}/{} · PCM accepted {} · endpoint written {} · dropped {} · underruns {} · overflows {}",
                 packet.emulation_time.as_secs_f64() * 1000.0,
+                format_optional_ms(packet.backend_frame_time_ns),
+                format_optional_ms(packet.integrated_frame_time_ns),
                 packet.produced_frames,
                 packet.mode4_frames,
                 packet.unconfigured_frames,
-                telemetry.frames_presented,
+                telemetry.frames_submitted_to_presenter,
                 total_dropped,
                 packet.audio.psg_samples_captured,
                 packet.audio.psg_samples_consumed,
                 packet.audio.pcm_frames_delivered,
-                packet.audio.pcm_frames_produced,
+                packet.sink.rendered_frames,
+                packet.audio.pcm_frames_dropped,
                 packet.sink.underrun_frames,
+                packet.sink.overflow_frames,
             ).into());
             window.set_audio_status(format!(
-                "PSG → WASAPI · capturados {} · DSP {} · PCM entregues {} · descartadas {} · fila {} · underruns {}",
+                "PSG → WASAPI ({:?}) · capturados {} · DSP {} · PCM aceitos {} · endpoint escritos {} · descartados {} · fila {} · underruns {} · overflows {}",
+                packet.sink.status,
                 packet.audio.psg_samples_captured,
                 packet.audio.psg_samples_consumed,
                 packet.audio.pcm_frames_delivered,
+                packet.sink.rendered_frames,
                 packet.audio.pcm_frames_dropped,
                 packet.sink.queued_frames,
                 packet.sink.underrun_frames,
+                packet.sink.overflow_frames,
             ).into());
             window.set_status_text(status_message.into());
+
+            telemetry.deadline_misses = packet.deadline_misses;
+            let mut current_profile = packet.profile;
+            current_profile.merge(&poll_presenter.borrow().profile_snapshot());
+            let current_machine = packet.machine_performance;
+            let current_runtime = packet.runtime_performance;
+            let current_audio = packet.audio;
+            let current_sink = packet.sink;
+            telemetry.latest_profile = current_profile;
+            telemetry.latest_machine = current_machine;
+            telemetry.latest_runtime = current_runtime;
+            telemetry.latest_audio = current_audio;
+            telemetry.latest_sink = current_sink;
+            telemetry.latest_emulation_time = packet.emulation_time;
+            telemetry.latest_backend_frame_time_ns = packet.backend_frame_time_ns;
+            telemetry.latest_integrated_frame_time_ns = packet.integrated_frame_time_ns;
+
+            let now = Instant::now();
+            if let Some(previous_report) = telemetry.last_reported_at {
+                let interval = now.duration_since(previous_report);
+                if interval >= poll_config.interval {
+                    let profile_delta = current_profile.delta_since(&telemetry.previous_profile);
+                    let machine_delta =
+                        delta_machine_counters(current_machine, telemetry.previous_machine);
+                    let runtime_delta =
+                        delta_runtime_counters(current_runtime, telemetry.previous_runtime);
+                    let audio_delta = delta_audio_counters(current_audio, telemetry.previous_audio);
+                    let sink_delta = delta_sink_stats(current_sink, telemetry.previous_sink);
+                    let produced_delta = packet
+                        .produced_frames
+                        .saturating_sub(telemetry.previous_produced_frames);
+                    let submitted_delta = telemetry
+                        .frames_submitted_to_presenter
+                        .saturating_sub(telemetry.previous_submitted_frames);
+                    let dropped_delta =
+                        total_dropped.saturating_sub(telemetry.previous_dropped_frames);
+                    let deadline_delta = telemetry
+                        .deadline_misses
+                        .saturating_sub(telemetry.previous_deadline_misses);
+                    let summary = operational_summary(OperationalSummaryInput {
+                        config: poll_config,
+                        elapsed: interval,
+                        profile: &profile_delta,
+                        machine: machine_delta,
+                        runtime: runtime_delta,
+                        audio: audio_delta,
+                        sink: sink_delta,
+                        chronos_ticks: packet.chronos_ticks,
+                        pending_psg_samples: packet.pending_psg_samples,
+                        pending_bus_transaction: packet.pending_bus_transaction,
+                        produced_frames: produced_delta,
+                        submitted_frames: submitted_delta,
+                        dropped_frames: dropped_delta,
+                        deadline_misses: telemetry.deadline_misses,
+                        interval_deadline_misses: deadline_delta,
+                    });
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&summary);
+                    }
+                    telemetry.previous_profile = current_profile;
+                    telemetry.previous_machine = current_machine;
+                    telemetry.previous_runtime = current_runtime;
+                    telemetry.previous_audio = current_audio;
+                    telemetry.previous_sink = current_sink;
+                    telemetry.previous_produced_frames = packet.produced_frames;
+                    telemetry.previous_submitted_frames = telemetry.frames_submitted_to_presenter;
+                    telemetry.previous_dropped_frames = total_dropped;
+                    telemetry.previous_deadline_misses = telemetry.deadline_misses;
+                    telemetry.last_reported_at = Some(now);
+                }
+            } else {
+                telemetry.last_reported_at = Some(now);
+                telemetry.previous_profile = current_profile;
+                telemetry.previous_machine = current_machine;
+                telemetry.previous_runtime = current_runtime;
+                telemetry.previous_audio = current_audio;
+                telemetry.previous_sink = current_sink;
+                telemetry.previous_produced_frames = packet.produced_frames;
+                telemetry.previous_submitted_frames = telemetry.frames_submitted_to_presenter;
+                telemetry.previous_dropped_frames = total_dropped;
+                telemetry.previous_deadline_misses = telemetry.deadline_misses;
+            }
         }
 
         if worker.is_finished() {
@@ -775,6 +939,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Err(error) => window.set_backend_status(
                         format!("Worker SMS encerrado com falha: {error}").into(),
                     ),
+                }
+            }
+            {
+                let mut telemetry = poll_telemetry.borrow_mut();
+                if telemetry.session_started {
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&format!(
+                            "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | endpoint written={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
+                            telemetry.frames_submitted_to_presenter,
+                            telemetry.presenter_submission_failures,
+                            telemetry.deadline_misses,
+                            telemetry.latest_runtime.frames_completed,
+                            telemetry.latest_machine.z80_instructions_completed,
+                            telemetry.latest_machine.chronos_clock_cycles_advanced,
+                            telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
+                            telemetry
+                                .latest_backend_frame_time_ns
+                                .map(|value| value as f64 / 1_000_000.0),
+                            telemetry
+                                .latest_integrated_frame_time_ns
+                                .map(|value| value as f64 / 1_000_000.0),
+                            telemetry.latest_audio.pcm_frames_delivered,
+                            telemetry.latest_audio.pcm_frames_dropped,
+                            telemetry.latest_sink.rendered_frames,
+                            telemetry.latest_sink.status,
+                            telemetry.latest_sink.underrun_frames,
+                            telemetry.latest_sink.overflow_frames,
+                            telemetry.latest_sink.queued_frames,
+                            metric_summary(
+                        &telemetry.latest_profile,
+                        ProfileMetric::IntegratedMachineFrame,
+                    ),
+                        ));
+                    }
+                    telemetry.session_started = false;
+                    telemetry.last_reported_at = None;
                 }
             }
             window.set_session_ready(false);
@@ -794,15 +994,369 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         worker.join()?;
     }
+    {
+        let mut telemetry = gui_telemetry.borrow_mut();
+        if telemetry.session_started {
+            if let Some(log) = operational_log.borrow_mut().as_mut() {
+                let _ = log.write_line(&format!(
+                    "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | endpoint written={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
+                    telemetry.frames_submitted_to_presenter,
+                    telemetry.presenter_submission_failures,
+                    telemetry.deadline_misses,
+                    telemetry.latest_runtime.frames_completed,
+                    telemetry.latest_machine.z80_instructions_completed,
+                    telemetry.latest_machine.chronos_clock_cycles_advanced,
+                    telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
+                    telemetry
+                        .latest_backend_frame_time_ns
+                        .map(|value| value as f64 / 1_000_000.0),
+                    telemetry
+                        .latest_integrated_frame_time_ns
+                        .map(|value| value as f64 / 1_000_000.0),
+                    telemetry.latest_audio.pcm_frames_delivered,
+                    telemetry.latest_audio.pcm_frames_dropped,
+                    telemetry.latest_sink.rendered_frames,
+                    telemetry.latest_sink.status,
+                    telemetry.latest_sink.underrun_frames,
+                    telemetry.latest_sink.overflow_frames,
+                    telemetry.latest_sink.queued_frames,
+                    metric_summary(
+                        &telemetry.latest_profile,
+                        ProfileMetric::IntegratedMachineFrame,
+                    ),
+                ));
+            }
+            telemetry.session_started = false;
+        }
+    }
+    if let Some(log) = operational_log.borrow_mut().as_mut() {
+        log.shutdown();
+    }
     event_loop_result?;
     Ok(())
 }
 
 #[derive(Default)]
 struct GuiTelemetry {
-    frames_presented: u64,
-    presenter_dropped: u64,
-    last_presented_at: Option<Instant>,
+    frames_submitted_to_presenter: u64,
+    presenter_submission_failures: u64,
+    last_submission_at: Option<Instant>,
+    last_reported_at: Option<Instant>,
+    session_started: bool,
+    deadline_misses: u64,
+    previous_deadline_misses: u64,
+    previous_profile: ProfileSnapshot,
+    previous_machine: SmsMachinePerformanceCounters,
+    previous_runtime: SmsRuntimePerformanceCounters,
+    previous_audio: SmsAudioCounters,
+    previous_sink: PcmSinkStats,
+    previous_produced_frames: u64,
+    previous_submitted_frames: u64,
+    previous_dropped_frames: u64,
+    latest_profile: ProfileSnapshot,
+    latest_machine: SmsMachinePerformanceCounters,
+    latest_runtime: SmsRuntimePerformanceCounters,
+    latest_audio: SmsAudioCounters,
+    latest_sink: PcmSinkStats,
+
+    latest_emulation_time: Duration,
+    latest_backend_frame_time_ns: Option<u64>,
+    latest_integrated_frame_time_ns: Option<u64>,
+}
+
+fn delta_machine_counters(
+    current: SmsMachinePerformanceCounters,
+    previous: SmsMachinePerformanceCounters,
+) -> SmsMachinePerformanceCounters {
+    SmsMachinePerformanceCounters {
+        z80_tstates_completed: current
+            .z80_tstates_completed
+            .saturating_sub(previous.z80_tstates_completed),
+        z80_instructions_completed: current
+            .z80_instructions_completed
+            .saturating_sub(previous.z80_instructions_completed),
+        chronos_clock_cycles_advanced: current
+            .chronos_clock_cycles_advanced
+            .saturating_sub(previous.chronos_clock_cycles_advanced),
+        bus_transactions_completed: current
+            .bus_transactions_completed
+            .saturating_sub(previous.bus_transactions_completed),
+        memory_read_transactions: current
+            .memory_read_transactions
+            .saturating_sub(previous.memory_read_transactions),
+        memory_write_transactions: current
+            .memory_write_transactions
+            .saturating_sub(previous.memory_write_transactions),
+        io_read_transactions: current
+            .io_read_transactions
+            .saturating_sub(previous.io_read_transactions),
+        io_write_transactions: current
+            .io_write_transactions
+            .saturating_sub(previous.io_write_transactions),
+        wait_samples_recorded: current
+            .wait_samples_recorded
+            .saturating_sub(previous.wait_samples_recorded),
+        psg_input_clocks_advanced: current
+            .psg_input_clocks_advanced
+            .saturating_sub(previous.psg_input_clocks_advanced),
+        instruction_family_counts: std::array::from_fn(|index| {
+            current.instruction_family_counts[index]
+                .saturating_sub(previous.instruction_family_counts[index])
+        }),
+    }
+}
+
+fn delta_runtime_counters(
+    current: SmsRuntimePerformanceCounters,
+    previous: SmsRuntimePerformanceCounters,
+) -> SmsRuntimePerformanceCounters {
+    SmsRuntimePerformanceCounters {
+        scanlines_dispatched: current
+            .scanlines_dispatched
+            .saturating_sub(previous.scanlines_dispatched),
+        vdp_scanlines_rendered: current
+            .vdp_scanlines_rendered
+            .saturating_sub(previous.vdp_scanlines_rendered),
+        unconfigured_scanlines: current
+            .unconfigured_scanlines
+            .saturating_sub(previous.unconfigured_scanlines),
+        frames_completed: current
+            .frames_completed
+            .saturating_sub(previous.frames_completed),
+    }
+}
+
+fn delta_audio_counters(current: SmsAudioCounters, previous: SmsAudioCounters) -> SmsAudioCounters {
+    SmsAudioCounters {
+        psg_samples_captured: current
+            .psg_samples_captured
+            .saturating_sub(previous.psg_samples_captured),
+        psg_samples_consumed: current
+            .psg_samples_consumed
+            .saturating_sub(previous.psg_samples_consumed),
+        pcm_frames_produced: current
+            .pcm_frames_produced
+            .saturating_sub(previous.pcm_frames_produced),
+        pcm_frames_delivered: current
+            .pcm_frames_delivered
+            .saturating_sub(previous.pcm_frames_delivered),
+        pcm_frames_dropped: current
+            .pcm_frames_dropped
+            .saturating_sub(previous.pcm_frames_dropped),
+    }
+}
+
+fn delta_sink_stats(current: PcmSinkStats, previous: PcmSinkStats) -> PcmSinkStats {
+    PcmSinkStats {
+        status: current.status,
+        queued_frames: current.queued_frames,
+        underrun_frames: current
+            .underrun_frames
+            .saturating_sub(previous.underrun_frames),
+        overflow_frames: current
+            .overflow_frames
+            .saturating_sub(previous.overflow_frames),
+        rendered_frames: current
+            .rendered_frames
+            .saturating_sub(previous.rendered_frames),
+    }
+}
+
+fn metric_summary(profile: &ProfileSnapshot, metric: ProfileMetric) -> String {
+    let stats = *profile.metric(metric);
+    if stats.samples == 0 {
+        return "N/A".to_owned();
+    }
+    let mean_us = stats.mean_ns().unwrap_or(0) / 1_000;
+    let p50_us = stats.percentile_upper_bound_ns(50).unwrap_or(0) / 1_000;
+    let p95_us = stats.percentile_upper_bound_ns(95).unwrap_or(0) / 1_000;
+    let p99_us = stats.percentile_upper_bound_ns(99).unwrap_or(0) / 1_000;
+    let max_us = stats.max_ns / 1_000;
+    format!(
+        "avg={mean_us}us p50_upper={p50_us}us p95_upper={p95_us}us p99_upper={p99_us}us max_bucket_upper={max_us}us n={} work_units={} {}",
+        stats.samples,
+        stats.work_units,
+        metric_work_unit_label(metric),
+    )
+}
+
+fn metric_work_unit_label(metric: ProfileMetric) -> &'static str {
+    match metric {
+        ProfileMetric::Chronos => "grant/preview operations",
+        ProfileMetric::Z80 => "T-states",
+        ProfileMetric::BusMemory => "memory endpoint operations",
+        ProfileMetric::Vdp => "scanlines",
+        ProfileMetric::Psg => "PSG input-clock advancement attempts",
+        ProfileMetric::MachineTotal => "T-states",
+        ProfileMetric::PsgCaptureRun => "PSG capture samples",
+        ProfileMetric::AudioDsp => "PSG input samples",
+        ProfileMetric::VdpFrame => "scanlines",
+        ProfileMetric::PresenterPack => "pixels",
+        ProfileMetric::PresenterUpload => "bytes",
+        ProfileMetric::AudioHostPipeline => "PCM output frames",
+        ProfileMetric::IntegratedMachineFrame => "T-states",
+        ProfileMetric::BusIo => "I/O endpoint operations",
+        ProfileMetric::BackendFrame => "T-states",
+    }
+}
+
+fn profile_bottleneck(profile: &ProfileSnapshot) -> &'static str {
+    let candidates = [
+        (ProfileMetric::Z80, "Z80 completion"),
+        (ProfileMetric::BusMemory, "BUS/MEM endpoint"),
+        (ProfileMetric::BusIo, "BUS I/O"),
+        (ProfileMetric::Vdp, "VDP render"),
+        (ProfileMetric::Psg, "PSG clock"),
+        (ProfileMetric::AudioDsp, "AUDIO DSP"),
+        (ProfileMetric::AudioHostPipeline, "AUDIO HOST"),
+        (ProfileMetric::PresenterPack, "PRESENTER pack"),
+        (
+            ProfileMetric::PresenterUpload,
+            "PRESENTER upload submission",
+        ),
+    ];
+    candidates
+        .into_iter()
+        .filter(|(metric, _)| profile.metric(*metric).samples > 0)
+        .max_by_key(|(metric, _)| profile.metric(*metric).total_ns)
+        .map_or("dados insuficientes", |(_, label)| label)
+}
+
+fn format_optional_ms(value: Option<u64>) -> String {
+    value
+        .map(|nanoseconds| format!("{:.2}", nanoseconds as f64 / 1_000_000.0))
+        .unwrap_or_else(|| "N/A".to_owned())
+}
+
+struct OperationalSummaryInput<'a> {
+    config: ObservabilityConfig,
+    elapsed: Duration,
+    profile: &'a ProfileSnapshot,
+    machine: SmsMachinePerformanceCounters,
+    runtime: SmsRuntimePerformanceCounters,
+    audio: SmsAudioCounters,
+    sink: PcmSinkStats,
+    chronos_ticks: u128,
+    pending_psg_samples: usize,
+    pending_bus_transaction: bool,
+    produced_frames: u64,
+    submitted_frames: u64,
+    dropped_frames: u64,
+    deadline_misses: u64,
+    interval_deadline_misses: u64,
+}
+
+fn operational_summary(input: OperationalSummaryInput<'_>) -> String {
+    let OperationalSummaryInput {
+        config,
+        elapsed,
+        profile,
+        machine,
+        runtime,
+        audio,
+        sink,
+        chronos_ticks,
+        pending_psg_samples,
+        pending_bus_transaction,
+        produced_frames,
+        submitted_frames,
+        dropped_frames,
+        deadline_misses,
+        interval_deadline_misses,
+    } = input;
+    let seconds = elapsed.as_secs_f64().max(0.001);
+    let submission_rate_hz = submitted_frames as f64 / seconds;
+    let instructions_per_second = machine.z80_instructions_completed as f64 / seconds;
+    let tstates_per_second = machine.z80_tstates_completed as f64 / seconds;
+    let memory_transactions = machine
+        .memory_read_transactions
+        .saturating_add(machine.memory_write_transactions);
+    let io_transactions = machine
+        .io_read_transactions
+        .saturating_add(machine.io_write_transactions);
+    let family_summary = if config.mode == sun_sms_runtime::ProfileMode::Deep {
+        format!(
+            "BASE +{} | CB +{} | ED +{} | DD +{} | FD +{} | DDCB +{} | FDCB +{}",
+            machine.instruction_family_counts[0],
+            machine.instruction_family_counts[1],
+            machine.instruction_family_counts[2],
+            machine.instruction_family_counts[3],
+            machine.instruction_family_counts[4],
+            machine.instruction_family_counts[5],
+            machine.instruction_family_counts[6],
+        )
+    } else {
+        "N/A (DEEP PROFILE only)".to_owned()
+    };
+    let deadline_status = if config.mode == sun_sms_runtime::ProfileMode::Normal {
+        "N/A (PROFILE/DEEP PROFILE required)"
+    } else if profile.metric(ProfileMetric::BackendFrame).samples == 0 {
+        "N/A (no completed backend frame in interval)"
+    } else if interval_deadline_misses == 0 {
+        "no backend frame budget misses"
+    } else {
+        "backend frame budget exceeded"
+    };
+    format!(
+        "SUN V2 | SMS | SOFTWARE_PROFILE=SMS1_NTSC_JAPAN | PHYSICAL_IDENTITY=UNKNOWN | RUNNING | OBSERVABILITY={}\n\
+         PRESENTER SUBMIT/s: {submission_rate_hz:.1} | frames generated: {produced_frames} | submitted to presenter: {submitted_frames} | display-presented=N/A | dropped: {dropped_frames}\n\
+         CHRONOS: ticks={chronos_ticks} | cycles +{} | events=N/A | host grant path: {}\n\
+         Z80: instructions +{} ({instructions_per_second:.0}/s) | T-states +{} ({tstates_per_second:.0}/s) | completion: {}\n\
+         Z80 families: {family_summary}\n\
+         BUS/MEM: pending_request={} | bus tx +{} (memory +{}, I/O +{}) | memory R/W +{}/+{} | endpoint: {} | I/O R/W +{}/+{} | I/O path: {}\n\
+         VDP: frames +{} | scanlines +{} | rendered +{} | unconfigured +{} | render: {} | device advance: N/A\n\
+         PSG: input clocks +{} | samples captured/consumed +{}/+{} | clock: {}\n\
+         AUDIO: DSP {} | host delivery {} | sink_status={:?} | PCM produced/accepted/dropped +{}/{}/{} | endpoint written +{} | queue={} | underruns +{} | overflows +{} | pending samples={}\n\
+         PRESENT: pack {} | upload submission {}\n\
+         BACKEND FRAME (host submit excluded): {} | MACHINE RUNTIME SLICES (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed exclusive cost: N/A\n\
+         BOTTLENECK: {}\n\
+         UNINSTRUMENTED: CHRONOS event queue/dispatch; VDP device advance; Z80 family duration; GPU completion/VSync; host callback duration; allocations\n\
+         PROFILE OVERHEAD: N/A (deferred to commercial-ROM gameplay) | ALLOCATIONS: N/A\n\
+         DEADLINE (backend frame): {deadline_status} | interval misses={interval_deadline_misses} | session misses={deadline_misses} | budget={}us",
+        config.mode_label(),
+        machine.chronos_clock_cycles_advanced,
+        metric_summary(profile, ProfileMetric::Chronos),
+        machine.z80_instructions_completed,
+        machine.z80_tstates_completed,
+        metric_summary(profile, ProfileMetric::Z80),
+        pending_bus_transaction,
+        machine.bus_transactions_completed,
+        memory_transactions,
+        io_transactions,
+        machine.memory_read_transactions,
+        machine.memory_write_transactions,
+        metric_summary(profile, ProfileMetric::BusMemory),
+        machine.io_read_transactions,
+        machine.io_write_transactions,
+        metric_summary(profile, ProfileMetric::BusIo),
+        runtime.frames_completed,
+        runtime.scanlines_dispatched,
+        runtime.vdp_scanlines_rendered,
+        runtime.unconfigured_scanlines,
+        metric_summary(profile, ProfileMetric::Vdp),
+        machine.psg_input_clocks_advanced,
+        audio.psg_samples_captured,
+        audio.psg_samples_consumed,
+        metric_summary(profile, ProfileMetric::Psg),
+        metric_summary(profile, ProfileMetric::AudioDsp),
+        metric_summary(profile, ProfileMetric::AudioHostPipeline),
+        sink.status,
+        audio.pcm_frames_produced,
+        audio.pcm_frames_delivered,
+        audio.pcm_frames_dropped,
+        sink.rendered_frames,
+        sink.queued_frames,
+        sink.underrun_frames,
+        sink.overflow_frames,
+        pending_psg_samples,
+        metric_summary(profile, ProfileMetric::PresenterPack),
+        metric_summary(profile, ProfileMetric::PresenterUpload),
+        metric_summary(profile, ProfileMetric::BackendFrame),
+        metric_summary(profile, ProfileMetric::MachineTotal),
+        metric_summary(profile, ProfileMetric::IntegratedMachineFrame),
+        profile_bottleneck(profile),
+        config.frame_budget.as_micros(),
+    )
 }
 
 /// Map the visible region label to its stable preference key.
@@ -957,13 +1511,34 @@ fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, as
 
 #[cfg(test)]
 mod runtime_profile_gate_tests {
-    use super::supports_current_runtime_console;
+    use super::{profile_bottleneck, supports_current_runtime_console};
+    use sun_performance::{ProfileMetric, ProfileRecorder, ProfileSnapshot};
 
     #[test]
     fn sms1_runtime_gate_does_not_depend_on_firmware_region() {
         // The region selector is intentionally absent from this predicate:
         // BIOS territory and the admitted software timing profile are distinct.
         assert!(supports_current_runtime_console("Master System I (SMS1)"));
+    }
+
+    #[test]
+    fn controlled_component_cost_identifies_the_measured_bottleneck() {
+        let mut recorder = ProfileRecorder::new(true);
+        recorder.record_ns(ProfileMetric::Z80, 50);
+        recorder.record_ns(ProfileMetric::BusMemory, 300);
+        // Inclusive frame totals must not displace exclusive component costs.
+        recorder.record_ns(ProfileMetric::BackendFrame, 10_000);
+
+        let diagnosis = profile_bottleneck(&recorder.snapshot());
+        assert!(diagnosis.contains("BUS/MEM"));
+    }
+
+    #[test]
+    fn missing_component_spans_are_reported_as_insufficient_evidence() {
+        assert_eq!(
+            profile_bottleneck(&ProfileSnapshot::default()),
+            "dados insuficientes"
+        );
     }
 
     #[test]

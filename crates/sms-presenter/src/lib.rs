@@ -7,8 +7,11 @@
 
 #![forbid(unsafe_code)]
 
+use std::time::Instant;
+
 pub use sun_host_wgpu::Rgba8Frame;
 use sun_host_wgpu::{VideoOutputError, WgpuVideoOutput};
+use sun_performance::{ProfileMetric, ProfileMode, ProfileRecorder, ProfileSnapshot};
 use sun_sms_runtime::SmsRuntimeFrame;
 
 /// SMS Mode 4 visible frame width before optional left-column cropping.
@@ -123,6 +126,7 @@ pub struct SmsWgpuPresenter {
     output: WgpuVideoOutput,
     rgba_scratch: Vec<u8>,
     crop_left_column: bool,
+    profile_recorder: ProfileRecorder,
 }
 
 /// Summary of one successful frame upload.
@@ -171,6 +175,7 @@ impl SmsWgpuPresenter {
             output,
             rgba_scratch: Vec::new(),
             crop_left_column,
+            profile_recorder: ProfileRecorder::default(),
         }
     }
 
@@ -182,17 +187,61 @@ impl SmsWgpuPresenter {
         self.crop_left_column
     }
 
+    pub fn set_profile_mode(&mut self, mode: ProfileMode) {
+        if self.profile_recorder.mode() != mode {
+            self.profile_recorder.reset();
+        }
+        self.profile_recorder.set_mode(mode);
+    }
+
+    pub fn profile_snapshot(&self) -> ProfileSnapshot {
+        self.profile_recorder.snapshot()
+    }
+
+    pub const fn profile_enabled(&self) -> bool {
+        self.profile_recorder.is_enabled()
+    }
+
+    pub fn reset_profile(&mut self) {
+        self.profile_recorder.reset();
+    }
+
     /// Packs RGB8 and submits the completed frame to the WGPU texture.
     pub fn present_sms_frame(
         &mut self,
         frame: &SmsRuntimeFrame,
     ) -> Result<SmsWgpuPresenterReport, SmsWgpuPresenterError> {
-        let packed =
-            pack_sms_frame_rgba8_into(frame, self.crop_left_column, &mut self.rgba_scratch)
-                .map_err(SmsWgpuPresenterError::Pack)?;
+        let pack_started = self.profile_recorder.is_enabled().then(Instant::now);
+        let packed_result =
+            pack_sms_frame_rgba8_into(frame, self.crop_left_column, &mut self.rgba_scratch);
+        if let Some(started) = pack_started {
+            self.profile_recorder.record_work(
+                ProfileMetric::PresenterPack,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                u64::try_from(frame.scanlines().iter().fold(0_usize, |total, scanline| {
+                    total.saturating_add(
+                        scanline
+                            .pixels
+                            .len()
+                            .saturating_sub(if self.crop_left_column { 8 } else { 0 }),
+                    )
+                }))
+                .unwrap_or(u64::MAX),
+            );
+        }
+        let packed = packed_result.map_err(SmsWgpuPresenterError::Pack)?;
         let rgba = Rgba8Frame::new(packed.width(), packed.height(), packed.pixels())
             .map_err(SmsWgpuPresenterError::VideoOutput)?;
-        upload_rgba8_to_output(&mut self.output, rgba)
+        let upload_started = self.profile_recorder.is_enabled().then(Instant::now);
+        let upload_result = upload_rgba8_to_output(&mut self.output, rgba);
+        if let Some(started) = upload_started {
+            self.profile_recorder.record_work(
+                ProfileMetric::PresenterUpload,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                u64::try_from(packed.byte_len()).unwrap_or(u64::MAX),
+            );
+        }
+        upload_result
     }
 
     /// Uploads an already packed frame, allowing pack and transport to be timed separately.
@@ -202,7 +251,16 @@ impl SmsWgpuPresenter {
     ) -> Result<SmsWgpuPresenterReport, SmsWgpuPresenterError> {
         let rgba = Rgba8Frame::new(frame.width(), frame.height(), frame.pixels())
             .map_err(SmsWgpuPresenterError::VideoOutput)?;
-        upload_rgba8_to_output(&mut self.output, rgba)
+        let upload_started = self.profile_recorder.is_enabled().then(Instant::now);
+        let upload_result = upload_rgba8_to_output(&mut self.output, rgba);
+        if let Some(started) = upload_started {
+            self.profile_recorder.record_work(
+                ProfileMetric::PresenterUpload,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                u64::try_from(frame.byte_len()).unwrap_or(u64::MAX),
+            );
+        }
+        upload_result
     }
 
     /// Uploads a caller-provided RGBA8 frame without SMS-specific conversion.
@@ -210,7 +268,19 @@ impl SmsWgpuPresenter {
         &mut self,
         frame: Rgba8Frame<'_>,
     ) -> Result<SmsWgpuPresenterReport, SmsWgpuPresenterError> {
-        upload_rgba8_to_output(&mut self.output, frame)
+        let work_units = u64::from(frame.width)
+            .saturating_mul(u64::from(frame.height))
+            .saturating_mul(4);
+        let upload_started = self.profile_recorder.is_enabled().then(Instant::now);
+        let upload_result = upload_rgba8_to_output(&mut self.output, frame);
+        if let Some(started) = upload_started {
+            self.profile_recorder.record_work(
+                ProfileMetric::PresenterUpload,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                work_units,
+            );
+        }
+        upload_result
     }
 
     /// Current WGPU texture, if a frame has been uploaded.

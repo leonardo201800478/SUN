@@ -123,3 +123,13 @@ Uma PR de produção por vez: confirmar main e PRs abertas, branch, implementaç
 ## Restrições
 
 PR #2050 HOLD. Não versionar ROMs/BIOS. Não executar ROMs comerciais antes da etapa manual autorizada. Não importar nem compilar a arquitetura `legacy/v1/`.
+
+
+## SMS runtime operational telemetry — in progress (2026-12-29)
+
+- [ ] Connect the existing `sun-performance` recorder to real SMS machine, runtime, audio-session and presenter boundaries.
+- [ ] Publish NORMAL/PROFILE/DEEP summaries to console and the host operational log without file I/O in the emulation worker.
+- [ ] Validate deterministic equivalence, actual subsystem counters/spans, bounded logging and profiling overhead on the exact PR SHA.
+- [ ] Resume F1 using the measured runtime bottleneck; do not restart existing BASE/CB/ED executors.
+
+Evidence remains incomplete until CI passes. The paired profiling-overhead workload is synthetic and is not a gameplay baseline. See `docs/performance/SMS_RUNTIME_OPERATIONAL_TELEMETRY_001.md`.

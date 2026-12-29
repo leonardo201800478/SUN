@@ -8,6 +8,7 @@
 //! never participates in virtual-time advancement.
 
 use core::fmt;
+use std::time::Instant;
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
@@ -16,10 +17,11 @@ use sun_sms_audio_dsp::{
     RationalRate,
 };
 pub use sun_sms_runtime::{
-    SmsCpuRunReport, SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsPendingIoOperation,
+    ProfileMetric, ProfileMode, ProfileSnapshot, SmsCpuRunReport, SmsCpuRunStopReason,
+    SmsDiagnosticSnapshot, SmsMachinePerformanceCounters, SmsPendingIoOperation,
     SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeCompletedFrame,
-    SmsRuntimeFrame, SmsRuntimeSoftwareFrameCaptureError, SmsRuntimeSoftwareFrameCaptureOutcome,
-    WaitSampleInput,
+    SmsRuntimeFrame, SmsRuntimePerformanceCounters, SmsRuntimeSoftwareFrameCaptureError,
+    SmsRuntimeSoftwareFrameCaptureOutcome, WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
 
@@ -50,6 +52,7 @@ pub struct PcmSinkStats {
     pub queued_frames: usize,
     pub underrun_frames: u64,
     pub overflow_frames: u64,
+    /// PCM frames successfully written to the host endpoint buffer; not confirmation of physical playback.
     pub rendered_frames: u64,
 }
 
@@ -193,6 +196,12 @@ where
     last_capture_ticks: Option<u128>,
     counters: SmsAudioCounters,
     last_audio_error: Option<String>,
+    backend_frame_call_started: Option<Instant>,
+    backend_frame_active_ns: u64,
+    backend_frame_tstates_start: Option<u64>,
+    backend_frame_host_submit_ns: u64,
+    last_backend_frame_time_ns: Option<u64>,
+    last_integrated_frame_time_ns: Option<u64>,
     stopped: bool,
 }
 
@@ -241,6 +250,12 @@ where
             last_capture_ticks: None,
             counters: SmsAudioCounters::default(),
             last_audio_error: None,
+            backend_frame_call_started: None,
+            backend_frame_active_ns: 0,
+            backend_frame_tstates_start: None,
+            backend_frame_host_submit_ns: 0,
+            last_backend_frame_time_ns: None,
+            last_integrated_frame_time_ns: None,
             stopped: false,
         })
     }
@@ -400,14 +415,32 @@ where
             ));
         }
 
+        self.last_backend_frame_time_ns = None;
+        self.last_integrated_frame_time_ns = None;
+        if self.runtime.profile_enabled() {
+            if self.backend_frame_tstates_start.is_none() {
+                self.backend_frame_tstates_start = Some(
+                    self.runtime
+                        .machine_performance_counters()
+                        .z80_tstates_completed,
+                );
+                self.backend_frame_active_ns = 0;
+                self.backend_frame_host_submit_ns = 0;
+            }
+            self.backend_frame_call_started = Some(Instant::now());
+        }
+
         if self.frame_capture.capacity() < SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY {
             self.frame_capture
                 .reserve_exact(SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY - self.frame_capture.len());
         }
 
         if self.pending_frame.is_some() {
-            self.finish_pending_frame_audio()
-                .map_err(SmsAudioSessionFrameError::Audio)?;
+            if let Err(error) = self.finish_pending_frame_audio() {
+                self.accumulate_backend_frame_call();
+                return Err(SmsAudioSessionFrameError::Audio(error));
+            }
+            self.finish_profiled_frame();
             let frame = self
                 .pending_frame
                 .take()
@@ -419,11 +452,19 @@ where
             });
         }
 
-        if self.pending_samples > 0 {
-            self.retry_pending_audio()
-                .map_err(SmsAudioSessionFrameError::Audio)?;
+        if self.pending_samples > 0
+            && let Err(error) = self.retry_pending_audio()
+        {
+            self.accumulate_backend_frame_call();
+            return Err(SmsAudioSessionFrameError::Audio(error));
         }
 
+        let profile_enabled = self.runtime.profile_enabled();
+        let started = profile_enabled.then(Instant::now);
+        let tstates_before = self
+            .runtime
+            .machine_performance_counters()
+            .z80_tstates_completed;
         let outcome = if SOFTWARE_WAIT {
             self.runtime
                 .run_software_modeled_frame_with_psg_capture_and_software_wait(
@@ -439,9 +480,21 @@ where
                 &mut wait_sample_provider,
             )
         };
+        if let Some(started) = started {
+            let tstates_after = self
+                .runtime
+                .machine_performance_counters()
+                .z80_tstates_completed;
+            self.runtime.record_profile_work(
+                ProfileMetric::MachineTotal,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                tstates_after.saturating_sub(tstates_before),
+            );
+        }
 
         match outcome {
             Err(error) => {
+                self.accumulate_backend_frame_call();
                 // Retain the staged samples with the partial runtime/frame state.
                 // A retry resumes the same frame; reset replaces the whole session.
                 Err(SmsAudioSessionFrameError::Runtime(error))
@@ -453,6 +506,7 @@ where
                 collected_scanlines,
                 ..
             }) => {
+                self.accumulate_backend_frame_call();
                 let (stop_reason, stop_at) = match *boundary {
                     sun_sms_runtime::SmsVdpBoundaryCaptureRunOutcome::StoppedBeforeBoundary {
                         cpu,
@@ -485,8 +539,11 @@ where
                         .saturating_add(self.frame_capture.len() as u64);
                     self.frame_capture_counted = true;
                 }
-                self.finish_pending_frame_audio()
-                    .map_err(SmsAudioSessionFrameError::Audio)?;
+                if let Err(error) = self.finish_pending_frame_audio() {
+                    self.accumulate_backend_frame_call();
+                    return Err(SmsAudioSessionFrameError::Audio(error));
+                }
+                self.finish_profiled_frame();
                 let frame = self
                     .pending_frame
                     .take()
@@ -527,6 +584,38 @@ where
         Ok(())
     }
 
+    fn accumulate_backend_frame_call(&mut self) {
+        if let Some(started) = self.backend_frame_call_started.take() {
+            let elapsed_ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+            self.backend_frame_active_ns = self.backend_frame_active_ns.saturating_add(elapsed_ns);
+        }
+    }
+
+    fn finish_profiled_frame(&mut self) {
+        self.accumulate_backend_frame_call();
+        let Some(tstates_start) = self.backend_frame_tstates_start.take() else {
+            return;
+        };
+        let integrated_ns = self.backend_frame_active_ns;
+        let backend_ns = integrated_ns.saturating_sub(self.backend_frame_host_submit_ns);
+        let tstates = self
+            .runtime
+            .machine_performance_counters()
+            .z80_tstates_completed
+            .saturating_sub(tstates_start);
+        self.runtime
+            .record_profile_work(ProfileMetric::BackendFrame, backend_ns, tstates);
+        self.runtime.record_profile_work(
+            ProfileMetric::IntegratedMachineFrame,
+            integrated_ns,
+            tstates,
+        );
+        self.last_backend_frame_time_ns = Some(backend_ns);
+        self.last_integrated_frame_time_ns = Some(integrated_ns);
+        self.backend_frame_active_ns = 0;
+        self.backend_frame_host_submit_ns = 0;
+    }
+
     /// Retry a pending capture block after a transactional DSP failure.
     ///
     /// This does not advance CHRONOS. A successful DSP conversion consumes the
@@ -558,10 +647,19 @@ where
             self.digital_scratch[index] = sample.output;
         }
 
-        let report = match self.pipeline.process_into(
+        let dsp_started = self.runtime.profile_enabled().then(Instant::now);
+        let pipeline_result = self.pipeline.process_into(
             &self.digital_scratch[..self.pending_samples],
             &mut self.pcm_scratch,
-        ) {
+        );
+        if let Some(started) = dsp_started {
+            self.runtime.record_profile_work(
+                ProfileMetric::AudioDsp,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                self.pending_samples as u64,
+            );
+        }
+        let report = match pipeline_result {
             Ok(report) => report,
             Err(error) => {
                 self.last_audio_error = Some(error.to_string());
@@ -580,10 +678,24 @@ where
             .saturating_add(report.output_frames as u64);
         self.pending_samples = 0;
 
-        match self
+        let host_started = self.runtime.profile_enabled().then(Instant::now);
+        let submit_result = self
             .sink
-            .try_submit(&self.pcm_scratch[..report.output_frames])
-        {
+            .try_submit(&self.pcm_scratch[..report.output_frames]);
+        if let Some(started) = host_started {
+            let host_elapsed_ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+            if self.backend_frame_tstates_start.is_some() {
+                self.backend_frame_host_submit_ns = self
+                    .backend_frame_host_submit_ns
+                    .saturating_add(host_elapsed_ns);
+            }
+            self.runtime.record_profile_work(
+                ProfileMetric::AudioHostPipeline,
+                host_elapsed_ns,
+                report.output_frames as u64,
+            );
+        }
+        match submit_result {
             Ok(write) => {
                 self.counters.pcm_frames_delivered = self
                     .counters
@@ -647,6 +759,54 @@ where
     /// This accessor does not transfer ownership, advance CHRONOS, or permit a
     /// second machine instance. Runtime advancement remains coordinated by the
     /// session owner.
+    /// Set the host profiling mode. NORMAL keeps cheap counters and avoids host-clock reads.
+    pub fn set_profile_mode(&mut self, mode: ProfileMode) {
+        self.runtime.set_profile_mode(mode);
+        self.backend_frame_call_started = None;
+        self.backend_frame_active_ns = 0;
+        self.backend_frame_tstates_start = None;
+        self.backend_frame_host_submit_ns = 0;
+        self.last_backend_frame_time_ns = None;
+        self.last_integrated_frame_time_ns = None;
+    }
+
+    pub const fn profile_mode(&self) -> ProfileMode {
+        self.runtime.profile_mode()
+    }
+
+    pub fn profile_snapshot(&self) -> ProfileSnapshot {
+        self.runtime.profile_snapshot()
+    }
+
+    pub const fn profile_enabled(&self) -> bool {
+        self.runtime.profile_enabled()
+    }
+
+    pub const fn last_backend_frame_time_ns(&self) -> Option<u64> {
+        self.last_backend_frame_time_ns
+    }
+
+    pub const fn last_integrated_frame_time_ns(&self) -> Option<u64> {
+        self.last_integrated_frame_time_ns
+    }
+
+    pub fn record_profile_work(&mut self, metric: ProfileMetric, elapsed_ns: u64, work_units: u64) {
+        self.runtime
+            .record_profile_work(metric, elapsed_ns, work_units);
+    }
+
+    pub const fn machine_performance_counters(&self) -> SmsMachinePerformanceCounters {
+        self.runtime.machine_performance_counters()
+    }
+
+    pub fn has_pending_bus_transaction(&self) -> bool {
+        self.runtime.has_pending_bus_transaction()
+    }
+
+    pub const fn runtime_performance_counters(&self) -> SmsRuntimePerformanceCounters {
+        self.runtime.performance_counters()
+    }
+
     pub const fn runtime(&self) -> &SmsRuntime {
         &self.runtime
     }
@@ -1006,6 +1166,7 @@ mod tests {
     #[test]
     fn unified_frame_capture_processes_audio_only_after_complete_raster() {
         let mut session = make_frame_session(720, MachineTime::ZERO, 0);
+        session.set_profile_mode(ProfileMode::Profile);
         let outcome = session
             .run_software_modeled_frame_with_audio(0, |_| {
                 Some(WaitSampleInput {
@@ -1046,6 +1207,29 @@ mod tests {
             audio.pcm_frames_delivered as usize
         );
         assert!(audio.pcm_frames_delivered > 0);
+        let profile = session.profile_snapshot();
+        assert!(profile.metric(ProfileMetric::MachineTotal).samples > 0);
+        assert!(profile.metric(ProfileMetric::AudioDsp).samples > 0);
+        assert!(profile.metric(ProfileMetric::AudioHostPipeline).samples > 0);
+        assert_eq!(profile.metric(ProfileMetric::BackendFrame).samples, 1);
+        assert_eq!(
+            profile
+                .metric(ProfileMetric::IntegratedMachineFrame)
+                .samples,
+            1
+        );
+        let backend_frame_ns = session
+            .last_backend_frame_time_ns()
+            .expect("profiled backend frame");
+        let integrated_frame_ns = session
+            .last_integrated_frame_time_ns()
+            .expect("profiled integrated frame");
+        assert!(backend_frame_ns <= integrated_frame_ns);
+        assert_eq!(
+            profile.metric(ProfileMetric::MachineTotal).work_units,
+            session.machine_performance_counters().z80_tstates_completed
+        );
+        assert_eq!(session.runtime_performance_counters().frames_completed, 1);
         assert_eq!(session.pending_capture_samples(), 0);
         assert!(session.frame_capture.is_empty());
     }
@@ -1313,6 +1497,17 @@ mod tests {
         assert!(mode4_lines > 0);
         assert_eq!(unconfigured_lines + mode4_lines, 192);
         assert_eq!(total_lines, 262);
+        let frame0_counters = session_a.runtime_performance_counters();
+        assert_eq!(frame0_counters.frames_completed, 1);
+        assert_eq!(frame0_counters.scanlines_dispatched, 262);
+        assert_eq!(
+            frame0_counters.unconfigured_scanlines,
+            u64::from(unconfigured_lines)
+        );
+        assert_eq!(
+            frame0_counters.vdp_scanlines_rendered,
+            u64::from(mode4_lines)
+        );
         assert!(audio0.psg_samples_captured > 0);
         assert_eq!(audio0.psg_samples_captured, audio0.psg_samples_consumed);
         assert!(audio0.pcm_frames_delivered > 0);
@@ -1365,6 +1560,17 @@ mod tests {
         };
         assert_eq!(frame_a.frame_index(), 1);
         assert_eq!(frame_a.scanlines().len(), 192);
+        let frame1_counters = session_a.runtime_performance_counters();
+        assert_eq!(frame1_counters.frames_completed, 2);
+        assert_eq!(frame1_counters.scanlines_dispatched, 524);
+        assert_eq!(
+            frame1_counters.unconfigured_scanlines,
+            u64::from(unconfigured_lines)
+        );
+        assert_eq!(
+            frame1_counters.vdp_scanlines_rendered,
+            u64::from(mode4_lines) + 192
+        );
         let pixel = frame_a.scanline(0).unwrap().pixels[0];
         assert!(
             pixel.red > 0 && pixel.green > 0 && pixel.blue > 0,

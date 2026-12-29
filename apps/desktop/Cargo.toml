@@ -13,6 +13,7 @@ sun-sms-firmware = { path = "../../crates/sms-firmware" }
 sun-sms-audio-host = { path = "../../crates/sms-audio-host" }
 sun-sms-audio-session = { path = "../../crates/sms-audio-session" }
 sun-sms-presenter = { path = "../../crates/sms-presenter" }
+sun-performance = { path = "../../crates/performance" }
 
 [build-dependencies]
 slint-build = { version = "=1.19.1" }

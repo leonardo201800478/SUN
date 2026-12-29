@@ -162,6 +162,14 @@ pub enum SmsMachineSnapshotError {
     RasterStateMismatch,
 }
 
+impl core::fmt::Display for SmsMachineSnapshotError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsMachineSnapshotError {}
+
 impl From<BridgeError> for SmsMachineSnapshotError {
     fn from(value: BridgeError) -> Self {
         Self::Bridge(value)
@@ -359,6 +367,13 @@ impl SmsMachine {
         self.pending_io_read_authorization = snapshot.pending_io_read_authorization;
         self.pending_mapper_write_authorization = pending_mapper_write_authorization;
         self.last_mapper_write_receipt = snapshot.last_mapper_write_receipt;
+        // Prefix-family attribution is diagnostic-only and is not snapshotted.
+        // Skip the first restored instruction rather than inventing its prefix family.
+        self.deep_prefix_state = if self.profile_mode() == ProfileMode::Deep {
+            u8::MAX
+        } else {
+            0
+        };
         #[cfg(test)]
         {
             self.io_commit_authorization = snapshot.io_commit_authorization;
@@ -536,6 +551,24 @@ mod tests {
         assert_eq!(machine.bridge.snapshot(), snapshot.bridge());
         assert_eq!(machine.vdp.snapshot(), snapshot.vdp);
         assert_eq!(machine.psg.snapshot(), snapshot.psg);
+    }
+
+    #[test]
+    fn deep_profile_prefix_attribution_is_invalidated_by_snapshot_restore() {
+        let mut source = machine(context(7, 3), linear_memory(&[0x00]));
+        source.set_profile_mode(ProfileMode::Deep);
+        source.deep_prefix_state = 3;
+        let snapshot = source.snapshot().unwrap();
+
+        let mut target = machine(context(7, 3), linear_memory(&[0x00]));
+        target.set_profile_mode(ProfileMode::Deep);
+        target.deep_prefix_state = 4;
+        target.restore_snapshot(&snapshot).unwrap();
+
+        assert_eq!(target.profile_mode(), ProfileMode::Deep);
+        assert_eq!(target.deep_prefix_state, u8::MAX);
+        target.observe_deep_opcode_sample(0xCB);
+        assert_eq!(target.deep_prefix_state, u8::MAX);
     }
 
     #[test]

@@ -4102,6 +4102,7 @@ dependencies = [
  "rfd",
  "slint",
  "slint-build",
+ "sun-performance",
  "sun-sms-audio-host",
  "sun-sms-audio-session",
  "sun-sms-firmware",
@@ -4185,6 +4186,7 @@ dependencies = [
  "sun-chronos-coordinator",
  "sun-chronos-time",
  "sun-device-contracts",
+ "sun-performance",
  "sun-sms-memory",
  "sun-sms-psg",
  "sun-sms-vdp",
@@ -4213,6 +4215,7 @@ name = "sun-sms-presenter"
 version = "0.1.0"
 dependencies = [
  "sun-host-wgpu",
+ "sun-performance",
  "sun-sms-runtime",
  "wgpu",
 ]

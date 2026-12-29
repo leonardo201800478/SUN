@@ -204,3 +204,20 @@ A PR draft #1413 contém uma implementação inicial de OBS-01 em `crates/observ
 No SHA `a918279520bc4186abc3338f70126db2cf05e0cf`, o CI Windows x64 #46701689576 concluiu com PASS para `cargo fmt`, Clippy, testes do workspace e build Release, além de isolamento V1, tooling PowerShell e higiene documental. O primeiro run #46701467057 falhou apenas em `cargo fmt --check`; a formatação foi corrigida antes do SHA validado. A PR continua aberta em draft e não foi mergeada. A revisão arquitetural final da PR permanece separada da validação automatizada. A primitiva não está conectada ao worker, CPU, CHRONOS, HUD ou persistência.
 
 Nenhuma dessas fatias autoriza alterar semântica de hardware, temporização, CHRONOS, barramento ou estado funcional da máquina.
+
+
+## Addendum — Host operational summaries (2026-12-29)
+
+The original no-filesystem-I/O rule remains unchanged for the diagnostic event ring and all emulation paths. The project owner has approved one narrowly scoped exception for aggregate operational metrics, recorded in [ADR-0013](../decisions/ADR-0013-host-operational-telemetry.md).
+
+- The desktop host may enqueue one aggregate summary at the configured interval (default 1 second; minimum 100 ms).
+- A dedicated host writer thread owns console/file I/O through a bounded queue. The UI thread only performs a non-blocking enqueue.
+- No emulation worker, CHRONOS, Z80, bus, memory, VDP, PSG or DSP path writes to disk or console.
+- No per-instruction, per-T-state, per-transaction or per-scanline log records are permitted.
+- The operational log is separate from the bounded RAM diagnostic ring. The ring remains timestamp-free and formatting-free.
+- A host wall-clock timestamp labels each operational summary; it never controls or represents virtual CHRONOS time.
+- The operational writer reports dropped summaries when its bounded queue is saturated, including any final drop count at orderly shutdown, and drains accepted records before exit.
+- Profiling recorder state remains outside hardware snapshots and replay. DEEP prefix-family tracking is invalidated on restore; the first post-restore family attribution is omitted rather than inferred.
+- Audio endpoint-written frame counts mean successful writes into the host endpoint buffer, not confirmed physical playback.
+
+This exception does not authorize continuous event logging, synchronous host I/O in the machine worker, or filesystem access from hardware subsystems.

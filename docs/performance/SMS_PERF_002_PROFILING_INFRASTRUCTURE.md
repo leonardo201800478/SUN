@@ -1,7 +1,6 @@
 # SMS-PERF-002 — Profiling infrastructure (first increment)
 
-**Status:** implementation foundation; component instrumentation and integrated
-SMS frame measurements remain NOT RUN / BLOCKED.
+**Status:** operational integration candidate implemented on the telemetry branch; exact-SHA validation and the paired overhead result are pending. Gameplay baseline remains NOT AVAILABLE.
 
 ## Purpose
 
@@ -35,8 +34,10 @@ CHRONOS time. The disabled path invokes the operation without reading the clock.
 4. Record frame, instruction, transaction and device-advance sample counts
    separately in workload/harness metadata; this crate does not invent a
    frame boundary.
-5. Instrumentation must be disabled for the baseline comparison, then enabled
-   in a paired run to quantify overhead.
+5. Compare NORMAL (always-on counters, duration timing disabled) with PROFILE
+   (the same counters plus host-clock spans and histograms) to quantify the
+   incremental profiler cost. This does not isolate the cost of NORMAL counters
+   against a pre-instrumentation build; that requires a separate baseline.
 6. Report raw histogram/counters, exact source SHA, build profile, toolchain,
    host, workload and configuration. Hosted CI is regression evidence, not
    target-machine sign-off.
@@ -62,3 +63,42 @@ is intended. The complete machine-total sample must wait for a real frame API.
 
 No production hardware behavior, clock ratio, phase, reset value, I/O
 authorization, or BlockUnresolved policy is changed by this increment.
+
+
+## Addendum — Production-path integration candidate (2026-12-29)
+
+This addendum records the current implementation candidate; it does not promote CI or gameplay evidence before those gates run.
+
+`ProfileRecorder::measure_work` associates each duration sample with explicit workload units. Units describe the measured call and may count attempted work when the operation returns an error; they do not replace cumulative completed-operation counters.
+
+### Connected production boundaries
+
+- `SmsMachine`: cumulative Z80 T-states/instructions, CHRONOS clock cycles, bus transactions, memory and I/O reads/writes, WAIT samples and PSG input clocks. PROFILE spans cover the CHRONOS grant path (inclusive), Z80 grant completion, memory transaction endpoints/commits, I/O transaction samples/commits and PSG input-clock work.
+- `SmsRuntime`: dispatched raster scanlines, rendered/unconfigured scanlines and completed frames. PROFILE measures the Mode 4 scanline render call; VDP device advancement remains NOT INSTRUMENTED.
+- `SmsAudioSession`: runtime slices, backend frame active time excluding host sink submission, integrated frame active time including host submission, audio DSP and host submission. The backend-frame budget defaults to 8,000 microseconds and is evaluated only when PROFILE/DEEP PROFILE supplies a real duration.
+- `SmsWgpuPresenter`: RGBA packing and upload submission. GPU completion/presentation latency remains NOT INSTRUMENTED; the measured upload boundary is CPU-side submission.
+- Desktop host: produced/presented/dropped frame counts, audio queue depth, sink underrun/overflow counters and pending bus/audio gauges are reported where the underlying host API exposes them.
+
+### Modes and reporting
+
+- `NORMAL`: cumulative counters only; no profiler clock reads or histogram updates.
+- `PROFILE`: duration samples, fixed histograms, mean and approximate p50/p95/p99 upper bounds.
+- `DEEP`: PROFILE plus Z80 instruction-family counts (BASE, CB, ED, DD, FD, DDCB, FDCB). Per-family duration attribution is not yet instrumented.
+- Host configuration: `SUN_OBSERVABILITY_MODE`, `SUN_OBSERVABILITY_INTERVAL_MS` (default 1,000; bounded 100–60,000), and `SUN_OBSERVABILITY_FRAME_BUDGET_US` (default 8,000).
+- Desktop operational log: `%LOCALAPPDATA%/SUN/logs/runtime.log` on Windows; `$XDG_STATE_HOME/sun/logs/runtime.log` or `~/.local/state/sun/logs/runtime.log` on Linux. The host UI enqueues aggregate summaries to a bounded queue; a dedicated writer thread performs file/console I/O. The emulation worker and hardware paths do not perform file I/O. See ADR-0013.
+- Snapshot merging and interval deltas preserve sample/work-unit/histogram counts. Inclusive measurements are labelled and excluded from exclusive bottleneck attribution.
+
+### Explicitly uninstrumented / N/A
+
+- CHRONOS event-dispatch count and event-queue pending count.
+- Full bus-adapter time outside the measured transaction sample/commit boundaries; pending bus request is a 0/1 gauge.
+- VDP device-advance time and hardware render work outside the instrumented Mode 4 scanline call.
+- Z80 per-family duration (DEEP currently reports family counts only).
+- GPU completion/presentation latency, host callback execution time where not exposed by the sink, allocation counts and bytes.
+- Any subsystem cost without a measured span remains N/A; inclusive totals are never summed as exclusive costs.
+
+### Overhead and evidence boundary
+
+This PR delivers instrumentation and reporting tools only. Synthetic timing benchmarks are not part of acceptance. Performance measurement is deferred to local execution with commercial ROMs and representative gameplay, under the user's control. Deterministic fixtures may validate counter semantics and profiling isolation, but their timings are not performance evidence.
+
+No gameplay baseline, OutRun throughput, full desktop end-to-end overhead or 10x improvement is claimed by this candidate. Those require the corresponding accepted workload and exact-SHA measurements.
