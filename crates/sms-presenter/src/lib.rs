@@ -187,6 +187,9 @@ impl SmsWgpuPresenter {
     }
 
     pub fn set_profile_mode(&mut self, mode: ProfileMode) {
+        if self.profile_recorder.mode() != mode {
+            self.profile_recorder.reset();
+        }
         self.profile_recorder.set_mode(mode);
     }
 
