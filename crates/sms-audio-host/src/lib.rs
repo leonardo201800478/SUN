@@ -433,3 +433,21 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod disabled_sink_tests {
+    use super::DisabledPcmSink;
+    use sun_sms_audio_session::{PcmSink, PcmSinkStatus};
+
+    #[test]
+    fn disabled_sink_has_no_running_endpoint_and_never_accepts_pcm() {
+        let mut sink = DisabledPcmSink;
+        assert_eq!(sink.stats().status, PcmSinkStatus::Stopped);
+        assert_eq!(sink.try_submit(&[0.25, -0.25]).unwrap().accepted_frames, 0);
+        assert_eq!(sink.try_submit(&[0.25, -0.25]).unwrap().dropped_frames, 0);
+        assert!(sink.set_master_volume(0.5));
+        sink.set_muted(true);
+        sink.stop().unwrap();
+        assert_eq!(sink.stats().status, PcmSinkStatus::Stopped);
+    }
+}
