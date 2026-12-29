@@ -92,13 +92,81 @@ pub(crate) fn dispatch_inc_dec_register(
     Some(flags)
 }
 
+/// Execute a BASE register-to-register LD opcode after its M1 SAMPLE.
+///
+/// The source is captured before the destination write because H/L share
+/// storage with the HL pair. The sequencer retains ownership of PC, R,
+/// timing, flags and the instruction boundary. HALT and memory operands
+/// are rejected by the opcode classifier.
+pub(crate) fn dispatch_register_transfer(opcode: u8, registers: &mut Z80Registers) -> bool {
+    let Some((destination, source)) = crate::base_decode::register_transfer_fields(opcode) else {
+        return false;
+    };
+    let value = registers.read_register8(source);
+    registers.write_register8(destination, value);
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
         dispatch_immediate_alu, dispatch_inc_dec_register, dispatch_indirect_hl_alu,
-        dispatch_register_alu,
+        dispatch_register_alu, dispatch_register_transfer,
     };
     use crate::Z80Registers;
+
+    #[test]
+    fn register_transfer_dispatch_covers_all_register_pairs() {
+        let fields = [0_u8, 1, 2, 3, 4, 5, 7];
+        for destination in fields {
+            for source in fields {
+                let opcode = 0x40 | (destination << 3) | source;
+                let mut registers = Z80Registers {
+                    a: 0xA7,
+                    bc: 0x1234,
+                    de: 0x5678,
+                    hl: 0x9ABC,
+                    ..Z80Registers::default()
+                };
+                let original_pc = registers.pc;
+                let source_value = registers.read_register8(
+                    crate::Z80Register8::from_opcode_field(source).expect("register source"),
+                );
+                assert!(
+                    dispatch_register_transfer(opcode, &mut registers),
+                    "{opcode:02X}"
+                );
+                assert_eq!(
+                    registers.read_register8(
+                        crate::Z80Register8::from_opcode_field(destination)
+                            .expect("register destination"),
+                    ),
+                    source_value,
+                    "{opcode:02X}"
+                );
+                assert_eq!(registers.pc, original_pc, "sequencer owns PC");
+            }
+        }
+    }
+
+    #[test]
+    fn register_transfer_dispatch_rejects_halt_and_memory_operands() {
+        for opcode in [0x46, 0x70, 0x76, 0x7E] {
+            let mut registers = Z80Registers {
+                a: 0xA5,
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+                ..Z80Registers::default()
+            };
+            let before = registers;
+            assert!(
+                !dispatch_register_transfer(opcode, &mut registers),
+                "{opcode:02X}"
+            );
+            assert_eq!(registers, before, "{opcode:02X}");
+        }
+    }
 
     #[test]
     fn register_alu_dispatch_matches_all_eight_operation_groups() {
