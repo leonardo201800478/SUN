@@ -149,6 +149,45 @@ impl ProfileSnapshot {
     pub const fn metric(&self, metric: ProfileMetric) -> &MetricSnapshot {
         &self.metrics[metric.index()]
     }
+
+    /// Merge independent recorder snapshots. Durations are aggregated, never
+    /// interpreted as exclusive unless their callers used disjoint regions.
+    pub fn merge(&mut self, other: &Self) {
+        for (current, additional) in self.metrics.iter_mut().zip(other.metrics.iter()) {
+            current.samples = current.samples.saturating_add(additional.samples);
+            current.work_units = current.work_units.saturating_add(additional.work_units);
+            current.total_ns = current.total_ns.saturating_add(additional.total_ns);
+            current.max_ns = current.max_ns.max(additional.max_ns);
+            for (bucket, count) in current.histogram.iter_mut().zip(additional.histogram.iter()) {
+                *bucket = bucket.saturating_add(*count);
+            }
+        }
+    }
+
+    /// Return non-negative per-interval deltas from a prior cumulative snapshot.
+    pub fn delta_since(&self, previous: &Self) -> Self {
+        let mut delta = Self::default();
+        for ((current, prior), output) in self
+            .metrics
+            .iter()
+            .zip(previous.metrics.iter())
+            .zip(delta.metrics.iter_mut())
+        {
+            output.samples = current.samples.saturating_sub(prior.samples);
+            output.work_units = current.work_units.saturating_sub(prior.work_units);
+            output.total_ns = current.total_ns.saturating_sub(prior.total_ns);
+            output.max_ns = if output.samples == 0 { 0 } else { current.max_ns };
+            for ((current_count, prior_count), output_count) in current
+                .histogram
+                .iter()
+                .zip(prior.histogram.iter())
+                .zip(output.histogram.iter_mut())
+            {
+                *output_count = current_count.saturating_sub(*prior_count);
+            }
+        }
+        delta
+    }
 }
 
 /// Runtime observability modes. NORMAL retains cheap counters but disables
