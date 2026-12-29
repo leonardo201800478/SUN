@@ -1311,7 +1311,7 @@ fn operational_summary(input: OperationalSummaryInput<'_>) -> String {
          BACKEND FRAME (host submit excluded): {} | MACHINE RUNTIME SLICES (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed exclusive cost: N/A\n\
          BOTTLENECK: {}\n\
          UNINSTRUMENTED: CHRONOS event queue/dispatch; VDP device advance; Z80 family duration; GPU completion/VSync; host callback duration; allocations\n\
-         PROFILE OVERHEAD: N/A live; separate synthetic machine A/B result is in CI | ALLOCATIONS: N/A\n\
+         PROFILE OVERHEAD: N/A (deferred to commercial-ROM gameplay) | ALLOCATIONS: N/A\n\
          DEADLINE (backend frame): {deadline_status} | interval misses={interval_deadline_misses} | session misses={deadline_misses} | budget={}us",
         config.mode_label(),
         machine.chronos_clock_cycles_advanced,
