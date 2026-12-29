@@ -70,14 +70,11 @@ pub(crate) fn dispatch_m1_t4(
     }
 
     let previous_flags = cpu.architectural_state.f;
-    let pair_result = crate::base::dispatch_inc_dec_register_pair(
-        opcode,
-        &cpu.registers,
-        previous_flags,
-    )
-    .or_else(|| {
-        crate::base::dispatch_add_hl_register_pair(opcode, &cpu.registers, previous_flags)
-    });
+    let pair_result =
+        crate::base::dispatch_inc_dec_register_pair(opcode, &cpu.registers, previous_flags)
+            .or_else(|| {
+                crate::base::dispatch_add_hl_register_pair(opcode, &cpu.registers, previous_flags)
+            });
     if let Some(prepared) = pair_result {
         cpu.registers.pc = next_pc;
         cpu.registers.r = m1.refresh_after_m1;
@@ -359,8 +356,8 @@ mod tests {
             assert_eq!(state.result, expected, "opcode {opcode:#04X}");
             assert_eq!(cpu.registers.pc, 0x4001);
             assert_eq!(cpu.registers.r, 0x82);
-            let restored = Z80::restore(cpu.snapshot())
-                .expect("internal T-state snapshot round-trip");
+            let restored =
+                Z80::restore(cpu.snapshot()).expect("internal T-state snapshot round-trip");
             assert_eq!(restored, cpu, "opcode {opcode:#04X}");
         }
     }
