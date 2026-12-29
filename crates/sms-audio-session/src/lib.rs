@@ -1223,13 +1223,13 @@ mod tests {
 
         let outcome = session.run_software_modeled_frame_with_software_wait_latched_scroll();
         assert!(matches!(outcome, Ok(SmsAudioSessionFrameOutcome::FrameComplete { .. })));
-        assert!(session.current_time() > MachineTime::ZERO);
-        let machine = session.machine_performance_counters();
+        assert!(session.runtime.machine().current_time() > MachineTime::ZERO);
+        let machine = session.runtime.machine_performance_counters();
         assert!(machine.z80_tstates_completed > 0);
         assert_eq!(machine.psg_input_clocks_advanced, 0);
-        assert_eq!(session.counters(), SmsAudioCounters::default());
-        assert_eq!(session.pending_capture_samples(), 0);
-        assert_eq!(session.staged_frame_psg_samples(), 0);
+        assert_eq!(session.counters, SmsAudioCounters::default());
+        assert_eq!(session.capture.len(), 0);
+        assert_eq!(session.frame_capture.len(), 0);
         assert!(session.sink.samples.is_empty());
     }
 
@@ -1270,16 +1270,16 @@ mod tests {
         };
 
         assert_eq!(enabled_frame, disabled_frame);
-        assert_eq!(enabled.current_time(), disabled.current_time());
-        let enabled_machine = enabled.machine_performance_counters();
-        let disabled_machine = disabled.machine_performance_counters();
+        assert_eq!(enabled.runtime.machine().current_time(), disabled.runtime.machine().current_time());
+        let enabled_machine = enabled.runtime.machine_performance_counters();
+        let disabled_machine = disabled.runtime.machine_performance_counters();
         assert_eq!(
             enabled_machine.z80_tstates_completed,
             disabled_machine.z80_tstates_completed
         );
         assert!(enabled_machine.psg_input_clocks_advanced > 0);
         assert_eq!(disabled_machine.psg_input_clocks_advanced, 0);
-        assert_eq!(disabled.counters(), SmsAudioCounters::default());
+        assert_eq!(disabled.counters, SmsAudioCounters::default());
         assert!(disabled.sink.samples.is_empty());
     }
 
