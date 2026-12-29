@@ -248,6 +248,10 @@ impl SmsRuntime {
         self.machine.performance_counters()
     }
 
+    pub const fn has_pending_bus_transaction(&self) -> bool {
+        self.machine.has_pending_bus_transaction()
+    }
+
     pub const fn performance_counters(&self) -> SmsRuntimePerformanceCounters {
         self.performance_counters
     }
