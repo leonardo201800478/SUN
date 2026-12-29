@@ -10678,9 +10678,11 @@ mod tests {
             .snapshot()
             .terminal
             .expect("memory read must leave a terminal bus receipt");
-        assert_eq!(read_receipt.operation(), sun_bus_core::BusOperation::MemoryRead);
+        assert_eq!(
+            read_receipt.operation(),
+            sun_bus_core::BusOperation::MemoryRead
+        );
         assert_eq!(read_receipt.sampled_value(0), Some(0x5A));
         assert!(!partitioned.bridge().adapter().has_pending_transaction());
     }
-
 }
