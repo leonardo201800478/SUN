@@ -1221,18 +1221,6 @@ fn operational_summary(
     let io_transactions = machine
         .io_read_transactions
         .saturating_add(machine.io_write_transactions);
-    let measured_machine_components = [
-        ProfileMetric::Z80,
-        ProfileMetric::BusMemory,
-        ProfileMetric::BusIo,
-        ProfileMetric::Vdp,
-        ProfileMetric::Psg,
-    ]
-    .into_iter()
-    .map(|metric| profile.metric(metric).total_ns)
-    .fold(0_u64, u64::saturating_add);
-    let machine_total_ns = profile.metric(ProfileMetric::MachineTotal).total_ns;
-    let other_machine_ns = machine_total_ns.saturating_sub(measured_machine_components);
     let family_summary = if config.mode == sun_sms_runtime::ProfileMode::Deep {
         format!(
             "BASE +{} | CB +{} | ED +{} | DD +{} | FD +{} | DDCB +{} | FDCB +{}",
@@ -1267,7 +1255,7 @@ fn operational_summary(
          PSG: input clocks +{} | samples captured/consumed +{}/+{} | clock: {}\n\
          AUDIO: DSP {} | host delivery {} | sink_status={:?} | PCM produced/accepted/dropped +{}/{}/{} | host rendered +{} | queue={} | underruns +{} | overflows +{} | pending samples={}\n\
          PRESENT: pack {} | upload submission {}\n\
-         BACKEND FRAME (host submit excluded): {} | MACHINE RUNTIME SLICES (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed machine residual: {}us\n\
+         BACKEND FRAME (host submit excluded): {} | MACHINE RUNTIME SLICES (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed exclusive cost: N/A\n\
          BOTTLENECK: {}\n\
          UNINSTRUMENTED: CHRONOS event queue/dispatch; VDP device advance; Z80 family duration; GPU completion/VSync; host callback duration; allocations\n\
          PROFILE OVERHEAD: N/A live; separate synthetic machine A/B result is in CI | ALLOCATIONS: N/A\n\
@@ -1313,7 +1301,6 @@ fn operational_summary(
         metric_summary(profile, ProfileMetric::BackendFrame),
         metric_summary(profile, ProfileMetric::MachineTotal),
         metric_summary(profile, ProfileMetric::IntegratedMachineFrame),
-        other_machine_ns / 1_000,
         profile_bottleneck(profile),
         config.frame_budget.as_micros(),
     )
