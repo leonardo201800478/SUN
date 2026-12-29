@@ -4106,13 +4106,13 @@ dependencies = [
  "rfd",
  "slint",
  "slint-build",
+ "sun-audio-policy",
  "sun-performance",
  "sun-sms-audio-host",
  "sun-sms-audio-session",
  "sun-sms-firmware",
  "sun-sms-presenter",
  "sun-sms-runtime",
- "sun-audio-policy",
 ]
 
 [[package]]
@@ -4164,6 +4164,7 @@ dependencies = [
 name = "sun-sms-audio-session"
 version = "0.1.0"
 dependencies = [
+ "sun-audio-policy",
  "sun-bus-core",
  "sun-chronos-coordinator",
  "sun-chronos-time",
@@ -4174,7 +4175,6 @@ dependencies = [
  "sun-sms-runtime",
  "sun-sms-vdp",
  "sun-z80-core",
- "sun-audio-policy",
 ]
 
 [[package]]
@@ -4188,6 +4188,7 @@ dependencies = [
 name = "sun-sms-machine"
 version = "0.1.0"
 dependencies = [
+ "sun-audio-policy",
  "sun-bus-core",
  "sun-chronos-coordinator",
  "sun-chronos-time",
@@ -4199,7 +4200,6 @@ dependencies = [
  "sun-z80-bus-adapter",
  "sun-z80-chronos-bridge",
  "sun-z80-core",
- "sun-audio-policy",
 ]
 
 [[package]]
@@ -4235,6 +4235,7 @@ version = "0.1.0"
 name = "sun-sms-runtime"
 version = "0.1.0"
 dependencies = [
+ "sun-audio-policy",
  "sun-bus-core",
  "sun-chronos-coordinator",
  "sun-chronos-time",
@@ -4246,7 +4247,6 @@ dependencies = [
  "sun-sms-vdp",
  "sun-z80-chronos-bridge",
  "sun-z80-core",
- "sun-audio-policy",
 ]
 
 [[package]]
