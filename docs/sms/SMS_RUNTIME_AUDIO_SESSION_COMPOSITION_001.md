@@ -1,6 +1,6 @@
 # SMS runtime audio-session composition
 
-**Status:** implemented host-independent PSG capture-to-PCM session API; desktop factory exposed; runtime gameplay session remains admission-gated.
+**Status:** implemented host-independent PSG capture-to-PCM session API and a project-wide Enabled/Disabled audio policy; desktop session factory applies the selected policy after runtime admission.
 
 ## Dependency graph
 
@@ -17,6 +17,10 @@ apps/desktop ───────────────────── fac
 - `sun-sms-audio-host` implements the injected sink with the negotiated WASAPI endpoint.
 - `sun-host-wasapi` remains a platform-specific endpoint worker and does not know about the SMS runtime.
 - `apps/desktop` exposes a construction factory and owns session lifecycle only. It must not construct a session until the SMS runtime has independently passed admission.
+
+## Project-wide audio processing policy
+
+`sun-audio-policy::AudioProcessingMode` is independent of console, sound chip and host backend. Enabled remains the default. Disabled is consumed by the SMS machine/runtime and suppresses PSG synthesis clocks, capture, DSP/resampling and host submission while preserving CPU T-states, CHRONOS boundaries, bus semantics and video frame production. The same contract is mandatory for every future machine integration. Audio register writes remain on the existing I/O path; Disabled is not a host mute.
 
 ## Execution and exactly-once policy
 
@@ -59,7 +63,7 @@ No source-rate, FIR, analog, gain or board-voltage default is invented. Final PC
 
 ## Desktop lifecycle
 
-`apps/desktop/src/audio_output.rs` exposes `create_sms_audio_session`. A future admitted SMS session owner calls it after constructing the runtime with the explicit session contract. The current desktop has no admitted executable SMS session; therefore no audio worker is opened and the GUI continues to report audio unavailable. This preserves boot, mapper and I/O admission gates.
+`apps/desktop/src/audio_output.rs` exposes `create_sms1_session_with_audio_policy`. After the runtime passes boot/mapper/I/O admission, Enabled constructs the configured PSG pipeline and WASAPI sink; Disabled constructs `SmsAudioSession::new_without_audio` with an inert sink. Disabled allocates no capture/DSP/PCM buffers and does not open WASAPI or create a worker. The persisted desktop preference applies when a new session is created.
 
 ## Tests
 
