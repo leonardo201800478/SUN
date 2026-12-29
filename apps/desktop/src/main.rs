@@ -21,9 +21,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend::{BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus};
 use audio_output::{PcmSinkStats, SmsAudioCounters};
-use telemetry::{ObservabilityConfig, OperationalLog};
+use backend::{BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus};
 use commands::CommandId;
 use firmware_manager::{
     available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
@@ -39,6 +38,7 @@ use sun_sms_runtime::{
     ProfileMetric, ProfileSnapshot, SmsMachinePerformanceCounters, SmsRuntimeCompletedFrame,
     SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
 };
+use telemetry::{ObservabilityConfig, OperationalLog};
 use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
@@ -69,7 +69,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let firmware_entries = Arc::new(Mutex::new(Vec::<SmsFirmwareScanEntry>::new()));
     let firmware_scan_generation = Arc::new(AtomicU64::new(0));
     let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
-    video_presenter.borrow_mut().set_profile_mode(observability_config.mode);
+    video_presenter
+        .borrow_mut()
+        .set_profile_mode(observability_config.mode);
     let session_worker = Rc::new(RefCell::new(None::<SmsDesktopWorker>));
     let gui_telemetry = Rc::new(RefCell::new(GuiTelemetry::default()));
     let backend = BackendCapabilities::integrated_idle();
@@ -1125,7 +1127,9 @@ fn delta_runtime_counters(
         unconfigured_scanlines: current
             .unconfigured_scanlines
             .saturating_sub(previous.unconfigured_scanlines),
-        frames_completed: current.frames_completed.saturating_sub(previous.frames_completed),
+        frames_completed: current
+            .frames_completed
+            .saturating_sub(previous.frames_completed),
     }
 }
 
@@ -1153,9 +1157,15 @@ fn delta_sink_stats(current: PcmSinkStats, previous: PcmSinkStats) -> PcmSinkSta
     PcmSinkStats {
         status: current.status,
         queued_frames: current.queued_frames,
-        underrun_frames: current.underrun_frames.saturating_sub(previous.underrun_frames),
-        overflow_frames: current.overflow_frames.saturating_sub(previous.overflow_frames),
-        rendered_frames: current.rendered_frames.saturating_sub(previous.rendered_frames),
+        underrun_frames: current
+            .underrun_frames
+            .saturating_sub(previous.underrun_frames),
+        overflow_frames: current
+            .overflow_frames
+            .saturating_sub(previous.overflow_frames),
+        rendered_frames: current
+            .rendered_frames
+            .saturating_sub(previous.rendered_frames),
     }
 }
 
@@ -1185,7 +1195,10 @@ fn profile_bottleneck(profile: &ProfileSnapshot) -> &'static str {
         (ProfileMetric::AudioDsp, "AUDIO DSP"),
         (ProfileMetric::AudioHostPipeline, "AUDIO HOST"),
         (ProfileMetric::PresenterPack, "PRESENTER pack"),
-        (ProfileMetric::PresenterUpload, "PRESENTER upload submission"),
+        (
+            ProfileMetric::PresenterUpload,
+            "PRESENTER upload submission",
+        ),
     ];
     candidates
         .into_iter()
@@ -1221,7 +1234,8 @@ fn operational_summary(
     let submission_rate_hz = submitted_frames as f64 / seconds;
     let instructions_per_second = machine.z80_instructions_completed as f64 / seconds;
     let tstates_per_second = machine.z80_tstates_completed as f64 / seconds;
-    let memory_transactions = machine.memory_read_transactions
+    let memory_transactions = machine
+        .memory_read_transactions
         .saturating_add(machine.memory_write_transactions);
     let io_transactions = machine
         .io_read_transactions
@@ -1310,7 +1324,6 @@ fn operational_summary(
         config.frame_budget.as_micros(),
     )
 }
-
 
 /// Map the visible region label to its stable preference key.
 fn firmware_region_key(label: &str) -> &'static str {
