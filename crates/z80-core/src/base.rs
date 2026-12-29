@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn register_transfer_dispatch_rejects_halt_and_memory_operands() {
-        for opcode in [0x40, 0x46, 0x70, 0x76, 0x7E] {
+        for opcode in [0x46, 0x70, 0x76, 0x7E] {
             let mut registers = Z80Registers {
                 a: 0xA5,
                 bc: 0x1234,
