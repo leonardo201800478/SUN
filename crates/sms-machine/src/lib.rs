@@ -2322,9 +2322,11 @@ impl SmsMachine {
                     } else {
                         0xFF
                     };
-                    self.profile_recorder.measure(ProfileMetric::BusIo, || {
-                        self.bridge.sample_read(grant, value)
-                    }).map_err(SmsMachineError::Bridge)?
+                    self.profile_recorder
+                        .measure(ProfileMetric::BusIo, || {
+                            self.bridge.sample_read(grant, value)
+                        })
+                        .map_err(SmsMachineError::Bridge)?
                 }
                 Some(SmsIoReadTarget::ControllerPortB) => {
                     let value = if self.memory.memory_control().io_enabled() {
@@ -2498,9 +2500,11 @@ impl SmsMachine {
             }
         }
 
-        self.profile_recorder.measure(ProfileMetric::Z80, || {
-            self.bridge.complete_grant(grant, input)
-        }).map_err(SmsMachineError::Bridge)?;
+        self.profile_recorder
+            .measure(ProfileMetric::Z80, || {
+                self.bridge.complete_grant(grant, input)
+            })
+            .map_err(SmsMachineError::Bridge)?;
         if self.profile_mode() == ProfileMode::Deep {
             if let Some(sample) = input.opcode_sample {
                 self.observe_deep_opcode_sample(sample.value() as u8);
