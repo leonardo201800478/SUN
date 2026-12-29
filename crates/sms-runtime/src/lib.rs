@@ -2213,6 +2213,7 @@ impl SmsRuntime {
         Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
     }
 
+    /// Run one complete raster frame while applying the shared audio-processing policy.
     pub fn run_software_modeled_frame_with_audio_policy<F>(
         &mut self,
         latched_vertical_scroll: u8,
@@ -2408,6 +2409,7 @@ impl SmsRuntime {
         Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
     }
 
+    /// Same policy-aware frame advance using the admitted software-profile WAIT policy.
     pub fn run_software_modeled_frame_with_audio_policy_and_software_wait(
         &mut self,
         latched_vertical_scroll: u8,
