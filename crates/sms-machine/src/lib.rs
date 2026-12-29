@@ -2310,7 +2310,9 @@ impl SmsMachine {
                         })
                     })
                     .map_err(|error| match error {
-                        CommitError::Transaction(error) => SmsMachineError::VdpReadSampleCommit(error),
+                        CommitError::Transaction(error) => {
+                            SmsMachineError::VdpReadSampleCommit(error)
+                        },
                         CommitError::Effect(never) => match never {},
                     })?
                 }
@@ -2357,7 +2359,9 @@ impl SmsMachine {
                             })
                         })
                         .map_err(|error| match error {
-                            CommitError::Transaction(error) => SmsMachineError::VdpReadSampleCommit(error),
+                            CommitError::Transaction(error) => {
+                                SmsMachineError::VdpReadSampleCommit(error)
+                            },
                             CommitError::Effect(never) => match never {},
                         })?;
                         vdp.apply_status_read_stage(stage);
