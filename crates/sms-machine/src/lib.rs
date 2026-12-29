@@ -53,13 +53,13 @@ use sun_device_contracts::{
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
+use sun_performance::ProfileRecorder;
+pub use sun_performance::{ProfileMetric, ProfileMode, ProfileSnapshot};
 use sun_sms_memory::{
     BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SegaMapperWriteAuthorization,
     SegaMapperWriteError, SegaMapperWriteReceipt, SmsMemory,
 };
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
-pub use sun_performance::{ProfileMode, ProfileMetric, ProfileSnapshot};
-use sun_performance::ProfileRecorder;
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80BridgeResetReceipt, Z80ChronosBridge};
@@ -867,7 +867,7 @@ impl SmsMachine {
         self.profile_recorder.is_enabled()
     }
 
-    pub const fn profile_snapshot(&self) -> ProfileSnapshot {
+    pub fn profile_snapshot(&self) -> ProfileSnapshot {
         self.profile_recorder.snapshot()
     }
 
@@ -903,15 +903,19 @@ impl SmsMachine {
 
     /// Record a duration measured by an adjacent runtime/host stage.
     pub fn record_profile_work(&mut self, metric: ProfileMetric, elapsed_ns: u64, work_units: u64) {
-        self.profile_recorder.record_work(metric, elapsed_ns, work_units);
+        self.profile_recorder
+            .record_work(metric, elapsed_ns, work_units);
     }
 
     pub const fn performance_counters(&self) -> SmsMachinePerformanceCounters {
         self.performance_counters
     }
 
-    pub const fn has_pending_bus_transaction(&self) -> bool {
-        self.pending_request.is_some()
+    pub fn has_pending_bus_transaction(&self) -> bool {
+        let bridge = self.bridge.snapshot();
+        bridge.has_pending_grant()
+            || bridge.has_pending_endpoint()
+            || self.bridge.adapter().has_pending_transaction()
     }
 
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, SmsMachineError> {
@@ -926,10 +930,8 @@ impl SmsMachine {
             .saturating_add(1);
         if self.profile_mode() == ProfileMode::Deep {
             let family = usize::from(self.deep_prefix_state.min(6));
-            self.performance_counters.instruction_family_counts[family] = self
-                .performance_counters
-                .instruction_family_counts[family]
-                .saturating_add(1);
+            self.performance_counters.instruction_family_counts[family] =
+                self.performance_counters.instruction_family_counts[family].saturating_add(1);
         }
         self.deep_prefix_state = 0;
         Ok(opcode)
@@ -1659,9 +1661,9 @@ impl SmsMachine {
                 let sample_value = if pins.phase == M1Phase::T4 {
                     None
                 } else {
-                    let read = self.profile_recorder.measure(ProfileMetric::BusMemory, || {
-                        self.memory.read(pins.address)
-                    });
+                    let read = self
+                        .profile_recorder
+                        .measure(ProfileMetric::BusMemory, || self.memory.read(pins.address));
                     match read {
                         BusRead::Driven(value) => pins.opcode_sample.then_some(value),
                         BusRead::OpenBus => pins.opcode_sample.then_some(0xFF),
@@ -1684,9 +1686,9 @@ impl SmsMachine {
                 }
             }
             Z80Action::MemoryRead(pins) => {
-                let read = self.profile_recorder.measure(ProfileMetric::BusMemory, || {
-                    self.memory.read(pins.address)
-                });
+                let read = self
+                    .profile_recorder
+                    .measure(ProfileMetric::BusMemory, || self.memory.read(pins.address));
                 let sample_value = match read {
                     BusRead::Driven(value) => pins.data_sample.then_some(value),
                     BusRead::OpenBus => pins.data_sample.then_some(0xFF),
@@ -2239,7 +2241,9 @@ impl SmsMachine {
         if let Some((opcode_sample, value)) = sample_value {
             let sample = self
                 .profile_recorder
-                .measure(ProfileMetric::BusMemory, || self.bridge.sample_read(grant, value))
+                .measure(ProfileMetric::BusMemory, || {
+                    self.bridge.sample_read(grant, value)
+                })
                 .map_err(SmsMachineError::Bridge)?;
             if opcode_sample {
                 input.opcode_sample = Some(sample);
@@ -2267,9 +2271,10 @@ impl SmsMachine {
                 );
                 let receipt_result = profile.measure(ProfileMetric::BusMemory, || {
                     bridge.commit_write(grant, effect_id, || {
-                        *last_receipt = Some(memory.commit_software_compatibility_mapper_write(
-                            pending.authorization,
-                        )?);
+                        *last_receipt =
+                            Some(memory.commit_software_compatibility_mapper_write(
+                                pending.authorization,
+                            )?);
                         Ok(())
                     })
                 });
@@ -2281,8 +2286,11 @@ impl SmsMachine {
             } else {
                 // Existing software transaction-completion boundary; no physical
                 // WR edge or sub-T-state timing is inferred here.
-                let (profile, bridge, memory) =
-                    (&mut self.profile_recorder, &mut self.bridge, &mut self.memory);
+                let (profile, bridge, memory) = (
+                    &mut self.profile_recorder,
+                    &mut self.bridge,
+                    &mut self.memory,
+                );
                 let receipt_result = profile.measure(ProfileMetric::BusMemory, || {
                     bridge.commit_write_infallible(grant, effect_id, || {
                         let _ = memory.write(address, value);
@@ -2304,17 +2312,18 @@ impl SmsMachine {
                 Some(SmsIoReadTarget::VdpData) => {
                     let (profile, bridge, vdp) =
                         (&mut self.profile_recorder, &mut self.bridge, &mut self.vdp);
-                    profile.measure(ProfileMetric::BusIo, || {
-                        bridge.sample_read_staged(grant, vdp, 0xD001, |candidate| {
-                            Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
+                    profile
+                        .measure(ProfileMetric::BusIo, || {
+                            bridge.sample_read_staged(grant, vdp, 0xD001, |candidate| {
+                                Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
+                            })
                         })
-                    })
-                    .map_err(|error| match error {
-                        CommitError::Transaction(error) => {
-                            SmsMachineError::VdpReadSampleCommit(error)
-                        },
-                        CommitError::Effect(never) => match never {},
-                    })?
+                        .map_err(|error| match error {
+                            CommitError::Transaction(error) => {
+                                SmsMachineError::VdpReadSampleCommit(error)
+                            }
+                            CommitError::Effect(never) => match never {},
+                        })?
                 }
                 Some(SmsIoReadTarget::ControllerPortA) => {
                     let value = if self.memory.memory_control().io_enabled() {
@@ -2334,9 +2343,11 @@ impl SmsMachine {
                     } else {
                         0xFF
                     };
-                    self.profile_recorder.measure(ProfileMetric::BusIo, || {
-                        self.bridge.sample_read(grant, value)
-                    }).map_err(SmsMachineError::Bridge)?
+                    self.profile_recorder
+                        .measure(ProfileMetric::BusIo, || {
+                            self.bridge.sample_read(grant, value)
+                        })
+                        .map_err(SmsMachineError::Bridge)?
                 }
                 Some(SmsIoReadTarget::VdpVCounter) => {
                     let Ok(value) = self.current_v_counter_value() else {
@@ -2344,28 +2355,31 @@ impl SmsMachine {
                             reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                         });
                     };
-                    self.profile_recorder.measure(ProfileMetric::BusIo, || {
-                        self.bridge.sample_read(grant, value)
-                    }).map_err(SmsMachineError::Bridge)?
+                    self.profile_recorder
+                        .measure(ProfileMetric::BusIo, || {
+                            self.bridge.sample_read(grant, value)
+                        })
+                        .map_err(SmsMachineError::Bridge)?
                 }
                 Some(SmsIoReadTarget::VdpStatus) => {
                     let mut stage = self.vdp.status_read_stage();
                     let sample = {
                         let (profile, bridge, vdp) =
                             (&mut self.profile_recorder, &mut self.bridge, &mut self.vdp);
-                        let sample = profile.measure(ProfileMetric::BusIo, || {
-                            bridge.sample_read_staged(grant, &mut stage, 0xD003, |candidate| {
-                                Ok::<u64, Infallible>(u64::from(
-                                    candidate.read_status_port().software_compatibility_value,
-                                ))
+                        let sample = profile
+                            .measure(ProfileMetric::BusIo, || {
+                                bridge.sample_read_staged(grant, &mut stage, 0xD003, |candidate| {
+                                    Ok::<u64, Infallible>(u64::from(
+                                        candidate.read_status_port().software_compatibility_value,
+                                    ))
+                                })
                             })
-                        })
-                        .map_err(|error| match error {
-                            CommitError::Transaction(error) => {
-                                SmsMachineError::VdpReadSampleCommit(error)
-                            },
-                            CommitError::Effect(never) => match never {},
-                        })?;
+                            .map_err(|error| match error {
+                                CommitError::Transaction(error) => {
+                                    SmsMachineError::VdpReadSampleCommit(error)
+                                }
+                                CommitError::Effect(never) => match never {},
+                            })?;
                         vdp.apply_status_read_stage(stage);
                         sample
                     };
@@ -2522,22 +2536,26 @@ impl SmsMachine {
             match action {
                 Z80Action::M1(_) | Z80Action::MemoryRead(_) => {
                     self.performance_counters.memory_read_transactions = self
-                        .performance_counters.memory_read_transactions
+                        .performance_counters
+                        .memory_read_transactions
                         .saturating_add(1);
                 }
                 Z80Action::MemoryWrite(_) => {
                     self.performance_counters.memory_write_transactions = self
-                        .performance_counters.memory_write_transactions
+                        .performance_counters
+                        .memory_write_transactions
                         .saturating_add(1);
                 }
                 Z80Action::IoRead(_) => {
                     self.performance_counters.io_read_transactions = self
-                        .performance_counters.io_read_transactions
+                        .performance_counters
+                        .io_read_transactions
                         .saturating_add(1);
                 }
                 Z80Action::IoWrite(_) => {
                     self.performance_counters.io_write_transactions = self
-                        .performance_counters.io_write_transactions
+                        .performance_counters
+                        .io_write_transactions
                         .saturating_add(1);
                 }
                 _ => {}
@@ -2561,11 +2579,11 @@ impl SmsMachine {
         })
     }
 
-    fn prepare_psg_clock_candidate(&self) -> Result<SmsPsg, SmsMachineError> {
+    fn prepare_psg_clock_candidate(&mut self) -> Result<SmsPsg, SmsMachineError> {
         let mut candidate = self.psg;
-        let advance = self.profile_recorder.measure(ProfileMetric::Psg, || {
-            candidate.advance_input_clocks(1)
-        });
+        let advance = self
+            .profile_recorder
+            .measure(ProfileMetric::Psg, || candidate.advance_input_clocks(1));
         match advance {
             Ok(_) => Ok(candidate),
             Err(
@@ -2577,7 +2595,7 @@ impl SmsMachine {
     }
 
     fn preflight_psg_clock_if_next_edge(
-        &self,
+        &mut self,
         constraints: AdvanceConstraints,
     ) -> Result<(), SmsMachineError> {
         match self
@@ -2627,7 +2645,7 @@ impl SmsMachine {
                     .chronos_clock_cycles_advanced
                     .saturating_add(1);
                 Ok(())
-            },
+            }
             unexpected => Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
         }
     }
@@ -3842,10 +3860,7 @@ mod tests {
         assert!(profile.metric(ProfileMetric::Z80).samples > 0);
         assert!(profile.metric(ProfileMetric::BusMemory).samples > 0);
         assert!(profile.metric(ProfileMetric::Psg).samples > 0);
-        assert_eq!(
-            machine.performance_counters().z80_instructions_completed,
-            1
-        );
+        assert_eq!(machine.performance_counters().z80_instructions_completed, 1);
     }
 
     #[test]
@@ -3856,7 +3871,10 @@ mod tests {
         deep.set_profile_mode(ProfileMode::Deep);
 
         for _ in 0..2 {
-            assert_eq!(run_fixture_instruction(&mut normal), run_fixture_instruction(&mut deep));
+            assert_eq!(
+                run_fixture_instruction(&mut normal),
+                run_fixture_instruction(&mut deep)
+            );
         }
 
         let normal_snapshot = normal.snapshot().expect("normal machine snapshot");
