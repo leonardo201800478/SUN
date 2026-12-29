@@ -564,8 +564,9 @@ fn run_sms_worker_loop<S, R>(
                             "Step recusado: existe frame parcial retido. Use Reset para descartar explicitamente o estado parcial.".to_owned(),
                         ));
                     } else if session.is_stopped()
-                        || session.sink_stats().status
-                            != crate::audio_output::PcmSinkStatus::Running
+                        || (session.is_audio_enabled()
+                            && session.sink_stats().status
+                                != crate::audio_output::PcmSinkStatus::Running)
                     {
                         let _ = statuses.send(WorkerStatus::Info(
                             "Step recusado: a saída de áudio falhou. Use Reset para recriar a sessão WASAPI.".to_owned(),
