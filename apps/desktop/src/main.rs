@@ -837,7 +837,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             if packet
                 .backend_frame_time_ns
-                .is_some_and(|elapsed_ns| elapsed_ns > poll_config.frame_budget.as_nanos() as u64)
+                .is_some_and(|elapsed_ns| u128::from(elapsed_ns) > poll_config.frame_budget.as_nanos())
             {
                 telemetry.deadline_misses = telemetry.deadline_misses.saturating_add(1);
             }
