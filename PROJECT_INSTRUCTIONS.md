@@ -702,3 +702,13 @@ Registros de progresso anteriores foram removidos desta instrução permanente; 
 
 
 > **Candidate — 28/12/2026 / PR #2192:** a narrowly scoped SMS1 NTSC Japan VDP status-read software-compatibility contract is under implementation. It introduces `SoftwareCompatibilityByte` separately from physical `FullByteDriven`, returns the V1-compatible first overflow SAT index, and bumps VDP/machine/runtime snapshots to schema 3. Physical nine-field identity, electrical drive mask and sub-scanline timing remain UNKNOWN. This is candidate-only; until PR #2192 is validated and merged, the main-branch checkpoint above remains authoritative.
+
+
+## Operational runtime telemetry policy
+
+- Reuse `sun-performance::ProfileRecorder`; do not create a competing profiler.
+- Keep `sun-observability` as the bounded RAM diagnostic event ring. Operational summaries are a separate host service under ADR-0013.
+- The emulation worker and hardware paths must never perform filesystem or console I/O. The desktop host may enqueue aggregate summaries to the bounded operational writer thread.
+- CHRONOS/virtual time remains independent of host wall-clock measurement. Profiling state must not enter hardware snapshots or replay state.
+- Report uninstrumented boundaries as N/A. Do not sum inclusive CHRONOS/runtime/frame spans as exclusive subsystem costs.
+- See `docs/performance/SMS_RUNTIME_OPERATIONAL_TELEMETRY_001.md` for modes, environment variables, output paths and current evidence boundaries.
