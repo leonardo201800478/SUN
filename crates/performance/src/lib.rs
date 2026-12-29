@@ -14,7 +14,8 @@ use std::time::Instant;
 ///
 /// Component values are exclusive only when callers instrument non-overlapping
 /// regions. CHRONOS, MachineTotal, PsgCaptureRun, VdpFrame, BackendFrame and
-/// IntegratedMachineFrame are inclusive spans and must be recorded independently, never calculated by
+/// IntegratedMachineFrame are inclusive spans and must be recorded independently, never
+/// calculated by
 /// summing component metrics.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(usize)]
