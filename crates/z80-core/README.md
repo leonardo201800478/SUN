@@ -31,7 +31,7 @@ BASE registra 253 probes PASS, dois PREFIX_PENDING (DD/FD) e um ED prefix EXPECT
 
 ## Execução direta — estado incremental
 
-As extrações `base.rs`/`base_decode.rs` e `execute/cb.rs` separam operações BASE CPU-local e dispatch CB do método de orquestração. Elas não criam um segundo core, não altera os contratos Bus/CHRONOS e não declara ganho de performance. BASE, ED, DD, FD, DDCB e FDCB ainda precisam ser migradas/organizadas no caminho direto, com equivalência temporal e snapshot/replay.
+As extrações `base.rs`/`base_decode.rs` e `execute/cb.rs` separam operações BASE CPU-local e dispatch CB do método de orquestração. Elas não criam um segundo core, não alteram os contratos Bus/CHRONOS e não declaram ganho de performance. BASE, ED, DD, FD, DDCB e FDCB ainda precisam ser migradas/organizadas no caminho direto, com equivalência temporal e snapshot/replay.
 
 ## Prefixos combinados
 
