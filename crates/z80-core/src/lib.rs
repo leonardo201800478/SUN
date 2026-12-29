@@ -15,11 +15,11 @@ mod execute;
 mod index_prefix;
 
 use base_decode::{
-    add_hl_flags, add_hl_register_pair_operation, immediate_load_register,
-    immediate_load_register_pair, alu8_immediate_operation,
-    alu8_indirect_hl_operation, alu8_register_operation, inc_dec_register_operation,
-    inc_dec_register_pair_operation, index_add_register_pair_operation, jump_condition,
-    jump_condition_matches, register_transfer_fields, relative_jump_condition,
+    add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
+    alu8_indirect_hl_operation, alu8_register_operation, immediate_load_register,
+    immediate_load_register_pair, inc_dec_register_operation, inc_dec_register_pair_operation,
+    index_add_register_pair_operation, jump_condition, jump_condition_matches,
+    register_transfer_fields, relative_jump_condition,
 };
 use cb_decode::{
     CbBitResSetOperation, apply_cb_bit_res_set, apply_cb_rotate_shift, cb_bit_res_set_operation,
@@ -6511,7 +6511,9 @@ impl Z80 {
                     MemoryReadPurpose::LoadRegisterImmediate(register) => {
                         let opcode = register.immediate_load_opcode();
                         if !base::dispatch_immediate_register_load(
-                            opcode, sample.value() as u8, &mut self.registers,
+                            opcode,
+                            sample.value() as u8,
+                            &mut self.registers,
                         ) {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -6653,7 +6655,10 @@ impl Z80 {
                     }
                     MemoryReadPurpose::LoadRegisterPairImmediateHigh { register, low_byte } => {
                         base::dispatch_immediate_register_pair_load(
-                            register, low_byte, sample.value() as u8, &mut self.registers,
+                            register,
+                            low_byte,
+                            sample.value() as u8,
+                            &mut self.registers,
                         );
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = Execution::InstructionBoundary {
