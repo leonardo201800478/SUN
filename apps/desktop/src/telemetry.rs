@@ -173,7 +173,9 @@ fn run_log_writer(
             LogCommand::Line(line) => {
                 let dropped = dropped_lines.swap(0, Ordering::Relaxed);
                 if dropped != 0 {
-                    let notice = format!("[host_log_dropped={dropped}] prior summaries were not queued");
+                    let notice = format!(
+                        "[host_log_dropped={dropped}] prior summaries were not queued"
+                    );
                     if writeln!(writer, "{notice}").is_err() {
                         break;
                     }
