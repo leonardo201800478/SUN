@@ -9,7 +9,7 @@ use crate::{
     alu8::{Alu8Result, apply_accumulator, decrement, increment},
     base_decode::{
         alu8_immediate_operation, alu8_indirect_hl_operation, alu8_register_operation,
-        inc_dec_register_operation,
+        immediate_load_register, inc_dec_register_operation,
     },
 };
 
@@ -107,13 +107,87 @@ pub(crate) fn dispatch_register_transfer(opcode: u8, registers: &mut Z80Register
     true
 }
 
+/// Apply a sampled BASE immediate byte to its encoded 8-bit register.
+pub(crate) fn dispatch_immediate_register_load(
+    opcode: u8,
+    operand: u8,
+    registers: &mut Z80Registers,
+) -> bool {
+    let Some(register) = immediate_load_register(opcode) else {
+        return false;
+    };
+    registers.write_register8(register, operand);
+    true
+}
+
+/// Apply the two sampled bytes of a BASE 16-bit immediate register-pair load.
+pub(crate) fn dispatch_immediate_register_pair_load(
+    register: crate::Z80RegisterPair,
+    low_byte: u8,
+    high_byte: u8,
+    registers: &mut Z80Registers,
+) {
+    registers.write_register_pair(register, u16::from_le_bytes([low_byte, high_byte]));
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        dispatch_immediate_alu, dispatch_inc_dec_register, dispatch_indirect_hl_alu,
+        dispatch_immediate_alu, dispatch_immediate_register_load,
+        dispatch_immediate_register_pair_load, dispatch_inc_dec_register, dispatch_indirect_hl_alu,
         dispatch_register_alu, dispatch_register_transfer,
     };
     use crate::Z80Registers;
+
+    #[test]
+    fn immediate_register_load_dispatch_covers_all_targets() {
+        let cases = [
+            (0x06, crate::Z80Register8::B),
+            (0x0E, crate::Z80Register8::C),
+            (0x16, crate::Z80Register8::D),
+            (0x1E, crate::Z80Register8::E),
+            (0x26, crate::Z80Register8::H),
+            (0x2E, crate::Z80Register8::L),
+            (0x3E, crate::Z80Register8::A),
+        ];
+        for (opcode, register) in cases {
+            let mut registers = Z80Registers::default();
+            assert!(dispatch_immediate_register_load(
+                opcode,
+                0xA5,
+                &mut registers
+            ));
+            assert_eq!(registers.read_register8(register), 0xA5, "{opcode:02X}");
+        }
+        let mut registers = Z80Registers::default();
+        let before = registers;
+        assert!(!dispatch_immediate_register_load(
+            0x36,
+            0xA5,
+            &mut registers
+        ));
+        assert_eq!(registers, before);
+    }
+
+    #[test]
+    fn immediate_register_pair_load_dispatch_uses_little_endian_sample_order() {
+        let cases = [
+            (crate::Z80RegisterPair::BC, 0x1234),
+            (crate::Z80RegisterPair::DE, 0x5678),
+            (crate::Z80RegisterPair::HL, 0x9ABC),
+            (crate::Z80RegisterPair::SP, 0xDEF0),
+        ];
+        for (pair, expected) in cases {
+            let mut registers = Z80Registers::default();
+            dispatch_immediate_register_pair_load(
+                pair,
+                expected as u8,
+                (expected >> 8) as u8,
+                &mut registers,
+            );
+            assert_eq!(registers.read_register_pair(pair), expected);
+        }
+    }
 
     #[test]
     fn register_transfer_dispatch_covers_all_register_pairs() {

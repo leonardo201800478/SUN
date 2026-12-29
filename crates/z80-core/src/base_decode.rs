@@ -148,6 +148,29 @@ pub(super) fn inc_dec_register_operation(opcode: u8) -> Option<(Z80Register8, bo
     Some((register, is_increment))
 }
 
+pub(super) fn immediate_load_register(opcode: u8) -> Option<Z80Register8> {
+    match opcode {
+        0x06 => Some(Z80Register8::B),
+        0x0E => Some(Z80Register8::C),
+        0x16 => Some(Z80Register8::D),
+        0x1E => Some(Z80Register8::E),
+        0x26 => Some(Z80Register8::H),
+        0x2E => Some(Z80Register8::L),
+        0x3E => Some(Z80Register8::A),
+        _ => None,
+    }
+}
+
+pub(super) fn immediate_load_register_pair(opcode: u8) -> Option<Z80RegisterPair> {
+    match opcode {
+        0x01 => Some(Z80RegisterPair::BC),
+        0x11 => Some(Z80RegisterPair::DE),
+        0x21 => Some(Z80RegisterPair::HL),
+        0x31 => Some(Z80RegisterPair::SP),
+        _ => None,
+    }
+}
+
 pub(super) fn register_transfer_fields(opcode: u8) -> Option<(Z80Register8, Z80Register8)> {
     if opcode & 0xC0 != 0x40 {
         return None;
@@ -162,9 +185,10 @@ pub(super) fn register_transfer_fields(opcode: u8) -> Option<(Z80Register8, Z80R
 mod tests {
     use super::{
         add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
-        alu8_indirect_hl_operation, alu8_register_operation, inc_dec_register_operation,
-        inc_dec_register_pair_operation, index_add_register_pair_operation, jump_condition,
-        jump_condition_matches, register_transfer_fields, relative_jump_condition,
+        alu8_indirect_hl_operation, alu8_register_operation, immediate_load_register,
+        immediate_load_register_pair, inc_dec_register_operation, inc_dec_register_pair_operation,
+        index_add_register_pair_operation, jump_condition, jump_condition_matches,
+        register_transfer_fields, relative_jump_condition,
     };
     use crate::{Alu8Operation, Z80Register8, Z80RegisterPair};
 
@@ -245,6 +269,35 @@ mod tests {
         assert_eq!(alu8_immediate_operation(0xC7), None);
         assert_eq!(alu8_indirect_hl_operation(0x87), None);
         assert_eq!(alu8_register_operation(0xC0), None);
+    }
+
+    #[test]
+    fn immediate_load_classifiers_cover_all_base_register_targets() {
+        let registers = [
+            (0x06, Z80Register8::B),
+            (0x0E, Z80Register8::C),
+            (0x16, Z80Register8::D),
+            (0x1E, Z80Register8::E),
+            (0x26, Z80Register8::H),
+            (0x2E, Z80Register8::L),
+            (0x3E, Z80Register8::A),
+        ];
+        for (opcode, register) in registers {
+            assert_eq!(immediate_load_register(opcode), Some(register));
+        }
+        let pairs = [
+            (0x01, Z80RegisterPair::BC),
+            (0x11, Z80RegisterPair::DE),
+            (0x21, Z80RegisterPair::HL),
+            (0x31, Z80RegisterPair::SP),
+        ];
+        for (opcode, pair) in pairs {
+            assert_eq!(immediate_load_register_pair(opcode), Some(pair));
+        }
+        for opcode in [0x00, 0x34, 0x36, 0x40, 0x76, 0xC6] {
+            assert_eq!(immediate_load_register(opcode), None);
+            assert_eq!(immediate_load_register_pair(opcode), None);
+        }
     }
 
     #[test]

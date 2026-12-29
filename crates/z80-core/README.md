@@ -8,6 +8,7 @@ O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede T-state
 - alu8.rs: operações ALU de 8 bits e flags.
 - base_decode.rs / cb_decode.rs / ed_decode.rs: classificadores e helpers de famílias.
 - index_prefix.rs: classificadores DD/FD e operações IX/IY.
+- base.rs / base_decode.rs: dispatch especializado e classificadores puros BASE, incluindo ALU, transferências entre registradores e loads imediatos; o sequenciador retém transações e fronteiras temporais.
 - execute/cb.rs: dispatch estático da família CB após o SAMPLE autorizado do segundo M1; operações de registrador são CPU-local e operações em (HL) criam continuação tipada de memória.
 - execute/mod.rs: módulos especializados do caminho de execução.
 - lib.rs: sequenciador, estados suspensos, transações, WAIT, snapshots e integração dos decoders.
@@ -30,7 +31,7 @@ BASE registra 253 probes PASS, dois PREFIX_PENDING (DD/FD) e um ED prefix EXPECT
 
 ## Execução direta — estado incremental
 
-A extração `execute/cb.rs` separa o dispatch CB do método de orquestração M1 T4. Ela não cria um segundo core, não altera os contratos Bus/CHRONOS e não declara ganho de performance. BASE, ED, DD, FD, DDCB e FDCB ainda precisam ser migradas/organizadas no caminho direto, com equivalência temporal e snapshot/replay.
+As extrações `base.rs`/`base_decode.rs` e `execute/cb.rs` separam operações BASE CPU-local e dispatch CB do método de orquestração. Elas não criam um segundo core, não alteram os contratos Bus/CHRONOS e não declaram ganho de performance. BASE, ED, DD, FD, DDCB e FDCB ainda precisam ser migradas/organizadas no caminho direto, com equivalência temporal e snapshot/replay.
 
 ## Prefixos combinados
 
