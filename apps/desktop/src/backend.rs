@@ -10,9 +10,8 @@ use std::{
 };
 
 use crate::audio_output::{
-    OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters, SmsAudioSession,
-    SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome, DesktopPcmSink,
-    create_sms1_session_with_audio_policy,
+    DesktopPcmSink, OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters, SmsAudioSession,
+    SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome, create_sms1_session_with_audio_policy,
 };
 use crate::telemetry::ObservabilityConfig;
 use sun_audio_policy::AudioProcessingMode;
