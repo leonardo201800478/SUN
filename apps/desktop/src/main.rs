@@ -668,9 +668,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // The worker emits its first Info only after the runtime and audio session exist.
                     window.set_session_ready(true);
                     window.set_can_start(true);
-                    window.set_backend_status(message.into());
+                    let startup = {
+                        let mut telemetry = poll_telemetry.borrow_mut();
+                        if telemetry.session_started {
+                            false
+                        } else {
+                            telemetry.session_started = true;
+                            telemetry.last_reported_at = Some(Instant::now());
+                            true
+                        }
+                    };
+                    let log_path = poll_log
+                        .borrow()
+                        .as_ref()
+                        .map(|log| log.path().display().to_string())
+                        .unwrap_or_else(|| "indisponível".to_owned());
+                    if startup {
+                        if let Some(log) = poll_log.borrow_mut().as_mut() {
+                            let _ = log.write_line(&format!(
+                                "SUN V2 | SMS1_NTSC_JAPAN | RUNNING | Z80=active | VDP=software raster Mode4 | PSG=SN76489 | CHRONOS=serial | PRESENT=WGPU30 | AUDIO=WASAPI | TELEMETRY={} | INTERVAL_MS={} | FRAME_BUDGET_US={} | LOG={}",
+                                poll_config.mode_label(),
+                                poll_config.interval.as_millis(),
+                                poll_config.frame_budget.as_micros(),
+                                log_path,
+                            ));
+                        }
+                    } else if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&format!("WORKER STATUS: {message}"));
+                    }
+                    window.set_backend_status(format!("{message} · log: {log_path}").into());
                 }
                 WorkerStatus::ResetComplete => {
+                    *poll_telemetry.borrow_mut() = GuiTelemetry {
+                        session_started: true,
+                        last_reported_at: Some(Instant::now()),
+                        ..GuiTelemetry::default()
+                    };
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line("SESSION RESET | counters and profile interval restarted");
+                    }
                     window.set_backend_status("Sessão SMS1 reiniciada.".into());
                     window.set_diagnostic_error("".into());
                     window.set_diagnostic_pc("".into());
@@ -681,6 +717,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
                 WorkerStatus::InitFailed(diagnostic) => {
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&format!("INIT FAILED: {}", diagnostic.summary()));
+                    }
                     window.set_session_ready(false);
                     window.set_can_start(false);
                     window.set_diagnostic_error(diagnostic.error_kind.clone().into());
@@ -692,6 +731,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 WorkerStatus::Stopped(diagnostic)
                 | WorkerStatus::RuntimeError(diagnostic)
                 | WorkerStatus::AudioError(diagnostic) => {
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&format!("RUNTIME STATUS: {}", diagnostic.summary()));
+                    }
                     // The session still exists but is paused; keep Stop/Reset available.
                     window.set_session_ready(true);
                     window.set_can_start(true);
