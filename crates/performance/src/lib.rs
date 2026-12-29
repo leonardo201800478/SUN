@@ -391,6 +391,26 @@ mod tests {
     }
 
     #[test]
+    fn snapshot_merge_and_interval_delta_preserve_work_and_histogram_counts() {
+        let mut recorder = ProfileRecorder::new(true);
+        recorder.record_work(ProfileMetric::Z80, 4, 2);
+        let before = recorder.snapshot();
+        recorder.record_work(ProfileMetric::Z80, 8, 3);
+        let after = recorder.snapshot();
+
+        let delta = after.delta_since(&before);
+        let delta_stats = delta.metric(ProfileMetric::Z80);
+        assert_eq!(delta_stats.samples, 1);
+        assert_eq!(delta_stats.work_units, 3);
+        assert_eq!(delta_stats.total_ns, 8);
+        assert_eq!(delta_stats.max_ns, 8);
+
+        let mut merged = before;
+        merged.merge(&delta);
+        assert_eq!(merged.metric(ProfileMetric::Z80), after.metric(ProfileMetric::Z80));
+    }
+
+    #[test]
     fn profile_mode_switches_without_resetting_existing_samples() {
         let mut profiler = ProfileRecorder::default();
         profiler.set_mode(super::ProfileMode::Deep);
