@@ -1,5 +1,5 @@
 //! Direct BASE-family instruction dispatch after the terminal opcode SAMPLE.
- //!
+//!
 //! The executor owns CPU-local instruction selection and effects for the
 //! register-only slice and the relative-branch displacement request. The
 //! sequencer/bus adapter continue to own the real memory transaction and
@@ -25,7 +25,11 @@ pub(crate) fn dispatch_m1_t4(
     let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
     let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
     let is_register_transfer = crate::base_decode::register_transfer_fields(opcode).is_some();
-    if relative_branch.is_none() && !is_register_alu && !is_register_inc_dec && !is_register_transfer {
+    if relative_branch.is_none()
+        && !is_register_alu
+        && !is_register_inc_dec
+        && !is_register_transfer
+    {
         return Ok(false);
     }
 
@@ -60,11 +64,7 @@ pub(crate) fn dispatch_m1_t4(
     }
 
     let flags = if is_register_alu {
-        crate::base::dispatch_register_alu(
-            opcode,
-            &mut cpu.registers,
-            cpu.architectural_state.f,
-        )
+        crate::base::dispatch_register_alu(opcode, &mut cpu.registers, cpu.architectural_state.f)
     } else if is_register_inc_dec {
         crate::base::dispatch_inc_dec_register(
             opcode,
@@ -146,7 +146,10 @@ mod tests {
         assert_eq!(load.registers.pc, 0x4001);
         assert_eq!(load.registers.r, 0x82);
         assert_eq!(load.next_transaction_id, 3);
-        assert_eq!(load.execution, Execution::InstructionBoundary { opcode: 0x41 });
+        assert_eq!(
+            load.execution,
+            Execution::InstructionBoundary { opcode: 0x41 }
+        );
 
         let mut increment = cpu_with_registers(
             Z80Registers {
@@ -161,7 +164,10 @@ mod tests {
         );
         assert_eq!(increment.registers.b, 0x80);
         assert_eq!(increment.architectural_state.f, 0x95);
-        assert_eq!(increment.execution, Execution::InstructionBoundary { opcode: 0x04 });
+        assert_eq!(
+            increment.execution,
+            Execution::InstructionBoundary { opcode: 0x04 }
+        );
 
         let mut add = cpu_with_registers(
             Z80Registers {
@@ -177,7 +183,10 @@ mod tests {
         );
         assert_eq!(add.registers.a, 0x80);
         assert_eq!(add.architectural_state.f, 0x94);
-        assert_eq!(add.execution, Execution::InstructionBoundary { opcode: 0x81 });
+        assert_eq!(
+            add.execution,
+            Execution::InstructionBoundary { opcode: 0x81 }
+        );
     }
 
     #[test]
