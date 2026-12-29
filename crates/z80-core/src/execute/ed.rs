@@ -60,6 +60,45 @@ pub(crate) fn dispatch_adc_sbc_hl(
     Ok(true)
 }
 
+/// Execute all documented ED NEG aliases after the subopcode M1 SAMPLE.
+pub(crate) fn dispatch_neg_alias(
+    cpu: &mut Z80,
+    m1: M1State,
+    opcode: u8,
+    next_pc: u16,
+) -> Result<bool, Z80Error> {
+    if !crate::ed_neg_alias(opcode) {
+        return Ok(false);
+    }
+    if m1.prefix != M1Prefix::Ed
+        || m1.purpose != M1Purpose::OpcodeFetch
+        || m1.phase != M1Phase::T4
+        || m1.opcode != Some(opcode)
+        || cpu.registers.pc != m1.address
+        || next_pc != m1.address.wrapping_add(1)
+        || m1.transaction_id.checked_add(1) != Some(m1.operand_transaction_id)
+        || m1.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
+    {
+        return Err(Z80Error::InvalidSnapshot);
+    }
+
+    let result = crate::apply_accumulator(
+        crate::Alu8Operation::Sub,
+        0,
+        cpu.architectural_state.f,
+        cpu.registers.a,
+    );
+    cpu.registers.a = result.accumulator.ok_or(Z80Error::InvalidSnapshot)?;
+    cpu.write_flags(result.flags);
+    cpu.registers.pc = next_pc;
+    cpu.registers.r = m1.refresh_after_m1;
+    cpu.execution = Execution::PrefixedInstructionBoundary {
+        prefix: M1Prefix::Ed,
+        opcode,
+    };
+    Ok(true)
+}
+
 /// Advance the ED ADC/SBC HL,rr continuation and commit its architectural
 /// effects on the final internal T-state. Returns false for other generic
 /// internal-T-state instructions so their existing executor path is untouched.
@@ -121,7 +160,7 @@ pub(crate) fn complete_adc_sbc_hl_internal_tstate(
 
 #[cfg(test)]
 mod tests {
-    use super::dispatch_adc_sbc_hl;
+    use super::{dispatch_adc_sbc_hl, dispatch_neg_alias};
     use crate::{
         Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
         Z80ArchitecturalState, Z80Error, Z80RegisterPair, Z80Registers,
@@ -139,6 +178,101 @@ mod tests {
             prefix: M1Prefix::Ed,
             purpose: M1Purpose::OpcodeFetch,
         }
+    }
+
+    #[test]
+    fn ed_neg_direct_dispatch_covers_all_aliases_and_accumulator_values() {
+        const OPCODES: [u8; 8] = [0x44, 0x4C, 0x54, 0x5C, 0x64, 0x6C, 0x74, 0x7C];
+        for opcode in OPCODES {
+            for accumulator in 0_u16..=255 {
+                let accumulator = accumulator as u8;
+                let initial_flags = accumulator.rotate_left(1) ^ 0xA5;
+                let registers = Z80Registers {
+                    pc: 0x4001,
+                    a: accumulator,
+                    r: 0xFE,
+                    ..Z80Registers::default()
+                };
+                let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+                architectural_state.f = initial_flags;
+                architectural_state.iff1 = true;
+                architectural_state.iff2 = false;
+                let mut cpu = Z80::new_with_identity_and_architectural_state(
+                    registers,
+                    architectural_state,
+                    7,
+                    3,
+                );
+                cpu.next_transaction_id = 3;
+
+                assert_eq!(
+                    dispatch_neg_alias(&mut cpu, sampled_ed_m1(opcode), opcode, 0x4002),
+                    Ok(true),
+                    "opcode {opcode:#04X}, A={accumulator:#04X}"
+                );
+                let result = 0_u8.wrapping_sub(accumulator);
+                let mut expected_flags = initial_flags & 0x28;
+                if result & 0x80 != 0 {
+                    expected_flags |= 0x80;
+                }
+                if result == 0 {
+                    expected_flags |= 0x40;
+                }
+                if accumulator & 0x0F != 0 {
+                    expected_flags |= 0x10;
+                }
+                expected_flags |= 0x02;
+                if accumulator == 0x80 {
+                    expected_flags |= 0x04;
+                }
+                if accumulator != 0 {
+                    expected_flags |= 0x01;
+                }
+
+                assert_eq!(cpu.registers.a, result);
+                assert_eq!(cpu.architectural_state.f, expected_flags);
+                assert_eq!(cpu.registers.pc, 0x4002);
+                assert_eq!(cpu.registers.r, 0x82);
+                assert!(cpu.architectural_state.iff1);
+                assert!(!cpu.architectural_state.iff2);
+                assert_eq!(
+                    cpu.execution,
+                    Execution::PrefixedInstructionBoundary {
+                        prefix: M1Prefix::Ed,
+                        opcode,
+                    }
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn ed_neg_direct_dispatch_rejects_non_family_and_invalid_context_atomically() {
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x4001,
+                a: 0x80,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState::synthetic_zeroed(),
+            7,
+            3,
+        );
+        cpu.next_transaction_id = 3;
+        let before = cpu;
+        assert_eq!(
+            dispatch_neg_alias(&mut cpu, sampled_ed_m1(0x43), 0x43, 0x4002),
+            Ok(false)
+        );
+        assert_eq!(cpu, before);
+
+        let mut invalid_m1 = sampled_ed_m1(0x44);
+        invalid_m1.phase = M1Phase::T3;
+        assert_eq!(
+            dispatch_neg_alias(&mut cpu, invalid_m1, 0x44, 0x4002),
+            Err(Z80Error::InvalidSnapshot)
+        );
+        assert_eq!(cpu, before);
     }
 
     #[test]
