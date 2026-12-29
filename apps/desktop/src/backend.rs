@@ -216,6 +216,8 @@ pub struct DesktopFramePacket {
     pub profile: ProfileSnapshot,
     pub machine_performance: SmsMachinePerformanceCounters,
     pub runtime_performance: SmsRuntimePerformanceCounters,
+    pub chronos_ticks: u128,
+    pub pending_psg_samples: usize,
 }
 
 enum WorkerCommand {
@@ -696,6 +698,8 @@ fn run_sms_worker_loop<S, R>(
                     profile: session.profile_snapshot(),
                     machine_performance: session.machine_performance_counters(),
                     runtime_performance: session.runtime_performance_counters(),
+                    chronos_ticks: session.current_time().ticks(),
+                    pending_psg_samples: session.staged_frame_psg_samples(),
                     produced_frames,
                     mode4_frames,
                     unconfigured_frames,
