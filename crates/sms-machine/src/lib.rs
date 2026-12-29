@@ -852,6 +852,9 @@ impl SmsMachine {
 
     /// Set the host-only profiling detail level. NORMAL never reads the host clock.
     pub fn set_profile_mode(&mut self, mode: ProfileMode) {
+        if self.profile_recorder.mode() != mode {
+            self.profile_recorder.reset();
+        }
         self.profile_recorder.set_mode(mode);
         self.deep_prefix_state = 0;
     }
