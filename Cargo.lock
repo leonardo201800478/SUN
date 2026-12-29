@@ -4216,6 +4216,7 @@ dependencies = [
  "sun-host-wgpu",
  "sun-sms-runtime",
  "wgpu",
+ "sun-performance",
 ]
 
 [[package]]
