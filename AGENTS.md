@@ -17,6 +17,7 @@
 - Hardware, CPU, ALU, registradores, memória, barramentos, mappers, VDP, PSG/FM, IRQs, snapshots, replay e autoridade temporal pertencem ao backend.
 - GUI/host cuida somente de launcher, biblioteca, configuração, input, logs, telemetria, apresentação e integração com o SO.
 - Integração coarse-grained: `start()`, `pause()`, `stop()`, `reset()`, `load_rom()`, `step_frame()`. Nunca callbacks por instrução.
+- Política global de áudio: todo sistema/runtime deve consumir `sun-audio-policy::AudioProcessingMode`; `Enabled` é o padrão e `Disabled` elimina clocks de síntese e todo o caminho de captura/DSP/PCM/endpoint, sem alterar CPU, CHRONOS, barramento, I/O observável ou vídeo. Não criar flags ou mecanismos específicos por console. Aplicar a política na construção da sessão e manter o modo imutável durante sua execução. Ver ADR-0014.
 
 ## CHRONOS e determinismo
 
