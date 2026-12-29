@@ -81,6 +81,8 @@ impl ProfileMetric {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MetricSnapshot {
     pub samples: u64,
+    /// Total workload units associated with these duration samples.
+    pub work_units: u64,
     pub total_ns: u64,
     pub max_ns: u64,
     /// Log2 histogram. Bucket 0 represents 0–1 ns; bucket N>0 represents
@@ -92,6 +94,7 @@ impl Default for MetricSnapshot {
     fn default() -> Self {
         Self {
             samples: 0,
+            work_units: 0,
             total_ns: 0,
             max_ns: 0,
             histogram: [0; 64],
@@ -148,19 +151,30 @@ impl ProfileSnapshot {
     }
 }
 
+/// Runtime observability modes. NORMAL retains cheap counters but disables
+/// duration timing; PROFILE and DEEP enable host-duration measurements.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ProfileMode {
+    #[default]
+    Normal,
+    Profile,
+    Deep,
+}
+
 /// Single-owner profiler. It performs no allocation, locking, or I/O.
 ///
 /// Disabled mode is the default. In that mode measure executes the supplied
-/// operation directly without reading the wall clock or updating counters.
+/// operation directly without reading the wall clock or updating histograms.
+#[derive(Debug)]
 pub struct ProfileRecorder {
-    enabled: bool,
+    mode: ProfileMode,
     metrics: [MetricSnapshot; ProfileMetric::COUNT],
 }
 
 impl ProfileRecorder {
     pub const fn new(enabled: bool) -> Self {
         Self {
-            enabled,
+            mode: if enabled { ProfileMode::Profile } else { ProfileMode::Normal },
             metrics: [MetricSnapshot {
                 samples: 0,
                 total_ns: 0,
@@ -171,11 +185,19 @@ impl ProfileRecorder {
     }
 
     pub const fn is_enabled(&self) -> bool {
-        self.enabled
+        !matches!(self.mode, ProfileMode::Normal)
+    }
+
+    pub const fn mode(&self) -> ProfileMode {
+        self.mode
+    }
+
+    pub fn set_mode(&mut self, mode: ProfileMode) {
+        self.mode = mode;
     }
 
     pub fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
+        self.mode = if enabled { ProfileMode::Profile } else { ProfileMode::Normal };
     }
 
     /// Record an externally measured host duration in nanoseconds.
@@ -184,12 +206,19 @@ impl ProfileRecorder {
     /// explicit so callers can use a platform-specific clock or pre-measured
     /// spans without coupling profiling to virtual time.
     pub fn record_ns(&mut self, metric: ProfileMetric, elapsed_ns: u64) {
-        if !self.enabled {
+        self.record_work(metric, elapsed_ns, 0);
+    }
+
+    /// Record a host duration together with the amount of work it covered.
+    /// Work units are metadata only; they never affect emulated state or time.
+    pub fn record_work(&mut self, metric: ProfileMetric, elapsed_ns: u64, work_units: u64) {
+        if !self.is_enabled() {
             return;
         }
 
         let stats = &mut self.metrics[metric.index()];
         stats.samples = stats.samples.saturating_add(1);
+        stats.work_units = stats.work_units.saturating_add(work_units);
         stats.total_ns = stats.total_ns.saturating_add(elapsed_ns);
         stats.max_ns = stats.max_ns.max(elapsed_ns);
         let bucket = if elapsed_ns <= 1 {
@@ -205,7 +234,7 @@ impl ProfileRecorder {
     /// Nested calls are inclusive. Do not use nested metric spans as exclusive
     /// attribution; instrument disjoint regions for component-cost accounting.
     pub fn measure<R>(&mut self, metric: ProfileMetric, operation: impl FnOnce() -> R) -> R {
-        if !self.enabled {
+        if !self.is_enabled() {
             return operation();
         }
 
@@ -310,6 +339,20 @@ mod tests {
     fn disabled_recording_is_a_noop() {
         let mut profiler = ProfileRecorder::new(false);
         profiler.record_ns(ProfileMetric::Psg, 123);
+        profiler.record_work(ProfileMetric::Psg, 123, 4);
         assert_eq!(profiler.snapshot().metric(ProfileMetric::Psg).samples, 0);
+        assert_eq!(profiler.snapshot().metric(ProfileMetric::Psg).work_units, 0);
+    }
+
+    #[test]
+    fn profile_mode_switches_without_resetting_existing_samples() {
+        let mut profiler = ProfileRecorder::default();
+        profiler.set_mode(super::ProfileMode::Deep);
+        profiler.record_work(ProfileMetric::Z80, 10, 3);
+        assert_eq!(profiler.mode(), super::ProfileMode::Deep);
+        assert_eq!(profiler.snapshot().metric(ProfileMetric::Z80).work_units, 3);
+        profiler.set_mode(super::ProfileMode::Normal);
+        profiler.record_work(ProfileMetric::Z80, 20, 4);
+        assert_eq!(profiler.snapshot().metric(ProfileMetric::Z80).work_units, 3);
     }
 }
