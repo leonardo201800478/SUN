@@ -98,10 +98,7 @@ pub(crate) fn dispatch_inc_dec_register(
 /// storage with the HL pair. The sequencer retains ownership of PC, R,
 /// timing, flags and the instruction boundary. HALT and memory operands
 /// are rejected by the opcode classifier.
-pub(crate) fn dispatch_register_transfer(
-    opcode: u8,
-    registers: &mut Z80Registers,
-) -> bool {
+pub(crate) fn dispatch_register_transfer(opcode: u8, registers: &mut Z80Registers) -> bool {
     let Some((destination, source)) = crate::base_decode::register_transfer_fields(opcode) else {
         return false;
     };
@@ -135,7 +132,10 @@ mod tests {
                 let source_value = registers.read_register8(
                     crate::Z80Register8::from_opcode_field(source).expect("register source"),
                 );
-                assert!(dispatch_register_transfer(opcode, &mut registers), "{opcode:02X}");
+                assert!(
+                    dispatch_register_transfer(opcode, &mut registers),
+                    "{opcode:02X}"
+                );
                 assert_eq!(
                     registers.read_register8(
                         crate::Z80Register8::from_opcode_field(destination)
@@ -160,7 +160,10 @@ mod tests {
                 ..Z80Registers::default()
             };
             let before = registers;
-            assert!(!dispatch_register_transfer(opcode, &mut registers), "{opcode:02X}");
+            assert!(
+                !dispatch_register_transfer(opcode, &mut registers),
+                "{opcode:02X}"
+            );
             assert_eq!(registers, before, "{opcode:02X}");
         }
     }
