@@ -22,6 +22,12 @@ pub(crate) fn dispatch_m1_t4(
     next_pc: u16,
 ) -> Result<bool, Z80Error> {
     let immediate_register = crate::base_decode::immediate_load_register(opcode);
+    // IM 0 supplies the opcode during INTACK; unlike a normal M1 fetch, its
+    // injected byte does not advance PC, so the immediate operand is read at
+    // the unchanged PC by the established interrupt-handoff path.
+    if immediate_register.is_some() && m1.purpose != M1Purpose::OpcodeFetch {
+        return Ok(false);
+    }
     let relative_branch = crate::base::dispatch_relative_branch(opcode, cpu.architectural_state.f);
     let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
     let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
