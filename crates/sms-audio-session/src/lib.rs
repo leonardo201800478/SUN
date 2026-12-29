@@ -330,9 +330,9 @@ where
                 .map_err(|_| SmsAudioSessionError::MachineWithoutAudio)?;
             if let Some(started) = started {
                 let tstates_after = self
-                .runtime
-                .machine_performance_counters()
-                .z80_tstates_completed;
+                    .runtime
+                    .machine_performance_counters()
+                    .z80_tstates_completed;
                 self.runtime.record_profile_work(
                     ProfileMetric::MachineTotal,
                     u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
@@ -683,7 +683,10 @@ where
             )
         };
         if let Some(started) = started {
-            let tstates_after = self.runtime.machine_performance_counters().z80_tstates_completed;
+            let tstates_after = self
+                .runtime
+                .machine_performance_counters()
+                .z80_tstates_completed;
             self.runtime.record_profile_work(
                 ProfileMetric::MachineTotal,
                 u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
