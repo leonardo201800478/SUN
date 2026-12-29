@@ -922,13 +922,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if telemetry.session_started {
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
                         let _ = log.write_line(&format!(
-                            "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | integrated frame={}",
+                            "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_frame_ms={:.2} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated frame={}",
                             telemetry.frames_presented,
                             telemetry.presenter_dropped,
                             telemetry.deadline_misses,
                             telemetry.latest_runtime.frames_completed,
                             telemetry.latest_machine.z80_instructions_completed,
                             telemetry.latest_machine.chronos_clock_cycles_advanced,
+                            telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
+                            telemetry.latest_audio.pcm_frames_delivered,
+                            telemetry.latest_audio.pcm_frames_dropped,
+                            telemetry.latest_sink.underrun_frames,
+                            telemetry.latest_sink.queued_frames,
                             metric_summary(&telemetry.latest_profile, ProfileMetric::IntegratedMachineFrame),
                         ));
                     }
@@ -958,13 +963,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if telemetry.session_started {
             if let Some(log) = operational_log.borrow_mut().as_mut() {
                 let _ = log.write_line(&format!(
-                    "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | integrated frame={}",
+                    "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_frame_ms={:.2} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated frame={}",
                     telemetry.frames_presented,
                     telemetry.presenter_dropped,
                     telemetry.deadline_misses,
                     telemetry.latest_runtime.frames_completed,
                     telemetry.latest_machine.z80_instructions_completed,
                     telemetry.latest_machine.chronos_clock_cycles_advanced,
+                    telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
+                    telemetry.latest_audio.pcm_frames_delivered,
+                    telemetry.latest_audio.pcm_frames_dropped,
+                    telemetry.latest_sink.underrun_frames,
+                    telemetry.latest_sink.queued_frames,
                     metric_summary(&telemetry.latest_profile, ProfileMetric::IntegratedMachineFrame),
                 ));
             }
