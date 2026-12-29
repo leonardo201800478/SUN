@@ -1,3 +1,15 @@
+## Checkpoint operacional — 29/12/2026 (PR #2215 integrada; unidade ED em implementação)
+
+- `main` confirmado após PR #2215: `7eda7b39dfa6124de3d0d9ac33325f0b30508eb3`; PR #2215 MERGED por squash a partir do HEAD validado `93b3ac27be64f9347974a56ccbfc31f89fd75279`.
+- CI pós-merge #52510928305: em execução neste registro. Windows SMS Z80 package, A08-5, R3 exact-source, documentation patch hygiene e change-impact já PASS; Windows workspace tests e Release build ainda IN PROGRESS. Jobs SKIPPED permanecem não aplicáveis/NOT PASS.
+- Próxima unidade em `feat/z80-ed-adc-sbc-direct-dispatch-01`: transferir a família ED `ADC HL,rr`/`SBC HL,rr` (oito encodings) do bloco inline de `complete_m1_t4` para `execute/ed.rs`.
+- O novo dispatcher recebe somente o subopcode ED já amostrado em M1 T4, valida prefixo/fase/identidade da transação, calcula o resultado e prepara a continuação `InternalTState` existente. O sequenciador continua responsável pelos sete T-states, publicação final de HL/flags/WZ, fronteira, WAIT e snapshot; não há mudança temporal ou de barramento.
+- Testes novos no módulo cobrem os oito encodings/pairs, cursor retomável com snapshot/restore, opcode fora da família sem mutação e rejeição atômica de identidade transacional divergente. Teste integrado preexistente mantém vetores independentes, sete T-states e snapshots em todas as fases. Validação desta branch ainda PENDING.
+- F1 permanece IN PROGRESS: esta é uma transferência real de responsabilidade de dispatch de família, não a conclusão do executor direto, do cursor geral, nem da migração do fluxo normal.
+- Sem alegação de gameplay ou ganho de desempenho. E8/ZEXDOC/ZEXALL permanecem bloqueados até fechamento de E7 e pré-requisitos de ROM local; PR #2050 continua HOLD.
+
+---
+
 # Checkpoint operacional — 29/12/2026 (após PR #2214)
 
 - Main confirmado: `6c7f3297009cb8345e7af2401fd5031366219e5e`; PR #2214 integrada por squash.
