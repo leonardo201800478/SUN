@@ -58,7 +58,8 @@ use sun_sms_memory::{
     SegaMapperWriteError, SegaMapperWriteReceipt, SmsMemory,
 };
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
-use sun_performance::{ProfileMode, ProfileMetric, ProfileRecorder, ProfileSnapshot};
+pub use sun_performance::{ProfileMode, ProfileMetric, ProfileSnapshot};
+use sun_performance::ProfileRecorder;
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80BridgeResetReceipt, Z80ChronosBridge};
@@ -1176,10 +1177,13 @@ impl SmsMachine {
 
                     if advance_psg_clock {
                         if CAPTURE_PSG {
-                            match psg_after_batch.advance_input_clocks_into(
-                                u128::from(batch_tstates),
-                                &mut staged_outputs,
-                            ) {
+                            let advance = self.profile_recorder.measure(ProfileMetric::Psg, || {
+                                psg_after_batch.advance_input_clocks_into(
+                                    u128::from(batch_tstates),
+                                    &mut staged_outputs,
+                                )
+                            });
+                            match advance {
                                 Ok(report) => {
                                     sample_count = usize::try_from(report.internal_ticks)
                                         .map_err(|_| SmsMachineError::PsgClockUnresolved)?;
@@ -1241,7 +1245,10 @@ impl SmsMachine {
                                 Err(error) => return Err(SmsMachineError::PsgClock(error)),
                             }
                         } else {
-                            match psg_after_batch.advance_input_clocks(u128::from(batch_tstates)) {
+                            let advance = self.profile_recorder.measure(ProfileMetric::Psg, || {
+                                psg_after_batch.advance_input_clocks(u128::from(batch_tstates))
+                            });
+                            match advance {
                                 Ok(_) => {}
                                 Err(
                                     sun_sms_psg::PsgError::Tone2NoiseClockBlocked
@@ -1267,7 +1274,19 @@ impl SmsMachine {
                             .map_err(SmsMachineError::Bridge)?;
                         if advance_psg_clock {
                             self.psg = psg_after_batch;
+                            self.performance_counters.psg_input_clocks_advanced = self
+                                .performance_counters
+                                .psg_input_clocks_advanced
+                                .saturating_add(u64::from(batch_tstates));
                         }
+                        self.performance_counters.z80_tstates_completed = self
+                            .performance_counters
+                            .z80_tstates_completed
+                            .saturating_add(u64::from(batch_tstates));
+                        self.performance_counters.chronos_clock_cycles_advanced = self
+                            .performance_counters
+                            .chronos_clock_cycles_advanced
+                            .saturating_add(u64::from(batch_tstates));
                         if CAPTURE_PSG && sample_count != 0 {
                             let output = psg_capture.as_deref_mut().expect(
                                 "capture specialization requires caller-owned output storage",
@@ -1536,10 +1555,10 @@ impl SmsMachine {
         _allow_io_write: bool,
         advance_psg_clock: bool,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        let action_result = self.profile_recorder.measure(ProfileMetric::Z80, || {
-            self.bridge.cpu().next_action()
-        });
-        let action = action_result
+        let action = self
+            .bridge
+            .cpu()
+            .next_action()
             .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
 
         if let Z80Action::InstructionBoundary { opcode } = action {
