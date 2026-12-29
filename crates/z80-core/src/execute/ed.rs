@@ -256,9 +256,7 @@ pub(crate) fn complete_adc_sbc_hl_internal_tstate(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        dispatch_adc_sbc_hl, dispatch_io_register, dispatch_neg_alias, ed_io_alias_context,
-    };
+    use super::{dispatch_adc_sbc_hl, dispatch_io_register, dispatch_neg_alias};
     use crate::{
         Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
         Z80ArchitecturalState, Z80Error, Z80RegisterPair, Z80Registers,
