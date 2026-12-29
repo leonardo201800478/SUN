@@ -835,7 +835,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ).into());
             window.set_status_text(status_message.into());
 
-            if packet.emulation_time > poll_config.frame_budget {
+            if packet
+                .backend_frame_time_ns
+                .is_some_and(|elapsed_ns| elapsed_ns > poll_config.frame_budget.as_nanos() as u64)
+            {
                 telemetry.deadline_misses = telemetry.deadline_misses.saturating_add(1);
             }
             let mut current_profile = packet.profile;
@@ -850,6 +853,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             telemetry.latest_audio = current_audio;
             telemetry.latest_sink = current_sink;
             telemetry.latest_emulation_time = packet.emulation_time;
+            telemetry.latest_backend_frame_time_ns = packet.backend_frame_time_ns;
+            telemetry.latest_integrated_frame_time_ns = packet.integrated_frame_time_ns;
 
             let now = Instant::now();
             if let Some(previous_report) = telemetry.last_reported_at {
@@ -923,7 +928,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if telemetry.session_started {
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
                         let _ = log.write_line(&format!(
-                            "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_frame_ms={:.2} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated frame={}",
+                            "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated profile={}",
                             telemetry.frames_presented,
                             telemetry.presenter_dropped,
                             telemetry.deadline_misses,
@@ -931,6 +936,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             telemetry.latest_machine.z80_instructions_completed,
                             telemetry.latest_machine.chronos_clock_cycles_advanced,
                             telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
+                            telemetry.latest_backend_frame_time_ns.map(|value| value as f64 / 1_000_000.0),
+                            telemetry.latest_integrated_frame_time_ns.map(|value| value as f64 / 1_000_000.0),
                             telemetry.latest_audio.pcm_frames_delivered,
                             telemetry.latest_audio.pcm_frames_dropped,
                             telemetry.latest_sink.underrun_frames,
@@ -964,7 +971,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if telemetry.session_started {
             if let Some(log) = operational_log.borrow_mut().as_mut() {
                 let _ = log.write_line(&format!(
-                    "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_frame_ms={:.2} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated frame={}",
+                    "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated profile={}",
                     telemetry.frames_presented,
                     telemetry.presenter_dropped,
                     telemetry.deadline_misses,
@@ -972,6 +979,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     telemetry.latest_machine.z80_instructions_completed,
                     telemetry.latest_machine.chronos_clock_cycles_advanced,
                     telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
+                    telemetry.latest_backend_frame_time_ns.map(|value| value as f64 / 1_000_000.0),
+                    telemetry.latest_integrated_frame_time_ns.map(|value| value as f64 / 1_000_000.0),
                     telemetry.latest_audio.pcm_frames_delivered,
                     telemetry.latest_audio.pcm_frames_dropped,
                     telemetry.latest_sink.underrun_frames,
@@ -1013,6 +1022,8 @@ struct GuiTelemetry {
     latest_sink: PcmSinkStats,
 
     latest_emulation_time: Duration,
+    latest_backend_frame_time_ns: Option<u64>,
+    latest_integrated_frame_time_ns: Option<u64>,
 }
 
 fn delta_machine_counters(
@@ -1154,10 +1165,12 @@ fn operational_summary(
     } else {
         "N/A (DEEP PROFILE only)".to_owned()
     };
-    let deadline_status = if interval_deadline_misses == 0 {
-        "no misses in interval"
+    let deadline_status = if profile.metric(ProfileMetric::BackendFrame).samples == 0 {
+        "N/A (PROFILE/DEEP PROFILE required)"
+    } else if interval_deadline_misses == 0 {
+        "no backend frame budget misses"
     } else {
-        "frame budget exceeded"
+        "backend frame budget exceeded"
     };
     format!(
         "SUN V2 | SMS1_NTSC_JAPAN | RUNNING | TELEMETRY={}\n\
@@ -1170,10 +1183,10 @@ fn operational_summary(
          PSG: input clocks +{} | samples captured/consumed +{}/+{} | clock: {}\n\
          AUDIO: DSP {} | host delivery {} | PCM produced/delivered/dropped +{}/{}/{} | queue={} | underruns +{} | pending samples={}\n\
          PRESENT: pack {} | upload submission {}\n\
-         MACHINE TOTAL (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed machine residual: {}us\n\
+         BACKEND FRAME (8ms budget, host submit excluded): {} | MACHINE RUNTIME SLICES (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed machine residual: {}us\n\
          BOTTLENECK: {}\n\
          PROFILE OVERHEAD: N/A live; separate synthetic machine A/B result is in CI | ALLOCATIONS: N/A\n\
-         DEADLINE: {deadline_status} | interval misses={interval_deadline_misses} | session misses={deadline_misses} | budget={}us",
+         DEADLINE (backend frame): {deadline_status} | interval misses={interval_deadline_misses} | session misses={deadline_misses} | budget={}us",
         config.mode_label(),
         machine.chronos_clock_cycles_advanced,
         metric_summary(profile, ProfileMetric::Chronos),
@@ -1209,6 +1222,7 @@ fn operational_summary(
         pending_psg_samples,
         metric_summary(profile, ProfileMetric::PresenterPack),
         metric_summary(profile, ProfileMetric::PresenterUpload),
+        metric_summary(profile, ProfileMetric::BackendFrame),
         metric_summary(profile, ProfileMetric::MachineTotal),
         metric_summary(profile, ProfileMetric::IntegratedMachineFrame),
         other_machine_ns / 1_000,
