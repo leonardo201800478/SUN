@@ -7,11 +7,11 @@
 
 #![forbid(unsafe_code)]
 
-pub use sun_host_wgpu::Rgba8Frame;
-use sun_host_wgpu::{VideoOutputError, WgpuVideoOutput};
-use sun_sms_runtime::SmsRuntimeFrame;
 use std::time::Instant;
+
+use sun_host_wgpu::{Rgba8Frame, VideoOutputError, WgpuVideoOutput};
 use sun_performance::{ProfileMetric, ProfileMode, ProfileRecorder, ProfileSnapshot};
+use sun_sms_runtime::SmsRuntimeFrame;
 
 /// SMS Mode 4 visible frame width before optional left-column cropping.
 pub const SMS_FRAME_WIDTH: usize = 256;
