@@ -5,10 +5,9 @@ use crate::{
 
 /// Execute the ED ADC/SBC HL,rr family after the subopcode has crossed M1 SAMPLE.
 ///
-/// The family computes its CPU-local result here and hands the established
-/// seven-T-state continuation back to the sequencer. The sequencer remains the
-/// owner of T-state grants, register/flag publication, WZ update, and boundary
-/// acknowledgement.
+/// The family computes its CPU-local result here and owns its ED-specific
+/// continuation and final architectural commit. The sequencer remains the
+/// authority for each granted T-state and instruction-boundary acknowledgement.
 pub(crate) fn dispatch_adc_sbc_hl(
     cpu: &mut Z80,
     m1: M1State,
@@ -23,6 +22,8 @@ pub(crate) fn dispatch_adc_sbc_hl(
         || m1.purpose != M1Purpose::OpcodeFetch
         || m1.phase != M1Phase::T4
         || m1.opcode != Some(opcode)
+        || cpu.registers.pc != m1.address
+        || next_pc != m1.address.wrapping_add(1)
         || m1.transaction_id.checked_add(1) != Some(m1.operand_transaction_id)
         || m1.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
     {
@@ -91,12 +92,6 @@ pub(crate) fn complete_adc_sbc_hl_internal_tstate(
             | InternalTStatePhase::T11
     );
     let expected_pc = state.instruction_address.wrapping_add(1);
-    let expected_result = crate::ed_decode::ed_adc_sbc_hl_result(
-        state.opcode,
-        state.original_value,
-        source_value,
-        state.previous_flags,
-    );
     if !phase_is_valid
         || state.register_pair != expected_pair
         || cpu.registers.pc != expected_pc
@@ -105,7 +100,6 @@ pub(crate) fn complete_adc_sbc_hl_internal_tstate(
         || cpu.registers.hl != state.original_value
         || cpu.registers.read_register_pair(expected_pair) != source_value
         || cpu.architectural_state.f != state.previous_flags
-        || expected_result != Some((state.result, state.result_flags))
     {
         return Err(Z80Error::InvalidSnapshot);
     }
