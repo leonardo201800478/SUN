@@ -387,7 +387,6 @@ fn run_machine_batch(runtime: &mut SmsRuntime, tstates: u64) -> u64 {
     report.tstates_completed
 }
 
-
 fn run_machine_total_benchmark(
     profiler: &mut ProfileRecorder,
     stages: &mut [StageStats; ProfileMetric::COUNT],
