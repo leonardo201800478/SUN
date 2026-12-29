@@ -32,10 +32,11 @@ pub enum ProfileMetric {
     PresenterUpload = 10,
     AudioHostPipeline = 11,
     IntegratedMachineFrame = 12,
+    BusIo = 13,
 }
 
 impl ProfileMetric {
-    pub const COUNT: usize = 13;
+    pub const COUNT: usize = 14;
 
     pub const ALL: [Self; Self::COUNT] = [
         Self::Chronos,
@@ -51,6 +52,7 @@ impl ProfileMetric {
         Self::PresenterUpload,
         Self::AudioHostPipeline,
         Self::IntegratedMachineFrame,
+        Self::BusIo,
     ];
 
     /// Stable machine-readable label for reports.
