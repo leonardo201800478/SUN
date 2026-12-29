@@ -5,7 +5,7 @@
 //! module never produces frames, runs the VDP, or advances CHRONOS.
 
 use sun_sms_presenter::{Rgba8Frame, SmsWgpuPresenter};
-use sun_sms_runtime::SmsRuntimeFrame;
+use sun_sms_runtime::{ProfileMode, ProfileSnapshot, SmsRuntimeFrame};
 
 use crate::MainWindow;
 
@@ -15,6 +15,7 @@ pub struct WgpuFramePresenter {
     imported_image: Option<slint::Image>,
     imported_extent: Option<(u32, u32)>,
     crop_left_column: bool,
+    profile_mode: ProfileMode,
 }
 
 impl WgpuFramePresenter {
@@ -27,6 +28,19 @@ impl WgpuFramePresenter {
     ///
     /// The source runtime frame remains 256×192; only the uploaded host texture
     /// changes to 248×192. This option never mutates VDP state or scanline data.
+    pub fn set_profile_mode(&mut self, mode: ProfileMode) {
+        self.profile_mode = mode;
+        if let Some(presenter) = self.presenter.as_mut() {
+            presenter.set_profile_mode(mode);
+        }
+    }
+
+    pub fn profile_snapshot(&self) -> ProfileSnapshot {
+        self.presenter
+            .as_ref()
+            .map_or_else(ProfileSnapshot::default, SmsWgpuPresenter::profile_snapshot)
+    }
+
     pub fn set_crop_left_column(&mut self, enabled: bool) {
         self.crop_left_column = enabled;
         if let Some(presenter) = self.presenter.as_mut() {
@@ -42,11 +56,13 @@ impl WgpuFramePresenter {
         device: &slint::wgpu_30::wgpu::Device,
         queue: &slint::wgpu_30::wgpu::Queue,
     ) {
-        self.presenter = Some(SmsWgpuPresenter::from_shared_device(
+        let mut presenter = SmsWgpuPresenter::from_shared_device(
             device,
             queue,
             self.crop_left_column,
-        ));
+        );
+        presenter.set_profile_mode(self.profile_mode);
+        self.presenter = Some(presenter);
         self.imported_image = None;
         self.imported_extent = None;
     }
