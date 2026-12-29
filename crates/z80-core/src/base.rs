@@ -222,7 +222,7 @@ mod tests {
             assert_eq!(registers, before, "dispatch must not commit early");
         }
         let registers = Z80Registers::default();
-        assert!(dispatch_inc_dec_register_pair(0x09, &registers).is_none());
+        assert!(dispatch_inc_dec_register_pair(0x09, &registers, 0).is_none());
     }
 
     #[test]
@@ -246,7 +246,11 @@ mod tests {
             assert_eq!(prepared.original_value, lhs, "{opcode:02X}");
             assert_eq!(prepared.source_value, Some(rhs), "{opcode:02X}");
             assert_eq!(prepared.result, expected, "{opcode:02X}");
-            assert_eq!(prepared.result_flags, expected_flags | (0xC4 & 0xEC), "{opcode:02X}");
+            assert_eq!(
+                prepared.result_flags,
+                expected_flags | (0xC4 & 0xEC),
+                "{opcode:02X}"
+            );
             assert_eq!(registers, before, "dispatch must not commit early");
         }
         assert!(dispatch_add_hl_register_pair(0x08, &Z80Registers::default(), 0).is_none());
