@@ -320,40 +320,41 @@ mod tests {
 
     #[test]
     fn base_16bit_pair_executor_prepares_internal_tstate_and_snapshot_round_trips() {
+        use crate::Z80RegisterPair;
+
         let cases = [
-            (0x03, 0x0000, 0x0001, 0x00),
-            (0x0B, 0x0000, 0xFFFF, 0x00),
-            (0x13, 0x7FFF, 0x8000, 0x00),
-            (0x1B, 0x8000, 0x7FFF, 0x00),
-            (0x23, 0xFFFF, 0x0000, 0x00),
-            (0x2B, 0x0000, 0xFFFF, 0x00),
-            (0x33, 0x1234, 0x1235, 0x00),
-            (0x3B, 0x1234, 0x1233, 0x00),
-            (0x09, 0x0FFF, 0x1000, 0x10),
-            (0x19, 0xFFFF, 0x0000, 0x01),
-            (0x29, 0x8000, 0x0000, 0x80),
-            (0x39, 0x0001, 0x0001, 0x00),
+            (0x03, Z80RegisterPair::BC, 0xFFFF, None, 0x0000),
+            (0x0B, Z80RegisterPair::BC, 0x0000, None, 0xFFFF),
+            (0x13, Z80RegisterPair::DE, 0x7FFF, None, 0x8000),
+            (0x1B, Z80RegisterPair::DE, 0x8000, None, 0x7FFF),
+            (0x23, Z80RegisterPair::HL, 0xFFFF, None, 0x0000),
+            (0x2B, Z80RegisterPair::HL, 0x0000, None, 0xFFFF),
+            (0x33, Z80RegisterPair::SP, 0x1234, None, 0x1235),
+            (0x3B, Z80RegisterPair::SP, 0x1234, None, 0x1233),
+            (0x09, Z80RegisterPair::BC, 0x0FFF, Some(0x0001), 0x1000),
+            (0x19, Z80RegisterPair::DE, 0xFFFF, Some(0x0001), 0x0000),
+            (0x29, Z80RegisterPair::HL, 0x8000, Some(0x8000), 0x0000),
+            (0x39, Z80RegisterPair::SP, 0x0001, Some(0x0001), 0x0002),
         ];
-        for (opcode, lhs, rhs, _expected_flag_bits) in cases {
-            let mut cpu = cpu_with_registers(
-                Z80Registers { hl: lhs, ..Z80Registers::default() },
-                0xA5,
-            );
-            let pair = match opcode & 0x30 {
-                0x00 => crate::Z80RegisterPair::BC,
-                0x10 => crate::Z80RegisterPair::DE,
-                0x20 => crate::Z80RegisterPair::HL,
-                _ => crate::Z80RegisterPair::SP,
-            };
-            if opcode & 0x0F == 0x09 || opcode & 0x0F == 0x03 || opcode & 0x0F == 0x0B {
-                cpu.registers.write_register_pair(pair, rhs);
+        for (opcode, pair, original, source, expected) in cases {
+            let mut registers = Z80Registers::default();
+            if source.is_some() {
+                registers.hl = original;
+                registers.write_register_pair(pair, source.unwrap());
+            } else {
+                registers.write_register_pair(pair, original);
             }
+            let mut cpu = cpu_with_registers(registers, 0xA5);
             assert_eq!(
                 dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
                 Ok(true),
                 "opcode {opcode:#04X}"
             );
-            assert!(matches!(cpu.execution, Execution::InternalTState(_)));
+            let Execution::InternalTState(state) = cpu.execution else {
+                panic!("16-bit pair operation must prepare an internal T-state");
+            };
+            assert_eq!(state.phase, InternalTStatePhase::T5);
+            assert_eq!(state.result, expected, "opcode {opcode:#04X}");
             assert_eq!(cpu.registers.pc, 0x4001);
             assert_eq!(cpu.registers.r, 0x82);
             let restored = Z80::restore(cpu.snapshot()).expect("internal T-state snapshot round-trip");
