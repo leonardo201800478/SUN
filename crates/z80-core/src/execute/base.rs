@@ -376,14 +376,9 @@ mod tests {
 
     #[test]
     fn base_bc_de_indirect_accumulator_transfers_prepare_real_bus_cycles() {
-        let cases = [
-            (0x0A, 0x1234, true),
-            (0x1A, 0x5678, true),
-            (0x02, 0x9ABC, false),
-            (0x12, 0xDEF0, false),
-        ];
+        let cases = [(0x0A, true), (0x1A, true), (0x02, false), (0x12, false)];
 
-        for (opcode, address, is_load) in cases {
+        for (opcode, is_load) in cases {
             let mut cpu = cpu_with_registers(
                 Z80Registers {
                     a: 0xA6,
@@ -397,7 +392,6 @@ mod tests {
                 0x0A | 0x02 => 0x1234,
                 _ => 0x5678,
             };
-            assert_eq!(address, expected_address);
             assert_eq!(
                 dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
                 Ok(true),
@@ -408,7 +402,7 @@ mod tests {
                     panic!("LD A,(BC/DE) must prepare a real memory read");
                 };
                 assert_eq!(state.transaction_id, 2);
-                assert_eq!(state.address, address);
+                assert_eq!(state.address, expected_address);
                 assert_eq!(state.phase, MemoryReadPhase::T1);
                 assert_eq!(
                     state.purpose,
