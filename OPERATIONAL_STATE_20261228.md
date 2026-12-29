@@ -1,6 +1,13 @@
+## Checkpoint operacional — 29/12/2026 (após PR #2212)
+
+- Main: `64cf0dd5595086b5485f1ff9e9269d0d62b2e020`; PR #2212 integrada por squash.
+- Gates da PR #2212: workflow SUN V2 CI e R4 adversarial PASS no HEAD `a071cc236ce0a5ed862399c4a73bf7606c037934`. CI pós-merge no SHA resultante: NOT RUN.
+- Incremento seguinte em revisão: dispatch BASE de `LD A,(nn)` e `LD (nn),A` (`0x3A`/`0x32`), capturando o dado de store no SAMPLE do opcode e preservando a continuação de fetch, transações, WAIT, SAMPLE/COMMIT e validação de snapshot no sequenciador.
+- F1 permanece IN PROGRESS: dispatch especializado não equivale ao executor direto completo; sem declaração de gameplay ou ganho de desempenho.
+
 ## Checkpoint operacional — 29/12/2026
 
-- Main confirmado: `9cad212c46c792363849ab022062d470ec936131`.
+- Main confirmado: `64cf0dd5595086b5485f1ff9e9269d0d62b2e020`.
 - PR #2210 (loads imediatos BASE) e PR #2211 (aritmética de pares BASE) estão integradas. PR #2211: gates da PR PASS no HEAD `0258b30773da50ff11628785184a394ab6a3d33e`; CI pós-merge no SHA acima: NOT RUN.
 - F1 continua IN PROGRESS. A extração de dispatchers BASE não conclui o executor direto nem remove o sequenciador antigo.
 - Próxima fatia: preparar por dispatch BASE as operações `LD A,(BC)/(DE)` e `LD (BC)/(DE),A`, mantendo o sequenciador como dono das transações reais, WAIT, SAMPLE/COMMIT, PC/R e fronteiras.

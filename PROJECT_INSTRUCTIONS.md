@@ -1,8 +1,15 @@
+## Checkpoint operacional — 29/12/2026 (após PR #2212)
+
+- Main: `64cf0dd5595086b5485f1ff9e9269d0d62b2e020`; PR #2212 integrada por squash.
+- Gates da PR #2212: workflow SUN V2 CI e R4 adversarial PASS no HEAD `a071cc236ce0a5ed862399c4a73bf7606c037934`. CI pós-merge no SHA resultante: NOT RUN.
+- Incremento seguinte em revisão: dispatch BASE de `LD A,(nn)` e `LD (nn),A` (`0x3A`/`0x32`), capturando o dado de store no SAMPLE do opcode e preservando a continuação de fetch, transações, WAIT, SAMPLE/COMMIT e validação de snapshot no sequenciador.
+- F1 permanece IN PROGRESS: dispatch especializado não equivale ao executor direto completo; sem declaração de gameplay ou ganho de desempenho.
+
 ## Sprint ativa — SUN-Z80-DIRECT-01 (28/12/2026)
 
 O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
 
-Main confirmado em 29/12/2026: `9cad212c46c792363849ab022062d470ec936131`. PR #2210 e #2211 MERGED. CI pós-merge de #2211: NOT RUN; não promover como PASS. F1 continua em migração incremental; F2 tem 512 probes DDCB/FDCB PASS no sequenciador atual.
+Main confirmado em 29/12/2026: `64cf0dd5595086b5485f1ff9e9269d0d62b2e020`. PR #2210 e #2211 MERGED. CI pós-merge de #2211: NOT RUN; não promover como PASS. F1 continua em migração incremental; F2 tem 512 probes DDCB/FDCB PASS no sequenciador atual.
 
 F1 — primeira fatia PASS: lote interno CHRONOS/SMS/PSG integrado por PR #2199. A branch `feat/z80-cb-dispatch-module-02` inicia a extração estática da família CB; não é executor direto completo nem gameplay. F2: 512 probes DDCB/FDCB PASS no sequenciador atual; port das sete famílias ao executor direto ainda pendente.
 > **Checkpoint histórico anterior à sprint SUN-Z80-DIRECT-01 — 28/12/2026:** `main` = `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38`; PR #2189 e #2188 MERGED; CI pós-merge #52200797797 e #52202102786 SUCCESS nos SHAs exatos. Paridade V1 PSG-only `$F0-$F2` sem YM2413 integrada; SRAM e ROM-write continuam fail-closed. Sprint anterior: recuperação V1→V2 (substituída pela SUN-Z80-DIRECT-01). Classificador de mapper software V1 em implementação: Sega Standard admitido; Codemasters e Sega Extended detectados, mas rejeitados antes da composição da sessão. A classificação da ROM não infere identidade física.

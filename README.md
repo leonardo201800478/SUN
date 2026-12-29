@@ -1,12 +1,19 @@
 # SUN V2 — Strife Uranus Neptune
 
+## Checkpoint operacional — 29/12/2026 (após PR #2212)
+
+- Main: `64cf0dd5595086b5485f1ff9e9269d0d62b2e020`; PR #2212 integrada por squash.
+- Gates da PR #2212: workflow SUN V2 CI e R4 adversarial PASS no HEAD `a071cc236ce0a5ed862399c4a73bf7606c037934`. CI pós-merge no SHA resultante: NOT RUN.
+- Incremento seguinte em revisão: dispatch BASE de `LD A,(nn)` e `LD (nn),A` (`0x3A`/`0x32`), capturando o dado de store no SAMPLE do opcode e preservando a continuação de fetch, transações, WAIT, SAMPLE/COMMIT e validação de snapshot no sequenciador.
+- F1 permanece IN PROGRESS: dispatch especializado não equivale ao executor direto completo; sem declaração de gameplay ou ganho de desempenho.
+
 SUN V2 é um emulador Sega Master System em Rust, com CHRONOS como autoridade temporal única. O workspace ativo está na raiz do repositório; `legacy/v1/` é apenas referência histórica e não participa da compilação nem da arquitetura V2.
 
 ## Sprint ativa — SUN-Z80-DIRECT-01 (28/12/2026)
 
 O plano `SMS-FUNCTIONAL-01` foi substituído por `docs/sprints/Z80_DIRECT_EXECUTION_01_20261228.md`. A migração segue com executor direto no crate existente `crates/z80-core`, preservando CHRONOS, bus transactions, WAIT, SAMPLE/COMMIT, interrupções, snapshots e replay. Não criar outro crate Z80 de produção.
 
-Main confirmado em 29/12/2026: `9cad212c46c792363849ab022062d470ec936131`. PR #2210 e #2211 MERGED. CI pós-merge de #2211: NOT RUN; não promover como PASS. F1 permanece em migração incremental; F2 tem 512 probes DDCB/FDCB PASS no sequenciador atual.
+Main confirmado em 29/12/2026: `64cf0dd5595086b5485f1ff9e9269d0d62b2e020`. PR #2210 e #2211 MERGED. CI pós-merge de #2211: NOT RUN; não promover como PASS. F1 permanece em migração incremental; F2 tem 512 probes DDCB/FDCB PASS no sequenciador atual.
 
 F1 — primeira fatia PASS: lote de T-states internos CHRONOS/SMS/PSG integrado por PR #2199. A branch `feat/z80-cb-dispatch-module-02` (PR de extração CB) isola o dispatch estático da família CB; isso ainda não é executor direto completo nem gameplay. F2: 512 probes DDCB/FDCB PASS no sequenciador atual; port das famílias para o executor direto ainda pendente.
 ## Estado atual — 28/12/2026
