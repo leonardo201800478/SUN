@@ -5,10 +5,10 @@
 //! boot mode. Unresolved mapper/I/O operations remain fail-closed in the runtime.
 
 pub use sun_sms_audio_host::{
-    AnalogStageConfig, OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus,
-    PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline, PsgPcmPipelineError, PsgPcmReport,
-    DisabledPcmSink, RationalRate, SmsAudioOutput, SmsAudioOutputError, SmsAudioOutputReport, WasapiOutput,
-    WasapiPcmSink, WriteReport,
+    AnalogStageConfig, DisabledPcmSink, OutputConfig, OutputError, OutputInfo, OutputStats,
+    OutputStatus, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline, PsgPcmPipelineError,
+    PsgPcmReport, RationalRate, SmsAudioOutput, SmsAudioOutputError, SmsAudioOutputReport,
+    WasapiOutput, WasapiPcmSink, WriteReport,
 };
 pub use sun_sms_audio_session::{
     PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport, SmsAudioCounters, SmsAudioSession,
