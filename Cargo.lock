@@ -4102,6 +4102,7 @@ dependencies = [
  "rfd",
  "slint",
  "slint-build",
+ "sun-performance",
  "sun-sms-audio-host",
  "sun-sms-audio-session",
  "sun-sms-firmware",
