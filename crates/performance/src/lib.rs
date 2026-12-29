@@ -176,7 +176,6 @@ impl ProfileSnapshot {
             output.samples = current.samples.saturating_sub(prior.samples);
             output.work_units = current.work_units.saturating_sub(prior.work_units);
             output.total_ns = current.total_ns.saturating_sub(prior.total_ns);
-            output.max_ns = if output.samples == 0 { 0 } else { current.max_ns };
             for ((current_count, prior_count), output_count) in current
                 .histogram
                 .iter()
@@ -185,6 +184,11 @@ impl ProfileSnapshot {
             {
                 *output_count = current_count.saturating_sub(*prior_count);
             }
+            output.max_ns = output
+                .histogram
+                .iter()
+                .rposition(|count| *count != 0)
+                .map_or(0, |bucket| if bucket == 63 { u64::MAX } else { 1_u64 << bucket });
         }
         delta
     }
