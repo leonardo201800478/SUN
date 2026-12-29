@@ -193,7 +193,7 @@ impl SmsWgpuPresenter {
         self.profile_recorder.set_mode(mode);
     }
 
-    pub const fn profile_snapshot(&self) -> ProfileSnapshot {
+    pub fn profile_snapshot(&self) -> ProfileSnapshot {
         self.profile_recorder.snapshot()
     }
 
@@ -217,7 +217,11 @@ impl SmsWgpuPresenter {
             self.profile_recorder.record_work(
                 ProfileMetric::PresenterPack,
                 u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
-                u64::from(frame.width()) * u64::from(frame.height()),
+                frame
+                    .scanlines()
+                    .iter()
+                    .map(|scanline| scanline.pixels.len() as u64)
+                    .sum(),
             );
         }
         let packed = packed_result.map_err(SmsWgpuPresenterError::Pack)?;
