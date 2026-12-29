@@ -1183,8 +1183,8 @@ fn operational_summary(
         "backend frame budget exceeded"
     };
     format!(
-        "SUN V2 | SMS1_NTSC_JAPAN | RUNNING | TELEMETRY={}\n\
-         FPS: {submission_rate_hz:.1} | frames generated: {produced_frames} | submitted to presenter: {submitted_frames} | display-presented=N/A | dropped: {dropped_frames}\n\
+        "SUN V2 | SMS | SOFTWARE_PROFILE=SMS1_NTSC_JAPAN | PHYSICAL_IDENTITY=UNKNOWN | RUNNING | OBSERVABILITY={}\n\
+         PRESENTER SUBMIT/s: {submission_rate_hz:.1} | frames generated: {produced_frames} | submitted to presenter: {submitted_frames} | display-presented=N/A | dropped: {dropped_frames}\n\
          CHRONOS: ticks={chronos_ticks} | cycles +{} | events=N/A | host grant path: {}\n\
          Z80: instructions +{} ({instructions_per_second:.0}/s) | T-states +{} ({tstates_per_second:.0}/s) | completion: {}\n\
          Z80 families: {family_summary}\n\
