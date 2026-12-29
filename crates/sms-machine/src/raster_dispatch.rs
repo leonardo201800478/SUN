@@ -578,6 +578,81 @@ impl SmsMachine {
             .map_err(SmsVdpBoundaryRunError::Raster)?;
         Ok(SmsVdpBoundaryRunOutcome::Dispatched { cpu, vdp })
     }
+
+    pub fn run_until_vdp_line_boundary_with_audio_policy_and_software_wait(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+    ) -> Result<SmsVdpBoundaryRunOutcome, SmsVdpBoundaryRunError>
+    {
+        let cursor = self
+            .vdp_raster_cursor
+            .ok_or(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::NotConfigured,
+            ))?;
+        if boundary.identity() != cursor.identity {
+            return Err(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::IdentityMismatch,
+            ));
+        }
+        if boundary.position() != (cursor.frame_index, cursor.next_scanline_index) {
+            return Err(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::OutOfOrderBoundary {
+                    expected_frame: cursor.frame_index,
+                    expected_scanline: cursor.next_scanline_index,
+                    actual_frame: boundary.position().0,
+                    actual_scanline: boundary.position().1,
+                },
+            ));
+        }
+        if let Some(previous) = self.last_vdp_boundary_at
+            && boundary.at() <= previous
+        {
+            return Err(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                    previous,
+                    boundary: boundary.at(),
+                },
+            ));
+        }
+        if boundary.at() < self.current_time() {
+            return Err(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::BoundaryNotAtCurrentTime {
+                    current: self.current_time(),
+                    boundary: boundary.at(),
+                },
+            ));
+        }
+
+        let constraints = AdvanceConstraints::new(safe_horizon).with_external_boundary(
+            sun_chronos_coordinator::OwnedBoundary {
+                identity: boundary.identity(),
+                at: boundary.at(),
+            },
+        );
+        let cpu = self
+            .run_sms_until_with_audio_policy_and_software_wait(constraints, max_tstates, audio_policy)
+            .map_err(SmsVdpBoundaryRunError::Machine)?;
+
+        let plan = match cpu.stop_reason {
+            SmsCpuRunStopReason::TemporalBoundary { at, plan }
+            | SmsCpuRunStopReason::TemporalEndpoint { at, plan }
+                if at == boundary.at() =>
+            {
+                plan
+            }
+            _ => {
+                return Ok(SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { cpu });
+            }
+        };
+
+        let vdp = self
+            .dispatch_vdp_line_boundary(boundary, plan)
+            .map_err(SmsVdpBoundaryRunError::Raster)?;
+        Ok(SmsVdpBoundaryRunOutcome::Dispatched { cpu, vdp })
+    }
 }
 
 /// Result of advancing CPU/PSG to a raster boundary with caller-owned capture storage.
