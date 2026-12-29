@@ -5016,7 +5016,7 @@ impl Z80 {
             return Ok(());
         }
 
-        if execute::base::dispatch_m1_t4(self, m1, opcode, next_pc)? {
+        if execute::base::dispatch_m1_t4(self, m1, opcode, next_pc, advance_pc)? {
             return Ok(());
         }
 
@@ -5129,7 +5129,10 @@ impl Z80 {
             });
             return Ok(());
         }
-        if let Some(register) = immediate_load_register(opcode) {
+        // IM 0 injects the opcode without advancing PC. Keep that immediate
+        // operand handoff here; the direct BASE executor owns only ordinary
+        // M1 fetches whose next PC is the byte after the opcode.
+        if !advance_pc && let Some(register) = immediate_load_register(opcode) {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::MemoryRead(MemoryReadState {
