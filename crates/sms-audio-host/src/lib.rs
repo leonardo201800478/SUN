@@ -21,6 +21,42 @@ pub use sun_host_wasapi::{
     OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus, WasapiOutput, WriteReport,
 };
 
+/// Inert sink used when global audio processing is disabled.
+///
+/// It owns no endpoint, thread, queue, or PCM buffer. The session's disabled
+/// constructor does not query its sample rate or call try_submit.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct DisabledPcmSink;
+
+impl PcmSink for DisabledPcmSink {
+    type Error = core::convert::Infallible;
+
+    fn output_rate(&self) -> RationalRate {
+        RationalRate::new(48_000, 1).expect("48 kHz is a valid rational rate")
+    }
+
+    fn try_submit(&mut self, _samples: &[f32]) -> Result<PcmWriteReport, Self::Error> {
+        Ok(PcmWriteReport::default())
+    }
+
+    fn stats(&self) -> PcmSinkStats {
+        PcmSinkStats {
+            status: PcmSinkStatus::Stopped,
+            ..PcmSinkStats::default()
+        }
+    }
+
+    fn set_master_volume(&mut self, volume: f32) -> bool {
+        volume.is_finite() && (0.0..=1.0).contains(&volume)
+    }
+
+    fn set_muted(&mut self, _muted: bool) {}
+
+    fn stop(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
 /// WASAPI-backed implementation of the host-independent PCM sink contract.
 ///
 /// The session owns the DSP pipeline; this adapter owns only endpoint
