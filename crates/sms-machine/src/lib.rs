@@ -2069,9 +2069,12 @@ impl SmsMachine {
         };
 
         let z80_cycles_before = self.bridge.clock().total_cycles();
-        let expected_clock_cycles = self.profile_recorder.measure(ProfileMetric::Chronos, || {
-            self.bridge.preview_next_tstate_clock_cycles(constraints)
-        }).map_err(SmsMachineError::Bridge)?;
+        let expected_clock_cycles = self
+            .profile_recorder
+            .measure(ProfileMetric::Chronos, || {
+                self.bridge.preview_next_tstate_clock_cycles(constraints)
+            })
+            .map_err(SmsMachineError::Bridge)?;
         if expected_clock_cycles > 1 {
             return Err(SmsMachineError::PsgClockAdvanceMismatch(
                 expected_clock_cycles,
@@ -2234,9 +2237,10 @@ impl SmsMachine {
             });
         }
         if let Some((opcode_sample, value)) = sample_value {
-            let sample = self.profile_recorder.measure(ProfileMetric::BusMemory, || {
-                self.bridge.sample_read(grant, value)
-            }).map_err(SmsMachineError::Bridge)?;
+            let sample = self
+                .profile_recorder
+                .measure(ProfileMetric::BusMemory, || self.bridge.sample_read(grant, value))
+                .map_err(SmsMachineError::Bridge)?;
             if opcode_sample {
                 input.opcode_sample = Some(sample);
             } else {
@@ -2386,75 +2390,93 @@ impl SmsMachine {
                 &mut self.controller_port_3f,
             );
             let receipt = match target {
-                SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
-                        grant,
-                        BusBoundary::IoWriteOperationCompletion,
-                        effect_id,
-                        || psg_after_tstate.write_data(data).map(|_| ()),
-                    ))
+                SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => profile
+                    .measure(ProfileMetric::BusIo, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || psg_after_tstate.write_data(data).map(|_| ()),
+                        )
+                    })
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
                         CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
                     })?,
-                SmsIoWriteTarget::VdpData => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
-                        grant,
-                        BusBoundary::IoWriteOperationCompletion,
-                        effect_id,
-                        || {
-                            let _ = vdp.write_data_port(data);
-                            Ok::<(), Infallible>(())
-                        },
-                    ))
+                SmsIoWriteTarget::VdpData => profile
+                    .measure(ProfileMetric::BusIo, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                let _ = vdp.write_data_port(data);
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                    })
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::VdpControl => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
-                        grant,
-                        BusBoundary::IoWriteOperationCompletion,
-                        effect_id,
-                        || {
-                            let _ = vdp.write_control_port(data);
-                            Ok::<(), Infallible>(())
-                        },
-                    ))
+                SmsIoWriteTarget::VdpControl => profile
+                    .measure(ProfileMetric::BusIo, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                let _ = vdp.write_control_port(data);
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                    })
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::MemoryControlRamAndIoEnable => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
-                        grant,
-                        BusBoundary::IoWriteOperationCompletion,
-                        effect_id,
-                        || {
-                            memory.write_memory_control_port(data);
-                            Ok::<(), Infallible>(())
-                        },
-                    ))
+                SmsIoWriteTarget::MemoryControlRamAndIoEnable => profile
+                    .measure(ProfileMetric::BusIo, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                memory.write_memory_control_port(data);
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                    })
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::ControllerPortControl => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
-                        grant,
-                        BusBoundary::IoWriteOperationCompletion,
-                        effect_id,
-                        || {
-                            *controller_port_3f = data;
-                            Ok::<(), Infallible>(())
-                        },
-                    ))
+                SmsIoWriteTarget::ControllerPortControl => profile
+                    .measure(ProfileMetric::BusIo, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                *controller_port_3f = data;
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                    })
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
                 SmsIoWriteTarget::HighPortWriteNoEffect
-                | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
-                        grant,
-                        BusBoundary::IoWriteOperationCompletion,
-                        effect_id,
-                        || Ok::<(), Infallible>(()),
-                    ))
+                | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => profile
+                    .measure(ProfileMetric::BusIo, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || Ok::<(), Infallible>(()),
+                        )
+                    })
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
