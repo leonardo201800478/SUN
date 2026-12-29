@@ -1014,6 +1014,31 @@ impl SmsMachine {
         )
     }
 
+    /// Run the CPU under CHRONOS using the shared system audio policy.
+    ///
+    /// Disabled audio selects the existing CPU/bus path with PSG input-clock
+    /// advancement omitted. All CPU T-states and non-audio machine effects
+    /// remain governed by the same CHRONOS grants.
+    pub fn run_sms_until_with_audio_policy<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+        wait_sample_provider: F,
+    ) -> Result<SmsCpuRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        match audio_policy {
+            sun_audio_policy::AudioProcessingMode::Enabled => {
+                self.run_sms_until(constraints, max_tstates, wait_sample_provider)
+            }
+            sun_audio_policy::AudioProcessingMode::Disabled => {
+                self.run_cpu_until(constraints, max_tstates, wait_sample_provider)
+            }
+        }
+    }
+
     /// Run the same serial CPU/CHRONOS/PSG path while capturing each committed
     /// digital PSG /16 tick into caller-owned storage.
     ///
