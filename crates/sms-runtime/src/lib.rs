@@ -2208,7 +2208,7 @@ impl SmsRuntime {
         if let Some(frame) = self.pending_completed_frame.take() {
             self.performance_counters.frames_completed =
                 self.performance_counters.frames_completed.saturating_add(1);
-            Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame })
+            return Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame });
         }
         Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
     }
