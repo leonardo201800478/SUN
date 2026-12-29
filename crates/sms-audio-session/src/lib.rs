@@ -416,13 +416,17 @@ where
 
         self.last_backend_frame_time_ns = None;
         self.last_integrated_frame_time_ns = None;
-        if self.runtime.profile_enabled() && self.backend_frame_started.is_none() {
-            self.backend_frame_started = Some(Instant::now());
-            self.backend_frame_tstates_start = self
-                .runtime
-                .machine_performance_counters()
-                .z80_tstates_completed;
-            self.backend_frame_host_submit_ns = 0;
+        if self.runtime.profile_enabled() {
+            if self.backend_frame_tstates_start.is_none() {
+                self.backend_frame_tstates_start = Some(
+                    self.runtime
+                        .machine_performance_counters()
+                        .z80_tstates_completed,
+                );
+                self.backend_frame_active_ns = 0;
+                self.backend_frame_host_submit_ns = 0;
+            }
+            self.backend_frame_call_started = Some(Instant::now());
         }
 
         if self.frame_capture.capacity() < SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY {
@@ -431,8 +435,10 @@ where
         }
 
         if self.pending_frame.is_some() {
-            self.finish_pending_frame_audio()
-                .map_err(SmsAudioSessionFrameError::Audio)?;
+            if let Err(error) = self.finish_pending_frame_audio() {
+                self.accumulate_backend_frame_call();
+                return Err(SmsAudioSessionFrameError::Audio(error));
+            }
             self.finish_profiled_frame();
             let frame = self
                 .pending_frame
@@ -446,8 +452,10 @@ where
         }
 
         if self.pending_samples > 0 {
-            self.retry_pending_audio()
-                .map_err(SmsAudioSessionFrameError::Audio)?;
+            if let Err(error) = self.retry_pending_audio() {
+                self.accumulate_backend_frame_call();
+                return Err(SmsAudioSessionFrameError::Audio(error));
+            }
         }
 
         let profile_enabled = self.runtime.profile_enabled();
@@ -479,6 +487,7 @@ where
 
         match outcome {
             Err(error) => {
+                self.accumulate_backend_frame_call();
                 // Retain the staged samples with the partial runtime/frame state.
                 // A retry resumes the same frame; reset replaces the whole session.
                 Err(SmsAudioSessionFrameError::Runtime(error))
@@ -490,6 +499,7 @@ where
                 collected_scanlines,
                 ..
             }) => {
+                self.accumulate_backend_frame_call();
                 let (stop_reason, stop_at) = match *boundary {
                     sun_sms_runtime::SmsVdpBoundaryCaptureRunOutcome::StoppedBeforeBoundary {
                         cpu,
@@ -522,8 +532,10 @@ where
                         .saturating_add(self.frame_capture.len() as u64);
                     self.frame_capture_counted = true;
                 }
-                self.finish_pending_frame_audio()
-                    .map_err(SmsAudioSessionFrameError::Audio)?;
+                if let Err(error) = self.finish_pending_frame_audio() {
+                    self.accumulate_backend_frame_call();
+                    return Err(SmsAudioSessionFrameError::Audio(error));
+                }
                 self.finish_profiled_frame();
                 let frame = self
                     .pending_frame
