@@ -80,11 +80,7 @@ pub(crate) fn dispatch_io_register(
     let input_register = crate::ed_in_register(opcode);
     let output_zero = opcode == 0x71;
     let input_discard = opcode == 0x70;
-    if output_register.is_none()
-        && input_register.is_none()
-        && !output_zero
-        && !input_discard
-    {
+    if output_register.is_none() && input_register.is_none() && !output_zero && !input_discard {
         return Ok(false);
     }
 
@@ -260,7 +256,9 @@ pub(crate) fn complete_adc_sbc_hl_internal_tstate(
 
 #[cfg(test)]
 mod tests {
-    use super::{dispatch_adc_sbc_hl, dispatch_io_register, dispatch_neg_alias, ed_io_alias_context};
+    use super::{
+        dispatch_adc_sbc_hl, dispatch_io_register, dispatch_neg_alias, ed_io_alias_context,
+    };
     use crate::{
         Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
         Z80ArchitecturalState, Z80Error, Z80RegisterPair, Z80Registers,
@@ -296,12 +294,8 @@ mod tests {
         architectural_state.q = Some(0x12);
         architectural_state.q_previous = Some(0x34);
         architectural_state.wz = Some(0x5678);
-        let mut cpu = Z80::new_with_identity_and_architectural_state(
-            registers,
-            architectural_state,
-            7,
-            3,
-        );
+        let mut cpu =
+            Z80::new_with_identity_and_architectural_state(registers, architectural_state, 7, 3);
         cpu.next_transaction_id = 3;
 
         for (opcode, register, expected_data) in [
