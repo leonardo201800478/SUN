@@ -5046,55 +5046,6 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Some(prepared) = base::dispatch_inc_dec_register_pair(
-            opcode,
-            &self.registers,
-            self.architectural_state.f,
-        ) {
-            let previous_flags = self.architectural_state.f;
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InternalTState(InternalTStateState {
-                transaction_id: m1.transaction_id,
-                instruction_address: m1.address,
-                opcode,
-                register_pair: prepared.register_pair,
-                index_target: None,
-                source_is_index: false,
-                original_value: prepared.original_value,
-                source_value: prepared.source_value,
-                result: prepared.result,
-                previous_flags,
-                result_flags: prepared.result_flags,
-                refresh_after_m1: m1.refresh_after_m1,
-                phase: InternalTStatePhase::T5,
-            });
-            return Ok(());
-        }
-
-        if let Some(prepared) =
-            base::dispatch_add_hl_register_pair(opcode, &self.registers, self.architectural_state.f)
-        {
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InternalTState(InternalTStateState {
-                transaction_id: m1.transaction_id,
-                instruction_address: m1.address,
-                opcode,
-                register_pair: prepared.register_pair,
-                index_target: None,
-                source_is_index: false,
-                original_value: prepared.original_value,
-                source_value: prepared.source_value,
-                result: prepared.result,
-                previous_flags: self.architectural_state.f,
-                result_flags: prepared.result_flags,
-                refresh_after_m1: m1.refresh_after_m1,
-                phase: InternalTStatePhase::T5,
-            });
-            return Ok(());
-        }
-
         if alu8_immediate_operation(opcode).is_some() {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
