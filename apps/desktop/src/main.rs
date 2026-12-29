@@ -1025,6 +1025,8 @@ fn operational_summary(
         machine.z80_tstates_completed,
         metric_summary(profile, ProfileMetric::Z80),
         machine.bus_transactions_completed,
+        memory_transactions,
+        io_transactions,
         machine.memory_read_transactions,
         machine.memory_write_transactions,
         machine.io_read_transactions,
