@@ -7095,8 +7095,9 @@ impl Z80 {
                         let displacement = sample.value() as u8 as i8;
                         let sequential_pc = self.registers.pc.wrapping_add(1);
                         let target_pc = sequential_pc.wrapping_add(displacement as i16 as u16);
-                        let condition_taken = base::dispatch_relative_branch(opcode, previous_flags)
-                            .is_some_and(|branch| branch.is_taken());
+                        let condition_taken =
+                            base::dispatch_relative_branch(opcode, previous_flags)
+                                .is_some_and(|branch| branch.is_taken());
                         self.registers.pc = sequential_pc;
                         if condition_taken {
                             self.execution = Execution::RelativeJump(RelativeJumpState {
