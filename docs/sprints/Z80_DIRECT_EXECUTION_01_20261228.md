@@ -1,5 +1,14 @@
 # SUN-Z80-DIRECT-01 — Execução direta por instrução e recuperação funcional do SMS
 
+## Checkpoint operacional — 29/12/2026
+
+- Main confirmado: `9cad212c46c792363849ab022062d470ec936131`.
+- PR #2210 (loads imediatos BASE) e #2211 (aritmética de pares BASE) MERGED. Para #2211, gates de PR PASS no HEAD `0258b30773da50ff11628785184a394ab6a3d33e`; CI pós-merge: NOT RUN.
+- F1 segue IN PROGRESS. O sequenciador permanece proprietário do fluxo normal; as extrações BASE ainda não constituem engine direto completo.
+- Incremento em revisão: PR #2212 prepara `LD A,(BC)/(DE)` e `LD (BC)/(DE),A` no dispatch BASE, deixando MemoryRead/MemoryWrite, WAIT, SAMPLE/COMMIT, transaction IDs e fronteiras no sequenciador.
+- Não declarar gameplay, equivalência integral ou ganho de desempenho a partir dessas extrações.
+
+
 **Substitui integralmente:** SMS-FUNCTIONAL-01 (plano anterior em `SMS_FUNCTIONAL_01_20261227.md`).
 **Data da revisão:** 2026-12-28
 **PR tracker:** #2198 — acompanhamento e governança.
