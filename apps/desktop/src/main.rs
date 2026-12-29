@@ -982,6 +982,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             telemetry.session_started = false;
         }
     }
+    if let Some(log) = operational_log.borrow_mut().as_mut() {
+        log.shutdown();
+    }
     event_loop_result?;
     Ok(())
 }
