@@ -199,7 +199,8 @@ pub(crate) fn dispatch_m1_t4(
 mod tests {
     use super::dispatch_m1_t4;
     use crate::{
-        Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
+        Execution, InternalTStatePhase, MemoryReadPhase, MemoryReadPurpose, MemoryWritePhase,
+        MemoryWritePurpose, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
         Z80ArchitecturalState, Z80Error, Z80Registers,
     };
 
