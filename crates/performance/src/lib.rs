@@ -5,16 +5,16 @@
 //! Measurements are host execution costs only. They are not guest clocks,
 //! CHRONOS timestamps, hardware phases, or evidence about physical microtiming.
 //! The caller defines non-overlapping component regions when recording
-//! exclusive costs. The machine-total metric is measured independently and
-//! must never be calculated by summing component metrics.
+//! exclusive costs. Inclusive runtime/frame spans are measured independently
+//! and must never be calculated by summing component metrics.
 
 use std::time::Instant;
 
 /// Independently attributed backend and host-pipeline regions.
 ///
 /// Component values are exclusive only when callers instrument non-overlapping
-/// regions. MachineTotal and IntegratedMachineFrame are inclusive end-to-end
-/// measurements and must be recorded independently, never calculated by
+/// regions. CHRONOS, MachineTotal, BackendFrame and IntegratedMachineFrame are
+/// inclusive spans and must be recorded independently, never calculated by
 /// summing component metrics.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(usize)]
