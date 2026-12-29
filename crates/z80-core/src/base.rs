@@ -94,7 +94,10 @@ pub(crate) fn dispatch_inc_dec_register(
 
 #[cfg(test)]
 mod tests {
-    use super::{dispatch_immediate_alu, dispatch_indirect_hl_alu, dispatch_register_alu};
+    use super::{
+        dispatch_immediate_alu, dispatch_inc_dec_register, dispatch_indirect_hl_alu,
+        dispatch_register_alu,
+    };
     use crate::Z80Registers;
 
     #[test]
