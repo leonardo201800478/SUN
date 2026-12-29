@@ -35,6 +35,12 @@ impl WgpuFramePresenter {
         }
     }
 
+    pub fn reset_profile(&mut self) {
+        if let Some(presenter) = self.presenter.as_mut() {
+            presenter.reset_profile();
+        }
+    }
+
     pub fn profile_snapshot(&self) -> ProfileSnapshot {
         self.presenter
             .as_ref()
