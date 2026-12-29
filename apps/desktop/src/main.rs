@@ -1409,13 +1409,34 @@ fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, as
 
 #[cfg(test)]
 mod runtime_profile_gate_tests {
-    use super::supports_current_runtime_console;
+    use super::{profile_bottleneck, supports_current_runtime_console};
+    use sun_sms_runtime::{ProfileMetric, ProfileRecorder, ProfileSnapshot};
 
     #[test]
     fn sms1_runtime_gate_does_not_depend_on_firmware_region() {
         // The region selector is intentionally absent from this predicate:
         // BIOS territory and the admitted software timing profile are distinct.
         assert!(supports_current_runtime_console("Master System I (SMS1)"));
+    }
+
+    #[test]
+    fn controlled_component_cost_identifies_the_measured_bottleneck() {
+        let mut recorder = ProfileRecorder::new(true);
+        recorder.record_ns(ProfileMetric::Z80, 50);
+        recorder.record_ns(ProfileMetric::BusMemory, 300);
+        // Inclusive frame totals must not displace exclusive component costs.
+        recorder.record_ns(ProfileMetric::BackendFrame, 10_000);
+
+        let diagnosis = profile_bottleneck(&recorder.snapshot());
+        assert!(diagnosis.contains("BUS/MEM"));
+    }
+
+    #[test]
+    fn missing_component_spans_are_reported_as_insufficient_evidence() {
+        assert_eq!(
+            profile_bottleneck(&ProfileSnapshot::default()),
+            "dados insuficientes"
+        );
     }
 
     #[test]
