@@ -42,6 +42,7 @@ pub(crate) fn dispatch_m1_t4(
     let is_register_transfer = crate::base_decode::register_transfer_fields(opcode).is_some();
     let is_pair_inc_dec = crate::base_decode::inc_dec_register_pair_operation(opcode).is_some();
     let is_add_hl_pair = crate::base_decode::add_hl_register_pair_operation(opcode).is_some();
+    let is_jump_hl = opcode == 0xE9;
     if relative_branch.is_none()
         && immediate_register.is_none()
         && immediate_register_pair.is_none()
@@ -53,6 +54,7 @@ pub(crate) fn dispatch_m1_t4(
         && !is_register_transfer
         && !is_pair_inc_dec
         && !is_add_hl_pair
+        && !is_jump_hl
     {
         return Ok(false);
     }
@@ -192,6 +194,15 @@ pub(crate) fn dispatch_m1_t4(
             refresh_after_m1: m1.refresh_after_m1,
             phase: InternalTStatePhase::T5,
         });
+        return Ok(true);
+    }
+
+    if is_jump_hl {
+        // JP (HL) has no operand bus cycle: the sampled register pair is the
+        // destination and the existing instruction boundary owns completion.
+        cpu.registers.pc = cpu.registers.hl;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::InstructionBoundary { opcode };
         return Ok(true);
     }
 
@@ -695,6 +706,30 @@ mod tests {
                 Z80::restore(cpu.snapshot()).expect("internal T-state snapshot round-trip");
             assert_eq!(restored, cpu, "opcode {opcode:#04X}");
         }
+    }
+
+    #[test]
+    fn base_indirect_hl_jump_commits_target_without_operand_transaction() {
+        let mut cpu = cpu_with_registers(
+            Z80Registers {
+                hl: 0xBEEF,
+                ..Z80Registers::default()
+            },
+            0xA5,
+        );
+        assert_eq!(
+            dispatch_m1_t4(&mut cpu, sampled_base_m1(0xE9), 0xE9, 0x4001, true),
+            Ok(true)
+        );
+        assert_eq!(cpu.registers.pc, 0xBEEF);
+        assert_eq!(cpu.registers.r, 0x82);
+        assert_eq!(cpu.registers.hl, 0xBEEF);
+        assert_eq!(cpu.architectural_state.f, 0xA5);
+        assert_eq!(cpu.next_transaction_id, 3);
+        assert_eq!(
+            cpu.execution,
+            Execution::InstructionBoundary { opcode: 0xE9 }
+        );
     }
 
     #[test]
