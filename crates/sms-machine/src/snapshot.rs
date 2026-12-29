@@ -170,7 +170,6 @@ impl core::fmt::Display for SmsMachineSnapshotError {
 
 impl std::error::Error for SmsMachineSnapshotError {}
 
-
 impl From<BridgeError> for SmsMachineSnapshotError {
     fn from(value: BridgeError) -> Self {
         Self::Bridge(value)
