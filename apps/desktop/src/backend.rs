@@ -9,12 +9,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::telemetry::ObservabilityConfig;
 use crate::audio_output::{
     OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters, SmsAudioSession,
     SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome, WasapiPcmSink,
     create_sms1_software_audio_session,
 };
+use crate::telemetry::ObservabilityConfig;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
     SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput, SmsCpuRunStopReason,
