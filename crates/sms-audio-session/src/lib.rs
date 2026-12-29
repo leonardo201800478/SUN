@@ -702,6 +702,10 @@ where
         self.runtime.machine_performance_counters()
     }
 
+    pub const fn has_pending_bus_transaction(&self) -> bool {
+        self.runtime.has_pending_bus_transaction()
+    }
+
     pub const fn runtime_performance_counters(&self) -> SmsRuntimePerformanceCounters {
         self.runtime.performance_counters()
     }
