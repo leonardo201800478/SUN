@@ -284,6 +284,26 @@ impl SmsRuntime {
             .run_sms_until(constraints, max_tstates, wait_sample_provider)
     }
 
+    /// Advance CPU and machine state according to the shared audio policy.
+    /// Disabled omits PSG synthesis clocks while retaining the same CHRONOS path.
+    pub fn run_sms_until_with_audio_policy<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+        wait_sample_provider: F,
+    ) -> Result<SmsCpuRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.machine.run_sms_until_with_audio_policy(
+            constraints,
+            max_tstates,
+            audio_policy,
+            wait_sample_provider,
+        )
+    }
+
     /// Run the same serial machine path and capture each committed digital PSG
     /// /16 tick into caller-owned storage.
     ///
