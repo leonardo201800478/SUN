@@ -628,8 +628,6 @@ impl SmsMachine {
             |_| None,
         )
     }
-
-
 }
 
 /// Result of advancing CPU/PSG to a raster boundary with caller-owned capture storage.
