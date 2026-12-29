@@ -811,8 +811,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.last_total_lines,
             ).into());
             window.set_telemetry_text(format!(
-                "SUBMIT/s {submission_rate_hz:.1} · frame {:.2} ms · gerados {} (M4 {} / Uncfg {}) · submetidos {} (display=N/A) · descartados {} · PSG {}/{} · PCM {}/{} · underruns {}",
+                "SUBMIT/s {submission_rate_hz:.1} · worker slice {:.2} ms · backend frame {} ms · integrated {} ms · gerados {} (M4 {} / Uncfg {}) · submetidos {} (display=N/A) · descartados {} · PSG {}/{} · PCM {}/{} · underruns {}",
                 packet.emulation_time.as_secs_f64() * 1000.0,
+                format_optional_ms(packet.backend_frame_time_ns),
+                format_optional_ms(packet.integrated_frame_time_ns),
                 packet.produced_frames,
                 packet.mode4_frames,
                 packet.unconfigured_frames,
@@ -928,7 +930,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if telemetry.session_started {
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
                         let _ = log.write_line(&format!(
-                            "SESSION FINAL | presented={} | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated profile={}",
+                            "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated profile={}",
                             telemetry.frames_submitted_to_presenter,
                             telemetry.presenter_submission_failures,
                             telemetry.deadline_misses,
@@ -1113,6 +1115,12 @@ fn profile_bottleneck(profile: &ProfileSnapshot) -> &'static str {
         .filter(|(metric, _)| profile.metric(*metric).samples > 0)
         .max_by_key(|(metric, _)| profile.metric(*metric).total_ns)
         .map_or("dados insuficientes", |(_, label)| label)
+}
+
+fn format_optional_ms(value: Option<u64>) -> String {
+    value
+        .map(|nanoseconds| format!("{:.2}", nanoseconds as f64 / 1_000_000.0))
+        .unwrap_or_else(|| "N/A".to_owned())
 }
 
 fn operational_summary(
