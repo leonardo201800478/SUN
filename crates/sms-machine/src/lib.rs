@@ -2276,9 +2276,9 @@ impl SmsMachine {
                     } else {
                         0xFF
                     };
-                    self.bridge
-                        .sample_read(grant, value)
-                        .map_err(SmsMachineError::Bridge)?
+                    self.profile_recorder.measure(ProfileMetric::BusIo, || {
+                        self.bridge.sample_read(grant, value)
+                    }).map_err(SmsMachineError::Bridge)?
                 }
                 Some(SmsIoReadTarget::VdpVCounter) => {
                     let Ok(value) = self.current_v_counter_value() else {
@@ -2286,9 +2286,9 @@ impl SmsMachine {
                             reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                         });
                     };
-                    self.bridge
-                        .sample_read(grant, value)
-                        .map_err(SmsMachineError::Bridge)?
+                    self.profile_recorder.measure(ProfileMetric::BusIo, || {
+                        self.bridge.sample_read(grant, value)
+                    }).map_err(SmsMachineError::Bridge)?
                 }
                 Some(SmsIoReadTarget::VdpStatus) => {
                     let mut stage = self.vdp.status_read_stage();
@@ -2346,8 +2346,7 @@ impl SmsMachine {
                         CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
                         CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
                     })?,
-                SmsIoWriteTarget::VdpData => bridge
-                    .commit_io_write(
+                SmsIoWriteTarget::VdpData => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
                         effect_id,
@@ -2360,8 +2359,7 @@ impl SmsMachine {
                         CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::VdpControl => bridge
-                    .commit_io_write(
+                SmsIoWriteTarget::VdpControl => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
                         effect_id,
@@ -2374,8 +2372,7 @@ impl SmsMachine {
                         CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::MemoryControlRamAndIoEnable => bridge
-                    .commit_io_write(
+                SmsIoWriteTarget::MemoryControlRamAndIoEnable => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
                         effect_id,
@@ -2388,8 +2385,7 @@ impl SmsMachine {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::ControllerPortControl => bridge
-                    .commit_io_write(
+                SmsIoWriteTarget::ControllerPortControl => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
                         effect_id,
@@ -2403,8 +2399,7 @@ impl SmsMachine {
                         CommitError::Effect(never) => match never {},
                     })?,
                 SmsIoWriteTarget::HighPortWriteNoEffect
-                | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => bridge
-                    .commit_io_write(
+                | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => profile.measure(ProfileMetric::BusIo, || bridge.commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
                         effect_id,
