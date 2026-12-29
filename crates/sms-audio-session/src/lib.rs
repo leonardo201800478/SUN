@@ -22,7 +22,7 @@ pub use sun_sms_runtime::{
     SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeCompletedFrame,
     SmsRuntimeFrame, SmsRuntimePerformanceCounters, SmsRuntimeSoftwareFrameCaptureError,
     SmsRuntimeSoftwareFrameCaptureOutcome, SmsRuntimeSoftwareFrameError,
-    SmsRuntimeSoftwareFrameOutcome, WaitSampleInput,
+    SmsRuntimeSoftwareFramePolicyOutcome, WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
 
@@ -649,7 +649,7 @@ where
         }
         match outcome {
             Err(error) => Err(SmsAudioSessionFrameError::RuntimeWithoutAudio(error)),
-            Ok(SmsRuntimeSoftwareFrameOutcome::StoppedBeforeBoundary {
+            Ok(SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary {
                 boundary,
                 frame_index,
                 scanline_index,
@@ -672,7 +672,7 @@ where
                     sink: self.sink.stats(),
                 })
             }
-            Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame }) => {
+            Ok(SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete { frame }) => {
                 self.finish_profiled_frame();
                 Ok(SmsAudioSessionFrameOutcome::FrameComplete {
                     frame,
