@@ -43,6 +43,7 @@ pub(crate) fn dispatch_m1_t4(
     let is_pair_inc_dec = crate::base_decode::inc_dec_register_pair_operation(opcode).is_some();
     let is_add_hl_pair = crate::base_decode::add_hl_register_pair_operation(opcode).is_some();
     let is_jump_hl = opcode == 0xE9;
+    let absolute_jump = opcode == 0xC3 || opcode & 0xC7 == 0xC2;
     if relative_branch.is_none()
         && immediate_register.is_none()
         && immediate_register_pair.is_none()
@@ -55,6 +56,7 @@ pub(crate) fn dispatch_m1_t4(
         && !is_pair_inc_dec
         && !is_add_hl_pair
         && !is_jump_hl
+        && !absolute_jump
     {
         return Ok(false);
     }
@@ -193,6 +195,25 @@ pub(crate) fn dispatch_m1_t4(
             result_flags: prepared.result_flags,
             refresh_after_m1: m1.refresh_after_m1,
             phase: InternalTStatePhase::T5,
+        });
+        return Ok(true);
+    }
+
+    if absolute_jump {
+        let condition_taken = opcode == 0xC3
+            || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f)
+                == Some(true);
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::MemoryRead(MemoryReadState {
+            transaction_id: m1.operand_transaction_id,
+            address: next_pc,
+            phase: MemoryReadPhase::T1,
+            purpose: MemoryReadPurpose::JumpImmediateLow {
+                instruction_address: m1.address,
+                opcode,
+                condition_taken,
+            },
         });
         return Ok(true);
     }
@@ -705,6 +726,42 @@ mod tests {
             let restored =
                 Z80::restore(cpu.snapshot()).expect("internal T-state snapshot round-trip");
             assert_eq!(restored, cpu, "opcode {opcode:#04X}");
+        }
+    }
+
+    #[test]
+    fn base_absolute_jump_dispatch_prepares_existing_operand_read() {
+        for (opcode, flags, taken) in [
+            (0xC3, 0x00, true),
+            (0xC2, 0x00, true),
+            (0xC2, 0x40, false),
+            (0xCA, 0x40, true),
+            (0xCA, 0x00, false),
+        ] {
+            let mut cpu = cpu_with_registers(Z80Registers::default(), flags);
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
+                Ok(true),
+                "opcode {opcode:#04X}"
+            );
+            let Execution::MemoryRead(state) = cpu.execution else {
+                panic!("JP nn must prepare the existing low-byte operand read");
+            };
+            assert_eq!(state.transaction_id, 2);
+            assert_eq!(state.address, 0x4001);
+            assert_eq!(state.phase, MemoryReadPhase::T1);
+            assert_eq!(
+                state.purpose,
+                MemoryReadPurpose::JumpImmediateLow {
+                    instruction_address: 0x4000,
+                    opcode,
+                    condition_taken: taken,
+                }
+            );
+            assert_eq!(cpu.registers.pc, 0x4001);
+            assert_eq!(cpu.registers.r, 0x82);
+            assert_eq!(cpu.architectural_state.f, flags);
+            assert_eq!(cpu.next_transaction_id, 3);
         }
     }
 
