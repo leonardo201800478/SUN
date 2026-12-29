@@ -33,10 +33,11 @@ pub enum ProfileMetric {
     AudioHostPipeline = 11,
     IntegratedMachineFrame = 12,
     BusIo = 13,
+    BackendFrame = 14,
 }
 
 impl ProfileMetric {
-    pub const COUNT: usize = 14;
+    pub const COUNT: usize = 15;
 
     pub const ALL: [Self; Self::COUNT] = [
         Self::Chronos,
@@ -53,6 +54,7 @@ impl ProfileMetric {
         Self::AudioHostPipeline,
         Self::IntegratedMachineFrame,
         Self::BusIo,
+        Self::BackendFrame,
     ];
 
     /// Stable machine-readable label for reports.
@@ -72,6 +74,7 @@ impl ProfileMetric {
             Self::AudioHostPipeline => "audio_host_pipeline",
             Self::IntegratedMachineFrame => "integrated_machine_frame_inclusive",
             Self::BusIo => "bus_io_transaction",
+            Self::BackendFrame => "backend_frame_host_submit_excluded",
         }
     }
 
