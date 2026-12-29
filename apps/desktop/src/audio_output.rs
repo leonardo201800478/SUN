@@ -25,7 +25,7 @@ pub enum DesktopPcmSink {
 impl PcmSink for DesktopPcmSink {
     type Error = String;
 
-    fn output_rate(&self) -> RationalRate {
+    fn output_rate(&self) -> Option<RationalRate> {
         match self {
             Self::Wasapi(sink) => sink.output_rate(),
             Self::Disabled(sink) => sink.output_rate(),
