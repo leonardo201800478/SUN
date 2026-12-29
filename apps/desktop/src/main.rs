@@ -820,7 +820,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.unconfigured_frames,
                 telemetry.frames_submitted_to_presenter,
                 total_dropped,
-                packet.sink.status,
                 packet.audio.psg_samples_captured,
                 packet.audio.psg_samples_consumed,
                 packet.audio.pcm_frames_delivered,
@@ -831,6 +830,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ).into());
             window.set_audio_status(format!(
                 "PSG → WASAPI ({:?}) · capturados {} · DSP {} · PCM aceitos {} · host renderizados {} · descartados {} · fila {} · underruns {} · overflows {}",
+                packet.sink.status,
                 packet.audio.psg_samples_captured,
                 packet.audio.psg_samples_consumed,
                 packet.audio.pcm_frames_delivered,
