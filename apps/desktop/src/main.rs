@@ -705,6 +705,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_backend_status(format!("{message} · log: {log_path}").into());
                 }
                 WorkerStatus::ResetComplete => {
+                    poll_presenter.borrow_mut().reset_profile();
                     let presenter_profile = poll_presenter.borrow().profile_snapshot();
                     *poll_telemetry.borrow_mut() = GuiTelemetry {
                         session_started: true,
