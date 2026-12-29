@@ -31,7 +31,8 @@ pub(crate) fn dispatch_m1_t4(
     }
     let immediate_register = crate::base_decode::immediate_load_register(opcode);
     let immediate_register_pair = crate::base_decode::immediate_load_register_pair(opcode);
-    let indirect_accumulator = crate::base::dispatch_indirect_accumulator_transfer(opcode, &cpu.registers);
+    let indirect_accumulator =
+        crate::base::dispatch_indirect_accumulator_transfer(opcode, &cpu.registers);
     let relative_branch = crate::base::dispatch_relative_branch(opcode, cpu.architectural_state.f);
     let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
     let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
