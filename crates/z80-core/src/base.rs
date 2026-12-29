@@ -228,10 +228,38 @@ mod tests {
     #[test]
     fn add_hl_pair_dispatch_prepares_result_flags_and_preserves_registers() {
         let cases = [
-            (0x09, crate::Z80RegisterPair::BC, 0x0FFF, 0x0001, 0x1000, 0x10),
-            (0x19, crate::Z80RegisterPair::DE, 0xFFFF, 0x0001, 0x0000, 0x11),
-            (0x29, crate::Z80RegisterPair::HL, 0x1234, 0x1234, 0x2468, 0x00),
-            (0x39, crate::Z80RegisterPair::SP, 0x7FFF, 0x0001, 0x8000, 0x10),
+            (
+                0x09,
+                crate::Z80RegisterPair::BC,
+                0x0FFF,
+                0x0001,
+                0x1000,
+                0x10,
+            ),
+            (
+                0x19,
+                crate::Z80RegisterPair::DE,
+                0xFFFF,
+                0x0001,
+                0x0000,
+                0x11,
+            ),
+            (
+                0x29,
+                crate::Z80RegisterPair::HL,
+                0x1234,
+                0x1234,
+                0x2468,
+                0x00,
+            ),
+            (
+                0x39,
+                crate::Z80RegisterPair::SP,
+                0x7FFF,
+                0x0001,
+                0x8000,
+                0x10,
+            ),
         ];
         for (opcode, pair, lhs, rhs, expected, expected_flags) in cases {
             let mut registers = Z80Registers {
