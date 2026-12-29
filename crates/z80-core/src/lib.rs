@@ -15,7 +15,8 @@ mod execute;
 mod index_prefix;
 
 use base_decode::{
-    add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
+    add_hl_flags, add_hl_register_pair_operation, immediate_load_register,
+    immediate_load_register_pair, alu8_immediate_operation,
     alu8_indirect_hl_operation, alu8_register_operation, inc_dec_register_operation,
     inc_dec_register_pair_operation, index_add_register_pair_operation, jump_condition,
     jump_condition_matches, register_transfer_fields, relative_jump_condition,
@@ -5281,17 +5282,7 @@ impl Z80 {
             });
             return Ok(());
         }
-        let immediate_register = match opcode {
-            0x06 => Some(Z80Register8::B),
-            0x0E => Some(Z80Register8::C),
-            0x16 => Some(Z80Register8::D),
-            0x1E => Some(Z80Register8::E),
-            0x26 => Some(Z80Register8::H),
-            0x2E => Some(Z80Register8::L),
-            0x3E => Some(Z80Register8::A),
-            _ => None,
-        };
-        if let Some(register) = immediate_register {
+        if let Some(register) = immediate_load_register(opcode) {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::MemoryRead(MemoryReadState {
@@ -5302,14 +5293,7 @@ impl Z80 {
             });
             return Ok(());
         }
-        let immediate_pair = match opcode {
-            0x01 => Some(Z80RegisterPair::BC),
-            0x11 => Some(Z80RegisterPair::DE),
-            0x21 => Some(Z80RegisterPair::HL),
-            0x31 => Some(Z80RegisterPair::SP),
-            _ => None,
-        };
-        if let Some(register) = immediate_pair {
+        if let Some(register) = immediate_load_register_pair(opcode) {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::MemoryRead(MemoryReadState {
@@ -6664,8 +6648,9 @@ impl Z80 {
                         });
                     }
                     MemoryReadPurpose::LoadRegisterPairImmediateHigh { register, low_byte } => {
-                        let value = u16::from_le_bytes([low_byte, sample.value() as u8]);
-                        self.registers.write_register_pair(register, value);
+                        base::dispatch_immediate_register_pair_load(
+                            register, low_byte, sample.value() as u8, &mut self.registers,
+                        );
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.immediate_load_opcode(),
