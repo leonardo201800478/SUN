@@ -895,7 +895,12 @@ mod tests {
             id: SmsFirmwareId::JapanV21,
             path: PathBuf::from("missing-sms1-japan-bios.bin"),
         };
-        let error = match create_session(media, SpriteLimitMode::HardwareLimit, &boot_mode) {
+        let error = match create_session(
+            media,
+            SpriteLimitMode::HardwareLimit,
+            &boot_mode,
+            sun_audio_policy::AudioProcessingMode::Enabled,
+        ) {
             Ok(_) => panic!("missing selected firmware must fail closed"),
             Err(error) => error,
         };
