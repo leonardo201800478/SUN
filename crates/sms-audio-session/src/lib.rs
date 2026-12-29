@@ -690,6 +690,14 @@ where
         self.runtime.profile_snapshot()
     }
 
+    pub const fn profile_enabled(&self) -> bool {
+        self.runtime.profile_enabled()
+    }
+
+    pub fn record_profile_work(&mut self, metric: ProfileMetric, elapsed_ns: u64, work_units: u64) {
+        self.runtime.record_profile_work(metric, elapsed_ns, work_units);
+    }
+
     pub const fn machine_performance_counters(&self) -> SmsMachinePerformanceCounters {
         self.runtime.machine_performance_counters()
     }
