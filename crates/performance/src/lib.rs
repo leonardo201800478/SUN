@@ -165,7 +165,11 @@ impl ProfileSnapshot {
             current.work_units = current.work_units.saturating_add(additional.work_units);
             current.total_ns = current.total_ns.saturating_add(additional.total_ns);
             current.max_ns = current.max_ns.max(additional.max_ns);
-            for (bucket, count) in current.histogram.iter_mut().zip(additional.histogram.iter()) {
+            for (bucket, count) in current
+                .histogram
+                .iter_mut()
+                .zip(additional.histogram.iter())
+            {
                 *bucket = bucket.saturating_add(*count);
             }
         }
@@ -195,7 +199,13 @@ impl ProfileSnapshot {
                 .histogram
                 .iter()
                 .rposition(|count| *count != 0)
-                .map_or(0, |bucket| if bucket == 63 { u64::MAX } else { 1_u64 << bucket });
+                .map_or(0, |bucket| {
+                    if bucket == 63 {
+                        u64::MAX
+                    } else {
+                        1_u64 << bucket
+                    }
+                });
         }
         delta
     }
@@ -224,7 +234,11 @@ pub struct ProfileRecorder {
 impl ProfileRecorder {
     pub const fn new(enabled: bool) -> Self {
         Self {
-            mode: if enabled { ProfileMode::Profile } else { ProfileMode::Normal },
+            mode: if enabled {
+                ProfileMode::Profile
+            } else {
+                ProfileMode::Normal
+            },
             metrics: [MetricSnapshot {
                 samples: 0,
                 work_units: 0,
@@ -248,7 +262,11 @@ impl ProfileRecorder {
     }
 
     pub fn set_enabled(&mut self, enabled: bool) {
-        self.mode = if enabled { ProfileMode::Profile } else { ProfileMode::Normal };
+        self.mode = if enabled {
+            ProfileMode::Profile
+        } else {
+            ProfileMode::Normal
+        };
     }
 
     /// Record an externally measured host duration in nanoseconds.
@@ -413,7 +431,10 @@ mod tests {
 
         let mut merged = before;
         merged.merge(&delta);
-        assert_eq!(merged.metric(ProfileMetric::Z80), after.metric(ProfileMetric::Z80));
+        assert_eq!(
+            merged.metric(ProfileMetric::Z80),
+            after.metric(ProfileMetric::Z80)
+        );
     }
 
     #[test]
