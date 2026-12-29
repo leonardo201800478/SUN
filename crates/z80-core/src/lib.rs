@@ -5210,11 +5210,9 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Some(prepared) = base::dispatch_add_hl_register_pair(
-            opcode,
-            &self.registers,
-            self.architectural_state.f,
-        ) {
+        if let Some(prepared) =
+            base::dispatch_add_hl_register_pair(opcode, &self.registers, self.architectural_state.f)
+        {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InternalTState(InternalTStateState {
