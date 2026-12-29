@@ -37,9 +37,8 @@ use sun_sms_psg::{
     ToneCounterWritePolicy,
 };
 use sun_sms_runtime::{
-    SmsCartridgeMapping, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrame,
+    ProfileMode, SmsCartridgeMapping, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrame,
     SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome, SmsRuntimeMedia, SmsRuntimeSessionConfig,
-    ProfileMode,
 };
 use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, SpriteLimitMode, VRAM_BYTES,
@@ -434,7 +433,10 @@ fn run_profile_overhead_benchmark() -> Result<String, Box<dyn Error>> {
     }
 
     let normal_total: u128 = normal_samples.iter().map(|value| u128::from(*value)).sum();
-    let profiled_total: u128 = profiled_samples.iter().map(|value| u128::from(*value)).sum();
+    let profiled_total: u128 = profiled_samples
+        .iter()
+        .map(|value| u128::from(*value))
+        .sum();
     let normal_mean = (normal_total / normal_samples.len() as u128) as u64;
     let profiled_mean = (profiled_total / profiled_samples.len() as u128) as u64;
     let overhead_percent = if normal_mean == 0 {
