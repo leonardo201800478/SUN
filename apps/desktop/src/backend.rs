@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::telemetry::ObservabilityConfig;
 use crate::audio_output::{
     OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters, SmsAudioSession,
     SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome, WasapiPcmSink,
@@ -18,7 +19,8 @@ use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
     SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput, SmsCpuRunStopReason,
     SmsDiagnosticSnapshot, SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode,
-    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode,
+    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode, ProfileMode, ProfileMetric,
+    ProfileSnapshot, SmsMachinePerformanceCounters, SmsRuntimePerformanceCounters,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
@@ -211,6 +213,9 @@ pub struct DesktopFramePacket {
     pub last_mode4_lines: u16,
     pub last_total_lines: u16,
     pub dropped_frames: u64,
+    pub profile: ProfileSnapshot,
+    pub machine_performance: SmsMachinePerformanceCounters,
+    pub runtime_performance: SmsRuntimePerformanceCounters,
 }
 
 enum WorkerCommand {
@@ -435,6 +440,7 @@ fn run_sms_worker(
             "bypass direto de compatibilidade explícito".to_owned()
         }
     };
+    let observability = ObservabilityConfig::from_env();
     let mut session = match create_session(media, sprite_limit_mode, &boot_mode) {
         Ok(session) => session,
         Err(error) => {
@@ -448,8 +454,11 @@ fn run_sms_worker(
         }
     };
     session.set_controller_input(initial_controller_input);
+    session.set_profile_mode(observability.mode);
     let _ = statuses.send(WorkerStatus::Info(format!(
-        "SMS1 NTSC · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · PSG/WASAPI conectado"
+        "SMS1 NTSC · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · PSG/WASAPI conectado · telemetria {} · intervalo {} ms",
+        observability.mode_label(),
+        observability.interval.as_millis(),
     )));
     run_sms_worker_loop(
         session,
@@ -458,6 +467,7 @@ fn run_sms_worker(
         commands,
         frames,
         statuses,
+        observability,
         move |session, path, mode| reset_session(session, path, mode, &boot_mode),
     );
 }
@@ -469,6 +479,7 @@ fn run_sms_worker_loop<S, R>(
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
     statuses: Sender<WorkerStatus>,
+    observability: ObservabilityConfig,
     mut on_reset: R,
 ) where
     S: PcmSink,
@@ -537,6 +548,7 @@ fn run_sms_worker_loop<S, R>(
                 Ok(WorkerCommand::Reset) => {
                     match on_reset(&mut session, &media_path, sprite_limit_mode) {
                         Ok(()) => {
+                            session.set_profile_mode(observability.mode);
                             session.set_controller_input(controller_input);
                             paused = false;
                             produced_frames = 0;
@@ -598,6 +610,7 @@ fn run_sms_worker_loop<S, R>(
             Ok(WorkerCommand::Reset) => {
                 match on_reset(&mut session, &media_path, sprite_limit_mode) {
                     Ok(()) => {
+                        session.set_profile_mode(observability.mode);
                         session.set_controller_input(controller_input);
                         produced_frames = 0;
                         mode4_frames = 0;
@@ -642,6 +655,7 @@ fn run_sms_worker_loop<S, R>(
 
         let frame_start_chronos_ticks = session.current_time().ticks();
         let frame_started = Instant::now();
+        let tstates_before = session.machine_performance_counters().z80_tstates_completed;
         // Physical SMS1 /WAIT timing remains UNKNOWN; this path uses the
         // explicit sms1-ntsc-japan software-compatibility /WAIT policy
         // (WaitSource::SoftwareProfile) strictly for admitted operations.
@@ -665,11 +679,23 @@ fn run_sms_worker_loop<S, R>(
                         (*unconfigured_lines, *mode4_lines)
                     }
                 };
+                let emulation_time = frame_started.elapsed();
+                if session.profile_enabled() {
+                    let tstates_after = session.machine_performance_counters().z80_tstates_completed;
+                    session.record_profile_work(
+                        ProfileMetric::IntegratedMachineFrame,
+                        u64::try_from(emulation_time.as_nanos()).unwrap_or(u64::MAX),
+                        tstates_after.saturating_sub(tstates_before),
+                    );
+                }
                 let packet = DesktopFramePacket {
                     frame,
                     audio,
                     sink,
-                    emulation_time: frame_started.elapsed(),
+                    emulation_time,
+                    profile: session.profile_snapshot(),
+                    machine_performance: session.machine_performance_counters(),
+                    runtime_performance: session.runtime_performance_counters(),
                     produced_frames,
                     mode4_frames,
                     unconfigured_frames,
