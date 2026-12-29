@@ -1183,7 +1183,7 @@ fn operational_summary(
          PSG: input clocks +{} | samples captured/consumed +{}/+{} | clock: {}\n\
          AUDIO: DSP {} | host delivery {} | PCM produced/delivered/dropped +{}/{}/{} | queue={} | underruns +{} | pending samples={}\n\
          PRESENT: pack {} | upload submission {}\n\
-         BACKEND FRAME (8ms budget, host submit excluded): {} | MACHINE RUNTIME SLICES (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed machine residual: {}us\n\
+         BACKEND FRAME (host submit excluded): {} | MACHINE RUNTIME SLICES (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed machine residual: {}us\n\
          BOTTLENECK: {}\n\
          PROFILE OVERHEAD: N/A live; separate synthetic machine A/B result is in CI | ALLOCATIONS: N/A\n\
          DEADLINE (backend frame): {deadline_status} | interval misses={interval_deadline_misses} | session misses={deadline_misses} | budget={}us",
