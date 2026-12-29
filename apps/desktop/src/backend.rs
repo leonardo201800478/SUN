@@ -11,10 +11,11 @@ use std::{
 
 use crate::audio_output::{
     OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters, SmsAudioSession,
-    SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome, WasapiPcmSink,
-    create_sms1_software_audio_session,
+    SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome, DesktopPcmSink,
+    create_sms1_session_with_audio_policy,
 };
 use crate::telemetry::ObservabilityConfig;
+use sun_audio_policy::AudioProcessingMode;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
     ProfileSnapshot, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput,
@@ -29,7 +30,7 @@ pub const DESKTOP_AUDIO_TAPS: usize = 32;
 pub const DESKTOP_AUDIO_PHASES: usize = 64;
 
 pub type DesktopAudioSession =
-    SmsAudioSession<WasapiPcmSink, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>;
+    SmsAudioSession<DesktopPcmSink, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SmsDesktopBootMode {
@@ -253,6 +254,7 @@ impl SmsDesktopWorker {
         sprite_limit_mode: SpriteLimitMode,
         initial_controller_input: SmsControllerInput,
         boot_mode: SmsDesktopBootMode,
+        audio_policy: AudioProcessingMode,
     ) -> Result<Self, String> {
         let media_path = media.source().to_path_buf();
         let (command_tx, command_rx) = mpsc::channel();
@@ -269,6 +271,7 @@ impl SmsDesktopWorker {
                     SmsWorkerStartupConfig {
                         initial_controller_input,
                         boot_mode,
+                        audio_policy,
                     },
                     command_rx,
                     frame_tx,
@@ -373,6 +376,7 @@ fn create_session(
     media: SmsRuntimeMedia,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
+    audio_policy: AudioProcessingMode,
 ) -> Result<DesktopAudioSession, String> {
     let owner = NEXT_SESSION_OWNER.fetch_add(1, Ordering::Relaxed);
     if owner == 0 {
@@ -402,18 +406,20 @@ fn create_session(
     )
     .map_err(|error| format!("Composição do runtime SMS1 recusada: {error}"))?;
     runtime.set_sprite_limit_mode(sprite_limit_mode);
-    create_sms1_software_audio_session(
+    create_sms1_session_with_audio_policy(
         runtime,
         OutputConfig {
             ring_capacity_frames: 4096,
             event_timeout_ms: 10,
         },
+        audio_policy,
     )
 }
 
 struct SmsWorkerStartupConfig {
     initial_controller_input: SmsControllerInput,
     boot_mode: SmsDesktopBootMode,
+    audio_policy: AudioProcessingMode,
 }
 
 fn run_sms_worker(
@@ -428,6 +434,7 @@ fn run_sms_worker(
     let SmsWorkerStartupConfig {
         initial_controller_input,
         boot_mode,
+        audio_policy,
     } = startup;
     let boot_label = match &boot_mode {
         SmsDesktopBootMode::SelectedFirmware { id, .. } => {
@@ -447,7 +454,7 @@ fn run_sms_worker(
         }
     };
     let observability = ObservabilityConfig::from_env();
-    let mut session = match create_session(media, sprite_limit_mode, &boot_mode) {
+    let mut session = match create_session(media, sprite_limit_mode, &boot_mode, audio_policy) {
         Ok(session) => session,
         Err(error) => {
             let _ = statuses.send(WorkerStatus::InitFailed(
@@ -462,7 +469,8 @@ fn run_sms_worker(
     session.set_controller_input(initial_controller_input);
     session.set_profile_mode(observability.mode);
     let _ = statuses.send(WorkerStatus::Info(format!(
-        "SMS1 NTSC · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · PSG/WASAPI conectado · telemetria {} · intervalo {} ms",
+        "SMS1 NTSC · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · {} · telemetria {} · intervalo {} ms",
+        if audio_policy.is_enabled() { "PSG/WASAPI conectado" } else { "processamento de áudio totalmente desativado" },
         observability.mode_label(),
         observability.interval.as_millis(),
     )));
@@ -474,7 +482,7 @@ fn run_sms_worker(
         frames,
         statuses,
         observability,
-        move |session, path, mode| reset_session(session, path, mode, &boot_mode),
+        move |session, path, mode| reset_session(session, path, mode, &boot_mode, audio_policy),
     );
 }
 
@@ -539,8 +547,9 @@ fn run_sms_worker_loop<S, R>(
                             "Retomada recusada: existe frame parcial retido. Use Reset para descartar explicitamente o estado parcial.".to_owned(),
                         ));
                     } else if session.is_stopped()
-                        || session.sink_stats().status
-                            != crate::audio_output::PcmSinkStatus::Running
+                        || (session.is_audio_enabled()
+                            && session.sink_stats().status
+                                != crate::audio_output::PcmSinkStatus::Running)
                     {
                         let _ = statuses.send(WorkerStatus::Info(
                             "Retomada recusada: a saída de áudio falhou. Use Reset para recriar a sessão WASAPI.".to_owned(),
@@ -848,13 +857,14 @@ fn reset_session(
     media_path: &std::path::Path,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
+    audio_policy: AudioProcessingMode,
 ) -> Result<(), String> {
     session.stop().map_err(|error| {
         format!("Reset bloqueado: não foi possível encerrar a saída WASAPI anterior: {error}")
     })?;
     let media = SmsRuntimeMedia::read_file(media_path)
         .map_err(|error| format!("Reset não conseguiu recarregar a mídia: {error}"))?;
-    *session = create_session(media, sprite_limit_mode, boot_mode)?;
+    *session = create_session(media, sprite_limit_mode, boot_mode, audio_policy)?;
     Ok(())
 }
 
