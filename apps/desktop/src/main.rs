@@ -1024,6 +1024,7 @@ fn profile_bottleneck(profile: &ProfileSnapshot) -> &'static str {
     let candidates = [
         (ProfileMetric::Z80, "Z80 completion"),
         (ProfileMetric::BusMemory, "BUS/MEM endpoint"),
+        (ProfileMetric::BusIo, "BUS I/O"),
         (ProfileMetric::Vdp, "VDP render"),
         (ProfileMetric::Psg, "PSG clock"),
         (ProfileMetric::AudioDsp, "AUDIO DSP"),
@@ -1064,6 +1065,7 @@ fn operational_summary(
     let measured_machine_components = [
         ProfileMetric::Z80,
         ProfileMetric::BusMemory,
+        ProfileMetric::BusIo,
         ProfileMetric::Vdp,
         ProfileMetric::Psg,
     ]
@@ -1102,9 +1104,10 @@ fn operational_summary(
         io_transactions,
         machine.memory_read_transactions,
         machine.memory_write_transactions,
+        metric_summary(profile, ProfileMetric::BusMemory),
         machine.io_read_transactions,
         machine.io_write_transactions,
-        metric_summary(profile, ProfileMetric::BusMemory),
+        metric_summary(profile, ProfileMetric::BusIo),
         runtime.frames_completed,
         runtime.scanlines_dispatched,
         runtime.vdp_scanlines_rendered,
