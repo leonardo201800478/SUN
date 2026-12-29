@@ -5344,9 +5344,7 @@ impl Z80 {
         }
         if let Some(transfer) = base::dispatch_absolute_hl_transfer(opcode, &self.registers) {
             let purpose = match transfer {
-                base::AbsoluteHlTransfer::LoadHl => {
-                    MemoryReadPurpose::LoadHlAbsoluteAddressLow
-                }
+                base::AbsoluteHlTransfer::LoadHl => MemoryReadPurpose::LoadHlAbsoluteAddressLow,
                 base::AbsoluteHlTransfer::StoreHl { data } => {
                     MemoryReadPurpose::StoreHlAbsoluteAddressLow { data }
                 }

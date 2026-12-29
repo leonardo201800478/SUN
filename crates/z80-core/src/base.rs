@@ -263,12 +263,11 @@ pub(crate) fn dispatch_absolute_accumulator_transfer(
 #[cfg(test)]
 mod tests {
     use super::{
-        AbsoluteAccumulatorTransfer, AbsoluteHlTransfer,
-        dispatch_absolute_accumulator_transfer, dispatch_absolute_hl_transfer,
-        dispatch_add_hl_register_pair, dispatch_immediate_alu, dispatch_immediate_register_load,
-        dispatch_immediate_register_pair_load, dispatch_inc_dec_register,
-        dispatch_inc_dec_register_pair, dispatch_indirect_hl_alu, dispatch_register_alu,
-        dispatch_register_transfer,
+        AbsoluteAccumulatorTransfer, AbsoluteHlTransfer, dispatch_absolute_accumulator_transfer,
+        dispatch_absolute_hl_transfer, dispatch_add_hl_register_pair, dispatch_immediate_alu,
+        dispatch_immediate_register_load, dispatch_immediate_register_pair_load,
+        dispatch_inc_dec_register, dispatch_inc_dec_register_pair, dispatch_indirect_hl_alu,
+        dispatch_register_alu, dispatch_register_transfer,
     };
     use crate::Z80Registers;
 
