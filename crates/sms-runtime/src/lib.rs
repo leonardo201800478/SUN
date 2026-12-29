@@ -237,7 +237,7 @@ impl SmsRuntime {
         self.machine.profile_enabled()
     }
 
-    pub const fn profile_snapshot(&self) -> ProfileSnapshot {
+    pub fn profile_snapshot(&self) -> ProfileSnapshot {
         self.machine.profile_snapshot()
     }
 
@@ -250,7 +250,7 @@ impl SmsRuntime {
         self.machine.performance_counters()
     }
 
-    pub const fn has_pending_bus_transaction(&self) -> bool {
+    pub fn has_pending_bus_transaction(&self) -> bool {
         self.machine.has_pending_bus_transaction()
     }
 
