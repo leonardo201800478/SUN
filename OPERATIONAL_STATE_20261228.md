@@ -1,3 +1,10 @@
+## Contrato global de processamento de áudio — ADR-0014 / PR #2222
+
+- Todo sistema/runtime do SUN V2 deve consumir o contrato compartilhado `sun-audio-policy::AudioProcessingMode`; não criar controles de áudio específicos por console.
+- `Enabled` é o padrão. `Disabled` omite clocks de síntese, captura, DSP/resampling, PCM e endpoint/worker, preservando CPU, CHRONOS, barramento, I/O observável e vídeo.
+- O modo é escolhido ao construir a sessão e permanece imutável durante sua execução; uma preferência alterada aplica-se à próxima sessão.
+- A implementação SMS está em PR #2222 (Draft); não declarar merge ou validação concluída antes dos gates no SHA exato. Ver `docs/decisions/ADR-0014-global-audio-processing-policy.md`.
+
 ## Checkpoint operacional — 29/12/2026 (PR #2218 integrada; BASE direct executor em implementação)
 
 - `main` confirmado após PR #2218: `dbc73d9d94cbdc762a8aa2037ff090617740d133`; PR #2218 MERGED por squash a partir do HEAD validado `4df59886caa77227675d6760962f47c11c7a482a`.
