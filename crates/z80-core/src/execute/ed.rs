@@ -128,7 +128,7 @@ mod tests {
             assert_eq!(cursor.opcode, opcode);
             assert_eq!(cursor.register_pair, expected_pair);
             assert_eq!(cursor.index_target, None);
-            assert_eq!(cursor.source_is_index, false);
+            assert!(!cursor.source_is_index);
             assert_eq!(cursor.original_value, 0x7FFF);
             assert_eq!(
                 cursor.source_value,
