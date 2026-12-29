@@ -652,9 +652,16 @@ where
             .sink
             .try_submit(&self.pcm_scratch[..report.output_frames]);
         if let Some(started) = host_started {
+            let host_elapsed_ns =
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+            if self.backend_frame_started.is_some() {
+                self.backend_frame_host_submit_ns = self
+                    .backend_frame_host_submit_ns
+                    .saturating_add(host_elapsed_ns);
+            }
             self.runtime.record_profile_work(
                 ProfileMetric::AudioHostPipeline,
-                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                host_elapsed_ns,
                 report.output_frames as u64,
             );
         }
