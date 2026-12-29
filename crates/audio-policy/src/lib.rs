@@ -8,6 +8,8 @@
 //! machine's non-audio execution and CHRONOS authority.
 
 /// Whether emulated audio synthesis and its downstream processing are active.
+/// The selected mode is sampled at session construction and remains immutable
+/// for that session's lifetime.
 ///
 /// The default is Enabled to preserve existing machine behavior unless the
 /// application explicitly opts out.
