@@ -1176,6 +1176,31 @@ mod tests {
         SmsAudioSession::new(runtime, sink, config).unwrap()
     }
 
+    #[test]
+    fn disabled_session_runs_cpu_and_raster_without_allocating_or_processing_audio() {
+        let runtime = make_runtime(991, MachineTime::ZERO, 0);
+        let sink = FakeSink::new(usize::MAX);
+        let mut session = SmsAudioSession::<_, 1, 1>::new_without_audio(runtime, sink);
+
+        assert!(!session.is_audio_enabled());
+        assert!(session.pipeline.is_none());
+        assert!(session.capture.is_empty());
+        assert!(session.digital_scratch.is_empty());
+        assert!(session.pcm_scratch.is_empty());
+        assert!(session.frame_capture.is_empty());
+
+        let outcome = session.run_software_modeled_frame_with_software_wait_latched_scroll();
+        assert!(matches!(outcome, Ok(SmsAudioSessionFrameOutcome::FrameComplete { .. })));
+        assert!(session.current_time() > MachineTime::ZERO);
+        let machine = session.machine_performance_counters();
+        assert!(machine.z80_tstates_completed > 0);
+        assert_eq!(machine.psg_input_clocks_advanced, 0);
+        assert_eq!(session.counters(), SmsAudioCounters::default());
+        assert_eq!(session.pending_capture_samples(), 0);
+        assert_eq!(session.staged_frame_psg_samples(), 0);
+        assert!(session.sink.samples.is_empty());
+    }
+
     fn make_frame_session(
         owner: u64,
         start_time: MachineTime,
