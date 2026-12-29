@@ -201,7 +201,7 @@ mod tests {
         let cases = [
             (0x03, crate::Z80RegisterPair::BC, 0xFFFF, 0x0000),
             (0x13, crate::Z80RegisterPair::DE, 0x1234, 0x1235),
-            (0x23, crate::Z80RegisterPair::HL, 0x0000, 0xFFFF),
+            (0x23, crate::Z80RegisterPair::HL, 0x0000, 0x0001),
             (0x33, crate::Z80RegisterPair::SP, 0xFFFF, 0x0000),
             (0x0B, crate::Z80RegisterPair::BC, 0x0000, 0xFFFF),
             (0x1B, crate::Z80RegisterPair::DE, 0x1235, 0x1234),
