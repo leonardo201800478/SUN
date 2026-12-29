@@ -10493,7 +10493,13 @@ mod tests {
                 "one-T-state horizon did not complete exactly one action: {outcome:?}"
             );
 
-            if matches!(action, Z80Action::IoRead(_) | Z80Action::IoWrite(_)) {
+            if matches!(
+                action,
+                Z80Action::MemoryRead(_)
+                    | Z80Action::MemoryWrite(_)
+                    | Z80Action::IoRead(_)
+                    | Z80Action::IoWrite(_)
+            ) {
                 let snapshot = machine.bridge().snapshot();
                 let restored = Z80ChronosBridge::restore(snapshot)
                     .expect("in-flight CPU/bus cursor must restore atomically");
@@ -10596,6 +10602,87 @@ mod tests {
         assert_eq!(terminal.operation(), sun_bus_core::BusOperation::IoWrite);
         assert!(terminal.is_committed(0));
         assert!(terminal.commit_effect_id(0).is_some());
+        assert!(!partitioned.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn memory_read_and_write_use_real_sms_bus_across_one_tstate_horizons() {
+        let registers = Z80Registers {
+            a: 0x5A,
+            bc: 0x7F00,
+            hl: 0xC000,
+            ..Z80Registers::default()
+        };
+        let make_machine = || synthetic_machine_with(vec![0x04, 0x77, 0x7E], 0, registers);
+
+        let mut continuous = make_machine();
+        let mut partitioned = make_machine();
+
+        // INC B: execute a register-only BASE operation through the real
+        // SmsMachine/CHRONOS path before exercising memory transactions.
+        assert_eq!(run_fixture_instruction(&mut continuous), 0x04);
+        assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x04);
+        assert_eq!(continuous.bridge().cpu().registers().bc >> 8, 0x80);
+        assert_eq!(partitioned.bridge().cpu().registers().bc >> 8, 0x80);
+        assert_eq!(
+            partitioned.bridge().cpu().snapshot(),
+            continuous.bridge().cpu().snapshot()
+        );
+        assert_eq!(partitioned.current_time(), continuous.current_time());
+
+        // LD (HL),A: the RAM mutation must occur once, at the authorized
+        // write commit, even when every CHRONOS horizon ends after one T-state.
+        assert_eq!(run_fixture_instruction(&mut continuous), 0x77);
+        assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x77);
+        assert_eq!(continuous.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(partitioned.memory().read(0xC000), BusRead::Driven(0x5A));
+
+        let continuous_write_receipt = continuous
+            .bridge()
+            .adapter()
+            .snapshot()
+            .terminal
+            .expect("continuous memory write must produce a terminal receipt");
+        let partitioned_write_receipt = partitioned
+            .bridge()
+            .adapter()
+            .snapshot()
+            .terminal
+            .expect("partitioned memory write must produce a terminal receipt");
+        assert!(continuous_write_receipt.is_committed(0));
+        assert!(partitioned_write_receipt.is_committed(0));
+        assert_eq!(continuous_write_receipt, partitioned_write_receipt);
+
+        // LD A,(HL): sample the value through the same real adapter path and
+        // compare the final CPU, bus, memory, PSG and CHRONOS states.
+        assert_eq!(run_fixture_instruction(&mut continuous), 0x7E);
+        assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x7E);
+        assert_eq!(continuous.bridge().cpu().registers().a, 0x5A);
+        assert_eq!(partitioned.bridge().cpu().registers().a, 0x5A);
+        assert_eq!(continuous.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(partitioned.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(partitioned.current_time(), continuous.current_time());
+        assert_eq!(
+            partitioned.bridge().cpu().snapshot(),
+            continuous.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            partitioned.bridge().adapter().snapshot(),
+            continuous.bridge().adapter().snapshot()
+        );
+        assert_eq!(partitioned.psg().snapshot(), continuous.psg().snapshot());
+
+        let read_receipt = partitioned
+            .bridge()
+            .adapter()
+            .snapshot()
+            .terminal
+            .expect("memory read must leave a terminal bus receipt");
+        assert_eq!(
+            read_receipt.operation(),
+            sun_bus_core::BusOperation::MemoryRead
+        );
+        assert_eq!(read_receipt.sampled_value(0), Some(0x5A));
         assert!(!partitioned.bridge().adapter().has_pending_transaction());
     }
 }
