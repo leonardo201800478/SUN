@@ -21,11 +21,13 @@ pub(crate) fn dispatch_m1_t4(
     opcode: u8,
     next_pc: u16,
 ) -> Result<bool, Z80Error> {
+    let immediate_register = crate::base_decode::immediate_load_register(opcode);
     let relative_branch = crate::base::dispatch_relative_branch(opcode, cpu.architectural_state.f);
     let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
     let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
     let is_register_transfer = crate::base_decode::register_transfer_fields(opcode).is_some();
     if relative_branch.is_none()
+        && immediate_register.is_none()
         && !is_register_alu
         && !is_register_inc_dec
         && !is_register_transfer
@@ -43,6 +45,18 @@ pub(crate) fn dispatch_m1_t4(
         || m1.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
     {
         return Err(Z80Error::InvalidSnapshot);
+    }
+
+    if let Some(register) = immediate_register {
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::MemoryRead(MemoryReadState {
+            transaction_id: m1.operand_transaction_id,
+            address: next_pc,
+            phase: MemoryReadPhase::T1,
+            purpose: MemoryReadPurpose::LoadRegisterImmediate(register),
+        });
+        return Ok(true);
     }
 
     if relative_branch.is_some() {
@@ -187,6 +201,63 @@ mod tests {
             add.execution,
             Execution::InstructionBoundary { opcode: 0x81 }
         );
+    }
+
+    #[test]
+    fn base_immediate_register_load_dispatch_prepares_existing_operand_reads() {
+        use crate::Z80Register8;
+
+        let cases = [
+            (0x06, Z80Register8::B),
+            (0x0E, Z80Register8::C),
+            (0x16, Z80Register8::D),
+            (0x1E, Z80Register8::E),
+            (0x26, Z80Register8::H),
+            (0x2E, Z80Register8::L),
+            (0x3E, Z80Register8::A),
+        ];
+
+        for (opcode, register) in cases {
+            let mut cpu = cpu_with_registers(Z80Registers::default(), 0xA5);
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001),
+                Ok(true),
+                "opcode {opcode:#04X}"
+            );
+            let Execution::MemoryRead(state) = cpu.execution else {
+                panic!("LD r,n must prepare the existing operand read");
+            };
+            assert_eq!(state.transaction_id, 2);
+            assert_eq!(state.address, 0x4001);
+            assert_eq!(state.phase, crate::MemoryReadPhase::T1);
+            assert_eq!(
+                state.purpose,
+                crate::MemoryReadPurpose::LoadRegisterImmediate(register)
+            );
+            assert_eq!(cpu.registers.pc, 0x4001);
+            assert_eq!(cpu.registers.r, 0x82);
+            assert_eq!(cpu.architectural_state.f, 0xA5);
+            assert_eq!(cpu.next_transaction_id, 3);
+        }
+    }
+
+    #[test]
+    fn base_immediate_register_load_rejects_memory_form_and_invalid_context_atomically() {
+        let mut cpu = cpu_with_registers(Z80Registers::default(), 0x5A);
+        let before = cpu;
+        assert_eq!(
+            dispatch_m1_t4(&mut cpu, sampled_base_m1(0x36), 0x36, 0x4001),
+            Ok(false)
+        );
+        assert_eq!(cpu, before);
+
+        let mut invalid_m1 = sampled_base_m1(0x06);
+        invalid_m1.phase = M1Phase::T3;
+        assert_eq!(
+            dispatch_m1_t4(&mut cpu, invalid_m1, 0x06, 0x4001),
+            Err(Z80Error::InvalidSnapshot)
+        );
+        assert_eq!(cpu, before);
     }
 
     #[test]
