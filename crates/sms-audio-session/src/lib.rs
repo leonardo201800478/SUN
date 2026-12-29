@@ -158,6 +158,8 @@ pub enum SmsAudioSessionError {
     /// The original runtime capture error is preserved, including its committed
     /// sample count. Audio-side secondary failures remain in session telemetry.
     Machine(SmsPsgCaptureRunError),
+    /// The machine rejected a CPU-only advancement while audio was disabled.
+    MachineWithoutAudio,
     /// The capture block remains pending and can be retried without advancing
     /// the machine or replaying already committed DSP state.
     Pcm(PsgPcmPipelineError),
@@ -314,7 +316,7 @@ where
                 max_tstates,
                 sun_audio_policy::AudioProcessingMode::Disabled,
                 &mut wait_sample_provider,
-            ).map_err(SmsAudioSessionError::Machine)?;
+            ).map_err(|_| SmsAudioSessionError::MachineWithoutAudio)?;
             return Ok(SmsAudioSessionReport {
                 run,
                 audio: self.counters,
