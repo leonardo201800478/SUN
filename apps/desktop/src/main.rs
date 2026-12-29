@@ -820,6 +820,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.unconfigured_frames,
                 telemetry.frames_submitted_to_presenter,
                 total_dropped,
+                packet.sink.status,
                 packet.audio.psg_samples_captured,
                 packet.audio.psg_samples_consumed,
                 packet.audio.pcm_frames_delivered,
@@ -829,7 +830,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.sink.overflow_frames,
             ).into());
             window.set_audio_status(format!(
-                "PSG → WASAPI · capturados {} · DSP {} · PCM aceitos {} · host renderizados {} · descartados {} · fila {} · underruns {} · overflows {}",
+                "PSG → WASAPI ({:?}) · capturados {} · DSP {} · PCM aceitos {} · host renderizados {} · descartados {} · fila {} · underruns {} · overflows {}",
                 packet.audio.psg_samples_captured,
                 packet.audio.psg_samples_consumed,
                 packet.audio.pcm_frames_delivered,
@@ -934,7 +935,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if telemetry.session_started {
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
                         let _ = log.write_line(&format!(
-                            "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | host rendered={} | sink underruns={} overflows={} queue={} | integrated profile={}",
+                            "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | host rendered={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
                             telemetry.frames_submitted_to_presenter,
                             telemetry.presenter_submission_failures,
                             telemetry.deadline_misses,
@@ -947,6 +948,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             telemetry.latest_audio.pcm_frames_delivered,
                             telemetry.latest_audio.pcm_frames_dropped,
                             telemetry.latest_sink.rendered_frames,
+                            telemetry.latest_sink.status,
                             telemetry.latest_sink.underrun_frames,
                             telemetry.latest_sink.overflow_frames,
                             telemetry.latest_sink.queued_frames,
@@ -992,6 +994,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     telemetry.latest_audio.pcm_frames_delivered,
                     telemetry.latest_audio.pcm_frames_dropped,
                     telemetry.latest_sink.rendered_frames,
+                    telemetry.latest_sink.status,
                     telemetry.latest_sink.underrun_frames,
                     telemetry.latest_sink.overflow_frames,
                     telemetry.latest_sink.queued_frames,
@@ -1199,7 +1202,7 @@ fn operational_summary(
          BUS/MEM: pending_request={} | bus tx +{} (memory +{}, I/O +{}) | memory R/W +{}/+{} | endpoint: {} | I/O R/W +{}/+{} | I/O path: {}\n\
          VDP: frames +{} | scanlines +{} | rendered +{} | unconfigured +{} | render: {} | device advance: N/A\n\
          PSG: input clocks +{} | samples captured/consumed +{}/+{} | clock: {}\n\
-         AUDIO: DSP {} | host delivery {} | PCM produced/accepted/dropped +{}/{}/{} | host rendered +{} | queue={} | underruns +{} | overflows +{} | pending samples={}\n\
+         AUDIO: DSP {} | host delivery {} | sink_status={:?} | PCM produced/accepted/dropped +{}/{}/{} | host rendered +{} | queue={} | underruns +{} | overflows +{} | pending samples={}\n\
          PRESENT: pack {} | upload submission {}\n\
          BACKEND FRAME (host submit excluded): {} | MACHINE RUNTIME SLICES (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed machine residual: {}us\n\
          BOTTLENECK: {}\n\
@@ -1232,6 +1235,7 @@ fn operational_summary(
         metric_summary(profile, ProfileMetric::Psg),
         metric_summary(profile, ProfileMetric::AudioDsp),
         metric_summary(profile, ProfileMetric::AudioHostPipeline),
+        sink.status,
         audio.pcm_frames_produced,
         audio.pcm_frames_delivered,
         audio.pcm_frames_dropped,
