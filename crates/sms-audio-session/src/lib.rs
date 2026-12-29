@@ -41,6 +41,7 @@ pub enum PcmSinkStatus {
     #[default]
     Starting,
     Running,
+    /// No endpoint is intentionally present because global audio processing is disabled.
     Disabled,
     Stopped,
     Failed,
