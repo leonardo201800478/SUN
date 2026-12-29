@@ -184,11 +184,11 @@ pub(super) fn register_transfer_fields(opcode: u8) -> Option<(Z80Register8, Z80R
 #[cfg(test)]
 mod tests {
     use super::{
-        add_hl_flags, add_hl_register_pair_operation, immediate_load_register,
-        immediate_load_register_pair, alu8_immediate_operation,
-        alu8_indirect_hl_operation, alu8_register_operation, inc_dec_register_operation,
-        inc_dec_register_pair_operation, index_add_register_pair_operation, jump_condition,
-        jump_condition_matches, register_transfer_fields, relative_jump_condition,
+        add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
+        alu8_indirect_hl_operation, alu8_register_operation, immediate_load_register,
+        immediate_load_register_pair, inc_dec_register_operation, inc_dec_register_pair_operation,
+        index_add_register_pair_operation, jump_condition, jump_condition_matches,
+        register_transfer_fields, relative_jump_condition,
     };
     use crate::{Alu8Operation, Z80Register8, Z80RegisterPair};
 
@@ -274,17 +274,22 @@ mod tests {
     #[test]
     fn immediate_load_classifiers_cover_all_base_register_targets() {
         let registers = [
-            (0x06, Z80Register8::B), (0x0E, Z80Register8::C),
-            (0x16, Z80Register8::D), (0x1E, Z80Register8::E),
-            (0x26, Z80Register8::H), (0x2E, Z80Register8::L),
+            (0x06, Z80Register8::B),
+            (0x0E, Z80Register8::C),
+            (0x16, Z80Register8::D),
+            (0x1E, Z80Register8::E),
+            (0x26, Z80Register8::H),
+            (0x2E, Z80Register8::L),
             (0x3E, Z80Register8::A),
         ];
         for (opcode, register) in registers {
             assert_eq!(immediate_load_register(opcode), Some(register));
         }
         let pairs = [
-            (0x01, Z80RegisterPair::BC), (0x11, Z80RegisterPair::DE),
-            (0x21, Z80RegisterPair::HL), (0x31, Z80RegisterPair::SP),
+            (0x01, Z80RegisterPair::BC),
+            (0x11, Z80RegisterPair::DE),
+            (0x21, Z80RegisterPair::HL),
+            (0x31, Z80RegisterPair::SP),
         ];
         for (opcode, pair) in pairs {
             assert_eq!(immediate_load_register_pair(opcode), Some(pair));
