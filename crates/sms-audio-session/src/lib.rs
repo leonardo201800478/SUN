@@ -483,7 +483,7 @@ where
         if !self.audio_enabled {
             return self.run_software_modeled_frame_without_audio::<F, SOFTWARE_WAIT>(
                 latched_vertical_scroll,
-                &mut wait_sample_provider,
+                wait_sample_provider,
             );
         }
 
