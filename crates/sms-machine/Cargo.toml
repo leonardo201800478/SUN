@@ -10,6 +10,7 @@ sun-bus-core = { path = "../bus-core" }
 sun-chronos-coordinator = { path = "../chronos-coordinator" }
 sun-chronos-time = { path = "../chronos-time" }
 sun-device-contracts = { path = "../device-contracts" }
+sun-performance = { path = "../performance" }
 sun-z80-core = { path = "../z80-core" }
 sun-z80-bus-adapter = { path = "../z80-bus-adapter" }
 sun-z80-chronos-bridge = { path = "../z80-chronos-bridge" }
