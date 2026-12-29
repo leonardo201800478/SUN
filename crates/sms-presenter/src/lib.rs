@@ -198,6 +198,10 @@ impl SmsWgpuPresenter {
         self.profile_recorder.is_enabled()
     }
 
+    pub fn reset_profile(&mut self) {
+        self.profile_recorder.reset();
+    }
+
     /// Packs RGB8 and submits the completed frame to the WGPU texture.
     pub fn present_sms_frame(
         &mut self,
