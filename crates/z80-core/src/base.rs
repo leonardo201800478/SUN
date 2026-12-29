@@ -186,6 +186,34 @@ pub(crate) fn dispatch_immediate_register_pair_load(
     registers.write_register_pair(register, u16::from_le_bytes([low_byte, high_byte]));
 }
 
+/// Relative control-flow decision prepared from the sampled opcode and flags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RelativeBranch {
+    Always,
+    Conditional { taken: bool },
+}
+
+impl RelativeBranch {
+    pub(crate) const fn is_taken(self) -> bool {
+        match self {
+            Self::Always => true,
+            Self::Conditional { taken } => taken,
+        }
+    }
+}
+
+/// Classify JR e and JR cc after M1 SAMPLE without changing architectural state.
+/// Displacement sampling and the internal T-state branch completion remain in
+/// the sequencer; the captured flags are supplied again when validating a
+/// suspended continuation or snapshot.
+pub(crate) fn dispatch_relative_branch(opcode: u8, flags: u8) -> Option<RelativeBranch> {
+    if opcode == 0x18 {
+        return Some(RelativeBranch::Always);
+    }
+    crate::base_decode::relative_jump_condition(opcode, flags)
+        .map(|taken| RelativeBranch::Conditional { taken })
+}
+
 /// Prepared BASE accumulator transfer through the BC or DE indirect address.
 ///
 /// The sequencer still owns the real memory cycle, transaction identity,
@@ -270,6 +298,47 @@ mod tests {
         dispatch_register_alu, dispatch_register_transfer,
     };
     use crate::Z80Registers;
+
+    #[test]
+    fn relative_branch_dispatch_covers_jr_and_all_four_conditions_without_mutation() {
+        use super::{RelativeBranch, dispatch_relative_branch};
+
+        let cases = [
+            (0x20, 0x00, true),
+            (0x20, 0x40, false),
+            (0x28, 0x40, true),
+            (0x28, 0x00, false),
+            (0x30, 0x00, true),
+            (0x30, 0x01, false),
+            (0x38, 0x01, true),
+            (0x38, 0x00, false),
+        ];
+        for (opcode, flags, expected_taken) in cases {
+            let branch = dispatch_relative_branch(opcode, flags)
+                .expect("conditional JR opcode must be classified");
+            assert_eq!(
+                branch,
+                RelativeBranch::Conditional {
+                    taken: expected_taken
+                },
+                "opcode={opcode:#04X} flags={flags:#04X}"
+            );
+            assert_eq!(branch.is_taken(), expected_taken);
+        }
+        for flags in [0x00, 0xFF] {
+            assert_eq!(
+                dispatch_relative_branch(0x18, flags),
+                Some(RelativeBranch::Always),
+                "unconditional JR ignores flags"
+            );
+        }
+        for opcode in [0x00, 0x10, 0xC3, 0xC2, 0xE9] {
+            assert!(
+                dispatch_relative_branch(opcode, 0xFF).is_none(),
+                "opcode {opcode:#04X} is outside the JR subset"
+            );
+        }
+    }
 
     #[test]
     fn absolute_accumulator_dispatch_captures_store_data_and_rejects_other_opcodes() {

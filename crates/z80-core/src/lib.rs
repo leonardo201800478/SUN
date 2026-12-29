@@ -19,7 +19,7 @@ use base_decode::{
     alu8_indirect_hl_operation, alu8_register_operation, immediate_load_register,
     immediate_load_register_pair, inc_dec_register_operation, inc_dec_register_pair_operation,
     index_add_register_pair_operation, jump_condition, jump_condition_matches,
-    register_transfer_fields, relative_jump_condition,
+    register_transfer_fields,
 };
 use cb_decode::{
     CbBitResSetOperation, apply_cb_bit_res_set, apply_cb_rotate_shift, cb_bit_res_set_operation,
@@ -4992,7 +4992,7 @@ impl Z80 {
             return Ok(());
         }
 
-        if opcode == 0x18 || relative_jump_condition(opcode, self.architectural_state.f).is_some() {
+        if base::dispatch_relative_branch(opcode, self.architectural_state.f).is_some() {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::MemoryRead(MemoryReadState {
@@ -7095,8 +7095,8 @@ impl Z80 {
                         let displacement = sample.value() as u8 as i8;
                         let sequential_pc = self.registers.pc.wrapping_add(1);
                         let target_pc = sequential_pc.wrapping_add(displacement as i16 as u16);
-                        let condition_taken = opcode == 0x18
-                            || relative_jump_condition(opcode, previous_flags) == Some(true);
+                        let condition_taken = base::dispatch_relative_branch(opcode, previous_flags)
+                            .is_some_and(|branch| branch.is_taken());
                         self.registers.pc = sequential_pc;
                         if condition_taken {
                             self.execution = Execution::RelativeJump(RelativeJumpState {
@@ -9632,8 +9632,8 @@ impl Z80 {
             if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || self.registers.pc != sequential_pc
                 || state.target_pc != expected_target
-                || !(state.opcode == 0x18
-                    || relative_jump_condition(state.opcode, state.previous_flags) == Some(true))
+                || !base::dispatch_relative_branch(state.opcode, state.previous_flags)
+                    .is_some_and(|branch| branch.is_taken())
                 || self.architectural_state.f != state.previous_flags
                 || self.registers.r != state.refresh_after_m1
                 || !matches!(
@@ -10716,8 +10716,7 @@ impl Z80 {
                         state.address == snapshot.registers.pc
                             && state.address == instruction_address.wrapping_add(1)
                             && state.phase != MemoryReadPhase::T4
-                            && (opcode == 0x18
-                                || relative_jump_condition(opcode, previous_flags).is_some())
+                            && base::dispatch_relative_branch(opcode, previous_flags).is_some()
                             && snapshot.architectural_state.f == previous_flags
                             && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(2)
@@ -12522,9 +12521,8 @@ impl Z80 {
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || snapshot.registers.pc != sequential_pc
                     || state.target_pc != expected_target
-                    || !(state.opcode == 0x18
-                        || relative_jump_condition(state.opcode, state.previous_flags)
-                            == Some(true))
+                    || !base::dispatch_relative_branch(state.opcode, state.previous_flags)
+                        .is_some_and(|branch| branch.is_taken())
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
                     || !matches!(
@@ -12566,7 +12564,7 @@ impl Z80 {
                     )
                     || opcode == 0x10
                     || opcode == 0x18
-                    || relative_jump_condition(opcode, 0).is_some()
+                    || base::dispatch_relative_branch(opcode, 0).is_some()
                     || opcode == 0x01
                     || opcode == 0x11
                     || opcode == 0x21
