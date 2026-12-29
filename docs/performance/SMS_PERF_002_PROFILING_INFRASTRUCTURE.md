@@ -69,6 +69,8 @@ authorization, or BlockUnresolved policy is changed by this increment.
 
 This addendum records the current implementation candidate; it does not promote CI or gameplay evidence before those gates run.
 
+`ProfileRecorder::measure_work` associates each duration sample with explicit workload units. Units describe the measured call and may count attempted work when the operation returns an error; they do not replace cumulative completed-operation counters.
+
 ### Connected production boundaries
 
 - `SmsMachine`: cumulative Z80 T-states/instructions, CHRONOS clock cycles, bus transactions, memory and I/O reads/writes, WAIT samples and PSG input clocks. PROFILE spans cover the CHRONOS grant path (inclusive), Z80 grant completion, memory transaction endpoints/commits, I/O transaction samples/commits and PSG input-clock work.

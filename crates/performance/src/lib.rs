@@ -309,6 +309,20 @@ impl ProfileRecorder {
     /// attribution; instrument disjoint regions for component-cost accounting.
     #[inline]
     pub fn measure<R>(&mut self, metric: ProfileMetric, operation: impl FnOnce() -> R) -> R {
+        self.measure_work(metric, 0, operation)
+    }
+
+    /// Time one host-side operation and associate its measured workload units.
+    ///
+    /// Units describe the workload associated with the call; if it returns an
+    /// error, they may represent attempted rather than completed work.
+    #[inline]
+    pub fn measure_work<R>(
+        &mut self,
+        metric: ProfileMetric,
+        work_units: u64,
+        operation: impl FnOnce() -> R,
+    ) -> R {
         if !self.is_enabled() {
             return operation();
         }
@@ -316,7 +330,7 @@ impl ProfileRecorder {
         let start = Instant::now();
         let result = operation();
         let elapsed = start.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64;
-        self.record_ns(metric, elapsed);
+        self.record_work(metric, elapsed, work_units);
         result
     }
 
@@ -408,6 +422,17 @@ mod tests {
         let stats = snapshot.metric(ProfileMetric::MachineTotal);
         assert_eq!(stats.samples, 1);
         assert_eq!(stats.percentile_upper_bound_ns(99), Some(u64::MAX));
+    }
+
+    #[test]
+    fn measure_work_records_the_associated_workload_units() {
+        let mut profiler = ProfileRecorder::new(true);
+        let result = profiler.measure_work(ProfileMetric::Z80, 4, || 42);
+        assert_eq!(result, 42);
+        let snapshot = profiler.snapshot();
+        let stats = snapshot.metric(ProfileMetric::Z80);
+        assert_eq!(stats.samples, 1);
+        assert_eq!(stats.work_units, 4);
     }
 
     #[test]

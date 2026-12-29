@@ -217,5 +217,7 @@ The original no-filesystem-I/O rule remains unchanged for the diagnostic event r
 - The operational log is separate from the bounded RAM diagnostic ring. The ring remains timestamp-free and formatting-free.
 - A host wall-clock timestamp labels each operational summary; it never controls or represents virtual CHRONOS time.
 - The operational writer reports dropped summaries when its bounded queue is saturated, including any final drop count at orderly shutdown, and drains accepted records before exit.
+- Profiling recorder state remains outside hardware snapshots and replay. DEEP prefix-family tracking is invalidated on restore; the first post-restore family attribution is omitted rather than inferred.
+- Audio endpoint-written frame counts mean successful writes into the host endpoint buffer, not confirmed physical playback.
 
 This exception does not authorize continuous event logging, synchronous host I/O in the machine worker, or filesystem access from hardware subsystems.

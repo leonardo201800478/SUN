@@ -52,6 +52,7 @@ pub struct PcmSinkStats {
     pub queued_frames: usize,
     pub underrun_frames: u64,
     pub overflow_frames: u64,
+    /// PCM frames successfully written to the host endpoint buffer; not confirmation of physical playback.
     pub rendered_frames: u64,
 }
 
@@ -1496,6 +1497,17 @@ mod tests {
         assert!(mode4_lines > 0);
         assert_eq!(unconfigured_lines + mode4_lines, 192);
         assert_eq!(total_lines, 262);
+        let frame0_counters = session_a.runtime_performance_counters();
+        assert_eq!(frame0_counters.frames_completed, 1);
+        assert_eq!(frame0_counters.scanlines_dispatched, 262);
+        assert_eq!(
+            frame0_counters.unconfigured_scanlines,
+            u64::from(unconfigured_lines)
+        );
+        assert_eq!(
+            frame0_counters.vdp_scanlines_rendered,
+            u64::from(mode4_lines)
+        );
         assert!(audio0.psg_samples_captured > 0);
         assert_eq!(audio0.psg_samples_captured, audio0.psg_samples_consumed);
         assert!(audio0.pcm_frames_delivered > 0);
@@ -1548,6 +1560,17 @@ mod tests {
         };
         assert_eq!(frame_a.frame_index(), 1);
         assert_eq!(frame_a.scanlines().len(), 192);
+        let frame1_counters = session_a.runtime_performance_counters();
+        assert_eq!(frame1_counters.frames_completed, 2);
+        assert_eq!(frame1_counters.scanlines_dispatched, 524);
+        assert_eq!(
+            frame1_counters.unconfigured_scanlines,
+            u64::from(unconfigured_lines)
+        );
+        assert_eq!(
+            frame1_counters.vdp_scanlines_rendered,
+            u64::from(mode4_lines) + 192
+        );
         let pixel = frame_a.scanline(0).unwrap().pixels[0];
         assert!(
             pixel.red > 0 && pixel.green > 0 && pixel.blue > 0,

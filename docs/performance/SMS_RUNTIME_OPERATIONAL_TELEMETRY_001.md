@@ -29,7 +29,7 @@ The 8 ms default is the backend frame ceiling already defined by SMS-PERF-BUDGET
 
 - **NORMAL:** cumulative counters and queue gauges. No profiler clock reads or histogram updates in the machine recorder.
 - **PROFILE:** duration spans, fixed histograms, sample counts, mean and approximate p50/p95/p99 upper bounds.
-- **DEEP:** PROFILE plus Z80 instruction-family counts: BASE, CB, ED, DD, FD, DDCB and FDCB. Per-family duration attribution is not yet available.
+- **DEEP:** PROFILE plus Z80 instruction-family counts: BASE, CB, ED, DD, FD, DDCB and FDCB. Per-family duration attribution is not yet available. Prefix-family context is diagnostic-only and is not stored in machine snapshots; after restore, the first instruction-family attribution is skipped rather than guessed.
 
 ## 3. Output
 
@@ -52,7 +52,7 @@ Host log timestamps are wall-clock timestamps. They are not CHRONOS timestamps a
 | BUS / MEMORY | completed bus transactions, memory read/write and I/O read/write transactions, WAIT samples, pending request gauge (0/1) |
 | VDP | dispatched scanlines, rendered scanlines, unconfigured scanlines and completed frames |
 | PSG / audio | PSG input clocks, captured/consumed samples, PCM frames produced/delivered/dropped |
-| Audio host | queued frames, underrun and overflow counters exposed by the sink |
+| Audio host | queued frames, frames successfully written to the host endpoint buffer, underrun and overflow counters exposed by the sink |
 | Presentation | generated/submitted-to-presenter/dropped frames; display-presented is N/A, CPU-side RGBA pack and upload-submission spans |
 
 A counter is reported only when its source is available. Missing counters are `N/A`, not estimated.
@@ -75,6 +75,25 @@ A counter is reported only when its source is available. Missing counters are `N
 | Presenter pack/upload | CPU-side pixel packing and upload submission | Does not measure GPU completion or VSync presentation |
 
 Inclusive spans are not added to exclusive components. The bottleneck selector considers only measured, separately bounded component spans; it excludes CHRONOS, machine runtime slices, backend-frame total and integrated-frame total.
+### Work-unit metadata
+
+PROFILE/DEEP summaries include the workload units associated with each duration metric:
+
+| Metric | Work unit |
+|---|---|
+| CHRONOS | grant/preview operations |
+| Z80 | T-state completion calls |
+| BUS/MEM and BUS I/O | memory or I/O endpoint operations |
+| VDP | scanline render calls |
+| PSG | input-clock advancement attempts |
+| Machine/runtime and frame totals | completed Z80 T-states |
+| Audio DSP | PSG input samples |
+| Audio host | PCM output frames submitted |
+| Presenter pack | pixels |
+| Presenter upload | bytes submitted |
+
+Work units describe the workload associated with the measured call. If an operation returns an error, its units can represent attempted rather than completed work; cumulative hardware counters remain the authority for completed operations.
+
 
 ## 6. Explicit N/A boundaries
 
@@ -86,6 +105,7 @@ The current increment does not yet measure:
 - Full Z80 decode/execute duration or per-family duration (DEEP reports family counts only).
 - GPU completion, VSync or actual scanout latency.
 - Host audio callback execution duration where the sink does not expose it.
+- Physical speaker playback/analog output confirmation; endpoint-buffer writes are not proof of audible playback.
 - Reliable allocation counts/bytes.
 - Gameplay-specific throughput or the project-wide 10x performance target.
 

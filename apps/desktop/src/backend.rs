@@ -478,7 +478,6 @@ fn run_sms_worker(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
 fn next_deadline_miss_count(
     current: u64,
     backend_frame_time_ns: Option<u64>,
@@ -493,6 +492,7 @@ fn next_deadline_miss_count(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_sms_worker_loop<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     media_path: PathBuf,
@@ -518,7 +518,6 @@ fn run_sms_worker_loop<S, R>(
     let mut mode4_frames = 0_u64;
     let mut unconfigured_frames = 0_u64;
     let mut deadline_misses = 0_u64;
-    let mut last_total_lines = 0_u16;
     let mut dropped_frames = 0_u64;
     loop {
         if paused {
@@ -576,7 +575,6 @@ fn run_sms_worker_loop<S, R>(
                             produced_frames = 0;
                             mode4_frames = 0;
                             unconfigured_frames = 0;
-                            last_total_lines = 0;
                             dropped_frames = 0;
                             deadline_misses = 0;
                             let _ = statuses.send(WorkerStatus::ResetComplete);
@@ -638,7 +636,6 @@ fn run_sms_worker_loop<S, R>(
                         produced_frames = 0;
                         mode4_frames = 0;
                         unconfigured_frames = 0;
-                        last_total_lines = 0;
                         dropped_frames = 0;
                         deadline_misses = 0;
                         let _ = statuses.send(WorkerStatus::ResetComplete);
@@ -686,14 +683,17 @@ fn run_sms_worker_loop<S, R>(
         match session.run_software_modeled_frame_with_software_wait_latched_scroll() {
             Ok(SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, sink }) => {
                 produced_frames = produced_frames.saturating_add(1);
-                let (last_unconfigured_lines, last_mode4_lines) = match &frame {
+                let (last_unconfigured_lines, last_mode4_lines, last_total_lines) = match &frame {
                     SmsRuntimeCompletedFrame::Mode4(_) => {
                         mode4_frames = mode4_frames.saturating_add(1);
-                        last_total_lines = session
-                            .runtime()
-                            .raster_cursor()
-                            .map_or(192, |cursor| cursor.region().frame_lines());
-                        (0_u16, 192_u16)
+                        (
+                            0_u16,
+                            192_u16,
+                            session
+                                .runtime()
+                                .raster_cursor()
+                                .map_or(0, |cursor| cursor.region().frame_lines()),
+                        )
                     }
                     SmsRuntimeCompletedFrame::Unconfigured {
                         unconfigured_lines,
@@ -702,8 +702,7 @@ fn run_sms_worker_loop<S, R>(
                         ..
                     } => {
                         unconfigured_frames = unconfigured_frames.saturating_add(1);
-                        last_total_lines = *total_lines;
-                        (*unconfigured_lines, *mode4_lines)
+                        (*unconfigured_lines, *mode4_lines, *total_lines)
                     }
                 };
                 let emulation_time = frame_started.elapsed();

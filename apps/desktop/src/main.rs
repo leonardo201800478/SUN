@@ -818,7 +818,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.last_total_lines,
             ).into());
             window.set_telemetry_text(format!(
-                "SUBMIT/s {submission_rate_hz:.1} · worker slice {:.2} ms · backend frame {} ms · integrated {} ms · gerados {} (M4 {} / Uncfg {}) · submetidos {} (display=N/A) · descartados {} · PSG {}/{} · PCM accepted {} · host rendered {} · dropped {} · underruns {} · overflows {}",
+                "SUBMIT/s {submission_rate_hz:.1} · worker slice {:.2} ms · backend frame {} ms · integrated {} ms · gerados {} (M4 {} / Uncfg {}) · submetidos {} (display=N/A) · descartados {} · PSG {}/{} · PCM accepted {} · endpoint written {} · dropped {} · underruns {} · overflows {}",
                 packet.emulation_time.as_secs_f64() * 1000.0,
                 format_optional_ms(packet.backend_frame_time_ns),
                 format_optional_ms(packet.integrated_frame_time_ns),
@@ -836,7 +836,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.sink.overflow_frames,
             ).into());
             window.set_audio_status(format!(
-                "PSG → WASAPI ({:?}) · capturados {} · DSP {} · PCM aceitos {} · host renderizados {} · descartados {} · fila {} · underruns {} · overflows {}",
+                "PSG → WASAPI ({:?}) · capturados {} · DSP {} · PCM aceitos {} · endpoint escritos {} · descartados {} · fila {} · underruns {} · overflows {}",
                 packet.sink.status,
                 packet.audio.psg_samples_captured,
                 packet.audio.psg_samples_consumed,
@@ -946,7 +946,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if telemetry.session_started {
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
                         let _ = log.write_line(&format!(
-                            "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | host rendered={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
+                            "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | endpoint written={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
                             telemetry.frames_submitted_to_presenter,
                             telemetry.presenter_submission_failures,
                             telemetry.deadline_misses,
@@ -999,7 +999,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if telemetry.session_started {
             if let Some(log) = operational_log.borrow_mut().as_mut() {
                 let _ = log.write_line(&format!(
-                    "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | host rendered={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
+                    "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | endpoint written={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
                     telemetry.frames_submitted_to_presenter,
                     telemetry.presenter_submission_failures,
                     telemetry.deadline_misses,
@@ -1173,9 +1173,31 @@ fn metric_summary(profile: &ProfileSnapshot, metric: ProfileMetric) -> String {
     let p99_us = stats.percentile_upper_bound_ns(99).unwrap_or(0) / 1_000;
     let max_us = stats.max_ns / 1_000;
     format!(
-        "avg={mean_us}us p50_upper={p50_us}us p95_upper={p95_us}us p99_upper={p99_us}us max_bucket_upper={max_us}us n={}",
-        stats.samples
+        "avg={mean_us}us p50_upper={p50_us}us p95_upper={p95_us}us p99_upper={p99_us}us max_bucket_upper={max_us}us n={} work_units={} {}",
+        stats.samples,
+        stats.work_units,
+        metric_work_unit_label(metric),
     )
+}
+
+fn metric_work_unit_label(metric: ProfileMetric) -> &'static str {
+    match metric {
+        ProfileMetric::Chronos => "grant/preview operations",
+        ProfileMetric::Z80 => "T-states",
+        ProfileMetric::BusMemory => "memory endpoint operations",
+        ProfileMetric::Vdp => "scanlines",
+        ProfileMetric::Psg => "PSG input-clock advancement attempts",
+        ProfileMetric::MachineTotal => "T-states",
+        ProfileMetric::PsgCaptureRun => "PSG capture samples",
+        ProfileMetric::AudioDsp => "PSG input samples",
+        ProfileMetric::VdpFrame => "scanlines",
+        ProfileMetric::PresenterPack => "pixels",
+        ProfileMetric::PresenterUpload => "bytes",
+        ProfileMetric::AudioHostPipeline => "PCM output frames",
+        ProfileMetric::IntegratedMachineFrame => "T-states",
+        ProfileMetric::BusIo => "I/O endpoint operations",
+        ProfileMetric::BackendFrame => "T-states",
+    }
 }
 
 fn profile_bottleneck(profile: &ProfileSnapshot) -> &'static str {
@@ -1284,7 +1306,7 @@ fn operational_summary(input: OperationalSummaryInput<'_>) -> String {
          BUS/MEM: pending_request={} | bus tx +{} (memory +{}, I/O +{}) | memory R/W +{}/+{} | endpoint: {} | I/O R/W +{}/+{} | I/O path: {}\n\
          VDP: frames +{} | scanlines +{} | rendered +{} | unconfigured +{} | render: {} | device advance: N/A\n\
          PSG: input clocks +{} | samples captured/consumed +{}/+{} | clock: {}\n\
-         AUDIO: DSP {} | host delivery {} | sink_status={:?} | PCM produced/accepted/dropped +{}/{}/{} | host rendered +{} | queue={} | underruns +{} | overflows +{} | pending samples={}\n\
+         AUDIO: DSP {} | host delivery {} | sink_status={:?} | PCM produced/accepted/dropped +{}/{}/{} | endpoint written +{} | queue={} | underruns +{} | overflows +{} | pending samples={}\n\
          PRESENT: pack {} | upload submission {}\n\
          BACKEND FRAME (host submit excluded): {} | MACHINE RUNTIME SLICES (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed exclusive cost: N/A\n\
          BOTTLENECK: {}\n\
