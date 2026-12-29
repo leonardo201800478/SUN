@@ -427,7 +427,7 @@ fn run_profile_overhead_benchmark() -> Result<String, Box<dyn Error>> {
     let normal_snapshot = normal.machine().snapshot()?;
     let profiled_snapshot = profiled.machine().snapshot()?;
     let deterministic_match = normal.current_time() == profiled.current_time()
-        && normal_snapshot == profiled_snapshot
+        && format!("{normal_snapshot:?}") == format!("{profiled_snapshot:?}")
         && normal.machine_performance_counters() == profiled.machine_performance_counters();
     if !deterministic_match {
         return Err("profiling changed deterministic SMS machine state".into());
