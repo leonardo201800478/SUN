@@ -877,8 +877,186 @@ struct GuiTelemetry {
     latest_runtime: SmsRuntimePerformanceCounters,
     latest_audio: SmsAudioCounters,
     latest_sink: PcmSinkStats,
+
     latest_emulation_time: Duration,
 }
+
+fn delta_machine_counters(
+    current: SmsMachinePerformanceCounters,
+    previous: SmsMachinePerformanceCounters,
+) -> SmsMachinePerformanceCounters {
+    SmsMachinePerformanceCounters {
+        z80_tstates_completed: current.z80_tstates_completed.saturating_sub(previous.z80_tstates_completed),
+        z80_instructions_completed: current.z80_instructions_completed.saturating_sub(previous.z80_instructions_completed),
+        chronos_clock_cycles_advanced: current.chronos_clock_cycles_advanced.saturating_sub(previous.chronos_clock_cycles_advanced),
+        bus_transactions_completed: current.bus_transactions_completed.saturating_sub(previous.bus_transactions_completed),
+        memory_read_transactions: current.memory_read_transactions.saturating_sub(previous.memory_read_transactions),
+        memory_write_transactions: current.memory_write_transactions.saturating_sub(previous.memory_write_transactions),
+        io_read_transactions: current.io_read_transactions.saturating_sub(previous.io_read_transactions),
+        io_write_transactions: current.io_write_transactions.saturating_sub(previous.io_write_transactions),
+        wait_samples_recorded: current.wait_samples_recorded.saturating_sub(previous.wait_samples_recorded),
+        psg_input_clocks_advanced: current.psg_input_clocks_advanced.saturating_sub(previous.psg_input_clocks_advanced),
+    }
+}
+
+fn delta_runtime_counters(
+    current: SmsRuntimePerformanceCounters,
+    previous: SmsRuntimePerformanceCounters,
+) -> SmsRuntimePerformanceCounters {
+    SmsRuntimePerformanceCounters {
+        scanlines_dispatched: current.scanlines_dispatched.saturating_sub(previous.scanlines_dispatched),
+        vdp_scanlines_rendered: current.vdp_scanlines_rendered.saturating_sub(previous.vdp_scanlines_rendered),
+        unconfigured_scanlines: current.unconfigured_scanlines.saturating_sub(previous.unconfigured_scanlines),
+        frames_completed: current.frames_completed.saturating_sub(previous.frames_completed),
+    }
+}
+
+fn delta_audio_counters(current: SmsAudioCounters, previous: SmsAudioCounters) -> SmsAudioCounters {
+    SmsAudioCounters {
+        psg_samples_captured: current.psg_samples_captured.saturating_sub(previous.psg_samples_captured),
+        psg_samples_consumed: current.psg_samples_consumed.saturating_sub(previous.psg_samples_consumed),
+        pcm_frames_produced: current.pcm_frames_produced.saturating_sub(previous.pcm_frames_produced),
+        pcm_frames_delivered: current.pcm_frames_delivered.saturating_sub(previous.pcm_frames_delivered),
+        pcm_frames_dropped: current.pcm_frames_dropped.saturating_sub(previous.pcm_frames_dropped),
+    }
+}
+
+fn delta_sink_stats(current: PcmSinkStats, previous: PcmSinkStats) -> PcmSinkStats {
+    PcmSinkStats {
+        status: current.status,
+        queued_frames: current.queued_frames,
+        underrun_frames: current.underrun_frames.saturating_sub(previous.underrun_frames),
+        overflow_frames: current.overflow_frames.saturating_sub(previous.overflow_frames),
+        rendered_frames: current.rendered_frames.saturating_sub(previous.rendered_frames),
+    }
+}
+
+fn metric_summary(profile: &ProfileSnapshot, metric: ProfileMetric) -> String {
+    let stats = *profile.metric(metric);
+    if stats.samples == 0 {
+        return "N/A".to_owned();
+    }
+    let mean_us = stats.mean_ns().unwrap_or(0) / 1_000;
+    let p50_us = stats.percentile_upper_bound_ns(50).unwrap_or(0) / 1_000;
+    let p95_us = stats.percentile_upper_bound_ns(95).unwrap_or(0) / 1_000;
+    let p99_us = stats.percentile_upper_bound_ns(99).unwrap_or(0) / 1_000;
+    let max_us = stats.max_ns / 1_000;
+    format!(
+        "avg={mean_us}us p50={p50_us}us p95={p95_us}us p99={p99_us}us max={max_us}us n={}",
+        stats.samples
+    )
+}
+
+fn profile_bottleneck(profile: &ProfileSnapshot) -> &'static str {
+    let candidates = [
+        (ProfileMetric::Z80, "Z80 completion"),
+        (ProfileMetric::BusMemory, "BUS/MEM endpoint"),
+        (ProfileMetric::Vdp, "VDP render"),
+        (ProfileMetric::Psg, "PSG clock"),
+        (ProfileMetric::AudioDsp, "AUDIO DSP"),
+        (ProfileMetric::AudioHostPipeline, "AUDIO HOST"),
+        (ProfileMetric::PresenterPack, "PRESENTER pack"),
+        (ProfileMetric::PresenterUpload, "PRESENTER upload submission"),
+    ];
+    candidates
+        .into_iter()
+        .filter(|(metric, _)| profile.metric(*metric).samples > 0)
+        .max_by_key(|(metric, _)| profile.metric(*metric).total_ns)
+        .map_or("dados insuficientes", |(_, label)| label)
+}
+
+fn operational_summary(
+    config: ObservabilityConfig,
+    elapsed: Duration,
+    profile: &ProfileSnapshot,
+    machine: SmsMachinePerformanceCounters,
+    runtime: SmsRuntimePerformanceCounters,
+    audio: SmsAudioCounters,
+    sink: PcmSinkStats,
+    chronos_ticks: u128,
+    pending_psg_samples: usize,
+    produced_frames: u64,
+    presented_frames: u64,
+    dropped_frames: u64,
+    deadline_misses: u64,
+    interval_deadline_misses: u64,
+) -> String {
+    let seconds = elapsed.as_secs_f64().max(0.001);
+    let fps = presented_frames as f64 / seconds;
+    let instructions_per_second = machine.z80_instructions_completed as f64 / seconds;
+    let tstates_per_second = machine.z80_tstates_completed as f64 / seconds;
+    let memory_transactions = machine.memory_read_transactions
+        .saturating_add(machine.memory_write_transactions);
+    let io_transactions = machine.io_read_transactions.saturating_add(machine.io_write_transactions);
+    let measured_machine_components = [
+        ProfileMetric::Z80,
+        ProfileMetric::BusMemory,
+        ProfileMetric::Vdp,
+        ProfileMetric::Psg,
+    ]
+    .into_iter()
+    .map(|metric| profile.metric(metric).total_ns)
+    .fold(0_u64, u64::saturating_add);
+    let machine_total_ns = profile.metric(ProfileMetric::MachineTotal).total_ns;
+    let other_machine_ns = machine_total_ns.saturating_sub(measured_machine_components);
+    let deadline_status = if interval_deadline_misses == 0 {
+        "no misses in interval"
+    } else {
+        "frame budget exceeded"
+    };
+    format!(
+        "SUN V2 | SMS1_NTSC_JAPAN | RUNNING | TELEMETRY={}\n\
+         FPS: {fps:.1} | frames generated: {produced_frames} | presented: {presented_frames} | dropped: {dropped_frames}\n\
+         CHRONOS: ticks={chronos_ticks} | cycles +{} | events=N/A | host grant path: {}\n\
+         Z80: instructions +{} ({instructions_per_second:.0}/s) | T-states +{} ({tstates_per_second:.0}/s) | completion: {}\n\
+         BUS/MEM: transactions +{} | memory R/W +{}/+{} | I/O R/W +{}/+{} | endpoint: {} | full adapter: N/A\n\
+         VDP: frames +{} | scanlines +{} | rendered +{} | unconfigured +{} | render: {} | device advance: N/A\n\
+         PSG: input clocks +{} | samples captured/consumed +{}/+{} | clock: {}\n\
+         AUDIO: DSP {} | host delivery {} | PCM produced/delivered/dropped +{}/{}/{} | queue={} | underruns +{} | pending samples={}\n\
+         PRESENT: pack {} | upload submission {}\n\
+         MACHINE TOTAL (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed machine residual: {}us\n\
+         BOTTLENECK: {}\n\
+         PROFILE OVERHEAD: N/A (paired runtime A/B benchmark pending) | ALLOCATIONS: N/A\n\
+         DEADLINE: {deadline_status} | interval misses={interval_deadline_misses} | session misses={deadline_misses} | budget={}us",
+        config.mode_label(),
+        machine.chronos_clock_cycles_advanced,
+        metric_summary(profile, ProfileMetric::Chronos),
+        machine.z80_instructions_completed,
+        machine.z80_tstates_completed,
+        metric_summary(profile, ProfileMetric::Z80),
+        machine.bus_transactions_completed,
+        machine.memory_read_transactions,
+        machine.memory_write_transactions,
+        machine.io_read_transactions,
+        machine.io_write_transactions,
+        metric_summary(profile, ProfileMetric::BusMemory),
+        runtime.frames_completed,
+        runtime.scanlines_dispatched,
+        runtime.vdp_scanlines_rendered,
+        runtime.unconfigured_scanlines,
+        metric_summary(profile, ProfileMetric::Vdp),
+        machine.psg_input_clocks_advanced,
+        audio.psg_samples_captured,
+        audio.psg_samples_consumed,
+        metric_summary(profile, ProfileMetric::Psg),
+        metric_summary(profile, ProfileMetric::AudioDsp),
+        metric_summary(profile, ProfileMetric::AudioHostPipeline),
+        audio.pcm_frames_produced,
+        audio.pcm_frames_delivered,
+        audio.pcm_frames_dropped,
+        sink.queued_frames,
+        sink.underrun_frames,
+        pending_psg_samples,
+        metric_summary(profile, ProfileMetric::PresenterPack),
+        metric_summary(profile, ProfileMetric::PresenterUpload),
+        metric_summary(profile, ProfileMetric::MachineTotal),
+        metric_summary(profile, ProfileMetric::IntegratedMachineFrame),
+        other_machine_ns / 1_000,
+        profile_bottleneck(profile),
+        config.frame_budget.as_micros(),
+    )
+}
+
 
 /// Map the visible region label to its stable preference key.
 fn firmware_region_key(label: &str) -> &'static str {
