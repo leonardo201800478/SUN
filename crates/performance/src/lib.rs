@@ -70,7 +70,8 @@ impl ProfileMetric {
             Self::PresenterPack => "presenter_pack",
             Self::PresenterUpload => "presenter_upload",
             Self::AudioHostPipeline => "audio_host_pipeline",
-            Self::IntegratedMachineFrame => "integrated_machine_frame",
+            Self::IntegratedMachineFrame => "integrated_machine_frame_inclusive",
+            Self::BusIo => "bus_io_transaction",
         }
     }
 
