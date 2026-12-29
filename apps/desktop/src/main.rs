@@ -1169,7 +1169,7 @@ fn operational_summary(
          PRESENT: pack {} | upload submission {}\n\
          MACHINE TOTAL (inclusive): {} | INTEGRATED FRAME (inclusive): {} | OTHER/unattributed machine residual: {}us\n\
          BOTTLENECK: {}\n\
-         PROFILE OVERHEAD: N/A (paired runtime A/B benchmark pending) | ALLOCATIONS: N/A\n\
+         PROFILE OVERHEAD: N/A live; separate synthetic machine A/B result is in CI | ALLOCATIONS: N/A\n\
          DEADLINE: {deadline_status} | interval misses={interval_deadline_misses} | session misses={deadline_misses} | budget={}us",
         config.mode_label(),
         machine.chronos_clock_cycles_advanced,
