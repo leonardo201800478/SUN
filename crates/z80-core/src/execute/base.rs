@@ -115,9 +115,7 @@ pub(crate) fn dispatch_m1_t4(
 
     if let Some(transfer) = absolute_hl {
         let purpose = match transfer {
-            crate::base::AbsoluteHlTransfer::LoadHl => {
-                MemoryReadPurpose::LoadHlAbsoluteAddressLow
-            }
+            crate::base::AbsoluteHlTransfer::LoadHl => MemoryReadPurpose::LoadHlAbsoluteAddressLow,
             crate::base::AbsoluteHlTransfer::StoreHl { data } => {
                 MemoryReadPurpose::StoreHlAbsoluteAddressLow { data }
             }
