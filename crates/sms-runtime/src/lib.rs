@@ -2344,9 +2344,9 @@ impl SmsRuntime {
                                 }
                             }
                             Ok(None) => {
-                                self.performance_counters.unconfigured_scanlines = self
+                                self.performance_counters.vdp_scanlines_rendered = self
                                     .performance_counters
-                                    .unconfigured_scanlines
+                                    .vdp_scanlines_rendered
                                     .saturating_add(1);
                                 if let Err(error) =
                                     assembler.accept_unconfigured_mode4_line(boundary)
