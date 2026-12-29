@@ -668,13 +668,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // The worker emits its first Info only after the runtime and audio session exist.
                     window.set_session_ready(true);
                     window.set_can_start(true);
+                    let presenter_profile = poll_presenter.borrow().profile_snapshot();
                     let startup = {
                         let mut telemetry = poll_telemetry.borrow_mut();
                         if telemetry.session_started {
                             false
                         } else {
-                            telemetry.session_started = true;
-                            telemetry.last_reported_at = Some(Instant::now());
+                            *telemetry = GuiTelemetry {
+                                session_started: true,
+                                last_reported_at: Some(Instant::now()),
+                                previous_profile: presenter_profile,
+                                latest_profile: presenter_profile,
+                                ..GuiTelemetry::default()
+                            };
                             true
                         }
                     };
