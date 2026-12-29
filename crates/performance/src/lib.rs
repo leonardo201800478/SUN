@@ -56,11 +56,11 @@ impl ProfileMetric {
     /// Stable machine-readable label for reports.
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Chronos => "chronos",
-            Self::Z80 => "z80",
-            Self::BusMemory => "bus_memory",
-            Self::Vdp => "vdp",
-            Self::Psg => "psg",
+            Self::Chronos => "chronos_grant_path_inclusive",
+            Self::Z80 => "z80_completion",
+            Self::BusMemory => "bus_memory_endpoint",
+            Self::Vdp => "vdp_scanline_render",
+            Self::Psg => "psg_input_clock",
             Self::MachineTotal => "machine_total_inclusive",
             Self::PsgCaptureRun => "psg_capture_run_inclusive",
             Self::AudioDsp => "audio_dsp",
