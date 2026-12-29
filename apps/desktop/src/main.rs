@@ -1007,7 +1007,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     telemetry.latest_machine.z80_instructions_completed,
                     telemetry.latest_machine.chronos_clock_cycles_advanced,
                     telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
-                    telemetry.latest_backend_frame_time_ns.map(|value| value as f64 / 1_000_000.0),
+                    telemetry
+                        .latest_backend_frame_time_ns
+                        .map(|value| value as f64 / 1_000_000.0),
                     telemetry
                         .latest_integrated_frame_time_ns
                         .map(|value| value as f64 / 1_000_000.0),
@@ -1018,7 +1020,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     telemetry.latest_sink.underrun_frames,
                     telemetry.latest_sink.overflow_frames,
                     telemetry.latest_sink.queued_frames,
-                    metric_summary(&telemetry.latest_profile, ProfileMetric::IntegratedMachineFrame),
+                    metric_summary(
+                        &telemetry.latest_profile,
+                        ProfileMetric::IntegratedMachineFrame,
+                    ),
                 ));
             }
             telemetry.session_started = false;
