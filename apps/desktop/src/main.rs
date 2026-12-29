@@ -758,7 +758,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         if let Ok(packet) = worker.try_recv_frame() {
             let mut telemetry = poll_telemetry.borrow_mut();
-            let mut fps = 0.0_f64;
+            let mut submission_rate_hz = 0.0_f64;
             let status_message = match &packet.frame {
                 SmsRuntimeCompletedFrame::Mode4(frame) => {
                     let frame_index = frame.frame_index();
@@ -767,24 +767,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .present_sms_frame(&window, frame);
                     match present_result {
                         Ok(()) => {
-                            telemetry.frames_presented =
-                                telemetry.frames_presented.saturating_add(1);
+                            telemetry.frames_submitted_to_presenter =
+                                telemetry.frames_submitted_to_presenter.saturating_add(1);
                             let now = Instant::now();
-                            if let Some(previous) = telemetry.last_presented_at {
+                            if let Some(previous) = telemetry.last_submission_at {
                                 let interval = now.duration_since(previous).as_secs_f64();
                                 if interval > 0.0 {
-                                    fps = 1.0 / interval;
+                                    submission_rate_hz = 1.0 / interval;
                                 }
                             }
-                            telemetry.last_presented_at = Some(now);
+                            telemetry.last_submission_at = Some(now);
                             format!(
-                                "Frame {frame_index} (Mode4) publicado; áudio e vídeo avançaram no mesmo CHRONOS."
+                                "Frame {frame_index} (Mode4) enviado ao presenter; áudio e vídeo avançaram no mesmo CHRONOS."
                             )
                         }
                         Err(error) => {
-                            telemetry.presenter_dropped =
-                                telemetry.presenter_dropped.saturating_add(1);
-                            format!("Frame {frame_index} descartado na apresentação: {error}")
+                            telemetry.presenter_submission_failures =
+                                telemetry.presenter_submission_failures.saturating_add(1);
+                            format!("Falha ao enviar frame {frame_index} ao presenter: {error}")
                         }
                     }
                 }
@@ -801,7 +801,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let total_dropped = packet
                 .dropped_frames
-                .saturating_add(telemetry.presenter_dropped);
+                .saturating_add(telemetry.presenter_submission_failures);
             window.set_video_counters_text(format!(
                 "Mode4: {} · Unconfigured: {} · linhas fora Mode4: {} (Mode4: {}, total: {})",
                 packet.mode4_frames,
@@ -811,12 +811,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.last_total_lines,
             ).into());
             window.set_telemetry_text(format!(
-                "FPS {fps:.1} · frame {:.2} ms · gerados {} (M4 {} / Uncfg {}) · apresentados {} · descartados {} · PSG {}/{} · PCM {}/{} · underruns {}",
+                "SUBMIT/s {submission_rate_hz:.1} · frame {:.2} ms · gerados {} (M4 {} / Uncfg {}) · submetidos {} (display=N/A) · descartados {} · PSG {}/{} · PCM {}/{} · underruns {}",
                 packet.emulation_time.as_secs_f64() * 1000.0,
                 packet.produced_frames,
                 packet.mode4_frames,
                 packet.unconfigured_frames,
-                telemetry.frames_presented,
+                telemetry.frames_submitted_to_presenter,
                 total_dropped,
                 packet.audio.psg_samples_captured,
                 packet.audio.psg_samples_consumed,
@@ -866,7 +866,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let audio_delta = delta_audio_counters(current_audio, telemetry.previous_audio);
                     let sink_delta = delta_sink_stats(current_sink, telemetry.previous_sink);
                     let produced_delta = packet.produced_frames.saturating_sub(telemetry.previous_produced_frames);
-                    let presented_delta = telemetry.frames_presented.saturating_sub(telemetry.previous_presented_frames);
+                    let submitted_delta = telemetry.frames_submitted_to_presenter.saturating_sub(telemetry.previous_submitted_frames);
                     let dropped_delta = total_dropped.saturating_sub(telemetry.previous_dropped_frames);
                     let deadline_delta = telemetry.deadline_misses.saturating_sub(telemetry.previous_deadline_misses);
                     let summary = operational_summary(
@@ -881,7 +881,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         packet.pending_psg_samples,
                         packet.pending_bus_transaction,
                         produced_delta,
-                        presented_delta,
+                        submitted_delta,
                         dropped_delta,
                         telemetry.deadline_misses,
                         deadline_delta,
@@ -895,7 +895,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     telemetry.previous_audio = current_audio;
                     telemetry.previous_sink = current_sink;
                     telemetry.previous_produced_frames = packet.produced_frames;
-                    telemetry.previous_presented_frames = telemetry.frames_presented;
+                    telemetry.previous_submitted_frames = telemetry.frames_submitted_to_presenter;
                     telemetry.previous_dropped_frames = total_dropped;
                     telemetry.previous_deadline_misses = telemetry.deadline_misses;
                     telemetry.last_reported_at = Some(now);
@@ -908,7 +908,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 telemetry.previous_audio = current_audio;
                 telemetry.previous_sink = current_sink;
                 telemetry.previous_produced_frames = packet.produced_frames;
-                telemetry.previous_presented_frames = telemetry.frames_presented;
+                telemetry.previous_submitted_frames = telemetry.frames_submitted_to_presenter;
                 telemetry.previous_dropped_frames = total_dropped;
                 telemetry.previous_deadline_misses = telemetry.deadline_misses;
             }
@@ -928,9 +928,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if telemetry.session_started {
                     if let Some(log) = poll_log.borrow_mut().as_mut() {
                         let _ = log.write_line(&format!(
-                            "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated profile={}",
-                            telemetry.frames_presented,
-                            telemetry.presenter_dropped,
+                            "SESSION FINAL | presented={} | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated profile={}",
+                            telemetry.frames_submitted_to_presenter,
+                            telemetry.presenter_submission_failures,
                             telemetry.deadline_misses,
                             telemetry.latest_runtime.frames_completed,
                             telemetry.latest_machine.z80_instructions_completed,
@@ -971,9 +971,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if telemetry.session_started {
             if let Some(log) = operational_log.borrow_mut().as_mut() {
                 let _ = log.write_line(&format!(
-                    "SESSION FINAL | presented={} | presenter_dropped={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated profile={}",
-                    telemetry.frames_presented,
-                    telemetry.presenter_dropped,
+                    "SESSION FINAL | presented={} | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM delivered/dropped={}/{} | sink underruns={} queue={} | integrated profile={}",
+                    telemetry.frames_submitted_to_presenter,
+                    telemetry.presenter_submission_failures,
                     telemetry.deadline_misses,
                     telemetry.latest_runtime.frames_completed,
                     telemetry.latest_machine.z80_instructions_completed,
@@ -1000,9 +1000,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[derive(Default)]
 struct GuiTelemetry {
-    frames_presented: u64,
-    presenter_dropped: u64,
-    last_presented_at: Option<Instant>,
+    frames_submitted_to_presenter: u64,
+    presenter_submission_failures: u64,
+    last_submission_at: Option<Instant>,
     last_reported_at: Option<Instant>,
     session_started: bool,
     deadline_misses: u64,
@@ -1013,7 +1013,7 @@ struct GuiTelemetry {
     previous_audio: SmsAudioCounters,
     previous_sink: PcmSinkStats,
     previous_produced_frames: u64,
-    previous_presented_frames: u64,
+    previous_submitted_frames: u64,
     previous_dropped_frames: u64,
     latest_profile: ProfileSnapshot,
     latest_machine: SmsMachinePerformanceCounters,
@@ -1127,13 +1127,13 @@ fn operational_summary(
     pending_psg_samples: usize,
     pending_bus_transaction: bool,
     produced_frames: u64,
-    presented_frames: u64,
+    submitted_frames: u64,
     dropped_frames: u64,
     deadline_misses: u64,
     interval_deadline_misses: u64,
 ) -> String {
     let seconds = elapsed.as_secs_f64().max(0.001);
-    let fps = presented_frames as f64 / seconds;
+    let submission_rate_hz = submitted_frames as f64 / seconds;
     let instructions_per_second = machine.z80_instructions_completed as f64 / seconds;
     let tstates_per_second = machine.z80_tstates_completed as f64 / seconds;
     let memory_transactions = machine.memory_read_transactions
@@ -1176,7 +1176,7 @@ fn operational_summary(
     };
     format!(
         "SUN V2 | SMS1_NTSC_JAPAN | RUNNING | TELEMETRY={}\n\
-         FPS: {fps:.1} | frames generated: {produced_frames} | presented: {presented_frames} | dropped: {dropped_frames}\n\
+         FPS: {submission_rate_hz:.1} | frames generated: {produced_frames} | submitted to presenter: {submitted_frames} | display-presented=N/A | dropped: {dropped_frames}\n\
          CHRONOS: ticks={chronos_ticks} | cycles +{} | events=N/A | host grant path: {}\n\
          Z80: instructions +{} ({instructions_per_second:.0}/s) | T-states +{} ({tstates_per_second:.0}/s) | completion: {}\n\
          Z80 families: {family_summary}\n\
