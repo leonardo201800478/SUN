@@ -60,6 +60,106 @@ pub(crate) fn dispatch_adc_sbc_hl(
     Ok(true)
 }
 
+/// Dispatch ED IN r,(C) / OUT (C),r after the subopcode M1 SAMPLE.
+pub(crate) fn dispatch_io_register(
+    cpu: &mut Z80,
+    m1: M1State,
+    opcode: u8,
+    next_pc: u16,
+) -> Result<bool, Z80Error> {
+    let output_register = match opcode {
+        0x41 => Some(crate::Z80Register8::B),
+        0x49 => Some(crate::Z80Register8::C),
+        0x51 => Some(crate::Z80Register8::D),
+        0x59 => Some(crate::Z80Register8::E),
+        0x61 => Some(crate::Z80Register8::H),
+        0x69 => Some(crate::Z80Register8::L),
+        0x79 => Some(crate::Z80Register8::A),
+        _ => None,
+    };
+    let input_register = crate::ed_in_register(opcode);
+    let output_zero = opcode == 0x71;
+    let input_discard = opcode == 0x70;
+    if output_register.is_none()
+        && input_register.is_none()
+        && !output_zero
+        && !input_discard
+    {
+        return Ok(false);
+    }
+
+    if m1.prefix != M1Prefix::Ed
+        || m1.purpose != M1Purpose::OpcodeFetch
+        || m1.phase != M1Phase::T4
+        || m1.opcode != Some(opcode)
+        || cpu.registers.pc != m1.address
+        || next_pc != m1.address.wrapping_add(1)
+        || m1.transaction_id.checked_add(1) != Some(m1.operand_transaction_id)
+        || m1.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
+    {
+        return Err(Z80Error::InvalidSnapshot);
+    }
+
+    let port_address = cpu.registers.bc;
+    if let Some(register) = output_register {
+        let data = cpu.registers.read_register8(register);
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::IoWrite(crate::IoWriteState {
+            transaction_id: m1.operand_transaction_id,
+            port_address,
+            data,
+            phase: crate::IoCyclePhase::T1,
+            source: crate::IoWriteSource::Register(register),
+        });
+    } else if output_zero {
+        let context = ed_io_alias_context(cpu, m1);
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::IoWrite(crate::IoWriteState {
+            transaction_id: m1.operand_transaction_id,
+            port_address,
+            data: 0,
+            phase: crate::IoCyclePhase::T1,
+            source: crate::IoWriteSource::EdZero(context),
+        });
+    } else if let Some(register) = input_register {
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::IoRead(crate::IoReadState {
+            transaction_id: m1.operand_transaction_id,
+            port_address,
+            phase: crate::IoCyclePhase::T1,
+            source: crate::IoReadSource::Register(register),
+            previous_flags: cpu.architectural_state.f,
+        });
+    } else {
+        let context = ed_io_alias_context(cpu, m1);
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::IoRead(crate::IoReadState {
+            transaction_id: m1.operand_transaction_id,
+            port_address,
+            phase: crate::IoCyclePhase::T1,
+            source: crate::IoReadSource::EdDiscard(context),
+            previous_flags: context.previous_flags,
+        });
+    }
+    Ok(true)
+}
+
+fn ed_io_alias_context(cpu: &Z80, m1: M1State) -> crate::EdIoAliasContext {
+    crate::EdIoAliasContext {
+        instruction_address: m1.address.wrapping_sub(1),
+        second_m1_transaction_id: m1.transaction_id,
+        refresh_after_m1: m1.refresh_after_m1,
+        previous_flags: cpu.architectural_state.f,
+        previous_q: cpu.architectural_state.q,
+        previous_q_previous: cpu.architectural_state.q_previous,
+        previous_wz: cpu.architectural_state.wz,
+    }
+}
+
 /// Execute all documented ED NEG aliases after the subopcode M1 SAMPLE.
 pub(crate) fn dispatch_neg_alias(
     cpu: &mut Z80,
@@ -160,7 +260,7 @@ pub(crate) fn complete_adc_sbc_hl_internal_tstate(
 
 #[cfg(test)]
 mod tests {
-    use super::{dispatch_adc_sbc_hl, dispatch_neg_alias};
+    use super::{dispatch_adc_sbc_hl, dispatch_io_register, dispatch_neg_alias};
     use crate::{
         Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
         Z80ArchitecturalState, Z80Error, Z80RegisterPair, Z80Registers,
@@ -178,6 +278,139 @@ mod tests {
             prefix: M1Prefix::Ed,
             purpose: M1Purpose::OpcodeFetch,
         }
+    }
+
+    #[test]
+    fn ed_io_register_direct_dispatch_covers_register_and_alias_encodings() {
+        let registers = Z80Registers {
+            pc: 0x4001,
+            a: 0xDE,
+            bc: 0xABCD,
+            de: 0x5678,
+            hl: 0x9ABC,
+            r: 0x81,
+            ..Z80Registers::default()
+        };
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.f = 0xD3;
+        architectural_state.q = Some(0x12);
+        architectural_state.q_previous = Some(0x34);
+        architectural_state.wz = Some(0x5678);
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            registers,
+            architectural_state,
+            7,
+            3,
+        );
+        cpu.next_transaction_id = 3;
+
+        for (opcode, register, expected_data) in [
+            (0x41, crate::Z80Register8::B, 0xAB),
+            (0x49, crate::Z80Register8::C, 0xCD),
+            (0x51, crate::Z80Register8::D, 0x56),
+            (0x59, crate::Z80Register8::E, 0x78),
+            (0x61, crate::Z80Register8::H, 0x9A),
+            (0x69, crate::Z80Register8::L, 0xBC),
+            (0x79, crate::Z80Register8::A, 0xDE),
+        ] {
+            assert_eq!(
+                dispatch_io_register(&mut cpu, sampled_ed_m1(opcode), opcode, 0x4002),
+                Ok(true)
+            );
+            let Execution::IoWrite(state) = cpu.execution else {
+                panic!("ED OUT (C),r must create a typed I/O write");
+            };
+            assert_eq!(state.transaction_id, 2);
+            assert_eq!(state.port_address, 0xABCD);
+            assert_eq!(state.data, expected_data);
+            assert_eq!(state.phase, crate::IoCyclePhase::T1);
+            assert_eq!(state.source, crate::IoWriteSource::Register(register));
+            assert_eq!(cpu.registers.pc, 0x4002);
+            assert_eq!(cpu.registers.r, 0x82);
+            cpu.execution = Execution::Ready;
+            cpu.registers.pc = 0x4001;
+            cpu.registers.r = 0x81;
+        }
+
+        for (opcode, register) in [
+            (0x40, crate::Z80Register8::B),
+            (0x48, crate::Z80Register8::C),
+            (0x50, crate::Z80Register8::D),
+            (0x58, crate::Z80Register8::E),
+            (0x60, crate::Z80Register8::H),
+            (0x68, crate::Z80Register8::L),
+            (0x78, crate::Z80Register8::A),
+        ] {
+            assert_eq!(
+                dispatch_io_register(&mut cpu, sampled_ed_m1(opcode), opcode, 0x4002),
+                Ok(true)
+            );
+            let Execution::IoRead(state) = cpu.execution else {
+                panic!("ED IN r,(C) must create a typed I/O read");
+            };
+            assert_eq!(state.transaction_id, 2);
+            assert_eq!(state.port_address, 0xABCD);
+            assert_eq!(state.phase, crate::IoCyclePhase::T1);
+            assert_eq!(state.source, crate::IoReadSource::Register(register));
+            assert_eq!(state.previous_flags, 0xD3);
+            cpu.execution = Execution::Ready;
+            cpu.registers.pc = 0x4001;
+            cpu.registers.r = 0x81;
+        }
+
+        assert_eq!(
+            dispatch_io_register(&mut cpu, sampled_ed_m1(0x71), 0x71, 0x4002),
+            Ok(true)
+        );
+        let Execution::IoWrite(state) = cpu.execution else {
+            panic!("ED OUT (C),0 must create a typed I/O write");
+        };
+        assert_eq!(state.data, 0);
+        assert_eq!(state.port_address, 0xABCD);
+        assert_eq!(state.source, crate::IoWriteSource::EdZero(ed_io_alias_context(&cpu, sampled_ed_m1(0x71))));
+        cpu.execution = Execution::Ready;
+        cpu.registers.pc = 0x4001;
+        cpu.registers.r = 0x81;
+
+        assert_eq!(
+            dispatch_io_register(&mut cpu, sampled_ed_m1(0x70), 0x70, 0x4002),
+            Ok(true)
+        );
+        let Execution::IoRead(state) = cpu.execution else {
+            panic!("ED IN (C) must create a typed discard I/O read");
+        };
+        assert_eq!(state.port_address, 0xABCD);
+        assert_eq!(state.previous_flags, 0xD3);
+        assert!(matches!(state.source, crate::IoReadSource::EdDiscard(_)));
+    }
+
+    #[test]
+    fn ed_io_register_direct_dispatch_rejects_unrelated_and_invalid_context_atomically() {
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x4001,
+                bc: 0x1234,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState::synthetic_zeroed(),
+            7,
+            3,
+        );
+        cpu.next_transaction_id = 3;
+        let before = cpu;
+        assert_eq!(
+            dispatch_io_register(&mut cpu, sampled_ed_m1(0x42), 0x42, 0x4002),
+            Ok(false)
+        );
+        assert_eq!(cpu, before);
+
+        let mut invalid_m1 = sampled_ed_m1(0x41);
+        invalid_m1.operand_transaction_id = 99;
+        assert_eq!(
+            dispatch_io_register(&mut cpu, invalid_m1, 0x41, 0x4002),
+            Err(Z80Error::InvalidSnapshot)
+        );
+        assert_eq!(cpu, before);
     }
 
     #[test]
