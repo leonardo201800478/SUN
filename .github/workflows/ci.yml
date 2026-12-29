@@ -301,8 +301,6 @@ jobs:
         run: cargo test --manifest-path Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
       - name: Measure disposable Z80 instruction-batch prototype (Windows x64 Release)
         run: cargo run --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench -- --batch-prototype-only
-      - name: Measure runtime profiling overhead (synthetic A/B; no performance gate)
-        run: cargo run --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench -- --profile-overhead-only
   windows-release-build:
     name: Windows Rust release build — SUN V2 only
     needs: [changes]
@@ -328,6 +326,8 @@ jobs:
           shared-key: sun-v2-windows-release
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
+      - name: Measure runtime profiling overhead (synthetic A/B; no performance gate)
+        run: cargo run --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench -- --profile-overhead-only
 
   linux-a08-5-determinism:
     name: Linux A08-5 canonical byte/digest regression
