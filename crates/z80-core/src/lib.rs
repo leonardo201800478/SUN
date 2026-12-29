@@ -17,9 +17,8 @@ mod index_prefix;
 use base_decode::{
     add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
     alu8_indirect_hl_operation, alu8_register_operation, immediate_load_register_pair,
-    inc_dec_register_operation, inc_dec_register_pair_operation,
-    index_add_register_pair_operation, jump_condition, jump_condition_matches,
-    register_transfer_fields,
+    inc_dec_register_operation, inc_dec_register_pair_operation, index_add_register_pair_operation,
+    jump_condition, jump_condition_matches, register_transfer_fields,
 };
 use cb_decode::{
     CbBitResSetOperation, apply_cb_bit_res_set, apply_cb_rotate_shift, cb_bit_res_set_operation,
