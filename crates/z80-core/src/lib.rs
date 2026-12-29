@@ -5375,25 +5375,21 @@ impl Z80 {
             });
             return Ok(());
         }
-        if opcode == 0x0A {
+        if let Some(base::IndirectAccumulatorTransfer::LoadA { address }) =
+            base::dispatch_indirect_accumulator_transfer(opcode, &self.registers)
+        {
+            let purpose = match opcode {
+                0x0A => MemoryReadPurpose::LoadAIndirectBc,
+                0x1A => MemoryReadPurpose::LoadAIndirectDe,
+                _ => return Err(Z80Error::InvalidSnapshot),
+            };
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::MemoryRead(MemoryReadState {
                 transaction_id: m1.operand_transaction_id,
-                address: self.registers.bc,
+                address,
                 phase: MemoryReadPhase::T1,
-                purpose: MemoryReadPurpose::LoadAIndirectBc,
-            });
-            return Ok(());
-        }
-        if opcode == 0x1A {
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::MemoryRead(MemoryReadState {
-                transaction_id: m1.operand_transaction_id,
-                address: self.registers.de,
-                phase: MemoryReadPhase::T1,
-                purpose: MemoryReadPurpose::LoadAIndirectDe,
+                purpose,
             });
             return Ok(());
         }
@@ -5450,20 +5446,34 @@ impl Z80 {
             });
             return Ok(());
         }
-        if matches!(opcode, 0x02 | 0x12 | 0x77) {
-            let (address, purpose) = match opcode {
-                0x02 => (self.registers.bc, MemoryWritePurpose::StoreAIndirectBc),
-                0x12 => (self.registers.de, MemoryWritePurpose::StoreAIndirectDe),
-                _ => (self.registers.hl, MemoryWritePurpose::StoreAIndirectHl),
+        if let Some(base::IndirectAccumulatorTransfer::StoreA { address, data }) =
+            base::dispatch_indirect_accumulator_transfer(opcode, &self.registers)
+        {
+            let purpose = match opcode {
+                0x02 => MemoryWritePurpose::StoreAIndirectBc,
+                0x12 => MemoryWritePurpose::StoreAIndirectDe,
+                _ => return Err(Z80Error::InvalidSnapshot),
             };
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::MemoryWrite(MemoryWriteState {
                 transaction_id: m1.operand_transaction_id,
                 address,
-                data: self.registers.a,
+                data,
                 phase: MemoryWritePhase::T1,
                 purpose,
+            });
+            return Ok(());
+        }
+        if opcode == 0x77 {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryWrite(MemoryWriteState {
+                transaction_id: m1.operand_transaction_id,
+                address: self.registers.hl,
+                data: self.registers.a,
+                phase: MemoryWritePhase::T1,
+                purpose: MemoryWritePurpose::StoreAIndirectHl,
             });
             return Ok(());
         }
