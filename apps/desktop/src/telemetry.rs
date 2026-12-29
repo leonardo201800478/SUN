@@ -29,7 +29,7 @@ impl Default for ObservabilityConfig {
         Self {
             mode: ProfileMode::Normal,
             interval: Duration::from_millis(1_000),
-            frame_budget: Duration::from_micros(16_683),
+            frame_budget: Duration::from_micros(8_000),
         }
     }
 }
@@ -221,7 +221,7 @@ mod tests {
         let config = ObservabilityConfig::from_values(None, None, None);
         assert_eq!(config.mode, ProfileMode::Normal);
         assert_eq!(config.interval, Duration::from_millis(1_000));
-        assert_eq!(config.frame_budget, Duration::from_micros(16_683));
+        assert_eq!(config.frame_budget, Duration::from_micros(8_000));
         assert_eq!(config.mode_label(), "NORMAL");
     }
 
