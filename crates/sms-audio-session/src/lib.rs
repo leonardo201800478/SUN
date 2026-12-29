@@ -598,6 +598,69 @@ where
         }
     }
 
+    fn run_software_modeled_frame_without_audio<F>(
+        &mut self,
+        latched_vertical_scroll: u8,
+        wait_sample_provider: F,
+    ) -> Result<SmsAudioSessionFrameOutcome, SmsAudioSessionFrameError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        if self.stopped {
+            return Err(SmsAudioSessionFrameError::Audio(SmsAudioSessionError::Stopped));
+        }
+        let profile_enabled = self.runtime.profile_enabled();
+        let started = profile_enabled.then(Instant::now);
+        let tstates_before = self.runtime.machine_performance_counters().z80_tstates_completed;
+        let outcome = self.runtime.run_software_modeled_frame_with_audio_policy(
+            latched_vertical_scroll,
+            sun_audio_policy::AudioProcessingMode::Disabled,
+            wait_sample_provider,
+        );
+        if let Some(started) = started {
+            let tstates_after = self.runtime.machine_performance_counters().z80_tstates_completed;
+            self.runtime.record_profile_work(
+                ProfileMetric::MachineTotal,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                tstates_after.saturating_sub(tstates_before),
+            );
+        }
+        match outcome {
+            Err(error) => Err(SmsAudioSessionFrameError::RuntimeWithoutAudio(error)),
+            Ok(SmsRuntimeSoftwareFrameOutcome::StoppedBeforeBoundary {
+                boundary,
+                frame_index,
+                scanline_index,
+                collected_scanlines,
+            }) => {
+                let (stop_reason, stop_at) = match *boundary {
+                    sun_sms_runtime::SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { cpu }
+                    | sun_sms_runtime::SmsVdpBoundaryRunOutcome::Dispatched { cpu, .. } => {
+                        (cpu.stop_reason, cpu.end_time)
+                    }
+                };
+                Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary {
+                    frame_index,
+                    scanline_index,
+                    collected_scanlines,
+                    buffered_psg_samples: 0,
+                    stop_reason,
+                    stop_at,
+                    audio: self.counters,
+                    sink: self.sink.stats(),
+                })
+            }
+            Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame }) => {
+                self.finish_profiled_frame();
+                Ok(SmsAudioSessionFrameOutcome::FrameComplete {
+                    frame,
+                    audio: self.counters,
+                    sink: self.sink.stats(),
+                })
+            }
+        }
+    }
+
     /// Convert and submit staged frame samples in bounded blocks after frame
     /// completion. A failed DSP block remains pending for a later retry without
     /// advancing the runtime.
