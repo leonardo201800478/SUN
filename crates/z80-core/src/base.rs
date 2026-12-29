@@ -201,8 +201,12 @@ pub(crate) fn dispatch_indirect_accumulator_transfer(
     registers: &Z80Registers,
 ) -> Option<IndirectAccumulatorTransfer> {
     match opcode {
-        0x0A => Some(IndirectAccumulatorTransfer::LoadA { address: registers.bc }),
-        0x1A => Some(IndirectAccumulatorTransfer::LoadA { address: registers.de }),
+        0x0A => Some(IndirectAccumulatorTransfer::LoadA {
+            address: registers.bc,
+        }),
+        0x1A => Some(IndirectAccumulatorTransfer::LoadA {
+            address: registers.de,
+        }),
         0x02 => Some(IndirectAccumulatorTransfer::StoreA {
             address: registers.bc,
             data: registers.a,
@@ -365,7 +369,7 @@ mod tests {
 
     #[test]
     fn indirect_accumulator_dispatch_prepares_bc_de_loads_and_stores_without_mutation() {
-        use super::{dispatch_indirect_accumulator_transfer, IndirectAccumulatorTransfer};
+        use super::{IndirectAccumulatorTransfer, dispatch_indirect_accumulator_transfer};
 
         let registers = Z80Registers {
             a: 0xA6,
