@@ -981,7 +981,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if telemetry.session_started {
             if let Some(log) = operational_log.borrow_mut().as_mut() {
                 let _ = log.write_line(&format!(
-                    "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | host rendered={} | sink underruns={} overflows={} queue={} | integrated profile={}",
+                    "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | host rendered={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
                     telemetry.frames_submitted_to_presenter,
                     telemetry.presenter_submission_failures,
                     telemetry.deadline_misses,
