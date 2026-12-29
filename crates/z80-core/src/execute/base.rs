@@ -6,15 +6,15 @@
 //! all granted T-state timing.
 
 use crate::{
-    Execution, M1Phase, M1Prefix, M1Purpose, M1State, MemoryReadPhase, MemoryReadPurpose,
-    MemoryReadState, Z80, Z80Error,
+    Execution, InternalTStatePhase, InternalTStateState, M1Phase, M1Prefix, M1Purpose, M1State,
+    MemoryReadPhase, MemoryReadPurpose, MemoryReadState, Z80, Z80Error,
 };
 
 /// Execute the direct BASE subset after M1 T4 SAMPLE.
 ///
 /// The subset contains JR/JR cc request preparation, register-to-register LD,
-/// register INC/DEC, and register-source ALU instructions. Memory operands and
-/// all other BASE instructions return false for their existing typed paths.
+/// register INC/DEC, register-source ALU, INC/DEC rr, and ADD HL,rr. Memory
+/// operands and all other BASE instructions retain their existing typed paths.
 pub(crate) fn dispatch_m1_t4(
     cpu: &mut Z80,
     m1: M1State,
@@ -22,27 +22,25 @@ pub(crate) fn dispatch_m1_t4(
     next_pc: u16,
     advance_pc: bool,
 ) -> Result<bool, Z80Error> {
-    let immediate_register = crate::base_decode::immediate_load_register(opcode);
-    // IM 0 supplies the opcode during INTACK; unlike a normal M1 fetch, its
-    // injected byte does not advance PC, so the immediate operand is read at
-    // the unchanged PC by the established interrupt-handoff path.
-    if immediate_register.is_some()
-        && (!advance_pc
-            || m1.purpose != M1Purpose::OpcodeFetch
-            || cpu.registers.pc != m1.address
-            || next_pc != m1.address.wrapping_add(1))
-    {
+    // IM 0 supplies an opcode during INTACK rather than a memory M1 fetch.
+    // Keep every injected opcode on the established interrupt-handoff path.
+    if !advance_pc {
         return Ok(false);
     }
+    let immediate_register = crate::base_decode::immediate_load_register(opcode);
     let relative_branch = crate::base::dispatch_relative_branch(opcode, cpu.architectural_state.f);
     let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
     let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
     let is_register_transfer = crate::base_decode::register_transfer_fields(opcode).is_some();
+    let is_pair_inc_dec = crate::base_decode::inc_dec_register_pair_operation(opcode).is_some();
+    let is_add_hl_pair = crate::base_decode::add_hl_register_pair_operation(opcode).is_some();
     if relative_branch.is_none()
         && immediate_register.is_none()
         && !is_register_alu
         && !is_register_inc_dec
         && !is_register_transfer
+        && !is_pair_inc_dec
+        && !is_add_hl_pair
     {
         return Ok(false);
     }
@@ -67,6 +65,33 @@ pub(crate) fn dispatch_m1_t4(
             address: next_pc,
             phase: MemoryReadPhase::T1,
             purpose: MemoryReadPurpose::LoadRegisterImmediate(register),
+        });
+        return Ok(true);
+    }
+
+    let previous_flags = cpu.architectural_state.f;
+    let pair_result =
+        crate::base::dispatch_inc_dec_register_pair(opcode, &cpu.registers, previous_flags)
+            .or_else(|| {
+                crate::base::dispatch_add_hl_register_pair(opcode, &cpu.registers, previous_flags)
+            });
+    if let Some(prepared) = pair_result {
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::InternalTState(InternalTStateState {
+            transaction_id: m1.transaction_id,
+            instruction_address: m1.address,
+            opcode,
+            register_pair: prepared.register_pair,
+            index_target: None,
+            source_is_index: false,
+            original_value: prepared.original_value,
+            source_value: prepared.source_value,
+            result: prepared.result,
+            previous_flags,
+            result_flags: prepared.result_flags,
+            refresh_after_m1: m1.refresh_after_m1,
+            phase: InternalTStatePhase::T5,
         });
         return Ok(true);
     }
@@ -118,8 +143,8 @@ pub(crate) fn dispatch_m1_t4(
 mod tests {
     use super::dispatch_m1_t4;
     use crate::{
-        Execution, M1Phase, M1Prefix, M1Purpose, M1State, Z80, Z80ArchitecturalState, Z80Error,
-        Z80Registers,
+        Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, Z80,
+        Z80ArchitecturalState, Z80Error, Z80Registers,
     };
 
     fn sampled_base_m1(opcode: u8) -> M1State {
@@ -290,6 +315,51 @@ mod tests {
             Ok(false)
         );
         assert_eq!(cpu, before);
+    }
+
+    #[test]
+    fn base_16bit_pair_executor_prepares_internal_tstate_and_snapshot_round_trips() {
+        use crate::Z80RegisterPair;
+
+        let cases = [
+            (0x03, Z80RegisterPair::BC, 0xFFFF, None, 0x0000),
+            (0x0B, Z80RegisterPair::BC, 0x0000, None, 0xFFFF),
+            (0x13, Z80RegisterPair::DE, 0x7FFF, None, 0x8000),
+            (0x1B, Z80RegisterPair::DE, 0x8000, None, 0x7FFF),
+            (0x23, Z80RegisterPair::HL, 0xFFFF, None, 0x0000),
+            (0x2B, Z80RegisterPair::HL, 0x0000, None, 0xFFFF),
+            (0x33, Z80RegisterPair::SP, 0x1234, None, 0x1235),
+            (0x3B, Z80RegisterPair::SP, 0x1234, None, 0x1233),
+            (0x09, Z80RegisterPair::BC, 0x0FFF, Some(0x0001), 0x1000),
+            (0x19, Z80RegisterPair::DE, 0xFFFF, Some(0x0001), 0x0000),
+            (0x29, Z80RegisterPair::HL, 0x8000, Some(0x8000), 0x0000),
+            (0x39, Z80RegisterPair::SP, 0x0001, Some(0x0001), 0x0002),
+        ];
+        for (opcode, pair, original, source, expected) in cases {
+            let mut registers = Z80Registers::default();
+            if let Some(source_value) = source {
+                registers.hl = original;
+                registers.write_register_pair(pair, source_value);
+            } else {
+                registers.write_register_pair(pair, original);
+            }
+            let mut cpu = cpu_with_registers(registers, 0xA5);
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
+                Ok(true),
+                "opcode {opcode:#04X}"
+            );
+            let Execution::InternalTState(state) = cpu.execution else {
+                panic!("16-bit pair operation must prepare an internal T-state");
+            };
+            assert_eq!(state.phase, InternalTStatePhase::T5);
+            assert_eq!(state.result, expected, "opcode {opcode:#04X}");
+            assert_eq!(cpu.registers.pc, 0x4001);
+            assert_eq!(cpu.registers.r, 0x82);
+            let restored =
+                Z80::restore(cpu.snapshot()).expect("internal T-state snapshot round-trip");
+            assert_eq!(restored, cpu, "opcode {opcode:#04X}");
+        }
     }
 
     #[test]
