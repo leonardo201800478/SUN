@@ -10609,13 +10609,26 @@ mod tests {
     fn memory_read_and_write_use_real_sms_bus_across_one_tstate_horizons() {
         let registers = Z80Registers {
             a: 0x5A,
+            bc: 0x7F00,
             hl: 0xC000,
             ..Z80Registers::default()
         };
-        let make_machine = || synthetic_machine_with(vec![0x77, 0x7E], 0, registers);
+        let make_machine = || synthetic_machine_with(vec![0x04, 0x77, 0x7E], 0, registers);
 
         let mut continuous = make_machine();
         let mut partitioned = make_machine();
+
+        // INC B: execute a register-only BASE operation through the real
+        // SmsMachine/CHRONOS path before exercising memory transactions.
+        assert_eq!(run_fixture_instruction(&mut continuous), 0x04);
+        assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x04);
+        assert_eq!(continuous.bridge().cpu().registers().b(), 0x80);
+        assert_eq!(partitioned.bridge().cpu().registers().b(), 0x80);
+        assert_eq!(
+            partitioned.bridge().cpu().snapshot(),
+            continuous.bridge().cpu().snapshot()
+        );
+        assert_eq!(partitioned.current_time(), continuous.current_time());
 
         // LD (HL),A: the RAM mutation must occur once, at the authorized
         // write commit, even when every CHRONOS horizon ends after one T-state.
