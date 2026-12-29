@@ -844,7 +844,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             if packet
                 .backend_frame_time_ns
-                .is_some_and(|elapsed_ns| u128::from(elapsed_ns) > poll_config.frame_budget.as_nanos())
+                .is_some_and(|elapsed_ns| {
+            u128::from(elapsed_ns) > poll_config.frame_budget.as_nanos()
+        })
             {
                 telemetry.deadline_misses = telemetry.deadline_misses.saturating_add(1);
             }
@@ -868,14 +870,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let interval = now.duration_since(previous_report);
                 if interval >= poll_config.interval {
                     let profile_delta = current_profile.delta_since(&telemetry.previous_profile);
-                    let machine_delta = delta_machine_counters(current_machine, telemetry.previous_machine);
-                    let runtime_delta = delta_runtime_counters(current_runtime, telemetry.previous_runtime);
+                    let machine_delta =
+                        delta_machine_counters(current_machine, telemetry.previous_machine);
+                    let runtime_delta =
+                        delta_runtime_counters(current_runtime, telemetry.previous_runtime);
                     let audio_delta = delta_audio_counters(current_audio, telemetry.previous_audio);
                     let sink_delta = delta_sink_stats(current_sink, telemetry.previous_sink);
-                    let produced_delta = packet.produced_frames.saturating_sub(telemetry.previous_produced_frames);
-                    let submitted_delta = telemetry.frames_submitted_to_presenter.saturating_sub(telemetry.previous_submitted_frames);
-                    let dropped_delta = total_dropped.saturating_sub(telemetry.previous_dropped_frames);
-                    let deadline_delta = telemetry.deadline_misses.saturating_sub(telemetry.previous_deadline_misses);
+                    let produced_delta = packet
+                        .produced_frames
+                        .saturating_sub(telemetry.previous_produced_frames);
+                    let submitted_delta = telemetry
+                        .frames_submitted_to_presenter
+                        .saturating_sub(telemetry.previous_submitted_frames);
+                    let dropped_delta =
+                        total_dropped.saturating_sub(telemetry.previous_dropped_frames);
+                    let deadline_delta = telemetry
+                        .deadline_misses
+                        .saturating_sub(telemetry.previous_deadline_misses);
                     let summary = operational_summary(
                         poll_config,
                         interval,
@@ -943,8 +954,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             telemetry.latest_machine.z80_instructions_completed,
                             telemetry.latest_machine.chronos_clock_cycles_advanced,
                             telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
-                            telemetry.latest_backend_frame_time_ns.map(|value| value as f64 / 1_000_000.0),
-                            telemetry.latest_integrated_frame_time_ns.map(|value| value as f64 / 1_000_000.0),
+                            telemetry
+                                .latest_backend_frame_time_ns
+                                .map(|value| value as f64 / 1_000_000.0),
+                            telemetry
+                                .latest_integrated_frame_time_ns
+                                .map(|value| value as f64 / 1_000_000.0),
                             telemetry.latest_audio.pcm_frames_delivered,
                             telemetry.latest_audio.pcm_frames_dropped,
                             telemetry.latest_sink.rendered_frames,
@@ -952,7 +967,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             telemetry.latest_sink.underrun_frames,
                             telemetry.latest_sink.overflow_frames,
                             telemetry.latest_sink.queued_frames,
-                            metric_summary(&telemetry.latest_profile, ProfileMetric::IntegratedMachineFrame),
+                            metric_summary(
+                        &telemetry.latest_profile,
+                        ProfileMetric::IntegratedMachineFrame,
+                    ),
                         ));
                     }
                     telemetry.session_started = false;
@@ -990,7 +1008,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     telemetry.latest_machine.chronos_clock_cycles_advanced,
                     telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
                     telemetry.latest_backend_frame_time_ns.map(|value| value as f64 / 1_000_000.0),
-                    telemetry.latest_integrated_frame_time_ns.map(|value| value as f64 / 1_000_000.0),
+                    telemetry
+                        .latest_integrated_frame_time_ns
+                        .map(|value| value as f64 / 1_000_000.0),
                     telemetry.latest_audio.pcm_frames_delivered,
                     telemetry.latest_audio.pcm_frames_dropped,
                     telemetry.latest_sink.rendered_frames,
@@ -1044,16 +1064,36 @@ fn delta_machine_counters(
     previous: SmsMachinePerformanceCounters,
 ) -> SmsMachinePerformanceCounters {
     SmsMachinePerformanceCounters {
-        z80_tstates_completed: current.z80_tstates_completed.saturating_sub(previous.z80_tstates_completed),
-        z80_instructions_completed: current.z80_instructions_completed.saturating_sub(previous.z80_instructions_completed),
-        chronos_clock_cycles_advanced: current.chronos_clock_cycles_advanced.saturating_sub(previous.chronos_clock_cycles_advanced),
-        bus_transactions_completed: current.bus_transactions_completed.saturating_sub(previous.bus_transactions_completed),
-        memory_read_transactions: current.memory_read_transactions.saturating_sub(previous.memory_read_transactions),
-        memory_write_transactions: current.memory_write_transactions.saturating_sub(previous.memory_write_transactions),
-        io_read_transactions: current.io_read_transactions.saturating_sub(previous.io_read_transactions),
-        io_write_transactions: current.io_write_transactions.saturating_sub(previous.io_write_transactions),
-        wait_samples_recorded: current.wait_samples_recorded.saturating_sub(previous.wait_samples_recorded),
-        psg_input_clocks_advanced: current.psg_input_clocks_advanced.saturating_sub(previous.psg_input_clocks_advanced),
+        z80_tstates_completed: current
+            .z80_tstates_completed
+            .saturating_sub(previous.z80_tstates_completed),
+        z80_instructions_completed: current
+            .z80_instructions_completed
+            .saturating_sub(previous.z80_instructions_completed),
+        chronos_clock_cycles_advanced: current
+            .chronos_clock_cycles_advanced
+            .saturating_sub(previous.chronos_clock_cycles_advanced),
+        bus_transactions_completed: current
+            .bus_transactions_completed
+            .saturating_sub(previous.bus_transactions_completed),
+        memory_read_transactions: current
+            .memory_read_transactions
+            .saturating_sub(previous.memory_read_transactions),
+        memory_write_transactions: current
+            .memory_write_transactions
+            .saturating_sub(previous.memory_write_transactions),
+        io_read_transactions: current
+            .io_read_transactions
+            .saturating_sub(previous.io_read_transactions),
+        io_write_transactions: current
+            .io_write_transactions
+            .saturating_sub(previous.io_write_transactions),
+        wait_samples_recorded: current
+            .wait_samples_recorded
+            .saturating_sub(previous.wait_samples_recorded),
+        psg_input_clocks_advanced: current
+            .psg_input_clocks_advanced
+            .saturating_sub(previous.psg_input_clocks_advanced),
         instruction_family_counts: std::array::from_fn(|index| {
             current.instruction_family_counts[index]
                 .saturating_sub(previous.instruction_family_counts[index])
@@ -1066,20 +1106,36 @@ fn delta_runtime_counters(
     previous: SmsRuntimePerformanceCounters,
 ) -> SmsRuntimePerformanceCounters {
     SmsRuntimePerformanceCounters {
-        scanlines_dispatched: current.scanlines_dispatched.saturating_sub(previous.scanlines_dispatched),
-        vdp_scanlines_rendered: current.vdp_scanlines_rendered.saturating_sub(previous.vdp_scanlines_rendered),
-        unconfigured_scanlines: current.unconfigured_scanlines.saturating_sub(previous.unconfigured_scanlines),
+        scanlines_dispatched: current
+            .scanlines_dispatched
+            .saturating_sub(previous.scanlines_dispatched),
+        vdp_scanlines_rendered: current
+            .vdp_scanlines_rendered
+            .saturating_sub(previous.vdp_scanlines_rendered),
+        unconfigured_scanlines: current
+            .unconfigured_scanlines
+            .saturating_sub(previous.unconfigured_scanlines),
         frames_completed: current.frames_completed.saturating_sub(previous.frames_completed),
     }
 }
 
 fn delta_audio_counters(current: SmsAudioCounters, previous: SmsAudioCounters) -> SmsAudioCounters {
     SmsAudioCounters {
-        psg_samples_captured: current.psg_samples_captured.saturating_sub(previous.psg_samples_captured),
-        psg_samples_consumed: current.psg_samples_consumed.saturating_sub(previous.psg_samples_consumed),
-        pcm_frames_produced: current.pcm_frames_produced.saturating_sub(previous.pcm_frames_produced),
-        pcm_frames_delivered: current.pcm_frames_delivered.saturating_sub(previous.pcm_frames_delivered),
-        pcm_frames_dropped: current.pcm_frames_dropped.saturating_sub(previous.pcm_frames_dropped),
+        psg_samples_captured: current
+            .psg_samples_captured
+            .saturating_sub(previous.psg_samples_captured),
+        psg_samples_consumed: current
+            .psg_samples_consumed
+            .saturating_sub(previous.psg_samples_consumed),
+        pcm_frames_produced: current
+            .pcm_frames_produced
+            .saturating_sub(previous.pcm_frames_produced),
+        pcm_frames_delivered: current
+            .pcm_frames_delivered
+            .saturating_sub(previous.pcm_frames_delivered),
+        pcm_frames_dropped: current
+            .pcm_frames_dropped
+            .saturating_sub(previous.pcm_frames_dropped),
     }
 }
 
@@ -1157,7 +1213,9 @@ fn operational_summary(
     let tstates_per_second = machine.z80_tstates_completed as f64 / seconds;
     let memory_transactions = machine.memory_read_transactions
         .saturating_add(machine.memory_write_transactions);
-    let io_transactions = machine.io_read_transactions.saturating_add(machine.io_write_transactions);
+    let io_transactions = machine
+        .io_read_transactions
+        .saturating_add(machine.io_write_transactions);
     let measured_machine_components = [
         ProfileMetric::Z80,
         ProfileMetric::BusMemory,
