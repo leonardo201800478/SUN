@@ -26,8 +26,7 @@ pub(crate) fn dispatch_m1_t4(
     // injected byte does not advance PC, so the immediate operand is read at
     // the unchanged PC by the established interrupt-handoff path.
     if immediate_register.is_some()
-        && (m1.purpose != M1Purpose::OpcodeFetch
-            || next_pc != m1.address.wrapping_add(1))
+        && (m1.purpose != M1Purpose::OpcodeFetch || next_pc != m1.address.wrapping_add(1))
     {
         return Ok(false);
     }
