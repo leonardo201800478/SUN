@@ -5237,14 +5237,9 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Some((register, is_increment)) = inc_dec_register_operation(opcode) {
-            let value = self.registers.read_register8(register);
-            let (result, flags) = if is_increment {
-                increment(value, self.architectural_state.f)
-            } else {
-                decrement(value, self.architectural_state.f)
-            };
-            self.registers.write_register8(register, result);
+        if let Some(flags) =
+            base::dispatch_inc_dec_register(opcode, &mut self.registers, self.architectural_state.f)
+        {
             self.write_flags(flags);
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;

@@ -6,8 +6,11 @@
 
 use crate::{
     Z80Registers,
-    alu8::{Alu8Result, apply_accumulator},
-    base_decode::{alu8_immediate_operation, alu8_indirect_hl_operation, alu8_register_operation},
+    alu8::{Alu8Result, apply_accumulator, decrement, increment},
+    base_decode::{
+        alu8_immediate_operation, alu8_indirect_hl_operation, alu8_register_operation,
+        inc_dec_register_operation,
+    },
 };
 
 /// Execute a register-source BASE ALU opcode after its M1 SAMPLE.
@@ -69,9 +72,32 @@ pub(crate) fn dispatch_indirect_hl_alu(
     ))
 }
 
+/// Execute a BASE register INC/DEC opcode after its M1 SAMPLE.
+///
+/// The sequencer retains ownership of PC/R, flags publication, timing and the
+/// instruction boundary. Memory-target opcodes are deliberately rejected here.
+pub(crate) fn dispatch_inc_dec_register(
+    opcode: u8,
+    registers: &mut Z80Registers,
+    previous_flags: u8,
+) -> Option<u8> {
+    let (register, is_increment) = inc_dec_register_operation(opcode)?;
+    let value = registers.read_register8(register);
+    let (result, flags) = if is_increment {
+        increment(value, previous_flags)
+    } else {
+        decrement(value, previous_flags)
+    };
+    registers.write_register8(register, result);
+    Some(flags)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{dispatch_immediate_alu, dispatch_indirect_hl_alu, dispatch_register_alu};
+    use super::{
+        dispatch_immediate_alu, dispatch_inc_dec_register, dispatch_indirect_hl_alu,
+        dispatch_register_alu,
+    };
     use crate::Z80Registers;
 
     #[test]
@@ -137,6 +163,62 @@ mod tests {
     fn immediate_and_indirect_alu_dispatch_reject_other_opcodes() {
         assert_eq!(dispatch_immediate_alu(0xC5, 0x12, 0xA5, 0x34), None);
         assert_eq!(dispatch_indirect_hl_alu(0x85, 0x12, 0xA5, 0x34), None);
+    }
+
+    #[test]
+    fn inc_dec_register_dispatch_covers_all_seven_registers_and_preserves_carry() {
+        let increment_opcodes = [0x04, 0x0C, 0x14, 0x1C, 0x24, 0x2C, 0x3C];
+        let decrement_opcodes = [0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x3D];
+
+        for (inc_opcode, dec_opcode) in increment_opcodes.into_iter().zip(decrement_opcodes) {
+            let register = crate::Z80Register8::from_opcode_field((inc_opcode >> 3) & 0x07)
+                .expect("register opcode must not select (HL)");
+            let mut registers = Z80Registers {
+                pc: 0x1234,
+                a: 0x7F,
+                bc: 0x7F7F,
+                de: 0x7F7F,
+                hl: 0x7F7F,
+                ..Z80Registers::default()
+            };
+
+            let inc_flags = dispatch_inc_dec_register(inc_opcode, &mut registers, 0x29)
+                .expect("INC register opcode belongs to subset");
+            assert_eq!(registers.read_register8(register), 0x80);
+            assert_eq!(inc_flags & 0x01, 0x01, "INC preserves carry");
+            assert_ne!(inc_flags & 0x04, 0, "INC 7F sets overflow");
+            assert_eq!(inc_flags & 0x02, 0, "INC clears N");
+            assert_eq!(registers.pc, 0x1234, "dispatch does not own PC");
+
+            registers.write_register8(register, 0x80);
+            let dec_flags = dispatch_inc_dec_register(dec_opcode, &mut registers, 0x29)
+                .expect("DEC register opcode belongs to subset");
+            assert_eq!(registers.read_register8(register), 0x7F);
+            assert_eq!(dec_flags & 0x01, 0x01, "DEC preserves carry");
+            assert_ne!(dec_flags & 0x04, 0, "DEC 80 sets overflow");
+            assert_ne!(dec_flags & 0x02, 0, "DEC sets N");
+            assert_eq!(registers.pc, 0x1234, "dispatch does not own PC");
+        }
+    }
+
+    #[test]
+    fn inc_dec_register_dispatch_rejects_memory_and_unrelated_opcodes() {
+        let mut registers = Z80Registers {
+            a: 0x5A,
+            bc: 0x1234,
+            de: 0x5678,
+            hl: 0x9ABC,
+            ..Z80Registers::default()
+        };
+        let before = registers;
+        for opcode in [0x34, 0x35, 0x03, 0xC5, 0x76] {
+            assert_eq!(
+                dispatch_inc_dec_register(opcode, &mut registers, 0xA5),
+                None,
+                "opcode {opcode:#04X} is outside register INC/DEC subset"
+            );
+            assert_eq!(registers, before);
+        }
     }
 
     #[test]
