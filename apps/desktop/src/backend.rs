@@ -19,7 +19,7 @@ use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
     SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput, SmsCpuRunStopReason,
     SmsDiagnosticSnapshot, SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode,
-    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode, ProfileMetric,
+    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode,
     ProfileSnapshot, SmsMachinePerformanceCounters, SmsRuntimePerformanceCounters,
 };
 
@@ -219,6 +219,8 @@ pub struct DesktopFramePacket {
     pub chronos_ticks: u128,
     pub pending_psg_samples: usize,
     pub pending_bus_transaction: bool,
+    pub backend_frame_time_ns: Option<u64>,
+    pub integrated_frame_time_ns: Option<u64>,
 }
 
 enum WorkerCommand {
@@ -658,7 +660,6 @@ fn run_sms_worker_loop<S, R>(
 
         let frame_start_chronos_ticks = session.current_time().ticks();
         let frame_started = Instant::now();
-        let tstates_before = session.machine_performance_counters().z80_tstates_completed;
         // Physical SMS1 /WAIT timing remains UNKNOWN; this path uses the
         // explicit sms1-ntsc-japan software-compatibility /WAIT policy
         // (WaitSource::SoftwareProfile) strictly for admitted operations.
@@ -683,14 +684,6 @@ fn run_sms_worker_loop<S, R>(
                     }
                 };
                 let emulation_time = frame_started.elapsed();
-                if session.profile_enabled() {
-                    let tstates_after = session.machine_performance_counters().z80_tstates_completed;
-                    session.record_profile_work(
-                        ProfileMetric::IntegratedMachineFrame,
-                        u64::try_from(emulation_time.as_nanos()).unwrap_or(u64::MAX),
-                        tstates_after.saturating_sub(tstates_before),
-                    );
-                }
                 let packet = DesktopFramePacket {
                     frame,
                     audio,
@@ -702,6 +695,8 @@ fn run_sms_worker_loop<S, R>(
                     chronos_ticks: session.current_time().ticks(),
                     pending_psg_samples: session.staged_frame_psg_samples(),
                     pending_bus_transaction: session.has_pending_bus_transaction(),
+                    backend_frame_time_ns: session.last_backend_frame_time_ns(),
+                    integrated_frame_time_ns: session.last_integrated_frame_time_ns(),
                     produced_frames,
                     mode4_frames,
                     unconfigured_frames,
