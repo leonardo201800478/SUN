@@ -8,6 +8,7 @@
 //! never participates in virtual-time advancement.
 
 use core::fmt;
+use std::time::Instant;
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
@@ -19,7 +20,8 @@ pub use sun_sms_runtime::{
     SmsCpuRunReport, SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsPendingIoOperation,
     SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeCompletedFrame,
     SmsRuntimeFrame, SmsRuntimeSoftwareFrameCaptureError, SmsRuntimeSoftwareFrameCaptureOutcome,
-    WaitSampleInput,
+    WaitSampleInput, ProfileMode, ProfileMetric, ProfileSnapshot, SmsMachinePerformanceCounters,
+    SmsRuntimePerformanceCounters,
 };
 use sun_z80_core::Z80Action;
 
@@ -424,6 +426,9 @@ where
                 .map_err(SmsAudioSessionFrameError::Audio)?;
         }
 
+        let profile_enabled = self.runtime.profile_enabled();
+        let started = profile_enabled.then(Instant::now);
+        let tstates_before = self.runtime.machine_performance_counters().z80_tstates_completed;
         let outcome = if SOFTWARE_WAIT {
             self.runtime
                 .run_software_modeled_frame_with_psg_capture_and_software_wait(
@@ -439,6 +444,14 @@ where
                 &mut wait_sample_provider,
             )
         };
+        if let Some(started) = started {
+            let tstates_after = self.runtime.machine_performance_counters().z80_tstates_completed;
+            self.runtime.record_profile_work(
+                ProfileMetric::MachineTotal,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                tstates_after.saturating_sub(tstates_before),
+            );
+        }
 
         match outcome {
             Err(error) => {
@@ -558,10 +571,19 @@ where
             self.digital_scratch[index] = sample.output;
         }
 
-        let report = match self.pipeline.process_into(
+        let dsp_started = self.runtime.profile_enabled().then(Instant::now);
+        let pipeline_result = self.pipeline.process_into(
             &self.digital_scratch[..self.pending_samples],
             &mut self.pcm_scratch,
-        ) {
+        );
+        if let Some(started) = dsp_started {
+            self.runtime.record_profile_work(
+                ProfileMetric::AudioDsp,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                self.pending_samples as u64,
+            );
+        }
+        let report = match pipeline_result {
             Ok(report) => report,
             Err(error) => {
                 self.last_audio_error = Some(error.to_string());
@@ -580,10 +602,18 @@ where
             .saturating_add(report.output_frames as u64);
         self.pending_samples = 0;
 
-        match self
+        let host_started = self.runtime.profile_enabled().then(Instant::now);
+        let submit_result = self
             .sink
-            .try_submit(&self.pcm_scratch[..report.output_frames])
-        {
+            .try_submit(&self.pcm_scratch[..report.output_frames]);
+        if let Some(started) = host_started {
+            self.runtime.record_profile_work(
+                ProfileMetric::AudioHostPipeline,
+                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                report.output_frames as u64,
+            );
+        }
+        match submit_result {
             Ok(write) => {
                 self.counters.pcm_frames_delivered = self
                     .counters
@@ -647,6 +677,27 @@ where
     /// This accessor does not transfer ownership, advance CHRONOS, or permit a
     /// second machine instance. Runtime advancement remains coordinated by the
     /// session owner.
+    /// Set the host profiling mode. NORMAL keeps cheap counters and avoids host-clock reads.
+    pub fn set_profile_mode(&mut self, mode: ProfileMode) {
+        self.runtime.set_profile_mode(mode);
+    }
+
+    pub const fn profile_mode(&self) -> ProfileMode {
+        self.runtime.profile_mode()
+    }
+
+    pub const fn profile_snapshot(&self) -> ProfileSnapshot {
+        self.runtime.profile_snapshot()
+    }
+
+    pub const fn machine_performance_counters(&self) -> SmsMachinePerformanceCounters {
+        self.runtime.machine_performance_counters()
+    }
+
+    pub const fn runtime_performance_counters(&self) -> SmsRuntimePerformanceCounters {
+        self.runtime.performance_counters()
+    }
+
     pub const fn runtime(&self) -> &SmsRuntime {
         &self.runtime
     }
