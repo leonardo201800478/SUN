@@ -7,6 +7,7 @@ mod firmware_manager;
 mod input;
 mod media;
 mod preferences;
+mod telemetry;
 pub mod video_presenter;
 
 use std::{
@@ -21,6 +22,8 @@ use std::{
 };
 
 use backend::{BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus};
+use audio_output::{PcmSinkStats, SmsAudioCounters};
+use telemetry::{ObservabilityConfig, OperationalLog};
 use commands::CommandId;
 use firmware_manager::{
     available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
@@ -32,12 +35,17 @@ use preferences::Preferences;
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
-use sun_sms_runtime::{SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode};
+use sun_sms_runtime::{
+    ProfileMetric, ProfileSnapshot, SmsMachinePerformanceCounters, SmsRuntimeCompletedFrame,
+    SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
+};
 use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let observability_config = ObservabilityConfig::from_env();
+    let operational_log = Rc::new(RefCell::new(OperationalLog::open().ok()));
     let preferences = Rc::new(RefCell::new(Preferences::load()));
     let graphics_backend = match select_graphics_backend() {
         Ok(selection) => selection,
@@ -61,6 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let firmware_entries = Arc::new(Mutex::new(Vec::<SmsFirmwareScanEntry>::new()));
     let firmware_scan_generation = Arc::new(AtomicU64::new(0));
     let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
+    video_presenter.borrow_mut().set_profile_mode(observability_config.mode);
     let session_worker = Rc::new(RefCell::new(None::<SmsDesktopWorker>));
     let gui_telemetry = Rc::new(RefCell::new(GuiTelemetry::default()));
     let backend = BackendCapabilities::integrated_idle();
@@ -106,7 +115,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window
         .set_firmware_status("Selecione uma pasta e execute o scan explícito de firmware.".into());
     refresh_firmware_options(&window, &firmware_entries, &preferences.borrow());
-    window.set_backend_status(backend.status().into());
+    let log_path = operational_log
+        .borrow()
+        .as_ref()
+        .map(|log| log.path().display().to_string())
+        .unwrap_or_else(|| "indisponível".to_owned());
+    window.set_backend_status(format!("{} · log: {}", backend.status(), log_path).into());
     window.set_session_ready(backend.sms_session);
     window.set_status_text(
         "Interface pronta. Selecione uma ROM SMS; a sessão só será marcada como pronta após a confirmação do worker."
@@ -639,6 +653,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let poll_worker = Rc::clone(&session_worker);
     let poll_presenter = Rc::clone(&video_presenter);
     let poll_telemetry = Rc::clone(&gui_telemetry);
+    let poll_log = Rc::clone(&operational_log);
+    let poll_config = observability_config;
     let weak_window = window.as_weak();
     let ui_timer = Timer::default();
     ui_timer.start(TimerMode::Repeated, Duration::from_millis(5), move || {
@@ -803,6 +819,23 @@ struct GuiTelemetry {
     frames_presented: u64,
     presenter_dropped: u64,
     last_presented_at: Option<Instant>,
+    last_reported_at: Option<Instant>,
+    session_started: bool,
+    deadline_misses: u64,
+    previous_profile: ProfileSnapshot,
+    previous_machine: SmsMachinePerformanceCounters,
+    previous_runtime: SmsRuntimePerformanceCounters,
+    previous_audio: SmsAudioCounters,
+    previous_sink: PcmSinkStats,
+    previous_produced_frames: u64,
+    previous_presented_frames: u64,
+    previous_dropped_frames: u64,
+    latest_profile: ProfileSnapshot,
+    latest_machine: SmsMachinePerformanceCounters,
+    latest_runtime: SmsRuntimePerformanceCounters,
+    latest_audio: SmsAudioCounters,
+    latest_sink: PcmSinkStats,
+    latest_emulation_time: Duration,
 }
 
 /// Map the visible region label to its stable preference key.
