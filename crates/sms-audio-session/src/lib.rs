@@ -195,6 +195,11 @@ where
     last_capture_ticks: Option<u128>,
     counters: SmsAudioCounters,
     last_audio_error: Option<String>,
+    backend_frame_started: Option<Instant>,
+    backend_frame_tstates_start: u64,
+    backend_frame_host_submit_ns: u64,
+    last_backend_frame_time_ns: Option<u64>,
+    last_integrated_frame_time_ns: Option<u64>,
     stopped: bool,
 }
 
@@ -243,6 +248,11 @@ where
             last_capture_ticks: None,
             counters: SmsAudioCounters::default(),
             last_audio_error: None,
+            backend_frame_started: None,
+            backend_frame_tstates_start: 0,
+            backend_frame_host_submit_ns: 0,
+            last_backend_frame_time_ns: None,
+            last_integrated_frame_time_ns: None,
             stopped: false,
         })
     }
@@ -540,6 +550,28 @@ where
         Ok(())
     }
 
+    fn finish_profiled_frame(&mut self) {
+        let Some(started) = self.backend_frame_started.take() else {
+            return;
+        };
+        let integrated_ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        let backend_ns = integrated_ns.saturating_sub(self.backend_frame_host_submit_ns);
+        let tstates = self
+            .runtime
+            .machine_performance_counters()
+            .z80_tstates_completed
+            .saturating_sub(self.backend_frame_tstates_start);
+        self.runtime.record_profile_work(ProfileMetric::BackendFrame, backend_ns, tstates);
+        self.runtime.record_profile_work(
+            ProfileMetric::IntegratedMachineFrame,
+            integrated_ns,
+            tstates,
+        );
+        self.last_backend_frame_time_ns = Some(backend_ns);
+        self.last_integrated_frame_time_ns = Some(integrated_ns);
+        self.backend_frame_host_submit_ns = 0;
+    }
+
     /// Retry a pending capture block after a transactional DSP failure.
     ///
     /// This does not advance CHRONOS. A successful DSP conversion consumes the
@@ -680,6 +712,10 @@ where
     /// Set the host profiling mode. NORMAL keeps cheap counters and avoids host-clock reads.
     pub fn set_profile_mode(&mut self, mode: ProfileMode) {
         self.runtime.set_profile_mode(mode);
+        self.backend_frame_started = None;
+        self.backend_frame_host_submit_ns = 0;
+        self.last_backend_frame_time_ns = None;
+        self.last_integrated_frame_time_ns = None;
     }
 
     pub const fn profile_mode(&self) -> ProfileMode {
@@ -692,6 +728,14 @@ where
 
     pub const fn profile_enabled(&self) -> bool {
         self.runtime.profile_enabled()
+    }
+
+    pub const fn last_backend_frame_time_ns(&self) -> Option<u64> {
+        self.last_backend_frame_time_ns
+    }
+
+    pub const fn last_integrated_frame_time_ns(&self) -> Option<u64> {
+        self.last_integrated_frame_time_ns
     }
 
     pub fn record_profile_work(&mut self, metric: ProfileMetric, elapsed_ns: u64, work_units: u64) {
