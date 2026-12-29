@@ -65,7 +65,7 @@ impl ProfileMetric {
             Self::BusMemory => "bus_memory_endpoint",
             Self::Vdp => "vdp_scanline_render",
             Self::Psg => "psg_input_clock",
-            Self::MachineTotal => "machine_total_inclusive",
+            Self::MachineTotal => "machine_runtime_slice_inclusive",
             Self::PsgCaptureRun => "psg_capture_run_inclusive",
             Self::AudioDsp => "audio_dsp",
             Self::VdpFrame => "vdp_frame_path_inclusive",
