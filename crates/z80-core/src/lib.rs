@@ -5184,7 +5184,7 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Some(prepared) = base::dispatch_inc_dec_register_pair(opcode, &self.registers) {
+        if let Some(prepared) = base::dispatch_inc_dec_register_pair(opcode, &self.registers, self.architectural_state.f) {
             let previous_flags = self.architectural_state.f;
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
