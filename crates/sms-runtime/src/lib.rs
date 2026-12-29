@@ -2285,7 +2285,7 @@ impl SmsRuntime {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
                         let display_height = cursor.display_height();
                         let render_started = self.machine.profile_enabled().then(Instant::now);
-                        let scanline_result = Self::render_mode4_rgb8_scanline(
+                        let rendered = Self::render_mode4_rgb8_scanline(
                             &mut self.machine,
                             scanline_index,
                             display_height,
@@ -2299,8 +2299,47 @@ impl SmsRuntime {
                                 1,
                             );
                         }
-                        let scanline = match scanline_result {
-                            Ok(scanline) => scanline,
+                        let scanline_result = rendered.map(|scanline| {
+                            self.performance_counters.vdp_scanlines_rendered = self
+                                .performance_counters
+                                .vdp_scanlines_rendered
+                                .saturating_add(1);
+                            if assembler.unconfigured_lines() > 0 {
+                                None
+                            } else {
+                                Some(scanline)
+                            }
+                        });
+                        match scanline_result {
+                            Ok(Some(scanline)) => {
+                                match assembler.accept_dispatched_line(boundary, scanline) {
+                                    Ok(Some(frame)) => self.pending_completed_frame = Some(frame),
+                                    Ok(None) => {}
+                                    Err(error) => {
+                                        assembler.poison_after_dispatch_failure();
+                                        return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
+                                    }
+                                }
+                            }
+                            Ok(None) => {
+                                if let Err(error) = assembler.accept_unconfigured_mode4_line(boundary) {
+                                    assembler.poison_after_dispatch_failure();
+                                    return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
+                                }
+                            }
+                            Err(VdpRenderError::BlockUnresolved(
+                                VdpRenderBlockReason::Mode4NotEnabled
+                                | VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                            )) => {
+                                self.performance_counters.unconfigured_scanlines = self
+                                    .performance_counters
+                                    .unconfigured_scanlines
+                                    .saturating_add(1);
+                                if let Err(error) = assembler.accept_unconfigured_line(boundary) {
+                                    assembler.poison_after_dispatch_failure();
+                                    return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
+                                }
+                            }
                             Err(error) => {
                                 assembler.poison_after_dispatch_failure();
                                 return Err(SmsRuntimeSoftwareFrameError::Line(
@@ -2310,16 +2349,6 @@ impl SmsRuntime {
                                     },
                                 ));
                             }
-                        };
-                        self.performance_counters.vdp_scanlines_rendered = self
-                            .performance_counters
-                            .vdp_scanlines_rendered
-                            .saturating_add(1);
-                        if let Some(frame) = assembler
-                            .accept_dispatched_line(boundary, scanline)
-                            .map_err(SmsRuntimeSoftwareFrameError::Assembly)?
-                        {
-                            self.pending_completed_frame = Some(frame);
                         }
                     }
                 }
@@ -2422,7 +2451,7 @@ impl SmsRuntime {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
                         let display_height = cursor.display_height();
                         let render_started = self.machine.profile_enabled().then(Instant::now);
-                        let scanline_result = Self::render_mode4_rgb8_scanline(
+                        let rendered = Self::render_mode4_rgb8_scanline(
                             &mut self.machine,
                             scanline_index,
                             display_height,
@@ -2436,8 +2465,47 @@ impl SmsRuntime {
                                 1,
                             );
                         }
-                        let scanline = match scanline_result {
-                            Ok(scanline) => scanline,
+                        let scanline_result = rendered.map(|scanline| {
+                            self.performance_counters.vdp_scanlines_rendered = self
+                                .performance_counters
+                                .vdp_scanlines_rendered
+                                .saturating_add(1);
+                            if assembler.unconfigured_lines() > 0 {
+                                None
+                            } else {
+                                Some(scanline)
+                            }
+                        });
+                        match scanline_result {
+                            Ok(Some(scanline)) => {
+                                match assembler.accept_dispatched_line(boundary, scanline) {
+                                    Ok(Some(frame)) => self.pending_completed_frame = Some(frame),
+                                    Ok(None) => {}
+                                    Err(error) => {
+                                        assembler.poison_after_dispatch_failure();
+                                        return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
+                                    }
+                                }
+                            }
+                            Ok(None) => {
+                                if let Err(error) = assembler.accept_unconfigured_mode4_line(boundary) {
+                                    assembler.poison_after_dispatch_failure();
+                                    return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
+                                }
+                            }
+                            Err(VdpRenderError::BlockUnresolved(
+                                VdpRenderBlockReason::Mode4NotEnabled
+                                | VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                            )) => {
+                                self.performance_counters.unconfigured_scanlines = self
+                                    .performance_counters
+                                    .unconfigured_scanlines
+                                    .saturating_add(1);
+                                if let Err(error) = assembler.accept_unconfigured_line(boundary) {
+                                    assembler.poison_after_dispatch_failure();
+                                    return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
+                                }
+                            }
                             Err(error) => {
                                 assembler.poison_after_dispatch_failure();
                                 return Err(SmsRuntimeSoftwareFrameError::Line(
@@ -2447,16 +2515,6 @@ impl SmsRuntime {
                                     },
                                 ));
                             }
-                        };
-                        self.performance_counters.vdp_scanlines_rendered = self
-                            .performance_counters
-                            .vdp_scanlines_rendered
-                            .saturating_add(1);
-                        if let Some(frame) = assembler
-                            .accept_dispatched_line(boundary, scanline)
-                            .map_err(SmsRuntimeSoftwareFrameError::Assembly)?
-                        {
-                            self.pending_completed_frame = Some(frame);
                         }
                     }
                 }
