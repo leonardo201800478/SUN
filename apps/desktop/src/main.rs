@@ -508,7 +508,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         *command_worker.borrow_mut() = Some(worker);
                                         window.set_session_ready(false);
                                         window.set_can_start(false);
-                                        window.set_backend_status(format!("Inicializando runtime SMS1, {boot_label} e saída WASAPI…").into());
+                                        let audio_enabled = command_preferences.borrow().audio_enabled;
+                                        window.set_audio_status(if audio_enabled {
+                                            "PSG/WASAPI inicializando".into()
+                                        } else {
+                                            "Processamento de áudio totalmente desativado".into()
+                                        });
+                                        window.set_backend_status(format!(
+                                            "Inicializando runtime SMS1, {boot_label} e {}…",
+                                            if audio_enabled { "saída WASAPI" } else { "áudio desativado" }
+                                        ).into());
                                     window.set_status_text("Composição SMS1 solicitada; o worker revalidará firmware e ROM antes de publicar a sessão. Identidade física permanece UNKNOWN.".into());
                                 }
                                 Err(error) => {
@@ -716,10 +725,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .as_ref()
                         .map(|log| log.path().display().to_string())
                         .unwrap_or_else(|| "indisponível".to_owned());
+                    let audio_disabled = message.contains("processamento de áudio totalmente desativado");
+                    window.set_audio_status(if audio_disabled {
+                        "Processamento de áudio totalmente desativado".into()
+                    } else {
+                        "PSG/WASAPI conectado".into()
+                    });
                     if startup {
                         if let Some(log) = poll_log.borrow_mut().as_mut() {
                             let _ = log.write_line(&format!(
-                                "SUN V2 | SMS | SOFTWARE_PROFILE=SMS1_NTSC_JAPAN | PHYSICAL_IDENTITY=UNKNOWN | RUNNING | Z80=active | VDP=software raster Mode4 | PSG=SN76489 | CHRONOS=serial | PRESENT=WGPU30 | AUDIO=WASAPI | OBSERVABILITY={} | INTERVAL_MS={} | BACKEND_BUDGET_US={} | LOG={}",
+                                "SUN V2 | SMS | SOFTWARE_PROFILE=SMS1_NTSC_JAPAN | PHYSICAL_IDENTITY=UNKNOWN | RUNNING | Z80=active | VDP=software raster Mode4 | PSG=SN76489 | CHRONOS=serial | PRESENT=WGPU30 | AUDIO={} | OBSERVABILITY={} | INTERVAL_MS={} | BACKEND_BUDGET_US={} | LOG={}",
+                                if audio_disabled { "DISABLED" } else { "WASAPI" },
                                 poll_config.mode_label(),
                                 poll_config.interval.as_millis(),
                                 poll_config.frame_budget.as_micros(),
