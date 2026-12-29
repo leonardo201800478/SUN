@@ -566,7 +566,7 @@ fn run_audio_dsp_benchmark(
                 .expect("bounded DSP block must process")
         });
         assert!(report.output_frames > 0);
-        stages[ProfileMetric::AudioDsp as usize].work_units += report.output_frames as u64;
+        stages[ProfileMetric::AudioDsp as usize].work_units += report.input_frames as u64;
         let block_digest = hash_f32(&pcm_output[..report.output_frames]);
         digest = mix_digest(digest, block_digest);
     }
@@ -720,7 +720,8 @@ fn run_presenter_pack_benchmark(
                 .expect("valid SMS runtime frame must pack")
                 .byte_len()
         });
-        stages[ProfileMetric::PresenterPack as usize].work_units += 1;
+        stages[ProfileMetric::PresenterPack as usize].work_units +=
+            (SMS_FRAME_WIDTH * SMS_FRAME_HEIGHT) as u64;
         let block_digest = hash_bytes(&scratch[..byte_len]);
         if sample == 0 {
             digest = block_digest;
@@ -777,7 +778,8 @@ fn run_presenter_upload_benchmark(
         });
         assert_eq!(report.width as usize, SMS_FRAME_WIDTH);
         assert_eq!(report.height as usize, SMS_FRAME_HEIGHT);
-        stages[ProfileMetric::PresenterUpload as usize].work_units += 1;
+        stages[ProfileMetric::PresenterUpload as usize].work_units +=
+            u64::try_from(packed.byte_len()).unwrap_or(u64::MAX);
     }
 
     Ok(PresenterSummary {
@@ -930,6 +932,7 @@ fn run_integrated_benchmark(
     let mut summary = IntegratedSummary::default();
     for sample in 0..MEASURED_RUNS {
         let frame_index = (WARMUP_RUNS + sample) as u64;
+        let tstates_before = runtime.machine_performance_counters().z80_tstates_completed;
         let frame = measure_stage(
             profiler,
             stages,
@@ -939,7 +942,9 @@ fn run_integrated_benchmark(
                     .expect("integrated backend machine frame must complete")
             },
         );
-        stages[ProfileMetric::IntegratedMachineFrame as usize].work_units += 1;
+        let tstates_after = runtime.machine_performance_counters().z80_tstates_completed;
+        stages[ProfileMetric::IntegratedMachineFrame as usize].work_units +=
+            tstates_after.saturating_sub(tstates_before);
 
         let current_frame_digest = frame_digest(&frame);
         if sample == 0 && current_frame_digest != expected_vdp_digest {
@@ -1002,20 +1007,21 @@ fn percentile_nearest_rank(values: &mut [u64], percentile: usize) -> u64 {
 
 fn unit_label(metric: ProfileMetric) -> &'static str {
     match metric {
-        ProfileMetric::MachineTotal | ProfileMetric::PsgCaptureRun => "tstates",
+        ProfileMetric::MachineTotal
+        | ProfileMetric::PsgCaptureRun
+        | ProfileMetric::IntegratedMachineFrame
+        | ProfileMetric::BackendFrame => "tstates",
         ProfileMetric::AudioDsp => "digital_samples",
         ProfileMetric::AudioHostPipeline => "pcm_frames",
-        ProfileMetric::VdpFrame
-        | ProfileMetric::PresenterPack
-        | ProfileMetric::PresenterUpload
-        | ProfileMetric::IntegratedMachineFrame => "frames",
+        ProfileMetric::Vdp => "scanlines",
+        ProfileMetric::PresenterPack => "pixels",
+        ProfileMetric::PresenterUpload => "bytes",
+        ProfileMetric::VdpFrame => "frames",
         ProfileMetric::Chronos
         | ProfileMetric::Z80
         | ProfileMetric::BusMemory
-        | ProfileMetric::Vdp
-        | ProfileMetric::Psg => "unspecified",
-        ProfileMetric::BusIo => "transactions",
-        ProfileMetric::BackendFrame => "frames",
+        | ProfileMetric::Psg
+        | ProfileMetric::BusIo => "unspecified",
     }
 }
 

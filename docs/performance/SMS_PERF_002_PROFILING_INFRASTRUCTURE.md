@@ -34,8 +34,10 @@ CHRONOS time. The disabled path invokes the operation without reading the clock.
 4. Record frame, instruction, transaction and device-advance sample counts
    separately in workload/harness metadata; this crate does not invent a
    frame boundary.
-5. Instrumentation must be disabled for the baseline comparison, then enabled
-   in a paired run to quantify overhead.
+5. Compare NORMAL (always-on counters, duration timing disabled) with PROFILE
+   (the same counters plus host-clock spans and histograms) to quantify the
+   incremental profiler cost. This does not isolate the cost of NORMAL counters
+   against a pre-instrumentation build; that requires a separate baseline.
 6. Report raw histogram/counters, exact source SHA, build profile, toolchain,
    host, workload and configuration. Hosted CI is regression evidence, not
    target-machine sign-off.

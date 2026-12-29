@@ -836,6 +836,7 @@ impl SmsMachine {
         self.context.generation = new_generation;
         authority.next_generation = new_generation.checked_add(1);
         self.active_instruction_id = None;
+        self.deep_prefix_state = 0;
         self.pending_wait_sample = None;
         self.wait_sample_cursor = None;
         self.pending_io_write_authorization = None;
@@ -3922,6 +3923,24 @@ mod tests {
         assert_eq!(deep.performance_counters().instruction_family_counts[0], 1);
         assert_eq!(deep.performance_counters().instruction_family_counts[1], 1);
         assert_eq!(deep.profile_mode(), ProfileMode::Deep);
+    }
+
+    #[test]
+    fn cpu_reset_clears_transient_deep_prefix_tracking() {
+        let (mut authority, machine_context) = sms1_reset_authority_context();
+        let mut machine = synthetic_machine_with_context(
+            vec![0],
+            0,
+            Z80Registers::default(),
+            machine_context,
+        );
+        machine.set_profile_mode(ProfileMode::Deep);
+        machine.deep_prefix_state = 3;
+
+        machine.reset_cpu(&mut authority).unwrap();
+
+        assert_eq!(machine.deep_prefix_state, 0);
+        assert_eq!(machine.profile_mode(), ProfileMode::Deep);
     }
 
     fn run_authorized_psg_out(

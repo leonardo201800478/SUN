@@ -91,6 +91,9 @@ pub struct MetricSnapshot {
     /// Total workload units associated with these duration samples.
     pub work_units: u64,
     pub total_ns: u64,
+    /// Exact for cumulative snapshots; interval deltas contain the upper bound
+    /// of the highest non-empty histogram bucket because cumulative histogram
+    /// counts cannot recover an exact interval maximum.
     pub max_ns: u64,
     /// Log2 histogram. Bucket 0 represents 0–1 ns; bucket N>0 represents
     /// (2^(N-1), 2^N] ns. Bucket 63 saturates through u64::MAX.
@@ -195,6 +198,8 @@ impl ProfileSnapshot {
             {
                 *output_count = current_count.saturating_sub(*prior_count);
             }
+            // The interval's exact maximum is not derivable from cumulative
+            // histogram deltas; retain the upper bound of its highest bucket.
             output.max_ns = output
                 .histogram
                 .iter()
@@ -419,22 +424,26 @@ mod tests {
         let mut recorder = ProfileRecorder::new(true);
         recorder.record_work(ProfileMetric::Z80, 4, 2);
         let before = recorder.snapshot();
-        recorder.record_work(ProfileMetric::Z80, 8, 3);
+        recorder.record_work(ProfileMetric::Z80, 7, 3);
         let after = recorder.snapshot();
 
         let delta = after.delta_since(&before);
         let delta_stats = delta.metric(ProfileMetric::Z80);
         assert_eq!(delta_stats.samples, 1);
         assert_eq!(delta_stats.work_units, 3);
-        assert_eq!(delta_stats.total_ns, 8);
+        assert_eq!(delta_stats.total_ns, 7);
         assert_eq!(delta_stats.max_ns, 8);
+        assert_eq!(after.metric(ProfileMetric::Z80).max_ns, 7);
 
         let mut merged = before;
         merged.merge(&delta);
-        assert_eq!(
-            merged.metric(ProfileMetric::Z80),
-            after.metric(ProfileMetric::Z80)
-        );
+        let merged_stats = merged.metric(ProfileMetric::Z80);
+        let after_stats = after.metric(ProfileMetric::Z80);
+        assert_eq!(merged_stats.samples, after_stats.samples);
+        assert_eq!(merged_stats.work_units, after_stats.work_units);
+        assert_eq!(merged_stats.total_ns, after_stats.total_ns);
+        assert_eq!(merged_stats.histogram, after_stats.histogram);
+        assert_eq!(merged_stats.max_ns, 8);
     }
 
     #[test]

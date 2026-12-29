@@ -849,14 +849,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ).into());
             window.set_status_text(status_message.into());
 
-            if packet
-                .backend_frame_time_ns
-                .is_some_and(|elapsed_ns| {
-            u128::from(elapsed_ns) > poll_config.frame_budget.as_nanos()
-        })
-            {
-                telemetry.deadline_misses = telemetry.deadline_misses.saturating_add(1);
-            }
+            telemetry.deadline_misses = packet.deadline_misses;
             let mut current_profile = packet.profile;
             current_profile.merge(&poll_presenter.borrow().profile_snapshot());
             let current_machine = packet.machine_performance;
@@ -1180,7 +1173,7 @@ fn metric_summary(profile: &ProfileSnapshot, metric: ProfileMetric) -> String {
     let p99_us = stats.percentile_upper_bound_ns(99).unwrap_or(0) / 1_000;
     let max_us = stats.max_ns / 1_000;
     format!(
-        "avg={mean_us}us p50={p50_us}us p95={p95_us}us p99={p99_us}us max={max_us}us n={}",
+        "avg={mean_us}us p50_upper={p50_us}us p95_upper={p95_us}us p99_upper={p99_us}us max_bucket_upper={max_us}us n={}",
         stats.samples
     )
 }

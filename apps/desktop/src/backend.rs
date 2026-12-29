@@ -213,6 +213,7 @@ pub struct DesktopFramePacket {
     pub last_mode4_lines: u16,
     pub last_total_lines: u16,
     pub dropped_frames: u64,
+    pub deadline_misses: u64,
     pub profile: ProfileSnapshot,
     pub machine_performance: SmsMachinePerformanceCounters,
     pub runtime_performance: SmsRuntimePerformanceCounters,
@@ -478,6 +479,20 @@ fn run_sms_worker(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn next_deadline_miss_count(
+    current: u64,
+    backend_frame_time_ns: Option<u64>,
+    frame_budget: Duration,
+) -> u64 {
+    if backend_frame_time_ns
+        .is_some_and(|elapsed_ns| u128::from(elapsed_ns) > frame_budget.as_nanos())
+    {
+        current.saturating_add(1)
+    } else {
+        current
+    }
+}
+
 fn run_sms_worker_loop<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     media_path: PathBuf,
@@ -502,6 +517,7 @@ fn run_sms_worker_loop<S, R>(
     let mut produced_frames = 0_u64;
     let mut mode4_frames = 0_u64;
     let mut unconfigured_frames = 0_u64;
+    let mut deadline_misses = 0_u64;
     let mut last_total_lines = 0_u16;
     let mut dropped_frames = 0_u64;
     loop {
@@ -562,6 +578,7 @@ fn run_sms_worker_loop<S, R>(
                             unconfigured_frames = 0;
                             last_total_lines = 0;
                             dropped_frames = 0;
+                            deadline_misses = 0;
                             let _ = statuses.send(WorkerStatus::ResetComplete);
                         }
                         Err(error) => {
@@ -623,6 +640,7 @@ fn run_sms_worker_loop<S, R>(
                         unconfigured_frames = 0;
                         last_total_lines = 0;
                         dropped_frames = 0;
+                        deadline_misses = 0;
                         let _ = statuses.send(WorkerStatus::ResetComplete);
                     }
                     Err(error) => {
@@ -671,6 +689,10 @@ fn run_sms_worker_loop<S, R>(
                 let (last_unconfigured_lines, last_mode4_lines) = match &frame {
                     SmsRuntimeCompletedFrame::Mode4(_) => {
                         mode4_frames = mode4_frames.saturating_add(1);
+                        last_total_lines = session
+                            .runtime()
+                            .raster_cursor()
+                            .map_or(192, |cursor| cursor.region().frame_lines());
                         (0_u16, 192_u16)
                     }
                     SmsRuntimeCompletedFrame::Unconfigured {
@@ -685,6 +707,12 @@ fn run_sms_worker_loop<S, R>(
                     }
                 };
                 let emulation_time = frame_started.elapsed();
+                let backend_frame_time_ns = session.last_backend_frame_time_ns();
+                deadline_misses = next_deadline_miss_count(
+                    deadline_misses,
+                    backend_frame_time_ns,
+                    observability.frame_budget,
+                );
                 let packet = DesktopFramePacket {
                     frame,
                     audio,
@@ -696,7 +724,7 @@ fn run_sms_worker_loop<S, R>(
                     chronos_ticks: session.current_time().ticks(),
                     pending_psg_samples: session.staged_frame_psg_samples(),
                     pending_bus_transaction: session.has_pending_bus_transaction(),
-                    backend_frame_time_ns: session.last_backend_frame_time_ns(),
+                    backend_frame_time_ns,
                     integrated_frame_time_ns: session.last_integrated_frame_time_ns(),
                     produced_frames,
                     mode4_frames,
@@ -705,6 +733,7 @@ fn run_sms_worker_loop<S, R>(
                     last_mode4_lines,
                     last_total_lines,
                     dropped_frames,
+                    deadline_misses,
                 };
                 match frames.try_send(packet) {
                     Ok(()) => {}
@@ -832,7 +861,16 @@ fn reset_session(
 
 #[cfg(test)]
 mod tests {
-    use super::{BackendCapabilities, NEXT_SESSION_OWNER};
+    use super::{BackendCapabilities, NEXT_SESSION_OWNER, next_deadline_miss_count};
+
+    #[test]
+    fn deadline_miss_counter_uses_strict_backend_frame_budget_and_is_cumulative() {
+        let budget = std::time::Duration::from_micros(8_000);
+        assert_eq!(next_deadline_miss_count(0, None, budget), 0);
+        assert_eq!(next_deadline_miss_count(0, Some(8_000_000), budget), 0);
+        assert_eq!(next_deadline_miss_count(0, Some(8_000_001), budget), 1);
+        assert_eq!(next_deadline_miss_count(1, Some(9_000_000), budget), 2);
+    }
     use crate::ObservabilityConfig;
 
     #[test]
@@ -1147,6 +1185,11 @@ mod tests {
         assert_eq!(packet.mode4_frames, 0);
         assert_eq!(packet.last_unconfigured_lines, 192);
         assert_eq!(packet.last_total_lines, 262);
+        assert_eq!(packet.runtime_performance.scanlines_dispatched, 262);
+        assert_eq!(packet.runtime_performance.unconfigured_scanlines, 192);
+        assert_eq!(packet.runtime_performance.vdp_scanlines_rendered, 0);
+        assert_eq!(packet.runtime_performance.frames_completed, 1);
+        assert_eq!(packet.deadline_misses, 0);
         assert!(packet.audio.psg_samples_captured > 0);
         while let Ok(status) = status_rx.try_recv() {
             if let WorkerStatus::Stopped(diag) = status {

@@ -135,8 +135,8 @@ fn ntsc_autonomous_raster_dispatches_262_lines_and_assembles_192_visible_lines()
     let runtime_counters = runtime.performance_counters();
     assert_eq!(runtime_counters.frames_completed, 1);
     assert_eq!(runtime_counters.scanlines_dispatched, 262);
-    assert_eq!(runtime_counters.unconfigured_scanlines, 192);
-    assert_eq!(runtime_counters.vdp_scanlines_rendered, 0);
+    assert_eq!(runtime_counters.unconfigured_scanlines, 0);
+    assert_eq!(runtime_counters.vdp_scanlines_rendered, 192);
     assert_eq!(
         runtime
             .profile_snapshot()

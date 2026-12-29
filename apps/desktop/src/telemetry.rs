@@ -178,16 +178,8 @@ fn run_log_writer(
     while let Ok(command) = receiver.recv() {
         match command {
             LogCommand::Line(line) => {
-                let dropped = dropped_lines.swap(0, Ordering::Relaxed);
-                if dropped != 0 {
-                    let notice =
-                        format!("[host_log_dropped={dropped}] prior summaries were not queued");
-                    if writeln!(writer, "{notice}").is_err() {
-                        break;
-                    }
-                    if console_attached {
-                        let _ = writeln!(io::stdout().lock(), "{notice}");
-                    }
+                if write_dropped_notice(&mut writer, console_attached, &dropped_lines).is_err() {
+                    break;
                 }
                 if writeln!(writer, "{line}").is_err() || writer.flush().is_err() {
                     break;
@@ -199,10 +191,30 @@ fn run_log_writer(
                     }
                 }
             }
-            LogCommand::Shutdown => break,
+            LogCommand::Shutdown => {
+                let _ = write_dropped_notice(&mut writer, console_attached, &dropped_lines);
+                break;
+            }
         }
     }
     let _ = writer.flush();
+}
+
+fn write_dropped_notice(
+    writer: &mut BufWriter<File>,
+    console_attached: bool,
+    dropped_lines: &AtomicU64,
+) -> io::Result<()> {
+    let dropped = dropped_lines.swap(0, Ordering::Relaxed);
+    if dropped == 0 {
+        return Ok(());
+    }
+    let notice = format!("[host_log_dropped={dropped}] prior summaries were not queued");
+    writeln!(writer, "{notice}")?;
+    if console_attached {
+        let _ = writeln!(io::stdout().lock(), "{notice}");
+    }
+    Ok(())
 }
 
 fn log_directory() -> io::Result<PathBuf> {
@@ -259,6 +271,84 @@ mod tests {
                 .and_then(|name| name.to_str()),
             Some("logs")
         );
+    }
+
+    #[test]
+    fn operational_log_queue_is_bounded_and_reports_dropped_summaries() {
+        let directory = env::temp_dir().join(format!(
+            "sun-operational-log-bounded-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("host clock is after epoch")
+                .as_nanos()
+        ));
+        fs::create_dir_all(&directory).expect("temporary log directory");
+        let path = directory.join("runtime.log");
+        let file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .expect("log file opens");
+        let (sender, receiver) = mpsc::sync_channel(LOG_QUEUE_CAPACITY);
+        let dropped_lines = Arc::new(AtomicU64::new(0));
+        let writer_dropped_lines = Arc::clone(&dropped_lines);
+        let (release_tx, release_rx) = mpsc::channel();
+        let writer = thread::spawn(move || {
+            release_rx.recv().expect("writer release signal");
+            run_log_writer(file, receiver, false, writer_dropped_lines);
+        });
+        let mut log = OperationalLog {
+            path: path.clone(),
+            sender,
+            writer: Some(writer),
+            dropped_lines,
+        };
+
+        for index in 0..LOG_QUEUE_CAPACITY {
+            log.write_line(&format!("queued-{index}"))
+                .expect("bounded queue accepts capacity");
+        }
+        let error = log
+            .write_line("overflow")
+            .expect_err("queue must reject one item beyond capacity");
+        assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+
+        release_tx.send(()).expect("release writer");
+        log.shutdown();
+        let contents = fs::read_to_string(&path).expect("log contents readable");
+        assert!(contents.contains("[host_log_dropped=1]"));
+        assert!(contents.contains("queued-0"));
+        assert!(contents.contains("queued-3"));
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn operational_log_flushes_final_drop_count_on_shutdown() {
+        let directory = env::temp_dir().join(format!(
+            "sun-operational-log-final-drop-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("host clock is after epoch")
+                .as_nanos()
+        ));
+        fs::create_dir_all(&directory).expect("temporary log directory");
+        let path = directory.join("runtime.log");
+        let file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .expect("log file opens");
+        let dropped_lines = Arc::new(AtomicU64::new(3));
+        let (sender, receiver) = mpsc::sync_channel(1);
+        sender.send(LogCommand::Shutdown).expect("shutdown queues");
+
+        run_log_writer(file, receiver, false, dropped_lines);
+
+        let contents = fs::read_to_string(&path).expect("log contents readable");
+        assert!(contents.contains("[host_log_dropped=3]"));
+        let _ = fs::remove_dir_all(directory);
     }
 
     #[test]

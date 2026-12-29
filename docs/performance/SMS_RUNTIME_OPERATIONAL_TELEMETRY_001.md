@@ -40,7 +40,7 @@ The host emits a startup summary, one aggregate report per configured interval w
 - Linux desktop launch: `$XDG_STATE_HOME/sun/logs/runtime.log`, or `~/.local/state/sun/logs/runtime.log`.
 - The GUI status text exposes the resolved log path.
 
-The UI performs only a non-blocking enqueue to a bounded queue (capacity four). A dedicated host writer thread owns file and console I/O. If the queue fills, a summary is dropped and the writer records the number of dropped summaries on the next accepted line. No machine, CHRONOS, Z80, bus, memory, VDP, PSG or DSP path performs filesystem I/O.
+The UI performs only a non-blocking enqueue to a bounded queue (capacity four). A dedicated host writer thread owns file and console I/O. If the queue fills, a summary is dropped and the writer records the number of dropped summaries on the next accepted line or at orderly shutdown. Deadline misses are counted in the backend worker before frame-packet enqueue, so a packet dropped by the GUI queue does not erase the cumulative count carried by the next packet. The count resets when the worker session is reset. No machine, CHRONOS, Z80, bus, memory, VDP, PSG or DSP path performs filesystem I/O.
 
 Host log timestamps are wall-clock timestamps. They are not CHRONOS timestamps and never control virtual time.
 
@@ -93,7 +93,7 @@ The pending bus request is currently a 0/1 gauge, not a historical pending-trans
 
 ## 7. Profiling overhead and deterministic equivalence
 
-The benchmark executable adds `--profile-overhead-only`. It runs paired NORMAL/PROFILE measurements against the synthetic NOP runtime workload, alternates run order, and reports mean/p50/p95/p99 plus the measured overhead. It compares machine snapshots, CHRONOS time and machine counters between modes.
+The benchmark executable adds `--profile-overhead-only`. It runs paired NORMAL/PROFILE measurements against the synthetic NOP runtime workload, alternates run order, and reports mean/p50/p95/p99 plus the measured overhead. It compares machine snapshots, CHRONOS time and machine counters between modes. This isolates the additional PROFILE clock/histogram cost over NORMAL's always-on counters; it does not measure the cost of those always-on counters against a pre-instrumentation build.
 
 The CI step has no arbitrary performance threshold because shared runners are noisy. The output is classified as **SYNTHETIC MACHINE-ONLY**. It does not represent gameplay, desktop presentation or audio callback overhead.
 
