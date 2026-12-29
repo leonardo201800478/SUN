@@ -2468,12 +2468,13 @@ impl SmsMachine {
             }
         }
 
-        let deep_opcode_sample = input.opcode_sample.map(|sample| sample.value() as u8);
         self.profile_recorder.measure(ProfileMetric::Z80, || {
             self.bridge.complete_grant(grant, input)
         }).map_err(SmsMachineError::Bridge)?;
-        if let Some(opcode) = deep_opcode_sample {
-            self.observe_deep_opcode_sample(opcode);
+        if self.profile_mode() == ProfileMode::Deep {
+            if let Some(sample) = input.opcode_sample {
+                self.observe_deep_opcode_sample(sample.value() as u8);
+            }
         }
         self.performance_counters.z80_tstates_completed = self
             .performance_counters
