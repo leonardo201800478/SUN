@@ -32,9 +32,9 @@ mod snapshot;
 pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV3};
 
 pub use sun_sms_machine::{
-    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsControllerInput, SmsMachine, SmsMachineContext,
-    SmsMachineContextAuthority, SmsVdpRasterCursor, ProfileMode, ProfileMetric, ProfileSnapshot,
-    SmsMachinePerformanceCounters,
+    DeviceModelIdentity, ProfileMetric, ProfileMode, ProfileSnapshot, SMS1_NTSC_JAPAN,
+    SmsControllerInput, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+    SmsMachinePerformanceCounters, SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
 use sun_sms_machine::{
@@ -242,7 +242,8 @@ impl SmsRuntime {
     }
 
     pub fn record_profile_work(&mut self, metric: ProfileMetric, elapsed_ns: u64, work_units: u64) {
-        self.machine.record_profile_work(metric, elapsed_ns, work_units);
+        self.machine
+            .record_profile_work(metric, elapsed_ns, work_units);
     }
 
     pub const fn machine_performance_counters(&self) -> SmsMachinePerformanceCounters {
@@ -2402,10 +2403,8 @@ impl SmsRuntime {
         }
 
         if let Some(frame) = self.pending_completed_frame.take() {
-            self.performance_counters.frames_completed = self
-                .performance_counters
-                .frames_completed
-                .saturating_add(1);
+            self.performance_counters.frames_completed =
+                self.performance_counters.frames_completed.saturating_add(1);
             return Ok(SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
                 frame: SmsRuntimeCompletedFrame::Mode4(frame),
                 samples_written: collected_samples.len(),
@@ -2416,10 +2415,8 @@ impl SmsRuntime {
             let frame = assembler
                 .complete_unconfigured_frame(target_frame, total_lines)
                 .map_err(SmsRuntimeSoftwareFrameCaptureError::Assembly)?;
-            self.performance_counters.frames_completed = self
-                .performance_counters
-                .frames_completed
-                .saturating_add(1);
+            self.performance_counters.frames_completed =
+                self.performance_counters.frames_completed.saturating_add(1);
             return Ok(SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
                 frame,
                 samples_written: collected_samples.len(),
