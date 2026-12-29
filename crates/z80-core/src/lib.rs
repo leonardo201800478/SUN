@@ -4876,7 +4876,6 @@ impl Z80 {
             return Ok(());
         }
 
-
         if opcode == 0xE9 {
             self.registers.pc = self.registers.hl;
             self.registers.r = m1.refresh_after_m1;
@@ -5017,7 +5016,6 @@ impl Z80 {
             return Ok(());
         }
 
-
         if execute::base::dispatch_m1_t4(self, m1, opcode, next_pc)? {
             return Ok(());
         }
@@ -5096,7 +5094,6 @@ impl Z80 {
             });
             return Ok(());
         }
-
 
         if alu8_immediate_operation(opcode).is_some() {
             self.registers.pc = next_pc;
