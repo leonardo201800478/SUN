@@ -4,9 +4,9 @@ use std::{
     io::{self, BufWriter, IsTerminal, Write},
     path::{Path, PathBuf},
     sync::{
+        Arc,
         atomic::{AtomicU64, Ordering},
         mpsc::{self, Receiver, SyncSender, TrySendError},
-        Arc,
     },
     thread::{self, JoinHandle},
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -39,7 +39,9 @@ impl ObservabilityConfig {
         Self::from_values(
             env::var("SUN_OBSERVABILITY_MODE").ok().as_deref(),
             env::var("SUN_OBSERVABILITY_INTERVAL_MS").ok().as_deref(),
-            env::var("SUN_OBSERVABILITY_FRAME_BUDGET_US").ok().as_deref(),
+            env::var("SUN_OBSERVABILITY_FRAME_BUDGET_US")
+                .ok()
+                .as_deref(),
         )
     }
 
@@ -49,7 +51,12 @@ impl ObservabilityConfig {
         frame_budget_us: Option<&str>,
     ) -> Self {
         let defaults = Self::default();
-        let mode = match mode.unwrap_or("NORMAL").trim().to_ascii_uppercase().as_str() {
+        let mode = match mode
+            .unwrap_or("NORMAL")
+            .trim()
+            .to_ascii_uppercase()
+            .as_str()
+        {
             "PROFILE" => ProfileMode::Profile,
             "DEEP" => ProfileMode::Deep,
             _ => ProfileMode::Normal,
@@ -173,9 +180,8 @@ fn run_log_writer(
             LogCommand::Line(line) => {
                 let dropped = dropped_lines.swap(0, Ordering::Relaxed);
                 if dropped != 0 {
-                    let notice = format!(
-                        "[host_log_dropped={dropped}] prior summaries were not queued"
-                    );
+                    let notice =
+                        format!("[host_log_dropped={dropped}] prior summaries were not queued");
                     if writeln!(writer, "{notice}").is_err() {
                         break;
                     }
@@ -207,7 +213,11 @@ fn log_directory() -> io::Result<PathBuf> {
         return Ok(PathBuf::from(root).join("sun").join("logs"));
     }
     if let Some(home) = env::var_os("HOME") {
-        return Ok(PathBuf::from(home).join(".local").join("state").join("sun").join("logs"));
+        return Ok(PathBuf::from(home)
+            .join(".local")
+            .join("state")
+            .join("sun")
+            .join("logs"));
     }
     let executable = env::current_exe()?;
     let parent = executable.parent().unwrap_or_else(|| Path::new("."));
