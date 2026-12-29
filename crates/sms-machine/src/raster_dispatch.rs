@@ -501,6 +501,7 @@ impl SmsMachine {
         )
     }
 
+    /// Advance CPU and dispatch one raster boundary using the shared audio policy.
     pub fn run_until_vdp_line_boundary_with_audio_policy<F>(
         &mut self,
         boundary: SmsVdpLineBoundary,
@@ -611,6 +612,7 @@ impl SmsMachine {
         Ok(SmsVdpBoundaryRunOutcome::Dispatched { cpu, vdp })
     }
 
+    /// Same policy-aware raster advance using the admitted software-profile WAIT policy.
     pub fn run_until_vdp_line_boundary_with_audio_policy_and_software_wait(
         &mut self,
         boundary: SmsVdpLineBoundary,
