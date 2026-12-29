@@ -10148,10 +10148,7 @@ mod tests {
 
         let mut partitioned = make_machine();
         partitioned.set_controller_input(input);
-        assert_eq!(
-            run_instruction_one_tstate_horizons(&mut partitioned),
-            0x78
-        );
+        assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x78);
 
         assert_eq!(partitioned.current_time(), continuous.current_time());
         assert_eq!(
@@ -10195,10 +10192,7 @@ mod tests {
         assert_eq!(run_fixture_instruction(&mut continuous), 0x79);
 
         let mut partitioned = make_machine();
-        assert_eq!(
-            run_instruction_one_tstate_horizons(&mut partitioned),
-            0x79
-        );
+        assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x79);
 
         assert_eq!(partitioned.current_time(), continuous.current_time());
         assert_eq!(
@@ -10223,5 +10217,4 @@ mod tests {
         assert!(terminal.commit_effect_id(0).is_some());
         assert!(!partitioned.bridge().adapter().has_pending_transaction());
     }
-
 }
