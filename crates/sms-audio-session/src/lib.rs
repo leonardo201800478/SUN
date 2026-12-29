@@ -313,12 +313,23 @@ where
             return Err(SmsAudioSessionError::Stopped);
         }
         if !self.audio_enabled {
+            let profile_enabled = self.runtime.profile_enabled();
+            let started = profile_enabled.then(Instant::now);
+            let tstates_before = self.runtime.machine_performance_counters().z80_tstates_completed;
             let run = self.runtime.run_sms_until_with_audio_policy(
                 constraints,
                 max_tstates,
                 sun_audio_policy::AudioProcessingMode::Disabled,
                 &mut wait_sample_provider,
             ).map_err(|_| SmsAudioSessionError::MachineWithoutAudio)?;
+            if let Some(started) = started {
+                let tstates_after = self.runtime.machine_performance_counters().z80_tstates_completed;
+                self.runtime.record_profile_work(
+                    ProfileMetric::MachineTotal,
+                    u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                    tstates_after.saturating_sub(tstates_before),
+                );
+            }
             return Ok(SmsAudioSessionReport {
                 run,
                 audio: self.counters,
