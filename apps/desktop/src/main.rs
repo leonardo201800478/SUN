@@ -969,6 +969,10 @@ fn delta_machine_counters(
         io_write_transactions: current.io_write_transactions.saturating_sub(previous.io_write_transactions),
         wait_samples_recorded: current.wait_samples_recorded.saturating_sub(previous.wait_samples_recorded),
         psg_input_clocks_advanced: current.psg_input_clocks_advanced.saturating_sub(previous.psg_input_clocks_advanced),
+        instruction_family_counts: std::array::from_fn(|index| {
+            current.instruction_family_counts[index]
+                .saturating_sub(previous.instruction_family_counts[index])
+        }),
     }
 }
 
@@ -1074,6 +1078,20 @@ fn operational_summary(
     .fold(0_u64, u64::saturating_add);
     let machine_total_ns = profile.metric(ProfileMetric::MachineTotal).total_ns;
     let other_machine_ns = machine_total_ns.saturating_sub(measured_machine_components);
+    let family_summary = if config.mode == sun_sms_runtime::ProfileMode::Deep {
+        format!(
+            "BASE +{} | CB +{} | ED +{} | DD +{} | FD +{} | DDCB +{} | FDCB +{}",
+            machine.instruction_family_counts[0],
+            machine.instruction_family_counts[1],
+            machine.instruction_family_counts[2],
+            machine.instruction_family_counts[3],
+            machine.instruction_family_counts[4],
+            machine.instruction_family_counts[5],
+            machine.instruction_family_counts[6],
+        )
+    } else {
+        "N/A (DEEP PROFILE only)".to_owned()
+    };
     let deadline_status = if interval_deadline_misses == 0 {
         "no misses in interval"
     } else {
@@ -1084,6 +1102,7 @@ fn operational_summary(
          FPS: {fps:.1} | frames generated: {produced_frames} | presented: {presented_frames} | dropped: {dropped_frames}\n\
          CHRONOS: ticks={chronos_ticks} | cycles +{} | events=N/A | host grant path: {}\n\
          Z80: instructions +{} ({instructions_per_second:.0}/s) | T-states +{} ({tstates_per_second:.0}/s) | completion: {}\n\
+         Z80 families: {family_summary}\n\
          BUS/MEM: bus tx +{} (memory +{}, I/O +{}) | memory R/W +{}/+{} | endpoint: {} | I/O R/W +{}/+{} | I/O path: {}\n\
          VDP: frames +{} | scanlines +{} | rendered +{} | unconfigured +{} | render: {} | device advance: N/A\n\
          PSG: input clocks +{} | samples captured/consumed +{}/+{} | clock: {}\n\
