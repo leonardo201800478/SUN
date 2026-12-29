@@ -103,6 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
     window.set_crop_left_column(preferences.borrow().crop_left_column);
     window.set_sprite_limit_enabled(preferences.borrow().sprite_limit_enabled);
+    window.set_audio_enabled(preferences.borrow().audio_enabled);
     video_presenter
         .borrow_mut()
         .set_crop_left_column(preferences.borrow().crop_left_column);
@@ -497,6 +498,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     sprite_mode,
                                     initial_controller_input,
                                     boot_mode,
+                                    if command_preferences.borrow().audio_enabled {
+                                        sun_audio_policy::AudioProcessingMode::Enabled
+                                    } else {
+                                        sun_audio_policy::AudioProcessingMode::Disabled
+                                    },
                                 ) {
                                     Ok(worker) => {
                                         *command_worker.borrow_mut() = Some(worker);
@@ -575,6 +581,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_status_text(if muted { "Saída de áudio silenciada no host; PSG e CHRONOS continuam." } else { "Saída de áudio reativada no host." }.into());
                 }
             }
+            CommandId::SetAudioProcessingEnabled(enabled) => {
+                let mut updated = command_preferences.borrow().clone();
+                updated.audio_enabled = enabled;
+                match updated.save() {
+                    Ok(()) => {
+                        *command_preferences.borrow_mut() = updated;
+                        window.set_audio_enabled(enabled);
+                        window.set_status_text(if enabled {
+                            "Processamento de áudio ativado; será aplicado na próxima sessão.".into()
+                        } else {
+                            "Processamento de áudio totalmente desativado; será aplicado na próxima sessão.".into()
+                        });
+                    }
+                    Err(error) => window.set_status_text(
+                        format!("Não foi possível salvar a preferência de áudio: {error}").into(),
+                    ),
+                }
+            }
+
         }
     });
 
