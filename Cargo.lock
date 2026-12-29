@@ -4197,6 +4197,7 @@ dependencies = [
  "sun-z80-bus-adapter",
  "sun-z80-chronos-bridge",
  "sun-z80-core",
+ "sun-audio-policy",
 ]
 
 [[package]]
@@ -4243,6 +4244,7 @@ dependencies = [
  "sun-sms-vdp",
  "sun-z80-chronos-bridge",
  "sun-z80-core",
+ "sun-audio-policy",
 ]
 
 [[package]]
