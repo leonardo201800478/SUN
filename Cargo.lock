@@ -4112,6 +4112,7 @@ dependencies = [
  "sun-sms-firmware",
  "sun-sms-presenter",
  "sun-sms-runtime",
+ "sun-audio-policy",
 ]
 
 [[package]]
