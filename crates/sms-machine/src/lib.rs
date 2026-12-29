@@ -3829,7 +3829,9 @@ mod tests {
             assert_eq!(run_fixture_instruction(&mut normal), run_fixture_instruction(&mut deep));
         }
 
-        assert_eq!(normal.snapshot(), deep.snapshot());
+        let normal_snapshot = normal.snapshot().expect("normal machine snapshot");
+        let deep_snapshot = deep.snapshot().expect("deep-profile machine snapshot");
+        assert_eq!(format!("{normal_snapshot:?}"), format!("{deep_snapshot:?}"));
         assert_eq!(
             normal.performance_counters().z80_instructions_completed,
             deep.performance_counters().z80_instructions_completed
