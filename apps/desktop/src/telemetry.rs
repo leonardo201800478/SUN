@@ -28,24 +28,29 @@ impl Default for ObservabilityConfig {
 
 impl ObservabilityConfig {
     pub fn from_env() -> Self {
+        Self::from_values(
+            env::var("SUN_OBSERVABILITY_MODE").ok().as_deref(),
+            env::var("SUN_OBSERVABILITY_INTERVAL_MS").ok().as_deref(),
+            env::var("SUN_OBSERVABILITY_FRAME_BUDGET_US").ok().as_deref(),
+        )
+    }
+
+    fn from_values(
+        mode: Option<&str>,
+        interval_ms: Option<&str>,
+        frame_budget_us: Option<&str>,
+    ) -> Self {
         let defaults = Self::default();
-        let mode = match env::var("SUN_OBSERVABILITY_MODE")
-            .unwrap_or_else(|_| "NORMAL".to_owned())
-            .trim()
-            .to_ascii_uppercase()
-            .as_str()
-        {
+        let mode = match mode.unwrap_or("NORMAL").trim().to_ascii_uppercase().as_str() {
             "PROFILE" => ProfileMode::Profile,
             "DEEP" => ProfileMode::Deep,
             _ => ProfileMode::Normal,
         };
-        let interval_ms = env::var("SUN_OBSERVABILITY_INTERVAL_MS")
-            .ok()
+        let interval_ms = interval_ms
             .and_then(|value| value.parse::<u64>().ok())
             .unwrap_or(defaults.interval.as_millis() as u64)
             .clamp(100, 60_000);
-        let frame_budget_us = env::var("SUN_OBSERVABILITY_FRAME_BUDGET_US")
-            .ok()
+        let frame_budget_us = frame_budget_us
             .and_then(|value| value.parse::<u64>().ok())
             .filter(|value| *value > 0)
             .unwrap_or(defaults.frame_budget.as_micros() as u64);
@@ -128,13 +133,35 @@ mod tests {
 
     #[test]
     fn defaults_are_normal_with_one_second_reporting_and_ntsc_budget() {
-        // Environment variables are process-global, so test only the stable
-        // public defaults by checking the documented constants separately.
-        let config = ObservabilityConfig::default();
+        let config = ObservabilityConfig::from_values(None, None, None);
         assert_eq!(config.mode, ProfileMode::Normal);
         assert_eq!(config.interval, Duration::from_millis(1_000));
         assert_eq!(config.frame_budget, Duration::from_micros(16_683));
         assert_eq!(config.mode_label(), "NORMAL");
+    }
+
+    #[test]
+    fn mode_interval_and_host_frame_budget_are_configurable_and_bounded() {
+        let config = ObservabilityConfig::from_values(Some("deep"), Some("1"), Some("20000"));
+        assert_eq!(config.mode, ProfileMode::Deep);
+        assert_eq!(config.interval, Duration::from_millis(100));
+        assert_eq!(config.frame_budget, Duration::from_micros(20_000));
+
+        let invalid = ObservabilityConfig::from_values(Some("invalid"), Some("bad"), Some("0"));
+        assert_eq!(invalid.mode, ProfileMode::Normal);
+        assert_eq!(invalid.interval, Duration::from_millis(1_000));
+        assert_eq!(invalid.frame_budget, Duration::from_micros(16_683));
+    }
+
+    #[test]
+    fn operational_log_directory_has_a_stable_logs_suffix() {
+        assert_eq!(
+            log_directory()
+                .expect("log directory resolves")
+                .file_name()
+                .and_then(|name| name.to_str()),
+            Some("logs")
+        );
     }
 
 }
