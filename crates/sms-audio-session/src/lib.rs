@@ -21,7 +21,8 @@ pub use sun_sms_runtime::{
     SmsDiagnosticSnapshot, SmsMachinePerformanceCounters, SmsPendingIoOperation,
     SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeCompletedFrame,
     SmsRuntimeFrame, SmsRuntimePerformanceCounters, SmsRuntimeSoftwareFrameCaptureError,
-    SmsRuntimeSoftwareFrameCaptureOutcome, WaitSampleInput,
+    SmsRuntimeSoftwareFrameCaptureOutcome, SmsRuntimeSoftwareFrameError,
+    SmsRuntimeSoftwareFrameOutcome, WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
 
@@ -139,6 +140,7 @@ pub enum SmsAudioSessionFrameOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmsAudioSessionFrameError {
     Runtime(SmsRuntimeSoftwareFrameCaptureError),
+    RuntimeWithoutAudio(SmsRuntimeSoftwareFrameError),
     Audio(SmsAudioSessionError),
 }
 
@@ -183,7 +185,8 @@ where
 {
     runtime: SmsRuntime,
     sink: S,
-    pipeline: PsgPcmPipeline<TAPS, PHASES>,
+    pipeline: Option<PsgPcmPipeline<TAPS, PHASES>>,
+    audio_enabled: bool,
     capture: Vec<SmsPsgCaptureSample>,
     digital_scratch: Vec<PsgDigitalFrame>,
     pcm_scratch: Vec<f32>,
@@ -237,7 +240,8 @@ where
         Ok(Self {
             runtime,
             sink,
-            pipeline,
+            pipeline: Some(pipeline),
+            audio_enabled: true,
             capture: vec![silent; config.capture_capacity],
             digital_scratch: vec![silent.output; config.capture_capacity],
             pcm_scratch: vec![0.0; config.pcm_capacity],
@@ -258,6 +262,36 @@ where
             last_integrated_frame_time_ns: None,
             stopped: false,
         })
+    }
+
+    /// Construct a CPU/video session without capture or DSP buffer allocation.
+    /// The sink is retained for uniform lifecycle handling but is never submitted to.
+    pub fn new_without_audio(runtime: SmsRuntime, sink: S) -> Self {
+        Self {
+            runtime,
+            sink,
+            pipeline: None,
+            audio_enabled: false,
+            capture: Vec::new(),
+            digital_scratch: Vec::new(),
+            pcm_scratch: Vec::new(),
+            pending_samples: 0,
+            frame_capture: Vec::new(),
+            frame_audio_offset: 0,
+            pending_frame: None,
+            frame_capture_counted: false,
+            frame_vertical_scroll_latch: None,
+            last_capture_ticks: None,
+            counters: SmsAudioCounters::default(),
+            last_audio_error: None,
+            backend_frame_call_started: None,
+            backend_frame_active_ns: 0,
+            backend_frame_tstates_start: None,
+            backend_frame_host_submit_ns: 0,
+            last_backend_frame_time_ns: None,
+            last_integrated_frame_time_ns: None,
+            stopped: false,
+        }
     }
 
     /// Advance only through the runtime/CHRONOS path, draining every committed
@@ -409,6 +443,13 @@ where
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        if !self.audio_enabled {
+            return self.run_software_modeled_frame_without_audio(
+                latched_vertical_scroll,
+                &mut wait_sample_provider,
+            );
+        }
+
         if self.stopped {
             return Err(SmsAudioSessionFrameError::Audio(
                 SmsAudioSessionError::Stopped,
@@ -648,10 +689,14 @@ where
         }
 
         let dsp_started = self.runtime.profile_enabled().then(Instant::now);
-        let pipeline_result = self.pipeline.process_into(
-            &self.digital_scratch[..self.pending_samples],
-            &mut self.pcm_scratch,
-        );
+        let pipeline_result = self
+            .pipeline
+            .as_mut()
+            .expect("audio-enabled sessions own a DSP pipeline")
+            .process_into(
+                &self.digital_scratch[..self.pending_samples],
+                &mut self.pcm_scratch,
+            );
         if let Some(started) = dsp_started {
             self.runtime.record_profile_work(
                 ProfileMetric::AudioDsp,
@@ -817,6 +862,11 @@ where
 
     pub const fn counters(&self) -> SmsAudioCounters {
         self.counters
+    }
+
+    /// Whether this session performs emulated audio and downstream processing.
+    pub const fn is_audio_enabled(&self) -> bool {
+        self.audio_enabled
     }
 
     /// Whether this session has entered its terminal stopped state.
