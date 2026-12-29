@@ -131,8 +131,7 @@ mod tests {
     fn base_register_executor_commits_ld_inc_and_alu_without_changing_timing() {
         let mut load = cpu_with_registers(
             Z80Registers {
-                b: 0x12,
-                c: 0xA5,
+                bc: 0x12A5,
                 ..Z80Registers::default()
             },
             0xD3,
@@ -141,7 +140,7 @@ mod tests {
             dispatch_m1_t4(&mut load, sampled_base_m1(0x41), 0x41, 0x4001),
             Ok(true)
         );
-        assert_eq!(load.registers.b, 0xA5);
+        assert_eq!(load.registers.bc, 0xA5A5);
         assert_eq!(load.architectural_state.f, 0xD3);
         assert_eq!(load.registers.pc, 0x4001);
         assert_eq!(load.registers.r, 0x82);
@@ -153,7 +152,7 @@ mod tests {
 
         let mut increment = cpu_with_registers(
             Z80Registers {
-                b: 0x7F,
+                bc: 0x7F00,
                 ..Z80Registers::default()
             },
             0x01,
@@ -162,7 +161,7 @@ mod tests {
             dispatch_m1_t4(&mut increment, sampled_base_m1(0x04), 0x04, 0x4001),
             Ok(true)
         );
-        assert_eq!(increment.registers.b, 0x80);
+        assert_eq!(increment.registers.bc, 0x8000);
         assert_eq!(increment.architectural_state.f, 0x95);
         assert_eq!(
             increment.execution,
@@ -172,7 +171,7 @@ mod tests {
         let mut add = cpu_with_registers(
             Z80Registers {
                 a: 0x7F,
-                c: 0x01,
+                bc: 0x0001,
                 ..Z80Registers::default()
             },
             0xFF,
