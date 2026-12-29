@@ -4185,6 +4185,7 @@ dependencies = [
  "sun-chronos-coordinator",
  "sun-chronos-time",
  "sun-device-contracts",
+ "sun-performance",
  "sun-sms-memory",
  "sun-sms-psg",
  "sun-sms-vdp",
