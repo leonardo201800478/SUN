@@ -5488,10 +5488,7 @@ impl Z80 {
             });
             return Ok(());
         }
-        if let Some((destination, source)) = register_transfer_fields(opcode) {
-            // Capture the source first: H/L share storage in the HL pair.
-            let value = self.registers.read_register8(source);
-            self.registers.write_register8(destination, value);
+        if base::dispatch_register_transfer(opcode, &mut self.registers) {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
