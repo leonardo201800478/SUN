@@ -4496,24 +4496,7 @@ impl Z80 {
                 });
                 return Ok(());
             }
-            if ed_neg_alias(opcode) {
-                // NEG is A <- 0 - A. The ALU contract preserves the
-                // architecturally undefined F3/F5 bits instead of
-                // assigning a silicon-specific behavior.
-                let result = apply_accumulator(
-                    Alu8Operation::Sub,
-                    0,
-                    self.architectural_state.f,
-                    self.registers.a,
-                );
-                self.registers.a = result.accumulator.ok_or(Z80Error::InvalidSnapshot)?;
-                self.write_flags(result.flags);
-                self.registers.pc = next_pc;
-                self.registers.r = m1.refresh_after_m1;
-                self.execution = Execution::PrefixedInstructionBoundary {
-                    prefix: M1Prefix::Ed,
-                    opcode,
-                };
+            if execute::ed::dispatch_neg_alias(self, m1, opcode, next_pc)? {
                 return Ok(());
             }
             let register = match opcode {
