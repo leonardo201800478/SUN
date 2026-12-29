@@ -219,15 +219,60 @@ pub(crate) fn dispatch_indirect_accumulator_transfer(
     }
 }
 
+/// Prepared BASE accumulator transfer using the 16-bit immediate address.
+///
+/// The dispatcher captures the accumulator for stores at opcode SAMPLE; the
+/// sequencer retains both operand-fetch and effective-address memory cycles.
+pub(crate) enum AbsoluteAccumulatorTransfer {
+    LoadA,
+    StoreA { data: u8 },
+}
+
+/// Decode LD A,(nn) and LD (nn),A after opcode SAMPLE.
+pub(crate) fn dispatch_absolute_accumulator_transfer(
+    opcode: u8,
+    registers: &Z80Registers,
+) -> Option<AbsoluteAccumulatorTransfer> {
+    match opcode {
+        0x3A => Some(AbsoluteAccumulatorTransfer::LoadA),
+        0x32 => Some(AbsoluteAccumulatorTransfer::StoreA { data: registers.a }),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
+        AbsoluteAccumulatorTransfer, dispatch_absolute_accumulator_transfer,
         dispatch_add_hl_register_pair, dispatch_immediate_alu, dispatch_immediate_register_load,
         dispatch_immediate_register_pair_load, dispatch_inc_dec_register,
         dispatch_inc_dec_register_pair, dispatch_indirect_hl_alu, dispatch_register_alu,
         dispatch_register_transfer,
     };
     use crate::Z80Registers;
+
+    #[test]
+    fn absolute_accumulator_dispatch_captures_store_data_and_rejects_other_opcodes() {
+        let registers = Z80Registers {
+            a: 0xA6,
+            ..Z80Registers::default()
+        };
+        assert!(matches!(
+            dispatch_absolute_accumulator_transfer(0x3A, &registers),
+            Some(AbsoluteAccumulatorTransfer::LoadA)
+        ));
+        assert!(matches!(
+            dispatch_absolute_accumulator_transfer(0x32, &registers),
+            Some(AbsoluteAccumulatorTransfer::StoreA { data: 0xA6 })
+        ));
+        for opcode in [0x00, 0x02, 0x22, 0x2A, 0x77] {
+            assert!(
+                dispatch_absolute_accumulator_transfer(opcode, &registers).is_none(),
+                "opcode {opcode:#04X} is outside the absolute accumulator subset"
+            );
+        }
+        assert_eq!(registers.a, 0xA6, "dispatch must not mutate registers");
+    }
 
     #[test]
     fn pair_inc_dec_dispatch_prepares_all_pairs_without_mutating_state() {

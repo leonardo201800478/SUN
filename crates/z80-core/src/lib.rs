@@ -1872,7 +1872,9 @@ pub enum MemoryReadPurpose {
     LoadAIndirectDe,
     LoadAIndirectHl,
     LoadAAbsoluteAddressLow,
-    StoreAAbsoluteAddressLow,
+    StoreAAbsoluteAddressLow {
+        data: u8,
+    },
     StoreAAbsoluteAddressHigh {
         low_byte: u8,
         data: u8,
@@ -5319,14 +5321,24 @@ impl Z80 {
             });
             return Ok(());
         }
-        if opcode == 0x3A {
+        if let Some(transfer) =
+            base::dispatch_absolute_accumulator_transfer(opcode, &self.registers)
+        {
+            let purpose = match transfer {
+                base::AbsoluteAccumulatorTransfer::LoadA => {
+                    MemoryReadPurpose::LoadAAbsoluteAddressLow
+                }
+                base::AbsoluteAccumulatorTransfer::StoreA { data } => {
+                    MemoryReadPurpose::StoreAAbsoluteAddressLow { data }
+                }
+            };
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::MemoryRead(MemoryReadState {
                 transaction_id: m1.operand_transaction_id,
                 address: next_pc,
                 phase: MemoryReadPhase::T1,
-                purpose: MemoryReadPurpose::LoadAAbsoluteAddressLow,
+                purpose,
             });
             return Ok(());
         }
@@ -5350,17 +5362,6 @@ impl Z80 {
                 address: next_pc,
                 phase: MemoryReadPhase::T1,
                 purpose: MemoryReadPurpose::StoreHlAbsoluteAddressLow { data },
-            });
-            return Ok(());
-        }
-        if opcode == 0x32 {
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::MemoryRead(MemoryReadState {
-                transaction_id: m1.operand_transaction_id,
-                address: next_pc,
-                phase: MemoryReadPhase::T1,
-                purpose: MemoryReadPurpose::StoreAAbsoluteAddressLow,
             });
             return Ok(());
         }
@@ -7404,7 +7405,7 @@ impl Z80 {
                             opcode: transfer.opcode,
                         };
                     }
-                    MemoryReadPurpose::StoreAAbsoluteAddressLow => {
+                    MemoryReadPurpose::StoreAAbsoluteAddressLow { data } => {
                         let high_read_transaction_id = self.next_transaction_id;
                         let next_transaction_id = high_read_transaction_id
                             .checked_add(1)
@@ -7417,7 +7418,7 @@ impl Z80 {
                             phase: MemoryReadPhase::T1,
                             purpose: MemoryReadPurpose::StoreAAbsoluteAddressHigh {
                                 low_byte: sample.value() as u8,
-                                data: self.registers.a,
+                                data,
                             },
                         });
                     }
@@ -10925,8 +10926,8 @@ impl Z80 {
                     | MemoryReadPurpose::LoadAAbsoluteAddressHigh { .. } => {
                         state.address == snapshot.registers.pc
                     }
-                    MemoryReadPurpose::StoreAAbsoluteAddressLow => {
-                        state.address == snapshot.registers.pc
+                    MemoryReadPurpose::StoreAAbsoluteAddressLow { data } => {
+                        state.address == snapshot.registers.pc && data == snapshot.registers.a
                     }
                     MemoryReadPurpose::StoreAAbsoluteAddressHigh { data, .. } => {
                         state.address == snapshot.registers.pc && data == snapshot.registers.a
