@@ -824,6 +824,78 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.sink.underrun_frames,
             ).into());
             window.set_status_text(status_message.into());
+
+            if packet.emulation_time > poll_config.frame_budget {
+                telemetry.deadline_misses = telemetry.deadline_misses.saturating_add(1);
+            }
+            let mut current_profile = packet.profile;
+            current_profile.merge(&poll_presenter.borrow().profile_snapshot());
+            let current_machine = packet.machine_performance;
+            let current_runtime = packet.runtime_performance;
+            let current_audio = packet.audio;
+            let current_sink = packet.sink;
+            telemetry.latest_profile = current_profile;
+            telemetry.latest_machine = current_machine;
+            telemetry.latest_runtime = current_runtime;
+            telemetry.latest_audio = current_audio;
+            telemetry.latest_sink = current_sink;
+            telemetry.latest_emulation_time = packet.emulation_time;
+
+            let now = Instant::now();
+            if let Some(previous_report) = telemetry.last_reported_at {
+                let interval = now.duration_since(previous_report);
+                if interval >= poll_config.interval {
+                    let profile_delta = current_profile.delta_since(&telemetry.previous_profile);
+                    let machine_delta = delta_machine_counters(current_machine, telemetry.previous_machine);
+                    let runtime_delta = delta_runtime_counters(current_runtime, telemetry.previous_runtime);
+                    let audio_delta = delta_audio_counters(current_audio, telemetry.previous_audio);
+                    let sink_delta = delta_sink_stats(current_sink, telemetry.previous_sink);
+                    let produced_delta = packet.produced_frames.saturating_sub(telemetry.previous_produced_frames);
+                    let presented_delta = telemetry.frames_presented.saturating_sub(telemetry.previous_presented_frames);
+                    let dropped_delta = total_dropped.saturating_sub(telemetry.previous_dropped_frames);
+                    let deadline_delta = telemetry.deadline_misses.saturating_sub(telemetry.previous_deadline_misses);
+                    let summary = operational_summary(
+                        poll_config,
+                        interval,
+                        &profile_delta,
+                        machine_delta,
+                        runtime_delta,
+                        audio_delta,
+                        sink_delta,
+                        packet.chronos_ticks,
+                        packet.pending_psg_samples,
+                        produced_delta,
+                        presented_delta,
+                        dropped_delta,
+                        telemetry.deadline_misses,
+                        deadline_delta,
+                    );
+                    if let Some(log) = poll_log.borrow_mut().as_mut() {
+                        let _ = log.write_line(&summary);
+                    }
+                    telemetry.previous_profile = current_profile;
+                    telemetry.previous_machine = current_machine;
+                    telemetry.previous_runtime = current_runtime;
+                    telemetry.previous_audio = current_audio;
+                    telemetry.previous_sink = current_sink;
+                    telemetry.previous_produced_frames = packet.produced_frames;
+                    telemetry.previous_presented_frames = telemetry.frames_presented;
+                    telemetry.previous_dropped_frames = total_dropped;
+                    telemetry.previous_deadline_misses = telemetry.deadline_misses;
+                    telemetry.last_reported_at = Some(now);
+                }
+            } else {
+                telemetry.last_reported_at = Some(now);
+                telemetry.previous_profile = current_profile;
+                telemetry.previous_machine = current_machine;
+                telemetry.previous_runtime = current_runtime;
+                telemetry.previous_audio = current_audio;
+                telemetry.previous_sink = current_sink;
+                telemetry.previous_produced_frames = packet.produced_frames;
+                telemetry.previous_presented_frames = telemetry.frames_presented;
+                telemetry.previous_dropped_frames = total_dropped;
+                telemetry.previous_deadline_misses = telemetry.deadline_misses;
+            }
         }
 
         if worker.is_finished() {
@@ -864,6 +936,7 @@ struct GuiTelemetry {
     last_reported_at: Option<Instant>,
     session_started: bool,
     deadline_misses: u64,
+    previous_deadline_misses: u64,
     previous_profile: ProfileSnapshot,
     previous_machine: SmsMachinePerformanceCounters,
     previous_runtime: SmsRuntimePerformanceCounters,
