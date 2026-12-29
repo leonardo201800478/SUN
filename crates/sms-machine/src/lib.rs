@@ -2184,10 +2184,9 @@ impl SmsMachine {
             });
         }
         if let Some((opcode_sample, value)) = sample_value {
-            let sample = self
-                .bridge
-                .sample_read(grant, value)
-                .map_err(SmsMachineError::Bridge)?;
+            let sample = self.profile_recorder.measure(ProfileMetric::BusMemory, || {
+                self.bridge.sample_read(grant, value)
+            }).map_err(SmsMachineError::Bridge)?;
             if opcode_sample {
                 input.opcode_sample = Some(sample);
             } else {
@@ -2206,36 +2205,39 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
                     });
                 }
-                let (bridge, memory, last_receipt) = (
+                let (profile, bridge, memory, last_receipt) = (
+                    &mut self.profile_recorder,
                     &mut self.bridge,
                     &mut self.memory,
                     &mut self.last_mapper_write_receipt,
                 );
-                let receipt = bridge
-                    .commit_write(grant, effect_id, || {
-                        *last_receipt =
-                            Some(memory.commit_software_compatibility_mapper_write(
-                                pending.authorization,
-                            )?);
+                let receipt_result = profile.measure(ProfileMetric::BusMemory, || {
+                    bridge.commit_write(grant, effect_id, || {
+                        *last_receipt = Some(memory.commit_software_compatibility_mapper_write(
+                            pending.authorization,
+                        )?);
                         Ok(())
                     })
-                    .map_err(|error| match error {
-                        CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
-                        CommitError::Effect(error) => SmsMachineError::MapperWriteCommit(error),
-                    })?;
+                });
+                let receipt = receipt_result.map_err(|error| match error {
+                    CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                    CommitError::Effect(error) => SmsMachineError::MapperWriteCommit(error),
+                })?;
                 input.memory_commit = Some(receipt);
             } else {
                 // Existing software transaction-completion boundary; no physical
                 // WR edge or sub-T-state timing is inferred here.
-                let (bridge, memory) = (&mut self.bridge, &mut self.memory);
-                let receipt = bridge
-                    .commit_write_infallible(grant, effect_id, || {
+                let (profile, bridge, memory) =
+                    (&mut self.profile_recorder, &mut self.bridge, &mut self.memory);
+                let receipt_result = profile.measure(ProfileMetric::BusMemory, || {
+                    bridge.commit_write_infallible(grant, effect_id, || {
                         let _ = memory.write(address, value);
                     })
-                    .map_err(|error| match error {
-                        CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
-                        CommitError::Effect(never) => match never {},
-                    })?;
+                });
+                let receipt = receipt_result.map_err(|error| match error {
+                    CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                    CommitError::Effect(never) => match never {},
+                })?;
                 input.memory_commit = Some(receipt);
             }
         }
