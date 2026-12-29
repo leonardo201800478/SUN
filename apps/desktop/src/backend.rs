@@ -995,7 +995,7 @@ mod tests {
     impl crate::audio_output::PcmSink for FakeTestSink {
         type Error = &'static str;
 
-        fn output_rate(&self) -> crate::audio_output::RationalRate {
+        fn output_rate(&self) -> Option<crate::audio_output::RationalRate> {
             crate::audio_output::RationalRate::new(1, 1).unwrap()
         }
 
