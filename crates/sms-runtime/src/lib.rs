@@ -31,17 +31,15 @@ pub use sun_sms_machine::VdpRasterDispatchError;
 mod snapshot;
 pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV3};
 
+pub use sun_sms_machine::SmsVdpBoundaryRunOutcome;
 pub use sun_sms_machine::{
     DeviceModelIdentity, ProfileMetric, ProfileMode, ProfileSnapshot, SMS1_NTSC_JAPAN,
     SmsControllerInput, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
     SmsMachinePerformanceCounters, SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
-use sun_sms_machine::{
-    SmsMachineError, SmsVdpBoundaryRunError, SmsVdpLineBoundary,
-};
+use sun_sms_machine::{SmsMachineError, SmsVdpBoundaryRunError, SmsVdpLineBoundary};
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
-pub use sun_sms_machine::SmsVdpBoundaryRunOutcome;
 pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
@@ -2295,12 +2293,14 @@ impl SmsRuntime {
 
             match outcome {
                 stopped @ SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
-                    return Ok(SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary {
-                        boundary: Box::new(stopped),
-                        frame_index,
-                        scanline_index,
-                        collected_scanlines: assembler.collected_scanlines(),
-                    });
+                    return Ok(
+                        SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary {
+                            boundary: Box::new(stopped),
+                            frame_index,
+                            scanline_index,
+                            collected_scanlines: assembler.collected_scanlines(),
+                        },
+                    );
                 }
                 dispatched @ SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
                     self.performance_counters.scanlines_dispatched = self
@@ -2347,7 +2347,9 @@ impl SmsRuntime {
                                 }
                             }
                             Ok(None) => {
-                                if let Err(error) = assembler.accept_unconfigured_mode4_line(boundary) {
+                                if let Err(error) =
+                                    assembler.accept_unconfigured_mode4_line(boundary)
+                                {
                                     assembler.poison_after_dispatch_failure();
                                     return Err(SmsRuntimeSoftwareFrameError::Assembly(error));
                                 }
