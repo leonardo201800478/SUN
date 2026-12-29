@@ -19,7 +19,8 @@ pub enum AudioProcessingMode {
     /// Advance emulated sound generators and permit capture/DSP/host output.
     #[default]
     Enabled = 0,
-    /// Omit optional sound-generation work and downstream audio processing.
+    /// Omit synthesis clocks, capture, DSP/resampling, PCM submission and host endpoint creation.
+    /// CPU-visible register writes and all non-audio machine behavior remain active.
     Disabled = 1,
 }
 
