@@ -492,6 +492,26 @@ impl SmsMachine {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        self.run_until_vdp_line_boundary_with_audio_policy(
+            boundary,
+            safe_horizon,
+            max_tstates,
+            sun_audio_policy::AudioProcessingMode::Enabled,
+            wait_sample_provider,
+        )
+    }
+
+    pub fn run_until_vdp_line_boundary_with_audio_policy<F>(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        audio_policy: sun_audio_policy::AudioProcessingMode,
+        wait_sample_provider: F,
+    ) -> Result<SmsVdpBoundaryRunOutcome, SmsVdpBoundaryRunError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
         let cursor = self
             .vdp_raster_cursor
             .ok_or(SmsVdpBoundaryRunError::Raster(
@@ -538,7 +558,7 @@ impl SmsMachine {
             },
         );
         let cpu = self
-            .run_sms_until(constraints, max_tstates, wait_sample_provider)
+            .run_sms_until_with_audio_policy(constraints, max_tstates, audio_policy, wait_sample_provider)
             .map_err(SmsVdpBoundaryRunError::Machine)?;
 
         let plan = match cpu.stop_reason {
