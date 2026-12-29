@@ -10061,4 +10061,160 @@ mod tests {
                     && pins.phase == InterruptAcknowledgePhase::T1
         ));
     }
+
+    fn run_instruction_one_tstate_horizons(machine: &mut SmsMachine) -> u8 {
+        machine.begin_instruction().unwrap();
+        loop {
+            let action = machine.bridge().cpu().next_action().unwrap();
+            if let Z80Action::InstructionBoundary { opcode } = action {
+                assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+                return opcode;
+            }
+
+            let wait_input = match action {
+                Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::IoRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::InterruptAcknowledge(pins) if pins.wait_sample => {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                }
+                _ => None,
+            };
+            let next_tick = machine.current_time().ticks() + 1;
+            let outcome = machine
+                .step_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(next_tick)),
+                    wait_input,
+                )
+                .unwrap();
+            assert!(
+                matches!(outcome, MachineStepOutcome::TStateCompleted { .. }),
+                "one-T-state horizon did not complete exactly one action: {outcome:?}"
+            );
+
+            if matches!(action, Z80Action::IoRead(_) | Z80Action::IoWrite(_)) {
+                let snapshot = machine.bridge().snapshot();
+                let restored = Z80ChronosBridge::restore(snapshot)
+                    .expect("in-flight CPU/bus cursor must restore atomically");
+                assert_eq!(restored.snapshot(), snapshot);
+            }
+        }
+    }
+
+    #[test]
+    fn ed_in_a_c_uses_real_sms_controller_io_across_one_tstate_horizons() {
+        let make_machine = || {
+            synthetic_machine_with_context(
+                vec![0xED, 0x78], // IN A,(C)
+                0,
+                Z80Registers {
+                    bc: 0x00DC,
+                    ..Z80Registers::default()
+                },
+                software_compatibility_context(),
+            )
+        };
+        let input = SmsControllerInput {
+            player1_up: true,
+            player1_button_2: true,
+            player2_down: true,
+            player2_button_1: true,
+            ..SmsControllerInput::default()
+        };
+
+        let mut continuous = make_machine();
+        continuous.set_controller_input(input);
+        assert_eq!(run_fixture_instruction(&mut continuous), 0x78);
+
+        let mut partitioned = make_machine();
+        partitioned.set_controller_input(input);
+        assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x78);
+
+        assert_eq!(partitioned.current_time(), continuous.current_time());
+        assert_eq!(
+            partitioned.bridge().cpu().snapshot(),
+            continuous.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            partitioned.bridge().adapter().snapshot(),
+            continuous.bridge().adapter().snapshot()
+        );
+        assert_eq!(partitioned.psg().snapshot(), continuous.psg().snapshot());
+        assert_eq!(partitioned.bridge().cpu().registers().a, 0x5E);
+
+        let terminal = partitioned
+            .bridge()
+            .adapter()
+            .snapshot()
+            .terminal
+            .expect("ED IN must leave a terminal bus receipt");
+        assert_eq!(terminal.operation(), sun_bus_core::BusOperation::IoRead);
+        assert_eq!(terminal.sampled_value(0), Some(0x5E));
+        assert!(!partitioned.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn ed_out_c_a_commits_real_sms_psg_write_exactly_once_across_horizons() {
+        let make_machine = || {
+            synthetic_machine_with_context(
+                vec![0xED, 0x79], // OUT (C),A
+                0,
+                Z80Registers {
+                    a: 0x90,
+                    bc: 0x007F,
+                    ..Z80Registers::default()
+                },
+                software_compatibility_context(),
+            )
+        };
+
+        let mut continuous = make_machine();
+        assert_eq!(run_fixture_instruction(&mut continuous), 0x79);
+
+        let mut partitioned = make_machine();
+        assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x79);
+
+        assert_eq!(partitioned.current_time(), continuous.current_time());
+        assert_eq!(
+            partitioned.bridge().cpu().snapshot(),
+            continuous.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            partitioned.bridge().adapter().snapshot(),
+            continuous.bridge().adapter().snapshot()
+        );
+        assert_eq!(partitioned.psg().snapshot(), continuous.psg().snapshot());
+        assert_eq!(partitioned.psg().attenuation()[0], 0);
+
+        let terminal = partitioned
+            .bridge()
+            .adapter()
+            .snapshot()
+            .terminal
+            .expect("ED OUT must leave a terminal bus receipt");
+        assert_eq!(terminal.operation(), sun_bus_core::BusOperation::IoWrite);
+        assert!(terminal.is_committed(0));
+        assert!(terminal.commit_effect_id(0).is_some());
+        assert!(!partitioned.bridge().adapter().has_pending_transaction());
+    }
 }
