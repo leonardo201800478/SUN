@@ -25,13 +25,15 @@ pub use session::{
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
+use std::time::Instant;
 pub use sun_sms_machine::VdpRasterDispatchError;
 mod snapshot;
 pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV3};
 
 pub use sun_sms_machine::{
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsControllerInput, SmsMachine, SmsMachineContext,
-    SmsMachineContextAuthority, SmsVdpRasterCursor,
+    SmsMachineContextAuthority, SmsVdpRasterCursor, ProfileMode, ProfileMetric, ProfileSnapshot,
+    SmsMachinePerformanceCounters,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
 use sun_sms_machine::{
@@ -46,6 +48,16 @@ use sun_sms_vdp::{
 };
 use sun_z80_chronos_bridge::Z80BridgeResetReceipt;
 use sun_z80_core::Z80Action;
+
+/// Cheap cumulative counters for the software-modeled SMS raster runtime.
+/// These counters are host diagnostics and are excluded from runtime snapshots.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SmsRuntimePerformanceCounters {
+    pub scanlines_dispatched: u64,
+    pub vdp_scanlines_rendered: u64,
+    pub unconfigured_scanlines: u64,
+    pub frames_completed: u64,
+}
 
 /// One SMS runtime session. The machine remains the sole owner of CPU, memory,
 /// VDP and PSG state; this wrapper exposes only coarse-grained runtime actions.
@@ -90,6 +102,7 @@ pub struct SmsRuntime {
     sprite_limit_mode: SpriteLimitMode,
     frame_assembler: Option<SmsRuntimeFrameAssembler>,
     pending_completed_frame: Option<SmsRuntimeFrame>,
+    performance_counters: SmsRuntimePerformanceCounters,
 }
 
 /// Failure while asserting the CPU RESET input through the composed SMS runtime.
@@ -162,6 +175,7 @@ impl SmsRuntime {
             sprite_limit_mode: SpriteLimitMode::HardwareLimit,
             frame_assembler: None,
             pending_completed_frame: None,
+            performance_counters: SmsRuntimePerformanceCounters::default(),
         })
     }
 
@@ -207,6 +221,35 @@ impl SmsRuntime {
         self.machine
             .reset_cpu(authority)
             .map_err(SmsRuntimeResetError::Machine)
+    }
+
+    /// Configure host profiling without changing machine state or CHRONOS time.
+    pub fn set_profile_mode(&mut self, mode: ProfileMode) {
+        self.machine.set_profile_mode(mode);
+    }
+
+    pub const fn profile_mode(&self) -> ProfileMode {
+        self.machine.profile_mode()
+    }
+
+    pub const fn profile_enabled(&self) -> bool {
+        self.machine.profile_enabled()
+    }
+
+    pub const fn profile_snapshot(&self) -> ProfileSnapshot {
+        self.machine.profile_snapshot()
+    }
+
+    pub fn record_profile_work(&mut self, metric: ProfileMetric, elapsed_ns: u64, work_units: u64) {
+        self.machine.record_profile_work(metric, elapsed_ns, work_units);
+    }
+
+    pub const fn machine_performance_counters(&self) -> SmsMachinePerformanceCounters {
+        self.machine.performance_counters()
+    }
+
+    pub const fn performance_counters(&self) -> SmsRuntimePerformanceCounters {
+        self.performance_counters
     }
 
     /// Current CHRONOS common time owned by the composed SMS machine.
@@ -2256,28 +2299,39 @@ impl SmsRuntime {
                     );
                 }
                 dispatched @ SmsVdpBoundaryCaptureRunOutcome::Dispatched { .. } => {
+                    self.performance_counters.scanlines_dispatched = self
+                        .performance_counters
+                        .scanlines_dispatched
+                        .saturating_add(1);
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
-                        let scanline_result = if assembler.unconfigured_lines() > 0 {
-                            Self::render_mode4_rgb8_scanline(
-                                &mut self.machine,
-                                scanline_index,
-                                cursor.display_height(),
-                                latched_vertical_scroll,
-                                self.sprite_limit_mode,
-                            )
-                            .map(|_| None)
-                        } else {
-                            Self::render_mode4_rgb8_scanline(
-                                &mut self.machine,
-                                scanline_index,
-                                cursor.display_height(),
-                                latched_vertical_scroll,
-                                self.sprite_limit_mode,
-                            )
-                            .map(Some)
-                        };
+                        let render_started = self.machine.profile_enabled().then(Instant::now);
+                        let rendered = Self::render_mode4_rgb8_scanline(
+                            &mut self.machine,
+                            scanline_index,
+                            cursor.display_height(),
+                            latched_vertical_scroll,
+                            self.sprite_limit_mode,
+                        );
+                        if let Some(started) = render_started {
+                            self.machine.record_profile_work(
+                                ProfileMetric::Vdp,
+                                u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                                1,
+                            );
+                        }
+                        let scanline_result = rendered.map(|scanline| {
+                            if assembler.unconfigured_lines() > 0 {
+                                None
+                            } else {
+                                Some(scanline)
+                            }
+                        });
                         match scanline_result {
                             Ok(Some(scanline)) => {
+                                self.performance_counters.vdp_scanlines_rendered = self
+                                    .performance_counters
+                                    .vdp_scanlines_rendered
+                                    .saturating_add(1);
                                 match assembler.accept_dispatched_line(boundary, scanline) {
                                     Ok(Some(frame)) => self.pending_completed_frame = Some(frame),
                                     Ok(None) => {}
@@ -2290,6 +2344,10 @@ impl SmsRuntime {
                                 }
                             }
                             Ok(None) => {
+                                self.performance_counters.unconfigured_scanlines = self
+                                    .performance_counters
+                                    .unconfigured_scanlines
+                                    .saturating_add(1);
                                 if let Err(error) =
                                     assembler.accept_unconfigured_mode4_line(boundary)
                                 {
@@ -2303,6 +2361,10 @@ impl SmsRuntime {
                                 VdpRenderBlockReason::Mode4NotEnabled
                                 | VdpRenderBlockReason::Mode4M3ClearUnresolved,
                             )) => {
+                                self.performance_counters.unconfigured_scanlines = self
+                                    .performance_counters
+                                    .unconfigured_scanlines
+                                    .saturating_add(1);
                                 if let Err(error) = assembler.accept_unconfigured_line(boundary) {
                                     assembler.poison_after_dispatch_failure();
                                     return Err(SmsRuntimeSoftwareFrameCaptureError::Assembly(
@@ -2332,6 +2394,10 @@ impl SmsRuntime {
         }
 
         if let Some(frame) = self.pending_completed_frame.take() {
+            self.performance_counters.frames_completed = self
+                .performance_counters
+                .frames_completed
+                .saturating_add(1);
             return Ok(SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
                 frame: SmsRuntimeCompletedFrame::Mode4(frame),
                 samples_written: collected_samples.len(),
@@ -2342,6 +2408,10 @@ impl SmsRuntime {
             let frame = assembler
                 .complete_unconfigured_frame(target_frame, total_lines)
                 .map_err(SmsRuntimeSoftwareFrameCaptureError::Assembly)?;
+            self.performance_counters.frames_completed = self
+                .performance_counters
+                .frames_completed
+                .saturating_add(1);
             return Ok(SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
                 frame,
                 samples_written: collected_samples.len(),
