@@ -177,6 +177,7 @@ impl ProfileRecorder {
             mode: if enabled { ProfileMode::Profile } else { ProfileMode::Normal },
             metrics: [MetricSnapshot {
                 samples: 0,
+                work_units: 0,
                 total_ns: 0,
                 max_ns: 0,
                 histogram: [0; 64],
