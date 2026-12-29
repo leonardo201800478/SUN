@@ -10622,8 +10622,8 @@ mod tests {
         // SmsMachine/CHRONOS path before exercising memory transactions.
         assert_eq!(run_fixture_instruction(&mut continuous), 0x04);
         assert_eq!(run_instruction_one_tstate_horizons(&mut partitioned), 0x04);
-        assert_eq!(continuous.bridge().cpu().registers().b(), 0x80);
-        assert_eq!(partitioned.bridge().cpu().registers().b(), 0x80);
+        assert_eq!(continuous.bridge().cpu().registers().bc >> 8, 0x80);
+        assert_eq!(partitioned.bridge().cpu().registers().bc >> 8, 0x80);
         assert_eq!(
             partitioned.bridge().cpu().snapshot(),
             continuous.bridge().cpu().snapshot()
