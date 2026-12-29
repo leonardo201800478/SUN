@@ -130,3 +130,8 @@ A composição de sessão/worker, raster por CHRONOS, captura de frames/PSG, DSP
 ## Licença
 
 SUN-CNR 1.0. Consulte o arquivo de licença distribuído com o repositório.
+
+
+## SMS runtime operational telemetry (in progress)
+
+The SMS runtime is gaining host-visible subsystem counters and opt-in profiling. The operational log is host-owned and separate from the RAM-only diagnostic event ring. See [SMS Runtime Operational Telemetry 001](docs/performance/SMS_RUNTIME_OPERATIONAL_TELEMETRY_001.md) and [ADR-0013](docs/decisions/ADR-0013-host-operational-telemetry.md). The implementation is not considered delivered until exact-SHA CI and deterministic/overhead tests pass; no gameplay baseline is claimed.
