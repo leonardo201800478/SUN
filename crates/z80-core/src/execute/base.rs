@@ -26,7 +26,9 @@ pub(crate) fn dispatch_m1_t4(
     // injected byte does not advance PC, so the immediate operand is read at
     // the unchanged PC by the established interrupt-handoff path.
     if immediate_register.is_some()
-        && (m1.purpose != M1Purpose::OpcodeFetch || next_pc != m1.address.wrapping_add(1))
+        && (m1.purpose != M1Purpose::OpcodeFetch
+            || cpu.registers.pc != m1.address
+            || next_pc != m1.address.wrapping_add(1))
     {
         return Ok(false);
     }
@@ -264,6 +266,26 @@ mod tests {
         assert_eq!(
             dispatch_m1_t4(&mut cpu, invalid_m1, 0x06, 0x4001),
             Err(Z80Error::InvalidSnapshot)
+        );
+        assert_eq!(cpu, before);
+    }
+
+    #[test]
+    fn base_immediate_register_load_dispatch_leaves_im0_handoff_to_existing_path() {
+        let mut cpu = cpu_with_registers(
+            Z80Registers {
+                pc: 0x4567,
+                ..Z80Registers::default()
+            },
+            0xA5,
+        );
+        let before = cpu;
+        let mut injected_m1 = sampled_base_m1(0x3E);
+        injected_m1.address = 0x4566;
+
+        assert_eq!(
+            dispatch_m1_t4(&mut cpu, injected_m1, 0x3E, 0x4567),
+            Ok(false)
         );
         assert_eq!(cpu, before);
     }
