@@ -61,7 +61,12 @@ pub(crate) fn dispatch_indirect_hl_alu(
     operand: u8,
 ) -> Option<Alu8Result> {
     let operation = alu8_indirect_hl_operation(opcode)?;
-    Some(apply_accumulator(operation, accumulator, previous_flags, operand))
+    Some(apply_accumulator(
+        operation,
+        accumulator,
+        previous_flags,
+        operand,
+    ))
 }
 
 #[cfg(test)]
