@@ -283,6 +283,7 @@ impl ProfileRecorder {
     ///
     /// Nested calls are inclusive. Do not use nested metric spans as exclusive
     /// attribution; instrument disjoint regions for component-cost accounting.
+    #[inline]
     pub fn measure<R>(&mut self, metric: ProfileMetric, operation: impl FnOnce() -> R) -> R {
         if !self.is_enabled() {
             return operation();
