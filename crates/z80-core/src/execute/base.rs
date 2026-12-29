@@ -1,0 +1,209 @@
+//! Direct BASE-family instruction dispatch after the terminal opcode SAMPLE.
+ //!
+ //! The executor owns CPU-local instruction selection and effects for the
+ //! register-only slice and the relative-branch displacement request. The
+ //! sequencer/bus adapter continue to own the real memory transaction and
+ //! all granted T-state timing.
+
+use crate::{
+    Execution, M1Phase, M1Prefix, M1Purpose, M1State, MemoryReadPhase, MemoryReadPurpose,
+    MemoryReadState, Z80, Z80Error,
+};
+
+/// Execute the direct BASE subset after M1 T4 SAMPLE.
+///
+/// The subset contains JR/JR cc request preparation, register-to-register LD,
+/// register INC/DEC, and register-source ALU instructions. Memory operands and
+/// all other BASE instructions return false for their existing typed paths.
+pub(crate) fn dispatch_m1_t4(
+    cpu: &mut Z80,
+    m1: M1State,
+    opcode: u8,
+    next_pc: u16,
+) -> Result<bool, Z80Error> {
+    let relative_branch = crate::base::dispatch_relative_branch(opcode, cpu.architectural_state.f);
+    let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
+    let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
+    let is_register_transfer = crate::base_decode::register_transfer_fields(opcode).is_some();
+    if relative_branch.is_none()
+        && !is_register_alu
+        && !is_register_inc_dec
+        && !is_register_transfer
+    {
+        return Ok(false);
+    }
+
+    if m1.prefix != M1Prefix::Base
+        || m1.purpose != M1Purpose::OpcodeFetch
+        || m1.phase != M1Phase::T4
+        || m1.opcode != Some(opcode)
+        || cpu.registers.pc != m1.address
+        || next_pc != m1.address.wrapping_add(1)
+        || m1.transaction_id.checked_add(1) != Some(m1.operand_transaction_id)
+        || m1.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
+    {
+        return Err(Z80Error::InvalidSnapshot);
+    }
+
+    if relative_branch.is_some() {
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::MemoryRead(MemoryReadState {
+            transaction_id: m1.operand_transaction_id,
+            address: next_pc,
+            phase: MemoryReadPhase::T1,
+            purpose: MemoryReadPurpose::RelativeJumpDisplacement {
+                instruction_address: m1.address,
+                opcode,
+                previous_flags: cpu.architectural_state.f,
+                m1_transaction_id: m1.transaction_id,
+                refresh_after_m1: m1.refresh_after_m1,
+            },
+        });
+        return Ok(true);
+    }
+
+    let flags = if is_register_alu {
+        crate::base::dispatch_register_alu(
+            opcode,
+            &mut cpu.registers,
+            cpu.architectural_state.f,
+        )
+    } else if is_register_inc_dec {
+        crate::base::dispatch_inc_dec_register(
+            opcode,
+            &mut cpu.registers,
+            cpu.architectural_state.f,
+        )
+    } else {
+        None
+    };
+    if let Some(flags) = flags {
+        cpu.write_flags(flags);
+    } else if !is_register_transfer
+        || !crate::base::dispatch_register_transfer(opcode, &mut cpu.registers)
+    {
+        return Err(Z80Error::InvalidSnapshot);
+    }
+
+    cpu.registers.pc = next_pc;
+    cpu.registers.r = m1.refresh_after_m1;
+    cpu.execution = Execution::InstructionBoundary { opcode };
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dispatch_m1_t4;
+    use crate::{
+        Execution, M1Phase, M1Prefix, M1Purpose, M1State, Z80, Z80ArchitecturalState, Z80Error,
+        Z80Registers,
+    };
+
+    fn sampled_base_m1(opcode: u8) -> M1State {
+        M1State {
+            transaction_id: 1,
+            operand_transaction_id: 2,
+            address: 0x4000,
+            refresh_address: 0x4082,
+            refresh_after_m1: 0x82,
+            phase: M1Phase::T4,
+            opcode: Some(opcode),
+            prefix: M1Prefix::Base,
+            purpose: M1Purpose::OpcodeFetch,
+        }
+    }
+
+    fn cpu_with_registers(registers: Z80Registers, flags: u8) -> Z80 {
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.f = flags;
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x4000,
+                r: 0x81,
+                ..registers
+            },
+            architectural_state,
+            7,
+            3,
+        );
+        cpu.next_transaction_id = 3;
+        cpu
+    }
+
+    #[test]
+    fn base_register_executor_commits_ld_inc_and_alu_without_changing_timing() {
+        let mut load = cpu_with_registers(
+            Z80Registers { b: 0x12, c: 0xA5, ..Z80Registers::default() },
+            0xD3,
+        );
+        assert_eq!(dispatch_m1_t4(&mut load, sampled_base_m1(0x41), 0x41, 0x4001), Ok(true));
+        assert_eq!(load.registers.b, 0xA5);
+        assert_eq!(load.architectural_state.f, 0xD3);
+        assert_eq!(load.registers.pc, 0x4001);
+        assert_eq!(load.registers.r, 0x82);
+        assert_eq!(load.next_transaction_id, 3);
+        assert_eq!(load.execution, Execution::InstructionBoundary { opcode: 0x41 });
+
+        let mut increment = cpu_with_registers(
+            Z80Registers { b: 0x7F, ..Z80Registers::default() },
+            0x01,
+        );
+        assert_eq!(dispatch_m1_t4(&mut increment, sampled_base_m1(0x04), 0x04, 0x4001), Ok(true));
+        assert_eq!(increment.registers.b, 0x80);
+        assert_eq!(increment.architectural_state.f, 0x95);
+        assert_eq!(increment.execution, Execution::InstructionBoundary { opcode: 0x04 });
+
+        let mut add = cpu_with_registers(
+            Z80Registers { a: 0x7F, c: 0x01, ..Z80Registers::default() },
+            0xFF,
+        );
+        assert_eq!(dispatch_m1_t4(&mut add, sampled_base_m1(0x81), 0x81, 0x4001), Ok(true));
+        assert_eq!(add.registers.a, 0x80);
+        assert_eq!(add.architectural_state.f, 0x94);
+        assert_eq!(add.execution, Execution::InstructionBoundary { opcode: 0x81 });
+    }
+
+    #[test]
+    fn base_relative_branch_executor_prepares_the_existing_displacement_read() {
+        let mut cpu = cpu_with_registers(Z80Registers::default(), 0x00);
+        assert_eq!(dispatch_m1_t4(&mut cpu, sampled_base_m1(0x20), 0x20, 0x4001), Ok(true));
+        let Execution::MemoryRead(state) = cpu.execution else {
+            panic!("JR NZ must prepare the real displacement memory read");
+        };
+        assert_eq!(state.transaction_id, 2);
+        assert_eq!(state.address, 0x4001);
+        assert_eq!(state.phase, crate::MemoryReadPhase::T1);
+        assert_eq!(
+            state.purpose,
+            crate::MemoryReadPurpose::RelativeJumpDisplacement {
+                instruction_address: 0x4000,
+                opcode: 0x20,
+                previous_flags: 0x00,
+                m1_transaction_id: 1,
+                refresh_after_m1: 0x82,
+            }
+        );
+        assert_eq!(cpu.registers.pc, 0x4001);
+        assert_eq!(cpu.registers.r, 0x82);
+        assert_eq!(cpu.next_transaction_id, 3);
+    }
+
+    #[test]
+    fn base_executor_rejects_memory_operands_and_invalid_context_without_mutation() {
+        let mut cpu = cpu_with_registers(Z80Registers { hl: 0x1234, ..Z80Registers::default() }, 0);
+        let before = cpu;
+        assert_eq!(dispatch_m1_t4(&mut cpu, sampled_base_m1(0x86), 0x86, 0x4001), Ok(false));
+        assert_eq!(cpu, before);
+        assert_eq!(dispatch_m1_t4(&mut cpu, sampled_base_m1(0x46), 0x46, 0x4001), Ok(false));
+        assert_eq!(cpu, before);
+
+        let mut invalid_m1 = sampled_base_m1(0x41);
+        invalid_m1.phase = M1Phase::T3;
+        assert_eq!(
+            dispatch_m1_t4(&mut cpu, invalid_m1, 0x41, 0x4001),
+            Err(Z80Error::InvalidSnapshot)
+        );
+        assert_eq!(cpu, before);
+    }
+}
