@@ -272,7 +272,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn immediate_load_classifiers_cover_all_base_register_targets() {
         let registers = [
             (0x06, Z80Register8::B), (0x0E, Z80Register8::C),
@@ -296,6 +295,7 @@ mod tests {
         }
     }
 
+    #[test]
     fn register_and_pair_classifiers_reject_memory_and_unsupported_fields() {
         let registers = [
             Z80Register8::B,
