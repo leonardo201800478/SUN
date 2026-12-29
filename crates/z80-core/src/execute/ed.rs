@@ -212,12 +212,22 @@ mod tests {
                 );
                 let result = 0_u8.wrapping_sub(accumulator);
                 let mut expected_flags = initial_flags & 0x28;
-                if result & 0x80 != 0 { expected_flags |= 0x80; }
-                if result == 0 { expected_flags |= 0x40; }
-                if accumulator & 0x0F != 0 { expected_flags |= 0x10; }
+                if result & 0x80 != 0 {
+                    expected_flags |= 0x80;
+                }
+                if result == 0 {
+                    expected_flags |= 0x40;
+                }
+                if accumulator & 0x0F != 0 {
+                    expected_flags |= 0x10;
+                }
                 expected_flags |= 0x02;
-                if accumulator == 0x80 { expected_flags |= 0x04; }
-                if accumulator != 0 { expected_flags |= 0x01; }
+                if accumulator == 0x80 {
+                    expected_flags |= 0x04;
+                }
+                if accumulator != 0 {
+                    expected_flags |= 0x01;
+                }
 
                 assert_eq!(cpu.registers.a, result);
                 assert_eq!(cpu.architectural_state.f, expected_flags);
@@ -239,7 +249,11 @@ mod tests {
     #[test]
     fn ed_neg_direct_dispatch_rejects_non_family_and_invalid_context_atomically() {
         let mut cpu = Z80::new_with_identity_and_architectural_state(
-            Z80Registers { pc: 0x4001, a: 0x80, ..Z80Registers::default() },
+            Z80Registers {
+                pc: 0x4001,
+                a: 0x80,
+                ..Z80Registers::default()
+            },
             Z80ArchitecturalState::synthetic_zeroed(),
             7,
             3,
