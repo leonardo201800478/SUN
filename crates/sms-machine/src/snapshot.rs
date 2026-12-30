@@ -92,7 +92,9 @@ pub struct SmsMachineSnapshotV3 {
     vdp: SmsVdpSnapshotV3,
     psg: SmsPsgSnapshotV1,
     ym2413: Option<SmsYm2413SnapshotV1>,
+    fm_mode: FmDeviceMode,
     fm_audio_control: u8,
+    fm_usage: FmUsageObservation,
     controller_port_3f: u8,
     controller_input: SmsControllerInput,
     active_instruction_id: Option<u64>,
@@ -148,6 +150,14 @@ impl SmsMachineSnapshotV3 {
 
     pub const fn fm_audio_control(&self) -> u8 {
         self.fm_audio_control
+    }
+
+    pub const fn fm_mode(&self) -> FmDeviceMode {
+        self.fm_mode
+    }
+
+    pub const fn fm_usage_observation(&self) -> FmUsageObservation {
+        self.fm_usage
     }
 
     pub const fn controller_input(&self) -> SmsControllerInput {
@@ -215,7 +225,9 @@ impl SmsMachine {
             vdp: self.vdp.snapshot(),
             psg: self.psg.snapshot(),
             ym2413: self.ym2413.map(|ym| ym.snapshot()),
+            fm_mode: self.fm_mode,
             fm_audio_control: self.fm_audio_control,
+            fm_usage: self.fm_usage,
             controller_port_3f: self.controller_port_3f,
             controller_input: self.controller_input,
             active_instruction_id: self.active_instruction_id,
@@ -379,7 +391,9 @@ impl SmsMachine {
         self.vdp = vdp;
         self.psg = psg;
         self.ym2413 = ym2413;
+        self.fm_mode = snapshot.fm_mode;
         self.fm_audio_control = snapshot.fm_audio_control;
+        self.fm_usage = snapshot.fm_usage;
         self.controller_port_3f = snapshot.controller_port_3f;
         self.controller_input = snapshot.controller_input;
         self.active_instruction_id = snapshot.active_instruction_id;

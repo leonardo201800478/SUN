@@ -11,8 +11,8 @@ pub use sun_sms_audio_host::{
     WasapiOutput, WasapiPcmSink, WriteReport,
 };
 pub use sun_sms_audio_session::{
-    PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport, SmsAudioCounters, SmsAudioSession,
-    SmsAudioSessionConfig, SmsAudioSessionError, SmsAudioSessionFrameError,
+    FmDeviceMode, PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport, SmsAudioCounters,
+    SmsAudioSession, SmsAudioSessionConfig, SmsAudioSessionError, SmsAudioSessionFrameError,
     SmsAudioSessionFrameOutcome, SmsAudioSessionReport,
 };
 use sun_sms_runtime::{
@@ -193,20 +193,12 @@ pub fn create_sms1_session_with_audio_policy(
     };
     let mut session = SmsAudioSession::new(runtime, DesktopPcmSink::Wasapi(sink), config)
         .map_err(|error| error.to_string())?;
-    match dsp.fm_mode.as_str() {
-        "off" => {
-            session.set_ym2413_enabled(false);
-            session.set_fm_force_output(false);
-        }
-        "on" => {
-            session.set_ym2413_enabled(true);
-            session.set_fm_force_output(true);
-        }
-        _ => {
-            session.set_ym2413_enabled(true);
-            session.set_fm_force_output(false);
-        }
-    }
+    let mode = match dsp.fm_mode.as_str() {
+        "off" => FmDeviceMode::Off,
+        "on" => FmDeviceMode::On,
+        _ => FmDeviceMode::Auto,
+    };
+    session.set_fm_mode(mode);
     let _ = session.set_fm_gain(f32::from(dsp.fm_gain_percent.clamp(50, 200)) / 100.0);
     Ok(session)
 }

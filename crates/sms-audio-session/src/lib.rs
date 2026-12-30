@@ -17,12 +17,12 @@ use sun_sms_audio_dsp::{
     RationalRate,
 };
 pub use sun_sms_runtime::{
-    ProfileMetric, ProfileMode, ProfileSnapshot, SmsCpuRunReport, SmsCpuRunStopReason,
-    SmsDiagnosticSnapshot, SmsMachinePerformanceCounters, SmsPendingIoOperation,
-    SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeCompletedFrame,
-    SmsRuntimeFrame, SmsRuntimePerformanceCounters, SmsRuntimeSoftwareFrameCaptureError,
-    SmsRuntimeSoftwareFrameCaptureOutcome, SmsRuntimeSoftwareFrameError,
-    SmsRuntimeSoftwareFramePolicyOutcome, WaitSampleInput,
+    FmDeviceMode, FmUsageObservation, ProfileMetric, ProfileMode, ProfileSnapshot, SmsCpuRunReport,
+    SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsMachinePerformanceCounters,
+    SmsPendingIoOperation, SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime,
+    SmsRuntimeCompletedFrame, SmsRuntimeFrame, SmsRuntimePerformanceCounters,
+    SmsRuntimeSoftwareFrameCaptureError, SmsRuntimeSoftwareFrameCaptureOutcome,
+    SmsRuntimeSoftwareFrameError, SmsRuntimeSoftwareFramePolicyOutcome, WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
 
@@ -951,6 +951,16 @@ where
         if let Some(pipeline) = &mut self.pipeline {
             pipeline.set_transfer(transfer);
         }
+    }
+
+    /// Configure the virtual YM2413 FM device mode (`Off`, `Auto`, `On`).
+    pub fn set_fm_mode(&mut self, mode: FmDeviceMode) {
+        self.runtime.set_fm_mode(mode);
+        self.fm_force_output = mode == FmDeviceMode::On;
+    }
+
+    pub const fn fm_mode(&self) -> FmDeviceMode {
+        self.runtime.fm_mode()
     }
 
     /// Enable or disable the optional YM2413 FM Sound Unit on the active runtime.

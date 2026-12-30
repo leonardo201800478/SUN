@@ -393,6 +393,49 @@ pub struct SmsMachinePerformanceCounters {
 /// `0x00`/`0x80` only), PSG writes on low-byte `$40-$7F` (A7:A6 = 01), canonical VDP
 /// `$BE` R/W, and `$BF` W are admitted; `$BF` read and all other device I/O
 /// remain fail-closed/blocked. Physical identity remains `UNKNOWN`.
+/// Configurable virtual YM2413 (OPLL) software-compatibility mode.
+///
+/// This is an emulation/software-compatibility setting, independent of console
+/// region, model (SMS1/SMS2), or physical hardware identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FmDeviceMode {
+    /// Disable the virtual YM2413 completely; `$F0-$F2` produce no FM effect.
+    #[default]
+    Off,
+    /// Expose the virtual YM2413 across any region so software that implements
+    /// the YM2413 protocol (`$F0`/`$F1`/`$F2`) can detect and use it dynamically,
+    /// while non-FM software continues using PSG only.
+    Auto,
+    /// Explicitly force the virtual YM2413 active (for hacks, homebrew, or
+    /// unknown ROMs without requiring hash registration).
+    On,
+}
+
+/// Dynamic observation of YM2413 I/O port activity (`$F0`, `$F1`, `$F2`).
+///
+/// A single isolated port write is intentionally NOT treated as definitive
+/// evidence that a ROM requires FM (`fm_usage_confirmed()` requires either a
+/// real register address+data pair or a `$F2` detection/enable sequence).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FmUsageObservation {
+    pub address_writes: u64,
+    pub data_writes: u64,
+    pub control_writes: u64,
+    pub control_reads: u64,
+    pub fm_output_enabled_observed: bool,
+}
+
+impl FmUsageObservation {
+    /// Returns `true` only when observed port traffic demonstrates multi-step
+    /// YM2413 protocol usage rather than a single isolated port write.
+    pub const fn fm_usage_confirmed(&self) -> bool {
+        (self.address_writes >= 1 && self.data_writes >= 1)
+            || (self.control_reads >= 1
+                && self.control_writes >= 1
+                && self.fm_output_enabled_observed)
+    }
+}
+
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -401,7 +444,9 @@ pub struct SmsMachine {
     vdp: SmsVdp,
     psg: SmsPsg,
     ym2413: Option<SmsYm2413>,
+    fm_mode: FmDeviceMode,
     fm_audio_control: u8,
+    fm_usage: FmUsageObservation,
     controller_port_3f: u8,
     export_th_readback: bool,
     controller_input: SmsControllerInput,
@@ -479,7 +524,9 @@ impl SmsMachine {
             vdp,
             psg,
             ym2413: None,
+            fm_mode: FmDeviceMode::Off,
             fm_audio_control: 0,
+            fm_usage: FmUsageObservation::default(),
             // SMS1_NTSC_JAPAN software-profile all-input default; not a universal physical reset claim.
             controller_port_3f: 0xFF,
             export_th_readback: false,
@@ -503,20 +550,45 @@ impl SmsMachine {
         }
     }
 
-    /// Enable or disable the optional Japanese YM2413 (OPLL) FM Sound Unit.
+    /// Configure the virtual YM2413 (OPLL) FM device mode (`Off`, `Auto`, `On`).
     ///
-    /// Enabling attaches a freshly reset YM2413 core and routes `$F0`/`$F1`/`$F2`
-    /// to it; disabling detaches it and restores the PSG-only `$F0-$F2` no-effect path.
-    pub fn set_ym2413_enabled(&mut self, enabled: bool) {
-        if enabled {
-            if self.ym2413.is_none() {
-                self.ym2413 = Some(SmsYm2413::new());
+    /// Availability is governed by software compatibility and emulation policy,
+    /// independent of console region (NTSC-J, NTSC Export, PAL, PAL-M) or model
+    /// (SMS1/SMS2), and never implies physical hardware verification.
+    pub fn set_fm_mode(&mut self, mode: FmDeviceMode) {
+        self.fm_mode = mode;
+        match mode {
+            FmDeviceMode::Off => {
+                self.ym2413 = None;
                 self.fm_audio_control = 0;
             }
-        } else {
-            self.ym2413 = None;
-            self.fm_audio_control = 0;
+            FmDeviceMode::Auto | FmDeviceMode::On => {
+                if self.ym2413.is_none() {
+                    self.ym2413 = Some(SmsYm2413::new());
+                    self.fm_audio_control = 0;
+                }
+            }
         }
+    }
+
+    pub const fn fm_mode(&self) -> FmDeviceMode {
+        self.fm_mode
+    }
+
+    pub const fn fm_usage_observation(&self) -> FmUsageObservation {
+        self.fm_usage
+    }
+
+    /// Enable or disable the optional YM2413 (OPLL) FM Sound Unit.
+    ///
+    /// Enabling attaches a freshly reset YM2413 core (`FmDeviceMode::Auto`) and
+    /// routes `$F0`/`$F1`/`$F2` to it; disabling detaches it (`FmDeviceMode::Off`).
+    pub fn set_ym2413_enabled(&mut self, enabled: bool) {
+        self.set_fm_mode(if enabled {
+            FmDeviceMode::Auto
+        } else {
+            FmDeviceMode::Off
+        });
     }
 
     pub const fn ym2413_enabled(&self) -> bool {
@@ -2977,6 +3049,7 @@ impl SmsMachine {
                 }
                 Some(SmsIoReadTarget::FmAudioControl) => {
                     let value = self.fm_audio_control & 0x0F;
+                    self.fm_usage.control_reads = self.fm_usage.control_reads.saturating_add(1);
                     self.profile_recorder
                         .measure_work(ProfileMetric::BusIo, 1, || {
                             self.bridge.sample_read(grant, value)
@@ -2999,7 +3072,16 @@ impl SmsMachine {
         if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
-            let (profile, bridge, vdp, memory, controller_port_3f, ym2413, fm_audio_control) = (
+            let (
+                profile,
+                bridge,
+                vdp,
+                memory,
+                controller_port_3f,
+                ym2413,
+                fm_audio_control,
+                fm_usage,
+            ) = (
                 &mut self.profile_recorder,
                 &mut self.bridge,
                 &mut self.vdp,
@@ -3007,6 +3089,7 @@ impl SmsMachine {
                 &mut self.controller_port_3f,
                 &mut self.ym2413,
                 &mut self.fm_audio_control,
+                &mut self.fm_usage,
             );
             let receipt = match target {
                 SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => profile
@@ -3109,6 +3192,8 @@ impl SmsMachine {
                             || {
                                 if let Some(ym) = ym2413.as_mut() {
                                     ym.write_address(data);
+                                    fm_usage.address_writes =
+                                        fm_usage.address_writes.saturating_add(1);
                                 }
                                 Ok::<(), Infallible>(())
                             },
@@ -3127,6 +3212,7 @@ impl SmsMachine {
                             || {
                                 if let Some(ym) = ym2413.as_mut() {
                                     ym.write_data(data);
+                                    fm_usage.data_writes = fm_usage.data_writes.saturating_add(1);
                                 }
                                 Ok::<(), Infallible>(())
                             },
@@ -3144,6 +3230,14 @@ impl SmsMachine {
                             effect_id,
                             || {
                                 *fm_audio_control = data & 0x0F;
+                                fm_usage.control_writes = fm_usage.control_writes.saturating_add(1);
+                                if data & 0x01 != 0 {
+                                    fm_usage.fm_output_enabled_observed = true;
+                                }
+                                fm_usage.control_writes = fm_usage.control_writes.saturating_add(1);
+                                if data & 0x01 != 0 {
+                                    fm_usage.fm_output_enabled_observed = true;
+                                }
                                 Ok::<(), Infallible>(())
                             },
                         )

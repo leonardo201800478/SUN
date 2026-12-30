@@ -39,9 +39,12 @@ pub use sun_sms_machine::{
     SmsMachineContextAuthority, SmsMachinePerformanceCounters, SmsSoftwareProfile,
     SmsVdpRasterCursor,
 };
+pub use sun_sms_machine::{
+    FmDeviceMode, FmUsageObservation, SmsPsgCaptureRunError, SmsPsgCaptureRunReport,
+    SmsPsgCaptureSample,
+};
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
 use sun_sms_machine::{SmsMachineError, SmsVdpBoundaryRunError, SmsVdpLineBoundary};
-pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
 pub use sun_sms_memory::{CartridgeError, CartridgeSramSize};
 pub use sun_sms_vdp::SpriteLimitMode;
@@ -330,6 +333,19 @@ impl SmsRuntime {
             output,
             wait_sample_provider,
         )
+    }
+
+    /// Configure the virtual YM2413 (OPLL) FM device mode (`Off`, `Auto`, `On`).
+    pub fn set_fm_mode(&mut self, mode: FmDeviceMode) {
+        self.machine.set_fm_mode(mode);
+    }
+
+    pub const fn fm_mode(&self) -> FmDeviceMode {
+        self.machine.fm_mode()
+    }
+
+    pub const fn fm_usage_observation(&self) -> FmUsageObservation {
+        self.machine.fm_usage_observation()
     }
 
     /// Enable or disable the optional Japanese YM2413 (OPLL) FM Sound Unit.
