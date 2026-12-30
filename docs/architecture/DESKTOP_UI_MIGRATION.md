@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** o desktop já integrou seleção de perfil/região, scan/persistência de firmware, boot BIOS-only e controles de DSP/áudio por PRs #2243/#2244. Este documento permanece o plano de migração e os itens de WGPU/input/telemetria devem ser conferidos no código atual antes de serem tratados como entregues ou pendentes. GUI continua sem autoridade temporal ou lógica de emulação.
+
+---
+
 # SUN V2 Desktop — plano de migração da interface Slint
 
 **Estado:** FOUNDATION / proposta de implementação serial.
