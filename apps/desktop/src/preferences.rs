@@ -30,6 +30,16 @@ pub struct Preferences {
     pub audio_soft_clip_knee_hundredths: u32,
     /// User-selected directory scanned explicitly by the host firmware manager.
     pub firmware_directory: String,
+    /// User-selected ROM library directory; empty keeps the native dialog default.
+    pub roms_directory: String,
+    /// User-selected persistent save-state directory (reserved for the snapshot file service).
+    pub save_state_directory: String,
+    /// User-selected cartridge SRAM directory (reserved for battery-backed persistence).
+    pub sram_directory: String,
+    /// User-selected controller profile directory (reserved for external profile storage).
+    pub controls_directory: String,
+    /// User-selected shader directory (reserved for the graphics pipeline).
+    pub shaders_directory: String,
     /// Software region used to filter firmware choices; this is not video timing.
     pub firmware_region: String,
     /// SMS hardware variant used to filter firmware choices.
@@ -85,6 +95,11 @@ impl Default for Preferences {
             audio_soft_clip_enabled: false,
             audio_soft_clip_knee_hundredths: 100,
             firmware_directory: String::new(),
+            roms_directory: String::new(),
+            save_state_directory: String::new(),
+            sram_directory: String::new(),
+            controls_directory: String::new(),
+            shaders_directory: String::new(),
             firmware_region: "japan".to_owned(),
             firmware_console: "sms1".to_owned(),
             firmware_boot_mode: "selected_firmware".to_owned(),
@@ -196,6 +211,16 @@ impl Preferences {
                 }
             } else if key == "firmware_directory" {
                 preferences.firmware_directory = value.to_owned();
+            } else if key == "roms_directory" {
+                preferences.roms_directory = value.to_owned();
+            } else if key == "save_state_directory" {
+                preferences.save_state_directory = value.to_owned();
+            } else if key == "sram_directory" {
+                preferences.sram_directory = value.to_owned();
+            } else if key == "controls_directory" {
+                preferences.controls_directory = value.to_owned();
+            } else if key == "shaders_directory" {
+                preferences.shaders_directory = value.to_owned();
             } else if key == "firmware_region"
                 && matches!(
                     value,
@@ -286,6 +311,11 @@ impl Preferences {
             self.audio_soft_clip_enabled,
             self.audio_soft_clip_knee_hundredths,
             self.firmware_directory,
+            self.roms_directory,
+            self.save_state_directory,
+            self.sram_directory,
+            self.controls_directory,
+            self.shaders_directory,
             self.firmware_region,
             self.firmware_console,
             self.firmware_boot_mode,
@@ -451,6 +481,34 @@ impl Preferences {
         self.keyboard_right = "→".to_owned();
         self.keyboard_button_1 = "Z".to_owned();
         self.keyboard_button_2 = "X".to_owned();
+    }
+
+    /// Read one managed directory by its stable UI/command key.
+    pub fn directory(&self, key: &str) -> Option<&str> {
+        match key {
+            "roms" => Some(&self.roms_directory),
+            "bios" => Some(&self.firmware_directory),
+            "save_states" => Some(&self.save_state_directory),
+            "sram" => Some(&self.sram_directory),
+            "controls" => Some(&self.controls_directory),
+            "shaders" => Some(&self.shaders_directory),
+            _ => None,
+        }
+    }
+
+    /// Update one managed directory. Empty values restore the application default.
+    pub fn set_directory(&mut self, key: &str, path: String) -> bool {
+        let target = match key {
+            "roms" => &mut self.roms_directory,
+            "bios" => &mut self.firmware_directory,
+            "save_states" => &mut self.save_state_directory,
+            "sram" => &mut self.sram_directory,
+            "controls" => &mut self.controls_directory,
+            "shaders" => &mut self.shaders_directory,
+            _ => return false,
+        };
+        *target = path;
+        true
     }
 
     /// Return the persisted firmware descriptor ID for one model/region pair.
@@ -753,6 +811,11 @@ mod tests {
         assert_eq!(preferences.firmware_boot_mode, "selected_firmware");
         assert_eq!(preferences.firmware_console, "sms1");
         assert!(preferences.firmware_directory.is_empty());
+        assert!(preferences.roms_directory.is_empty());
+        assert!(preferences.save_state_directory.is_empty());
+        assert!(preferences.sram_directory.is_empty());
+        assert!(preferences.controls_directory.is_empty());
+        assert!(preferences.shaders_directory.is_empty());
         assert_eq!(preferences.keyboard_up, "↑");
         assert_eq!(preferences.keyboard_down, "↓");
         assert_eq!(preferences.keyboard_left, "←");
