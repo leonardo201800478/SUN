@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** este audit preserva a análise de fontes e os resultados de comparação de 16/12. A conclusão de que não havia decoder/registry SMS ativo foi supersedida para o perfil SMS1_NTSC_JAPAN: a main agora tem registries separados de software-compatibility para writes PSG/VDP, memory/controller control e reads delimitadas. O registry físico continua vazio e a análise de edge elétrica/drive por bit permanece UNKNOWN. Consulte SMS_IO_DECODE_EVIDENCE.md para a disposição atual.
+
+---
+
 # SMS V2 — auditoria de fontes pinadas para I/O, VDP e PSG
 
 **Data:** 2026-12-16
