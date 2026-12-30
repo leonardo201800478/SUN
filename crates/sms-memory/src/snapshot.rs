@@ -44,8 +44,7 @@ enum CartridgeMappingIdentity {
     Nemesis,
     Janggun,
     FourPak,
-    Korean2000Xor1F,
-    KoreanHiCom,
+    KoreanMultiCart(crate::KoreanMultiCartVariant),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,11 +78,10 @@ enum CartridgeMapperSnapshot {
     FourPak {
         banks: [u8; 3],
     },
-    Korean2000Xor1F {
-        banks: [u8; 4],
-    },
-    KoreanHiCom {
-        game_bank: u8,
+    KoreanMultiCart {
+        variant: crate::KoreanMultiCartVariant,
+        pages: [u8; 6],
+        regs: [u8; 2],
     },
 }
 
@@ -209,16 +207,12 @@ fn cartridge_snapshot(cartridge: &crate::Cartridge) -> CartridgeSnapshot {
                 banks: mapper.banks,
             },
         ),
-        CartridgeMapper::Korean2000Xor1F(mapper) => (
-            CartridgeMappingIdentity::Korean2000Xor1F,
-            CartridgeMapperSnapshot::Korean2000Xor1F {
-                banks: mapper.banks,
-            },
-        ),
-        CartridgeMapper::KoreanHiCom(mapper) => (
-            CartridgeMappingIdentity::KoreanHiCom,
-            CartridgeMapperSnapshot::KoreanHiCom {
-                game_bank: mapper.game_bank,
+        CartridgeMapper::KoreanMultiCart(mapper) => (
+            CartridgeMappingIdentity::KoreanMultiCart(mapper.variant),
+            CartridgeMapperSnapshot::KoreanMultiCart {
+                variant: mapper.variant,
+                pages: mapper.pages,
+                regs: mapper.regs,
             },
         ),
     };
@@ -334,12 +328,8 @@ impl SmsMemory {
                                 CartridgeMapperSnapshot::FourPak { .. }
                             )
                             | (
-                                CartridgeMapper::Korean2000Xor1F(_),
-                                CartridgeMapperSnapshot::Korean2000Xor1F { .. }
-                            )
-                            | (
-                                CartridgeMapper::KoreanHiCom(_),
-                                CartridgeMapperSnapshot::KoreanHiCom { .. }
+                                CartridgeMapper::KoreanMultiCart(_),
+                                CartridgeMapperSnapshot::KoreanMultiCart { .. }
                             )
                     )
                 {
@@ -502,16 +492,16 @@ impl SmsMemory {
                     mapper.banks = banks;
                 }
                 (
-                    CartridgeMapper::Korean2000Xor1F(mapper),
-                    CartridgeMapperSnapshot::Korean2000Xor1F { banks },
+                    CartridgeMapper::KoreanMultiCart(mapper),
+                    CartridgeMapperSnapshot::KoreanMultiCart {
+                        variant,
+                        pages,
+                        regs,
+                    },
                 ) => {
-                    mapper.banks = banks;
-                }
-                (
-                    CartridgeMapper::KoreanHiCom(mapper),
-                    CartridgeMapperSnapshot::KoreanHiCom { game_bank },
-                ) => {
-                    mapper.game_bank = game_bank;
+                    mapper.variant = variant;
+                    mapper.pages = pages;
+                    mapper.regs = regs;
                 }
                 _ => {}
             }

@@ -42,15 +42,34 @@ impl SmsVdp {
     ) -> Option<VdpRgbScanline> {
         let r0 = self.registers[0];
         let r1 = self.registers[1];
-        if (r0 & 0x04) != 0 || (r1 & 0x40) == 0 || scanline >= 192 {
+        if (r0 & 0x04) != 0 || scanline >= 192 {
             return None;
+        }
+        // Preserve power-on `Unconfigured` behavior while all TMS mode/display registers are zero.
+        let display_enabled = (r1 & 0x40) != 0;
+        let tms_configured =
+            display_enabled || (r0 & 0x02) != 0 || (r1 & 0x18) != 0 || self.registers[7] != 0;
+        if !tms_configured {
+            return None;
+        }
+
+        let backdrop_idx = usize::from(self.registers[7] & 0x0F);
+        let backdrop_color = TMS9918A_PALETTE[backdrop_idx];
+        if !display_enabled {
+            return Some(VdpRgbScanline {
+                pixels: [backdrop_color; VDP_SCANLINE_WIDTH],
+                backdrop: [true; VDP_SCANLINE_WIDTH],
+                sprite_indices: [u8::MAX; VDP_SCANLINE_WIDTH],
+                sprite_collision: false,
+                sprite_overflow: false,
+                sprite_overflow_index: None,
+                sprites_on_line: 0,
+            });
         }
 
         let m1 = (r1 & 0x10) != 0;
         let m2 = (r1 & 0x08) != 0;
         let m3 = (r0 & 0x02) != 0;
-        let backdrop_idx = usize::from(self.registers[7] & 0x0F);
-        let backdrop_color = TMS9918A_PALETTE[backdrop_idx];
 
         let mut pixels = [backdrop_color; VDP_SCANLINE_WIDTH];
         let mut backdrop = [true; VDP_SCANLINE_WIDTH];

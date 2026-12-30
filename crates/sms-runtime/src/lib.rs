@@ -555,6 +555,11 @@ impl SmsRuntime {
                     .vdp()
                     .render_tms9918a_rgb8_scanline(scanline_index, sprite_limit_mode)
                 {
+                    machine.latch_vdp_sprite_flags(
+                        tms_line.sprite_collision,
+                        tms_line.sprite_overflow,
+                        tms_line.sprite_overflow_index,
+                    );
                     return Ok(tms_line);
                 }
                 return Err(VdpRenderError::BlockUnresolved(

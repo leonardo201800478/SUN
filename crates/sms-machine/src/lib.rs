@@ -824,8 +824,11 @@ impl SmsMachine {
         };
         if (cartridge.mapper_kind() == sun_sms_memory::MapperKind::Janggun
             && matches!(address, 0xFFFE | 0xFFFF))
-            || (cartridge.mapper_kind() == sun_sms_memory::MapperKind::KoreanHiCom
-                && address == 0xFFFF)
+            || matches!(
+                cartridge.mapper_kind(),
+                sun_sms_memory::MapperKind::KoreanMultiCart(variant)
+                    if variant.handles_high_register(address)
+            )
         {
             return true;
         }
@@ -3668,6 +3671,16 @@ impl SmsMachine {
         observation: &sun_sms_vdp::VdpComposedScanline,
     ) {
         self.vdp.latch_sprite_scanline_status(observation);
+    }
+
+    pub fn latch_vdp_sprite_flags(
+        &mut self,
+        sprite_collision: bool,
+        sprite_overflow: bool,
+        sprite_overflow_index: Option<u8>,
+    ) {
+        self.vdp
+            .latch_sprite_flags(sprite_collision, sprite_overflow, sprite_overflow_index);
     }
     pub const fn psg(&self) -> &SmsPsg {
         &self.psg

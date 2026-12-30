@@ -10,6 +10,10 @@
 mod cartridge_image;
 pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError};
 
+mod korean_multicart;
+use korean_multicart::KoreanMultiCartMapper;
+pub use korean_multicart::KoreanMultiCartVariant;
+
 mod mapper_detection;
 pub use mapper_detection::{
     SmsMapperDetection, SmsMapperDetectionBasis, SmsSoftwareMapper, detect_sms_mapper,
@@ -57,10 +61,8 @@ pub enum MapperKind {
     Janggun,
     /// 4 PAK All Action mapper ($3FFE/$7FFF/$BFFF controlling 3x 16 KiB slots).
     FourPak,
-    /// Korean 2000-XOR-1F multi-cart mapper ($2000 selecting 4x 8 KiB banks via value ^ 0x1F).
-    Korean2000Xor1F,
-    /// Korean HiCom 32 KiB multi-cart mapper ($FFFF selecting 32 KiB game slot).
-    KoreanHiCom,
+    /// Korean multi-cartridge mapper family (HiCom, 2000-XOR-1F, 11 Hap, Zemina Best, Super Game, etc.).
+    KoreanMultiCart(KoreanMultiCartVariant),
 }
 
 /// Errors detected while constructing a cartridge image.
@@ -585,109 +587,6 @@ impl FourPakMapper {
 }
 
 #[derive(Debug)]
-struct Korean2000Xor1FMapper {
-    banks: [u8; 4],
-}
-
-impl Korean2000Xor1FMapper {
-    const fn new() -> Self {
-        Self {
-            banks: [0, 1, 2, 3],
-        }
-    }
-
-    fn read(&self, rom: &[u8], address: u16) -> Option<u8> {
-        const BANK_8K: usize = 0x2000;
-        let bank_count = rom.len().div_ceil(BANK_8K);
-        if bank_count == 0 {
-            return None;
-        }
-        let (requested_bank, bank_offset) = match address {
-            0x0000..=0x1FFF => (0usize, usize::from(address)),
-            0x2000..=0x3FFF => (1usize, usize::from(address - 0x2000)),
-            0x4000..=0x5FFF => (usize::from(self.banks[0]), usize::from(address - 0x4000)),
-            0x6000..=0x7FFF => (usize::from(self.banks[1]), usize::from(address - 0x6000)),
-            0x8000..=0x9FFF => (usize::from(self.banks[2]), usize::from(address - 0x8000)),
-            0xA000..=0xBFFF => (usize::from(self.banks[3]), usize::from(address - 0xA000)),
-            _ => return None,
-        };
-        let bank = if bank_count.is_power_of_two() {
-            requested_bank & (bank_count - 1)
-        } else {
-            requested_bank % bank_count
-        };
-        let offset = bank.checked_mul(BANK_8K)?.checked_add(bank_offset)?;
-        let physical_offset = if rom.len().is_power_of_two() {
-            offset & (rom.len() - 1)
-        } else {
-            offset % rom.len()
-        };
-        rom.get(physical_offset).copied()
-    }
-
-    fn write(&mut self, address: u16, value: u8) -> bool {
-        if (0x2000..=0x2FFF).contains(&address) {
-            let base = value ^ 0x1F;
-            self.banks = [
-                base,
-                base.wrapping_add(1),
-                base.wrapping_add(2),
-                base.wrapping_add(3),
-            ];
-            true
-        } else {
-            false
-        }
-    }
-}
-
-#[derive(Debug)]
-struct KoreanHiComMapper {
-    game_bank: u8,
-}
-
-impl KoreanHiComMapper {
-    const fn new() -> Self {
-        Self { game_bank: 0 }
-    }
-
-    fn read(&self, rom: &[u8], address: u16) -> Option<u8> {
-        let bank_count = rom.len().div_ceil(ROM_BANK_BYTES);
-        if bank_count == 0 {
-            return None;
-        }
-        let base = usize::from(self.game_bank).wrapping_mul(2);
-        let (requested_bank, bank_offset) = match address {
-            0x0000..=0x3FFF => (base, usize::from(address)),
-            0x4000..=0x7FFF => (base.wrapping_add(1), usize::from(address - 0x4000)),
-            0x8000..=0xBFFF => (base.wrapping_add(1), usize::from(address - 0x8000)),
-            _ => return None,
-        };
-        let bank = if bank_count.is_power_of_two() {
-            requested_bank & (bank_count - 1)
-        } else {
-            requested_bank % bank_count
-        };
-        let offset = bank.checked_mul(ROM_BANK_BYTES)?.checked_add(bank_offset)?;
-        let physical_offset = if rom.len().is_power_of_two() {
-            offset & (rom.len() - 1)
-        } else {
-            offset % rom.len()
-        };
-        rom.get(physical_offset).copied()
-    }
-
-    fn write_register(&mut self, address: u16, value: u8) -> bool {
-        if address == 0xFFFF {
-            self.game_bank = value;
-            true
-        } else {
-            false
-        }
-    }
-}
-
-#[derive(Debug)]
 enum CartridgeMapper {
     Linear,
     Sega(SegaMapper),
@@ -696,8 +595,7 @@ enum CartridgeMapper {
     Msx(MsxMapper),
     Janggun(JanggunMapper),
     FourPak(FourPakMapper),
-    Korean2000Xor1F(Korean2000Xor1FMapper),
-    KoreanHiCom(KoreanHiComMapper),
+    KoreanMultiCart(KoreanMultiCartMapper),
 }
 
 impl Cartridge {
@@ -927,9 +825,13 @@ impl Cartridge {
         Self::new_fourpak_image(image)
     }
 
-    /// Construct a Korean 2000-XOR-1F multi-cart mapper cartridge from an immutable image.
-    pub fn new_korean_2000_xor_1f_image(image: CartridgeImage) -> Result<Self, CartridgeError> {
-        if image.as_bytes().len() > 0x40_0000 {
+    /// Construct a Korean multi-cartridge mapper from an immutable image and explicit variant.
+    pub fn new_korean_multicart_image(
+        image: CartridgeImage,
+        variant: KoreanMultiCartVariant,
+    ) -> Result<Self, CartridgeError> {
+        let rom_len = image.as_bytes().len();
+        if rom_len > 0x40_0000 {
             return Err(CartridgeError::SegaRomExceedsSupportedWindow);
         }
         let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
@@ -938,24 +840,7 @@ impl Cartridge {
             rom_sha256,
             rom_sha1,
             rom_crc32,
-            mapper: CartridgeMapper::Korean2000Xor1F(Korean2000Xor1FMapper::new()),
-            cartridge_sram_size: None,
-            cartridge_sram: None,
-        })
-    }
-
-    /// Construct a Korean HiCom 32 KiB multi-cart mapper cartridge from an immutable image.
-    pub fn new_korean_hicom_image(image: CartridgeImage) -> Result<Self, CartridgeError> {
-        if image.as_bytes().len() > 0x40_0000 {
-            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
-        }
-        let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
-        Ok(Self {
-            rom,
-            rom_sha256,
-            rom_sha1,
-            rom_crc32,
-            mapper: CartridgeMapper::KoreanHiCom(KoreanHiComMapper::new()),
+            mapper: CartridgeMapper::KoreanMultiCart(KoreanMultiCartMapper::new(variant, rom_len)),
             cartridge_sram_size: None,
             cartridge_sram: None,
         })
@@ -1015,8 +900,7 @@ impl Cartridge {
             CartridgeMapper::Msx(_) => MapperKind::Msx,
             CartridgeMapper::Janggun(_) => MapperKind::Janggun,
             CartridgeMapper::FourPak(_) => MapperKind::FourPak,
-            CartridgeMapper::Korean2000Xor1F(_) => MapperKind::Korean2000Xor1F,
-            CartridgeMapper::KoreanHiCom(_) => MapperKind::KoreanHiCom,
+            CartridgeMapper::KoreanMultiCart(m) => MapperKind::KoreanMultiCart(m.variant),
         }
     }
 
@@ -1076,8 +960,7 @@ impl Cartridge {
             | CartridgeMapper::Msx(_)
             | CartridgeMapper::Janggun(_)
             | CartridgeMapper::FourPak(_)
-            | CartridgeMapper::Korean2000Xor1F(_)
-            | CartridgeMapper::KoreanHiCom(_) => None,
+            | CartridgeMapper::KoreanMultiCart(_) => None,
         }
     }
 
@@ -1090,8 +973,7 @@ impl Cartridge {
             | CartridgeMapper::Msx(_)
             | CartridgeMapper::Janggun(_)
             | CartridgeMapper::FourPak(_)
-            | CartridgeMapper::Korean2000Xor1F(_)
-            | CartridgeMapper::KoreanHiCom(_) => None,
+            | CartridgeMapper::KoreanMultiCart(_) => None,
         }
     }
 
@@ -1189,36 +1071,38 @@ impl Cartridge {
             CartridgeMapper::Msx(mapper) => mapper.read(&self.rom, address),
             CartridgeMapper::Janggun(mapper) => mapper.read(&self.rom, address),
             CartridgeMapper::FourPak(mapper) => mapper.read(&self.rom, address),
-            CartridgeMapper::Korean2000Xor1F(mapper) => mapper.read(&self.rom, address),
-            CartridgeMapper::KoreanHiCom(mapper) => mapper.read(&self.rom, address),
+            CartridgeMapper::KoreanMultiCart(mapper) => mapper.read(&self.rom, address),
         }
     }
 
     fn write_cartridge_window(&mut self, address: u16, value: u8) -> bool {
+        let rom_len = self.rom.len();
         match &mut self.mapper {
             CartridgeMapper::Codemasters(mapper) => mapper.write(address, value),
             CartridgeMapper::Korean(mapper) => mapper.write(address, value),
             CartridgeMapper::Msx(mapper) => mapper.write(address, value),
             CartridgeMapper::Janggun(mapper) => mapper.write_window(address, value),
             CartridgeMapper::FourPak(mapper) => mapper.write(address, value),
-            CartridgeMapper::Korean2000Xor1F(mapper) => mapper.write(address, value),
-            CartridgeMapper::Linear
-            | CartridgeMapper::Sega(_)
-            | CartridgeMapper::KoreanHiCom(_) => false,
+            CartridgeMapper::KoreanMultiCart(mapper) => {
+                mapper.write_window(rom_len, address, value)
+            }
+            CartridgeMapper::Linear | CartridgeMapper::Sega(_) => false,
         }
     }
 
     fn write_mapper_register(&mut self, address: u16, value: u8) -> bool {
+        let rom_len = self.rom.len();
         match &mut self.mapper {
             CartridgeMapper::Sega(mapper) => mapper.write_register(address, value),
             CartridgeMapper::Janggun(mapper) => mapper.write_register(address, value),
-            CartridgeMapper::KoreanHiCom(mapper) => mapper.write_register(address, value),
+            CartridgeMapper::KoreanMultiCart(mapper) => {
+                mapper.write_register(rom_len, address, value)
+            }
             CartridgeMapper::Linear
             | CartridgeMapper::Codemasters(_)
             | CartridgeMapper::Korean(_)
             | CartridgeMapper::Msx(_)
-            | CartridgeMapper::FourPak(_)
-            | CartridgeMapper::Korean2000Xor1F(_) => false,
+            | CartridgeMapper::FourPak(_) => false,
         }
     }
 }
