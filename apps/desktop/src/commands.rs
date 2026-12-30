@@ -32,6 +32,7 @@ pub enum CommandId {
     SetAudioVolume(u8),
     SetAudioMuted(bool),
     SetAudioProcessingEnabled(bool),
+    SetAudioFmMode(String),
     SetAudioTransferCurve(String),
     SetAudioChannelEnabled { channel: usize, enabled: bool },
     SetAudioHighPassEnabled(bool),
@@ -84,6 +85,10 @@ impl CommandId {
         if let Some(volume) = value.strip_prefix("audio.volume:") {
             let volume = volume.parse::<u8>().ok().filter(|value| *value <= 100)?;
             return Some(Self::SetAudioVolume(volume));
+        }
+        if let Some(mode) = value.strip_prefix("audio.fm.mode:") {
+            return matches!(mode, "off" | "auto" | "on")
+                .then(|| Self::SetAudioFmMode(mode.to_owned()));
         }
         if let Some(curve) = value.strip_prefix("audio.transfer:") {
             return matches!(

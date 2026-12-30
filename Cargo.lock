@@ -3,46 +3,6 @@
 version = 4
 
 [[package]]
-name = "sun-host-sdl3"
-version = "0.1.0"
-dependencies = [
- "sdl3-sys",
-]
-
-[[package]]
-name = "sdl3-sys"
-version = "0.7.4+SDL-3.4.22"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc59faf6b7d40cad5afe0c52d75a5d0b32dd147fa1dede33dc938fa34c892aec"
-dependencies = [
- "cc",
- "cmake",
- "rpkg-config",
- "sdl3-src",
-]
-
-[[package]]
-name = "sdl3-src"
-version = "3.4.22"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2cbd7913d7516da9b6b06701ef3b0b6f0aaba998d3ab8845c87cddd649ba30bd"
-
-[[package]]
-name = "rpkg-config"
-version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f68021f55790e02c96e9400cf0efb213796842e7d7ce4cc5d33c6d45fd176e0"
-
-[[package]]
-name = "cmake"
-version = "0.1.58"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
-dependencies = [
- "cc",
-]
-
-[[package]]
 name = "ab_glyph"
 version = "0.2.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -622,6 +582,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "197fd99cb113a8d5d9b6376f3aa817f32c1078f2343b714fff7d2ca44fdf67d5"
 dependencies = [
  "hashbrown 0.16.1",
+]
+
+[[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -3551,6 +3520,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rpkg-config"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f68021f55790e02c96e9400cf0efb213796842e7d7ce4cc5d33c6d45fd176e0"
+
+[[package]]
 name = "rspolib"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3651,6 +3626,24 @@ dependencies = [
  "memmap2",
  "smithay-client-toolkit 0.19.2",
  "tiny-skia 0.11.4",
+]
+
+[[package]]
+name = "sdl3-src"
+version = "3.4.22"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2cbd7913d7516da9b6b06701ef3b0b6f0aaba998d3ab8845c87cddd649ba30bd"
+
+[[package]]
+name = "sdl3-sys"
+version = "0.7.4+SDL-3.4.22"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc59faf6b7d40cad5afe0c52d75a5d0b32dd147fa1dede33dc938fa34c892aec"
+dependencies = [
+ "cc",
+ "cmake",
+ "rpkg-config",
+ "sdl3-src",
 ]
 
 [[package]]
@@ -4144,8 +4137,8 @@ name = "sun-desktop"
 version = "0.1.0"
 dependencies = [
  "rfd",
- "slint-build",
  "slint",
+ "slint-build",
  "sun-audio-policy",
  "sun-host-sdl3",
  "sun-performance",
@@ -4159,6 +4152,13 @@ dependencies = [
 [[package]]
 name = "sun-device-contracts"
 version = "0.1.0"
+
+[[package]]
+name = "sun-host-sdl3"
+version = "0.1.0"
+dependencies = [
+ "sdl3-sys",
+]
 
 [[package]]
 name = "sun-host-wasapi"
@@ -4238,6 +4238,7 @@ dependencies = [
  "sun-sms-memory",
  "sun-sms-psg",
  "sun-sms-vdp",
+ "sun-sms-ym2413",
  "sun-z80-bus-adapter",
  "sun-z80-chronos-bridge",
  "sun-z80-core",
@@ -4312,6 +4313,10 @@ dependencies = [
 
 [[package]]
 name = "sun-sms-vdp"
+version = "0.1.0"
+
+[[package]]
+name = "sun-sms-ym2413"
 version = "0.1.0"
 
 [[package]]

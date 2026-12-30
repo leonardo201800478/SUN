@@ -133,13 +133,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         reset_registers.pc, reset_registers.sp, reset_registers.de
     );
     let mut capture_scratch = vec![
-        SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
-            output: PsgDigitalOutput {
+        SmsPsgCaptureSample::psg_only(
+            MachineTime::ZERO,
+            PsgDigitalOutput {
                 channel_logic_levels: [false; 4],
                 attenuation: [15; 4],
             },
-        };
+        );
         CAPTURE_SCRATCH_SAMPLES
     ];
     let mut captured_samples = Vec::new();

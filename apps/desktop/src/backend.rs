@@ -980,6 +980,20 @@ fn apply_audio_dsp_to_session<S: PcmSink>(
 ) {
     let _ = session.set_master_volume(f32::from(dsp.volume_percent.min(100)) / 100.0);
     session.set_muted(dsp.muted);
+    match dsp.fm_mode.as_str() {
+        "off" => {
+            session.set_ym2413_enabled(false);
+            session.set_fm_force_output(false);
+        }
+        "on" => {
+            session.set_ym2413_enabled(true);
+            session.set_fm_force_output(true);
+        }
+        _ => {
+            session.set_ym2413_enabled(true);
+            session.set_fm_force_output(false);
+        }
+    }
     session.set_transfer(dsp.build_transfer());
     if let Some(output_rate) = session.output_rate() {
         let sample_rate_hz = u32::try_from(output_rate.numerator()).unwrap_or(48_000);

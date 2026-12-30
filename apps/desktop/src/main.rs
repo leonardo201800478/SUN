@@ -746,6 +746,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ),
                 }
             }
+            CommandId::SetAudioFmMode(mode) => {
+                command_preferences.borrow_mut().audio_fm_mode = mode.clone();
+                let label = match mode.as_str() {
+                    "off" => "Desligado (somente PSG)",
+                    "on" => "Ativado (FM + PSG forçado)",
+                    _ => "Automático (FM via detecção da ROM)",
+                };
+                apply_audio_dsp_change(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_worker.borrow().as_ref(),
+                    &format!("Som FM (YM2413) alterado para: {label}."),
+                );
+            }
             CommandId::SetAudioTransferCurve(curve) => {
                 command_preferences.borrow_mut().audio_transfer_curve = curve.clone();
                 apply_audio_dsp_change(
@@ -1936,6 +1950,7 @@ fn apply_audio_dsp_to_window(window: &MainWindow, preferences: &Preferences) {
     window.set_audio_enabled(preferences.audio_enabled);
     window.set_audio_volume(i32::from(preferences.audio_volume));
     window.set_audio_muted(preferences.audio_muted);
+    window.set_audio_fm_mode(preferences.audio_fm_mode.clone().into());
     window.set_audio_transfer_curve(preferences.audio_transfer_curve.clone().into());
     window.set_audio_channel_0(preferences.audio_channel_enabled[0]);
     window.set_audio_channel_1(preferences.audio_channel_enabled[1]);

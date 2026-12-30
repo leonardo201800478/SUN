@@ -27,6 +27,8 @@ use sun_sms_runtime::{
 pub struct AudioDspSettings {
     pub volume_percent: u8,
     pub muted: bool,
+    /// YM2413 (OPLL) FM Sound Unit mode: `"off"`, `"auto"`, or `"on"`.
+    pub fm_mode: String,
     /// `"ares_v148"`, `"sn76489_2db_unipolar"`, or `"sn76489_2db_bipolar"`.
     pub transfer_curve: String,
     /// Individual host-side channel enable flags: [Tone0, Tone1, Tone2, Noise].
@@ -45,6 +47,7 @@ impl Default for AudioDspSettings {
         Self {
             volume_percent: 85,
             muted: false,
+            fm_mode: "auto".to_owned(),
             transfer_curve: "ares_v148".to_owned(),
             channel_enabled: [true; 4],
             high_pass_enabled: true,

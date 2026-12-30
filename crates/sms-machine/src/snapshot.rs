@@ -9,6 +9,7 @@ use sun_bus_core::BusOperation;
 use sun_sms_memory::{SmsMemorySnapshot, SmsMemorySnapshotError};
 use sun_sms_psg::SmsPsgSnapshotV1;
 use sun_sms_vdp::SmsVdpSnapshotV3;
+use sun_sms_ym2413::{SmsYm2413, SmsYm2413SnapshotV1, Ym2413Error};
 use sun_z80_chronos_bridge::Z80ChronosBridgeSnapshot;
 
 pub const SMS_MACHINE_SNAPSHOT_VERSION: u16 = 3;
@@ -90,6 +91,8 @@ pub struct SmsMachineSnapshotV3 {
     memory: SmsMemorySnapshot,
     vdp: SmsVdpSnapshotV3,
     psg: SmsPsgSnapshotV1,
+    ym2413: Option<SmsYm2413SnapshotV1>,
+    fm_audio_control: u8,
     controller_port_3f: u8,
     controller_input: SmsControllerInput,
     active_instruction_id: Option<u64>,
@@ -139,6 +142,14 @@ impl SmsMachineSnapshotV3 {
         &self.psg
     }
 
+    pub const fn ym2413(&self) -> Option<&SmsYm2413SnapshotV1> {
+        self.ym2413.as_ref()
+    }
+
+    pub const fn fm_audio_control(&self) -> u8 {
+        self.fm_audio_control
+    }
+
     pub const fn controller_input(&self) -> SmsControllerInput {
         self.controller_input
     }
@@ -156,6 +167,7 @@ pub enum SmsMachineSnapshotError {
     Memory(SmsMemorySnapshotError),
     Vdp(sun_sms_vdp::VdpError),
     Psg(sun_sms_psg::PsgError),
+    Ym2413(Ym2413Error),
     PendingIoAuthorizationMismatch,
     PendingMapperAuthorizationMismatch,
     WaitCursorMismatch,
@@ -202,6 +214,8 @@ impl SmsMachine {
             memory: self.memory.snapshot(),
             vdp: self.vdp.snapshot(),
             psg: self.psg.snapshot(),
+            ym2413: self.ym2413.map(|ym| ym.snapshot()),
+            fm_audio_control: self.fm_audio_control,
             controller_port_3f: self.controller_port_3f,
             controller_input: self.controller_input,
             active_instruction_id: self.active_instruction_id,
@@ -313,6 +327,9 @@ impl SmsMachine {
         staged_psg
             .restore(snapshot.psg)
             .map_err(SmsMachineSnapshotError::Psg)?;
+        if let Some(ym_snap) = snapshot.ym2413 {
+            SmsYm2413::restore(ym_snap).map_err(SmsMachineSnapshotError::Ym2413)?;
+        }
         Ok(())
     }
 
@@ -332,6 +349,12 @@ impl SmsMachine {
         let mut psg = self.psg;
         psg.restore(snapshot.psg)
             .map_err(SmsMachineSnapshotError::Psg)?;
+        let ym2413 = match snapshot.ym2413 {
+            Some(ym_snap) => {
+                Some(SmsYm2413::restore(ym_snap).map_err(SmsMachineSnapshotError::Ym2413)?)
+            }
+            None => None,
+        };
 
         let pending_mapper_write_authorization = self
             .memory
@@ -355,6 +378,8 @@ impl SmsMachine {
         self.bridge = bridge;
         self.vdp = vdp;
         self.psg = psg;
+        self.ym2413 = ym2413;
+        self.fm_audio_control = snapshot.fm_audio_control;
         self.controller_port_3f = snapshot.controller_port_3f;
         self.controller_input = snapshot.controller_input;
         self.active_instruction_id = snapshot.active_instruction_id;

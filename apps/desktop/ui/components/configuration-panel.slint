@@ -16,6 +16,7 @@ export component ConfigurationPanel inherits Rectangle {
     in property <bool> audio-enabled: true;
     in property <int> audio-volume: 85;
     in property <bool> audio-muted: false;
+    in property <string> audio-fm-mode: "auto";
     in property <string> audio-transfer-curve: "ares_v148";
     in property <bool> audio-channel-0: true;
     in property <bool> audio-channel-1: true;
@@ -245,6 +246,16 @@ export component ConfigurationPanel inherits Rectangle {
                             enabled: root.audio-enabled;
                             toggled => { root.command-requested(self.checked ? "audio.mute.on" : "audio.mute.off"); }
                         }
+                        Rectangle { height: 1px; background: #2b4054; }
+
+                        Text { text: "SOM FM (YM2413 / OPLL)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "Desligado"; primary: root.audio-fm-mode == "off"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:off"); } }
+                            Button { text: "Automático"; primary: root.audio-fm-mode == "auto"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:auto"); } }
+                            Button { text: "Ativado"; primary: root.audio-fm-mode == "on"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:on"); } }
+                        }
+                        Text { text: "Automático: ativa FM em ROMs com suporte ($F2) em qualquer região (FM ou FM+PSG conforme o jogo) e usa somente PSG nas demais. Ativado: força FM+PSG híbrido."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                         Rectangle { height: 1px; background: #2b4054; }
 
                         Text { text: "PRESETS DSP (AO VIVO)"; color: #8da7bd; font-size: 10px; font-weight: 800; }

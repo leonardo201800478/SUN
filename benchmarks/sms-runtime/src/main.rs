@@ -367,13 +367,13 @@ fn vdp_initial_state() -> SmsVdpInitialState {
 }
 
 fn empty_capture_sample() -> SmsPsgCaptureSample {
-    SmsPsgCaptureSample {
-        at: MachineTime::ZERO,
-        output: PsgDigitalFrame {
+    SmsPsgCaptureSample::psg_only(
+        MachineTime::ZERO,
+        PsgDigitalFrame {
             channel_logic_levels: [false; 4],
             attenuation: [15; 4],
         },
-    }
+    )
 }
 
 fn run_machine_batch(runtime: &mut SmsRuntime, tstates: u64) -> u64 {

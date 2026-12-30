@@ -2255,6 +2255,120 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
             source_rms: adapter.rms,
         })
     }
+
+    /// Converts CHRONOS-aligned PSG digital snapshots and optional YM2413 FM
+    /// digital sums (with `$F2` routing control) into caller-owned PCM storage.
+    ///
+    /// `$F2` low 2 bits follow SMS FM unit routing:
+    /// - `0`: PSG only
+    /// - `1`: FM only
+    /// - `2`: Muted (both sources still advance their hardware clocks)
+    /// - `3`: Hybrid PSG + FM
+    ///
+    /// Allocation-free and transactional: on error, resampler/filter state and
+    /// caller output remain untouched.
+    pub fn process_into_with_fm(
+        &mut self,
+        psg_input: &[PsgDigitalFrame],
+        fm_input: &[Option<i32>],
+        fm_audio_control: &[u8],
+        fm_gain: f32,
+        output: &mut [f32],
+    ) -> Result<PsgPcmReport, PsgPcmPipelineError> {
+        if psg_input.len() != fm_input.len() || psg_input.len() != fm_audio_control.len() {
+            return Err(PsgPcmPipelineError::Transfer(MixError::SampleCountMismatch));
+        }
+        if !fm_gain.is_finite() || fm_gain < 0.0 {
+            return Err(PsgPcmPipelineError::Transfer(MixError::InvalidGain));
+        }
+        if psg_input.len() > self.source_scratch.len() {
+            return Err(PsgPcmPipelineError::InputBufferTooLarge {
+                required: psg_input.len(),
+                provided: self.source_scratch.len(),
+            });
+        }
+
+        let _adapter = adapt_psg_digital_into_staged(
+            psg_input,
+            self.transfer,
+            &mut self.source_scratch[..psg_input.len()],
+        )
+        .map_err(PsgPcmPipelineError::Transfer)?;
+
+        // Linear YM2413 integer DAC sum normalization (9 channels * ~256 peak -> 1/2048 scale).
+        const YM2413_DIGITAL_SCALE: f32 = 1.0 / 2048.0;
+        let mut peak = 0.0f32;
+        let mut sum_sq = 0.0f64;
+
+        for i in 0..psg_input.len() {
+            let psg_sample = self.source_scratch[i];
+            let mixed = if let Some(fm_sum) = fm_input[i] {
+                let fm_sample = (fm_sum as f32) * YM2413_DIGITAL_SCALE * fm_gain;
+                match fm_audio_control[i] & 0x03 {
+                    0 => psg_sample,
+                    1 => fm_sample,
+                    2 => 0.0,
+                    _ => psg_sample + fm_sample,
+                }
+            } else {
+                psg_sample
+            };
+            self.source_scratch[i] = mixed;
+            let abs = mixed.abs();
+            if abs > peak {
+                peak = abs;
+            }
+            sum_sq += f64::from(mixed) * f64::from(mixed);
+        }
+
+        let mut next_resampler = self.resampler;
+        let resampled = match next_resampler.process_into_staged(
+            &self.source_scratch[..psg_input.len()],
+            &mut self.resampled_scratch,
+        ) {
+            Ok(report) => report,
+            Err(ResamplerError::OutputBufferTooSmall { required, provided }) => {
+                return Err(PsgPcmPipelineError::OutputBufferTooSmall { required, provided });
+            }
+            Err(error) => return Err(PsgPcmPipelineError::Resampler(error)),
+        };
+        if output.len() < resampled.output_frames {
+            return Err(PsgPcmPipelineError::OutputBufferTooSmall {
+                required: resampled.output_frames,
+                provided: output.len(),
+            });
+        }
+
+        let mut next_analog_stage = self.analog_stage;
+        let final_samples = if let Some(stage) = &mut next_analog_stage {
+            stage
+                .process_into_staged(
+                    &self.resampled_scratch[..resampled.output_frames],
+                    &mut self.analog_scratch[..resampled.output_frames],
+                )
+                .map_err(PsgPcmPipelineError::AnalogStage)?;
+            &self.analog_scratch[..resampled.output_frames]
+        } else {
+            &self.resampled_scratch[..resampled.output_frames]
+        };
+
+        self.resampler = next_resampler;
+        self.analog_stage = next_analog_stage;
+        output[..final_samples.len()].copy_from_slice(final_samples);
+
+        let rms = if psg_input.is_empty() {
+            0.0
+        } else {
+            (sum_sq / (psg_input.len() as f64)).sqrt() as f32
+        };
+
+        Ok(PsgPcmReport {
+            input_frames: psg_input.len(),
+            output_frames: resampled.output_frames,
+            source_peak: peak,
+            source_rms: rms,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -2477,5 +2591,80 @@ mod psg_pcm_pipeline_tests {
                 actual: 48_000,
             })
         ));
+    }
+
+    #[test]
+    fn process_into_with_fm_honors_f2_routing_preserves_psg_and_is_chunk_invariant() {
+        let rate = RationalRate::new(1, 1).unwrap();
+        let coeffs = [[1.0f32; 1]; 1];
+        let transfer = PsgOutputTransfer::ares_v148_master_system();
+
+        let psg_frames = [
+            PsgDigitalFrame {
+                channel_logic_levels: [true, false, true, false],
+                attenuation: [0, 15, 15, 15],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [false, false, true, false],
+                attenuation: [0, 15, 15, 15],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [true, false, true, false],
+                attenuation: [0, 15, 15, 15],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [false, false, true, false],
+                attenuation: [0, 15, 15, 15],
+            },
+        ];
+        let fm_samples = [Some(512), Some(-512), Some(1024), Some(-256)];
+        let controls = [0u8, 1u8, 2u8, 3u8]; // PSG-only, FM-only, Muted, Hybrid
+
+        let mut psg_only_pipe =
+            PsgPcmPipeline::new(rate, rate, coeffs, transfer, None, 16, 16).unwrap();
+        let mut psg_only_out = [0.0f32; 4];
+        psg_only_pipe
+            .process_into(&psg_frames, &mut psg_only_out)
+            .unwrap();
+
+        let mut hybrid_pipe =
+            PsgPcmPipeline::new(rate, rate, coeffs, transfer, None, 16, 16).unwrap();
+        let mut hybrid_out = [0.0f32; 4];
+        let rep = hybrid_pipe
+            .process_into_with_fm(&psg_frames, &fm_samples, &controls, 1.0, &mut hybrid_out)
+            .unwrap();
+        assert_eq!(rep.output_frames, 4);
+        // Mode 0: PSG only -> bit-identical to PSG-only pipeline.
+        assert_eq!(hybrid_out[0], psg_only_out[0]);
+        // Mode 1: FM only -> -512 / 2048 = -0.25.
+        assert!((hybrid_out[1] - (-0.25)).abs() < 1e-6);
+        // Mode 2: Muted -> exact 0.0.
+        assert_eq!(hybrid_out[2], 0.0);
+        // Mode 3: Hybrid -> PSG + (-256 / 2048 = -0.125).
+        assert!((hybrid_out[3] - (psg_only_out[3] - 0.125)).abs() < 1e-6);
+
+        // Chunk invariance: split 4 samples into [1, 3] and verify identical PCM.
+        let mut chunked_pipe =
+            PsgPcmPipeline::new(rate, rate, coeffs, transfer, None, 16, 16).unwrap();
+        let mut chunked_out = [0.0f32; 4];
+        chunked_pipe
+            .process_into_with_fm(
+                &psg_frames[..1],
+                &fm_samples[..1],
+                &controls[..1],
+                1.0,
+                &mut chunked_out[..1],
+            )
+            .unwrap();
+        chunked_pipe
+            .process_into_with_fm(
+                &psg_frames[1..],
+                &fm_samples[1..],
+                &controls[1..],
+                1.0,
+                &mut chunked_out[1..],
+            )
+            .unwrap();
+        assert_eq!(hybrid_out, chunked_out);
     }
 }

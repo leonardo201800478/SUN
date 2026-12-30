@@ -193,6 +193,10 @@ where
     audio_enabled: bool,
     capture: Vec<SmsPsgCaptureSample>,
     digital_scratch: Vec<PsgDigitalFrame>,
+    fm_scratch: Vec<Option<i32>>,
+    fm_control_scratch: Vec<u8>,
+    fm_gain: f32,
+    fm_force_output: bool,
     pcm_scratch: Vec<f32>,
     pending_samples: usize,
     frame_capture: Vec<SmsPsgCaptureSample>,
@@ -234,13 +238,13 @@ where
             config.capture_capacity,
             config.pcm_capacity,
         )?;
-        let silent = SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
-            output: PsgDigitalFrame {
+        let silent = SmsPsgCaptureSample::psg_only(
+            MachineTime::ZERO,
+            PsgDigitalFrame {
                 channel_logic_levels: [false; 4],
                 attenuation: [15; 4],
             },
-        };
+        );
         Ok(Self {
             runtime,
             sink,
@@ -248,6 +252,10 @@ where
             audio_enabled: true,
             capture: vec![silent; config.capture_capacity],
             digital_scratch: vec![silent.output; config.capture_capacity],
+            fm_scratch: vec![None; config.capture_capacity],
+            fm_control_scratch: vec![0; config.capture_capacity],
+            fm_gain: 1.0,
+            fm_force_output: false,
             pcm_scratch: vec![0.0; config.pcm_capacity],
             pending_samples: 0,
             frame_capture: Vec::new(),
@@ -278,6 +286,10 @@ where
             audio_enabled: false,
             capture: Vec::new(),
             digital_scratch: Vec::new(),
+            fm_scratch: Vec::new(),
+            fm_control_scratch: Vec::new(),
+            fm_gain: 1.0,
+            fm_force_output: false,
             pcm_scratch: Vec::new(),
             pending_samples: 0,
             frame_capture: Vec::new(),
@@ -821,17 +833,37 @@ where
             }
             next_ticks = Some(current);
             self.digital_scratch[index] = sample.output;
+            self.fm_scratch[index] = sample.fm_output;
+            self.fm_control_scratch[index] = if self.fm_force_output {
+                sample.fm_audio_control | 0x03
+            } else {
+                sample.fm_audio_control
+            };
         }
 
+        let has_fm = self.runtime.ym2413_enabled()
+            || self.fm_scratch[..self.pending_samples]
+                .iter()
+                .any(Option::is_some);
         let dsp_started = self.runtime.profile_enabled().then(Instant::now);
-        let pipeline_result = self
+        let pipeline = self
             .pipeline
             .as_mut()
-            .expect("audio-enabled sessions own a DSP pipeline")
-            .process_into(
+            .expect("audio-enabled sessions own a DSP pipeline");
+        let pipeline_result = if has_fm {
+            pipeline.process_into_with_fm(
+                &self.digital_scratch[..self.pending_samples],
+                &self.fm_scratch[..self.pending_samples],
+                &self.fm_control_scratch[..self.pending_samples],
+                self.fm_gain,
+                &mut self.pcm_scratch,
+            )
+        } else {
+            pipeline.process_into(
                 &self.digital_scratch[..self.pending_samples],
                 &mut self.pcm_scratch,
-            );
+            )
+        };
         if let Some(started) = dsp_started {
             self.runtime.record_profile_work(
                 ProfileMetric::AudioDsp,
@@ -919,6 +951,30 @@ where
         if let Some(pipeline) = &mut self.pipeline {
             pipeline.set_transfer(transfer);
         }
+    }
+
+    /// Enable or disable the optional YM2413 FM Sound Unit on the active runtime.
+    pub fn set_ym2413_enabled(&mut self, enabled: bool) {
+        self.runtime.set_ym2413_enabled(enabled);
+    }
+
+    /// Return whether the optional YM2413 FM Sound Unit is attached.
+    pub const fn ym2413_enabled(&self) -> bool {
+        self.runtime.ym2413_enabled()
+    }
+
+    /// Force hybrid PSG+FM mixing even when `$F2` has not enabled FM output.
+    pub fn set_fm_force_output(&mut self, force: bool) {
+        self.fm_force_output = force;
+    }
+
+    /// Set the explicit linear FM mix gain (finite, non-negative).
+    pub fn set_fm_gain(&mut self, gain: f32) -> bool {
+        if !gain.is_finite() || gain < 0.0 {
+            return false;
+        }
+        self.fm_gain = gain;
+        true
     }
 
     /// Update the optional post-resample RC analog stage live without altering
