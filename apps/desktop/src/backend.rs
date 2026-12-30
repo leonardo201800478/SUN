@@ -1141,7 +1141,7 @@ mod tests {
     #[test]
     fn selected_firmware_is_revalidated_before_runtime_or_audio_host_creation() {
         use super::{SmsDesktopBootMode, create_session};
-        use std::path::PathBuf;
+        use std::path::{Path, PathBuf};
         use sun_sms_firmware::SmsFirmwareId;
         use sun_sms_runtime::{SMS1_NTSC_JAPAN, SmsRuntimeMedia, SpriteLimitMode};
 
@@ -1156,6 +1156,7 @@ mod tests {
             SMS1_NTSC_JAPAN,
             SpriteLimitMode::HardwareLimit,
             &boot_mode,
+            Path::new("test-saves"),
             sun_audio_policy::AudioProcessingMode::Enabled,
             &crate::audio_output::AudioDspSettings::default(),
         ) {
