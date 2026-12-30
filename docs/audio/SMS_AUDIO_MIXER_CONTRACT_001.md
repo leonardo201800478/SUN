@@ -1,4 +1,4 @@
-> **Precisão de escopo — 30/12/2026:** a integração de sessão PSG/DSP/WASAPI não remove o bloqueio atual de write admission na porta PSG `$7F` (`PsgWriteOrderingUnresolved`). Não inferir áudio de gameplay comercial a partir da existência do pipeline host. YM2413 V2 e composição híbrida PSG+FM seguem não integrados; calibração de ganho e modelo analógico por placa continuam pendentes.
+> **Precisão de escopo — 30/12/2026:** a sessão PSG/DSP/WASAPI está integrada e o perfil `SMS1_NTSC_JAPAN` admite writes PSG na janela `$40-$7F` por software-compatibility registry. Não generalizar essa admissão a outras identidades/perfis nem inferir edge física; a existência do pipeline não certifica compatibilidade de todo o catálogo. YM2413 V2 e composição híbrida PSG+FM seguem não integrados; calibração de ganho e modelo analógico por placa continuam pendentes.
 
 ---
 
