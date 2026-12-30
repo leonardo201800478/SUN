@@ -4030,4 +4030,152 @@ mod tests {
             assert_eq!(transaction.automatic_tw_count(), 2);
         }
     }
+
+    #[test]
+    fn uninterrupted_constructors_match_stepped_lifecycle_bit_for_bit() {
+        let key = TransactionKey {
+            owner: 9,
+            id: 42,
+            generation: 3,
+        };
+
+        // 1. Opcode fetch (M1)
+        let mut stepped_m1 =
+            PendingBusTransaction::new(TransactionDescriptor::opcode_fetch(key, 0x1234).unwrap())
+                .unwrap();
+        stepped_m1.begin().unwrap();
+        let stepped_m1_wait = stepped_m1
+            .record_wait_sample(key, 0, WaitSource::External, WaitBoundary::T2Falling, false)
+            .unwrap();
+        let stepped_m1_sample = stepped_m1
+            .sample(key, 0, BusBoundary::M1OpcodeT3, 0xED)
+            .unwrap();
+        stepped_m1.complete().unwrap();
+
+        let (fast_m1_wait, fast_m1_sample, fast_m1_snapshot) =
+            PendingBusTransaction::completed_uninterrupted_opcode_fetch(
+                key,
+                0x1234,
+                WaitSource::External,
+                0xED,
+            )
+            .unwrap();
+        assert_eq!(fast_m1_wait, stepped_m1_wait);
+        assert_eq!(fast_m1_sample, stepped_m1_sample);
+        assert_eq!(fast_m1_snapshot, stepped_m1.snapshot());
+        assert_eq!(
+            PendingBusTransaction::restore(fast_m1_snapshot)
+                .unwrap()
+                .snapshot(),
+            stepped_m1.snapshot()
+        );
+        assert_eq!(
+            PendingBusTransaction::completed_uninterrupted_opcode_fetch(
+                key,
+                0x1234,
+                WaitSource::AutomaticTw,
+                0xED,
+            ),
+            Err(TransactionError::InvalidWaitSource)
+        );
+
+        // 2. Memory read
+        let mut stepped_rd =
+            PendingBusTransaction::new(TransactionDescriptor::memory_read(key, 0xC001).unwrap())
+                .unwrap();
+        stepped_rd.begin().unwrap();
+        let stepped_rd_wait = stepped_rd
+            .record_wait_sample(key, 0, WaitSource::Fixture, WaitBoundary::T2Falling, false)
+            .unwrap();
+        let stepped_rd_sample = stepped_rd
+            .sample(key, 0, BusBoundary::MemoryReadT3, 0x5A)
+            .unwrap();
+        stepped_rd.complete().unwrap();
+
+        let (fast_rd_wait, fast_rd_sample, fast_rd_snapshot) =
+            PendingBusTransaction::completed_uninterrupted_memory_read(
+                key,
+                0xC001,
+                WaitSource::Fixture,
+                0x5A,
+            )
+            .unwrap();
+        assert_eq!(fast_rd_wait, stepped_rd_wait);
+        assert_eq!(fast_rd_sample, stepped_rd_sample);
+        assert_eq!(fast_rd_snapshot, stepped_rd.snapshot());
+        assert_eq!(
+            PendingBusTransaction::restore(fast_rd_snapshot)
+                .unwrap()
+                .snapshot(),
+            stepped_rd.snapshot()
+        );
+        assert_eq!(
+            PendingBusTransaction::completed_uninterrupted_memory_read(
+                key,
+                0xC001,
+                WaitSource::AutomaticTw,
+                0x5A,
+            ),
+            Err(TransactionError::InvalidWaitSource)
+        );
+
+        // 3. Memory write (infallible)
+        let mut stepped_wr_applied = 0u32;
+        let mut stepped_wr = PendingBusTransaction::new(
+            TransactionDescriptor::memory_write(key, 0xD002, 0xA5).unwrap(),
+        )
+        .unwrap();
+        stepped_wr.begin().unwrap();
+        let stepped_wr_wait = stepped_wr
+            .record_wait_sample(key, 0, WaitSource::External, WaitBoundary::T2Falling, false)
+            .unwrap();
+        let stepped_wr_receipt = stepped_wr
+            .commit_infallible(key, 0, BusBoundary::MemoryWriteWrDeassert, 777, || {
+                stepped_wr_applied += 1;
+            })
+            .unwrap();
+        stepped_wr.complete().unwrap();
+
+        let mut fast_wr_applied = 0u32;
+        let (fast_wr_wait, fast_wr_receipt, fast_wr_snapshot) =
+            PendingBusTransaction::completed_uninterrupted_memory_write_infallible(
+                key,
+                0xD002,
+                0xA5,
+                777,
+                WaitSource::External,
+                || {
+                    fast_wr_applied += 1;
+                },
+            )
+            .unwrap();
+        assert_eq!(stepped_wr_applied, 1);
+        assert_eq!(fast_wr_applied, 1);
+        assert_eq!(fast_wr_wait, stepped_wr_wait);
+        assert_eq!(fast_wr_receipt, stepped_wr_receipt);
+        assert_eq!(fast_wr_snapshot, stepped_wr.snapshot());
+        assert_eq!(
+            PendingBusTransaction::restore(fast_wr_snapshot)
+                .unwrap()
+                .snapshot(),
+            stepped_wr.snapshot()
+        );
+
+        // AutomaticTw must fail before invoking apply_effect.
+        let mut rejected_applied = 0u32;
+        assert_eq!(
+            PendingBusTransaction::completed_uninterrupted_memory_write_infallible(
+                key,
+                0xD002,
+                0xA5,
+                777,
+                WaitSource::AutomaticTw,
+                || {
+                    rejected_applied += 1;
+                },
+            ),
+            Err(TransactionError::InvalidWaitSource)
+        );
+        assert_eq!(rejected_applied, 0);
+    }
 }

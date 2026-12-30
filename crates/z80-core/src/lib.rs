@@ -4644,10 +4644,15 @@ impl Z80 {
             // Undefined/reserved ED opcodes execute as 8 T-state NOPs on Z80
             // hardware (4T for the ED prefix M1 + 4T for the sub-opcode M1;
             // PC advances by 2, R increments by 2, no registers/flags/memory/I/O
-            // are altered).
+            // are altered). Use PrefixedInstructionBoundary(Ed) so ED FB does
+            // not masquerade as BASE EI (0xFB) and ED CB/DD/ED/FD round-trip
+            // cleanly through Z80::restore().
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
+            self.execution = Execution::PrefixedInstructionBoundary {
+                prefix: M1Prefix::Ed,
+                opcode,
+            };
             return Ok(());
         }
 
@@ -5115,21 +5120,31 @@ impl Z80 {
         wait_observation: WaitObservation,
         memory_sample: BusSample,
     ) -> Result<(), Z80Error> {
-        let Execution::MemoryRead(read) = &mut self.execution else {
+        let Execution::MemoryRead(read) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
         };
-        if read.phase != MemoryReadPhase::T1 {
+        if !self.is_three_tstate_memory_read_t1() {
             return Err(Z80Error::UnexpectedInput);
         }
-        let expected_key = TransactionKey {
-            owner: self.owner,
-            id: read.transaction_id,
-            generation: self.generation,
-        };
+        let expected_key = self.transaction_key(read.transaction_id);
         validate_wait_observation(expected_key, wait_observation, false)?;
         if wait_observation.asserted() {
             return Err(Z80Error::UnexpectedInput);
         }
+        if memory_sample.key() != expected_key {
+            return Err(Z80Error::WrongTransactionKey {
+                expected: expected_key,
+                received: memory_sample.key(),
+            });
+        }
+        if memory_sample.marker_id() != 0
+            || memory_sample.boundary() != BusBoundary::MemoryReadT3
+            || memory_sample.value() > u8::MAX as u64
+        {
+            return Err(Z80Error::InvalidBusSample);
+        }
+        let saved_registers = self.registers;
+        let saved_execution = self.execution;
         if let MemoryReadPurpose::DjnzDisplacement {
             instruction_address,
             original_b,
@@ -5153,11 +5168,18 @@ impl Z80 {
                 .write_register8(Z80Register8::B, decremented_b);
             self.registers.pc = self.registers.pc.wrapping_add(1);
         }
-        read.phase = MemoryReadPhase::T3;
-        self.complete_memory_read_tstate(Z80TStateInput {
+        if let Execution::MemoryRead(active_read) = &mut self.execution {
+            active_read.phase = MemoryReadPhase::T3;
+        }
+        let result = self.complete_memory_read_tstate(Z80TStateInput {
             memory_sample: Some(memory_sample),
             ..Z80TStateInput::default()
-        })
+        });
+        if result.is_err() {
+            self.registers = saved_registers;
+            self.execution = saved_execution;
+        }
+        result
     }
 
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
@@ -7702,26 +7724,40 @@ impl Z80 {
         wait_observation: WaitObservation,
         memory_commit: CommitReceipt,
     ) -> Result<(), Z80Error> {
-        let Execution::MemoryWrite(write) = &mut self.execution else {
+        let Execution::MemoryWrite(write) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
         };
         if write.phase != MemoryWritePhase::T1 {
             return Err(Z80Error::UnexpectedInput);
         }
-        let expected_key = TransactionKey {
-            owner: self.owner,
-            id: write.transaction_id,
-            generation: self.generation,
-        };
+        let expected_key = self.transaction_key(write.transaction_id);
         validate_wait_observation(expected_key, wait_observation, false)?;
         if wait_observation.asserted() {
             return Err(Z80Error::UnexpectedInput);
         }
-        write.phase = MemoryWritePhase::T3;
-        self.complete_memory_write_tstate(Z80TStateInput {
+        if memory_commit.key() != expected_key {
+            return Err(Z80Error::WrongTransactionKey {
+                expected: expected_key,
+                received: memory_commit.key(),
+            });
+        }
+        if memory_commit.marker_id() != 0
+            || memory_commit.boundary() != BusBoundary::MemoryWriteWrDeassert
+        {
+            return Err(Z80Error::InvalidMemoryCommit);
+        }
+        let saved_execution = self.execution;
+        if let Execution::MemoryWrite(active_write) = &mut self.execution {
+            active_write.phase = MemoryWritePhase::T3;
+        }
+        let result = self.complete_memory_write_tstate(Z80TStateInput {
             memory_commit: Some(memory_commit),
             ..Z80TStateInput::default()
-        })
+        });
+        if result.is_err() {
+            self.execution = saved_execution;
+        }
+        result
     }
 
     pub fn complete_memory_write_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
@@ -12316,34 +12352,10 @@ impl Z80 {
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Ed,
                 opcode,
-            } if ed_neg_alias(opcode)
-                || ed_in_register(opcode).is_some()
-                || ed_absolute_pair_transfer(opcode).is_some()
-                || ed_load_special_register_target(opcode).is_some()
-                || matches!(
-                    opcode,
-                    0x67 | 0x6F
-                        | 0xA0
-                        | 0xA1
-                        | 0xA2
-                        | 0xA3
-                        | 0xA8
-                        | 0xA9
-                        | 0xAA
-                        | 0xAB
-                        | 0xB0
-                        | 0xB1
-                        | 0xB2
-                        | 0xB3
-                        | 0xB8
-                        | 0xB9
-                        | 0xBA
-                        | 0xBB
-                )
-                || (opcode & 0xC7 == 0x45
-                    && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
-                || ed_interrupt_mode(opcode)
-                    == Some(snapshot.architectural_state.interrupt_mode) =>
+            } if (opcode & 0xC7 != 0x45
+                || snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
+                && ed_interrupt_mode(opcode)
+                    .is_none_or(|mode| mode == snapshot.architectural_state.interrupt_mode) =>
             {
                 Execution::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Ed,
