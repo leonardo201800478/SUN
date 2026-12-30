@@ -22,7 +22,7 @@ The builder writes four 32 KiB ROMs and JSON manifests to `tests/roms/` (Git-ign
 
 Open each generated ROM in SUN with the SMS1 NTSC Japan profile. The SMSVDPTest clone reaches `IN A,($BF)` to exercise the destructive VDP status read. PR #2191 now connects this admitted SMS1 operation to the real CHRONOS/bus sample path using the profile compatibility byte and status-acknowledge effect; this is an implementation change, not yet a PASS until the integrated ROM rerun succeeds.
 
-The audio-session transition fixture deliberately keeps R1.D6 set (display blank) while the VDP mode is `Mode4M3ClearUnresolved`, selects the admitted Mode 4 combination with R0, and only then clears R1.D6 to unblank. R1.D6=1 means display blanked; it is not the display-enable bit.
+The audio-session transition fixture deliberately keeps R1.D6 clear (display blanked) while the VDP mode is `Mode4M3ClearUnresolved`, selects the admitted Mode 4 combination with R0, and only then sets R1.D6 to enable display. R1.D6=1 means display enabled; R1.D6=0 means display blanked.
 
 Current quick-ROM captures are solid-color result markers. They demonstrate frame publication and marker delivery, but do not yet prove background tile-pattern or sprite rendering; those visual checks remain open.
 

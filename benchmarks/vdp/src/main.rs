@@ -87,7 +87,7 @@ fn percentile(sorted: &[f64], fraction: f64) -> f64 {
 fn make_vdp(workload: Workload) -> SmsVdp {
     let mut registers = [0; 11];
     registers[0] = 0x06; // SMS1 Mode 4, left-column mask disabled.
-    registers[1] = 0x00; // Display unblanked, 192-line mode, 8x8 sprites.
+    registers[1] = 0x40; // Display enabled, 192-line mode, 8x8 sprites.
     registers[2] = 0xFF; // Name table at $3800.
     registers[3] = 0xFF;
     registers[4] = 0x07;

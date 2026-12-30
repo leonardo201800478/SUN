@@ -19,7 +19,7 @@ use sun_bus_core::WaitSource;
 use sun_chronos_coordinator::{AdvanceConstraints, TemporalIdentity};
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
-use sun_performance::{ProfileMetric, ProfileRecorder};
+use sun_performance::{ProfileMetric, ProfileMode, ProfileRecorder, ProfileSnapshot};
 use sun_sms_audio_dsp::{PsgDigitalFrame, PsgPcmPipeline};
 use sun_sms_audio_host::{
     OutputConfig, PsgOutputTransfer, RationalRate, SmsAudioOutput, WasapiOutput,
@@ -182,6 +182,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let integrated_summary =
         run_integrated_benchmark(&mut profiler, &mut stages, vdp_frame_digest)?;
+    let integrated_profile = run_integrated_profile_benchmark(vdp_frame_digest)?;
 
     let csv = build_report(
         &commit,
@@ -195,6 +196,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         &presenter_summary,
         &audio_host_summary,
         &integrated_summary,
+        &integrated_profile,
     );
 
     let run_id = std::env::var("SUN_BENCH_RUN_ID").unwrap_or_else(|_| "local".into());
@@ -287,7 +289,7 @@ fn synthetic_wait_sample(action: Z80Action) -> Option<WaitSampleInput> {
 fn vdp_initial_state() -> SmsVdpInitialState {
     let mut registers = [0; REGISTER_COUNT];
     registers[0] = 0x06;
-    registers[1] = 0x00; // R1 D6 clear: display unblanked.
+    registers[1] = 0x40; // R1 D6 set: display enabled.
     registers[2] = 0xFF;
     registers[3] = 0xFF;
     registers[4] = 0x07;
@@ -885,6 +887,36 @@ fn run_integrated_benchmark(
     Ok(summary)
 }
 
+fn run_integrated_profile_benchmark(
+    expected_vdp_digest: u64,
+) -> Result<ProfileSnapshot, Box<dyn Error>> {
+    let mut runtime = build_runtime()?;
+    let mut assembler = new_frame_assembler()?;
+
+    for frame_index in 0..WARMUP_RUNS as u64 {
+        let frame = run_integrated_frame(&mut runtime, &mut assembler, frame_index)?;
+        assembler
+            .recycle_frame(frame)
+            .map_err(|_| "profile warmup frame buffer could not be recycled")?;
+    }
+
+    // Profile component spans in a separate replay so profiling overhead does
+    // not contaminate the unprofiled IntegratedMachineFrame wall-time samples.
+    runtime.set_profile_mode(ProfileMode::Profile);
+    for sample in 0..MEASURED_RUNS {
+        let frame_index = (WARMUP_RUNS + sample) as u64;
+        let frame = run_integrated_frame(&mut runtime, &mut assembler, frame_index)?;
+        if sample == 0 && frame_digest(&frame) != expected_vdp_digest {
+            return Err("profiled integrated frame differs from VDP-only frame digest".into());
+        }
+        assembler
+            .recycle_frame(frame)
+            .map_err(|_| "profiled frame buffer could not be recycled")?;
+    }
+
+    Ok(runtime.profile_snapshot())
+}
+
 fn frame_digest(frame: &SmsRuntimeFrame) -> u64 {
     let mut hash = FNV_OFFSET;
     for scanline in frame.scanlines() {
@@ -942,11 +974,11 @@ fn unit_label(metric: ProfileMetric) -> &'static str {
         ProfileMetric::PresenterPack => "pixels",
         ProfileMetric::PresenterUpload => "bytes",
         ProfileMetric::VdpFrame => "frames",
-        ProfileMetric::Chronos
-        | ProfileMetric::Z80
-        | ProfileMetric::BusMemory
-        | ProfileMetric::Psg
-        | ProfileMetric::BusIo => "unspecified",
+        ProfileMetric::Chronos => "grant_calls",
+        ProfileMetric::Z80 => "z80_completion_calls",
+        ProfileMetric::BusMemory => "bus_memory_transactions",
+        ProfileMetric::Psg => "psg_input_clock_edges",
+        ProfileMetric::BusIo => "bus_io_transactions",
     }
 }
 
@@ -967,6 +999,7 @@ fn build_report(
     presenter: &PresenterSummary,
     audio_host: &AudioHostSummary,
     integrated: &IntegratedSummary,
+    integrated_profile: &ProfileSnapshot,
 ) -> String {
     let snapshot = profiler.snapshot();
     let mut output = String::new();
@@ -1085,6 +1118,18 @@ fn build_report(
     );
     let _ = writeln!(
         output,
+        "# component_profile=separate 101-frame replay with ProfileMode::Profile after warmup; excluded from unprofiled IntegratedMachineFrame wall-time samples"
+    );
+    let _ = writeln!(
+        output,
+        "# nested_profile_metrics=chronos_grant_path_inclusive includes the PSG preflight callback; component spans may overlap and must not be summed"
+    );
+    let _ = writeln!(
+        output,
+        "# internal_percentiles=ProfileRecorder 64-bucket log2 histogram upper bounds; outer stage percentiles use exact nearest-rank samples"
+    );
+    let _ = writeln!(
+        output,
         "# exclusive_component_timings=not measured; SMS_PERF_BUDGET_001 is not signed off"
     );
     let _ = writeln!(
@@ -1107,27 +1152,70 @@ fn build_report(
     let _ = writeln!(output, "# fps_threshold=none; no 60-FPS pass/fail target");
     let _ = writeln!(
         output,
-        "metric,samples,total_ns,mean_ns,p50_ns,p95_ns,p99_ns,max_ns,work_units,unit,throughput_per_sec,main_thread_allocations,main_thread_allocated_bytes"
+        "metric,samples,total_ns,mean_ns,p50_ns,p95_ns,p99_ns,max_ns,work_units,unit,throughput_per_sec,percentile_method,allocation_metrics_available,main_thread_allocations,main_thread_allocated_bytes"
     );
 
     for metric in ProfileMetric::ALL {
         let stage = &mut stages[metric as usize];
-        if stage.durations_ns.is_empty() {
+        let component_metric = matches!(
+            metric,
+            ProfileMetric::Chronos
+                | ProfileMetric::Z80
+                | ProfileMetric::BusMemory
+                | ProfileMetric::Vdp
+                | ProfileMetric::Psg
+                | ProfileMetric::BusIo
+        );
+        let metric_snapshot = if component_metric {
+            integrated_profile.metric(metric)
+        } else {
+            snapshot.metric(metric)
+        };
+        let has_stage_samples = !stage.durations_ns.is_empty();
+        if !has_stage_samples && metric_snapshot.samples == 0 {
             continue;
         }
-        let metric_snapshot = snapshot.metric(metric);
-        let p50 = percentile_nearest_rank(&mut stage.durations_ns, 50);
-        let p95 = percentile_nearest_rank(&mut stage.durations_ns, 95);
-        let p99 = percentile_nearest_rank(&mut stage.durations_ns, 99);
+
+        let (p50, p95, p99, percentile_method) = if has_stage_samples {
+            (
+                percentile_nearest_rank(&mut stage.durations_ns, 50),
+                percentile_nearest_rank(&mut stage.durations_ns, 95),
+                percentile_nearest_rank(&mut stage.durations_ns, 99),
+                "exact_nearest_rank",
+            )
+        } else {
+            (
+                metric_snapshot.percentile_upper_bound_ns(50).unwrap_or(0),
+                metric_snapshot.percentile_upper_bound_ns(95).unwrap_or(0),
+                metric_snapshot.percentile_upper_bound_ns(99).unwrap_or(0),
+                "log2_histogram_upper_bound",
+            )
+        };
         let mean_ns = metric_snapshot.mean_ns().unwrap_or(0);
+        let work_units = if has_stage_samples {
+            stage.work_units
+        } else {
+            metric_snapshot.samples
+        };
         let throughput = if metric_snapshot.total_ns == 0 {
             0.0
         } else {
-            stage.work_units as f64 * 1_000_000_000.0 / metric_snapshot.total_ns as f64
+            work_units as f64 * 1_000_000_000.0 / metric_snapshot.total_ns as f64
+        };
+        let allocation_metrics_available = has_stage_samples;
+        let allocation_count = if allocation_metrics_available {
+            stage.allocation_count.to_string()
+        } else {
+            String::new()
+        };
+        let allocated_bytes = if allocation_metrics_available {
+            stage.allocated_bytes.to_string()
+        } else {
+            String::new()
         };
         let _ = writeln!(
             output,
-            "{},{},{},{},{},{},{},{},{},{},{:.3},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{:.3},{},{},{},{}",
             metric.label(),
             metric_snapshot.samples,
             metric_snapshot.total_ns,
@@ -1136,12 +1224,57 @@ fn build_report(
             p95,
             p99,
             metric_snapshot.max_ns,
-            stage.work_units,
+            work_units,
             unit_label(metric),
             throughput,
-            stage.allocation_count,
-            stage.allocated_bytes,
+            percentile_method,
+            allocation_metrics_available,
+            allocation_count,
+            allocated_bytes,
         );
     }
     output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        AudioHostSummary, IntegratedSummary, PresenterSummary, ProfileMetric, ProfileRecorder,
+        ProfileSnapshot, StageStats, build_report,
+    };
+
+    #[test]
+    fn report_includes_nested_integrated_profile_metrics_and_marks_percentiles() {
+        let profiler = ProfileRecorder::new(true);
+        let mut stages: [StageStats; ProfileMetric::COUNT] =
+            std::array::from_fn(|_| StageStats::default());
+        let mut component_profiler = ProfileRecorder::new(true);
+        component_profiler.record_ns(ProfileMetric::Chronos, 100);
+        component_profiler.record_ns(ProfileMetric::Psg, 50);
+        let integrated_profile: ProfileSnapshot = component_profiler.snapshot();
+
+        let report = build_report(
+            "test-head",
+            "rustc test",
+            &profiler,
+            &mut stages,
+            0,
+            0,
+            0,
+            0,
+            &PresenterSummary::default(),
+            &AudioHostSummary::default(),
+            &IntegratedSummary::default(),
+            &integrated_profile,
+        );
+
+        assert!(report.contains("chronos_grant_path_inclusive"));
+        assert!(report.contains("psg_input_clock"));
+        assert!(report.contains("log2_histogram_upper_bound"));
+        let chronos_row = report
+            .lines()
+            .find(|line| line.starts_with("chronos_grant_path_inclusive,"))
+            .expect("nested CHRONOS metric row is present");
+        assert!(chronos_row.contains(",log2_histogram_upper_bound,false,,"));
+    }
 }

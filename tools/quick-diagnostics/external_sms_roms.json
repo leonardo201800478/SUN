@@ -63,7 +63,7 @@
       "require_psg": false,
       "focus": ["fixed 32 KiB cartridge", "Mode 4 tilemap", "controller input", "game-state updates"],
       "runtime_acceptance": false,
-      "runtime_acceptance_reason": "Exploratory only: on HEAD dbf7b3b, 360/360 frames completed in Mode 4, but only 27/360 met the visible-frame threshold; output returned to fully black for long intervals (max 3 colors, max 28,713 non-black pixels). The game loop continued executing, but sustained gameplay/rendering has not been demonstrated. Preserve captures and investigate the VDP/game-state path; do not weaken the acceptance threshold or claim runtime acceptance."
+      "runtime_acceptance_reason": "Exploratory only: the current run reaches the 2048-SMS title screen, which asks for START. On SMS this is the console Pause/NMI input, not joypad Button 1; the prior scripted Button 1 pulse therefore did not start the game. The probe now pulses console Pause at frame 180 and sends directions at frames 210-330. Keep exploratory until a subsequent run demonstrates changing gameplay frames."
     },
     {
       "id": "skyhaul-v0.0.1",

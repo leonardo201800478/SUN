@@ -1,6 +1,21 @@
 name: SUN V2 integrated SMS runtime benchmarks
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "crates/chronos-coordinator/src/**"
+      - "crates/chronos-time/src/**"
+      - "crates/bus-core/src/**"
+      - "crates/device-contracts/src/**"
+      - "crates/sms-machine/src/**"
+      - "crates/sms-runtime/src/**"
+      - "crates/sms-runtime/examples/**"
+      - "benchmarks/sms-runtime/src/**"
+      - "docs/performance/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/sun-v2-sms-runtime-benchmarks.yml"
   workflow_dispatch:
 
 permissions:
@@ -8,6 +23,7 @@ permissions:
 
 jobs:
   integrated-sms-runtime-bench:
+    if: github.event_name == 'workflow_dispatch'
     name: Integrated SMS runtime benchmark (Windows x64)
     runs-on: windows-latest
     timeout-minutes: 20
@@ -53,12 +69,12 @@ jobs:
           $env:RUSTC_VERSION = (rustc --version).Trim()
           $exe = "target/x86_64-pc-windows-msvc/release/sms-runtime-bench.exe"
           $requiredMetrics = @(
-            "machine_total_inclusive",
+            "machine_runtime_slice_inclusive",
             "psg_capture_run_inclusive",
             "audio_dsp",
             "vdp_frame_path_inclusive",
             "presenter_pack",
-            "integrated_machine_frame"
+            "integrated_machine_frame_inclusive"
           )
           for ($run = 1; $run -le 3; $run++) {
             Write-Host "Starting independent benchmark process $run/3"
@@ -76,7 +92,7 @@ jobs:
                 throw "Benchmark process $run has missing/incomplete metric $metric."
               }
             }
-            $zeroAllocationMetrics = @("vdp_frame_path_inclusive", "integrated_machine_frame")
+            $zeroAllocationMetrics = @("vdp_frame_path_inclusive", "integrated_machine_frame_inclusive")
             foreach ($metric in $zeroAllocationMetrics) {
               $row = $rows | Where-Object { $_.metric -eq $metric } | Select-Object -First 1
               if ($null -eq $row -or [uint64]$row.main_thread_allocations -ne 0 -or [uint64]$row.main_thread_allocated_bytes -ne 0) {
@@ -100,4 +116,237 @@ jobs:
             sms-runtime-benchmark-environment.txt
             target/sms-runtime-benchmark-*.csv
           if-no-files-found: error
+          retention-days: 30
+
+
+  integrated-sms-runtime-mainline-ab:
+    if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+    name: Integrated SMS runtime mainline A/B benchmark (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc && rustup default 1.100.1
+      - name: Cache SUN V2 Windows Release dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: . -> target
+          shared-key: sun-v2-sms-runtime-mainline-ab
+      - name: Prepare exact baseline worktree
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:HEAD_SHA) { throw "Candidate checkout mismatch: expected $env:HEAD_SHA, got $actual." }
+          $baseline = Join-Path $env:RUNNER_TEMP "sun-runtime-baseline"
+          git worktree add --detach $baseline $env:BASE_SHA
+          if ($LASTEXITCODE -ne 0) { throw "Could not create exact baseline worktree at $env:BASE_SHA." }
+          $baselineBenchmark = Join-Path $baseline "benchmarks/sms-runtime/src/main.rs"
+          $candidateBenchmark = Join-Path $env:GITHUB_WORKSPACE "benchmarks/sms-runtime/src/main.rs"
+          $baselineOriginalBench = (Get-FileHash $baselineBenchmark -Algorithm SHA256).Hash
+          $candidateBench = (Get-FileHash $candidateBenchmark -Algorithm SHA256).Hash
+          # Use the candidate harness on both revisions, then normalize only R1.D6
+          # so the baseline renderer (where D6=0 enables display) renders the same scene.
+          Copy-Item $candidateBenchmark $baselineBenchmark -Force
+          $baselineSource = Get-Content -Raw $baselineBenchmark
+          $candidateDisplay = "registers[1] = 0x40; // R1 D6 set: display enabled."
+          $baselineDisplay = "registers[1] = 0x00; // baseline renderer semantics: display enabled."
+          if ([regex]::Matches($baselineSource, [regex]::Escape($candidateDisplay)).Count -ne 1) {
+            throw "Could not identify the single candidate R1.D6 fixture to normalize for the baseline."
+          }
+          $baselineSource = $baselineSource.Replace($candidateDisplay, $baselineDisplay)
+          [System.IO.File]::WriteAllText($baselineBenchmark, $baselineSource, [System.Text.UTF8Encoding]::new($false))
+          $baselineHarness = (Get-FileHash $baselineBenchmark -Algorithm SHA256).Hash
+          "baseline_sha=$env:BASE_SHA" | Set-Content -Encoding utf8 sms-runtime-mainline-ab-environment.txt
+          "candidate_sha=$env:HEAD_SHA" | Add-Content -Encoding utf8 sms-runtime-mainline-ab-environment.txt
+          "baseline_original_benchmark_source_sha256=$baselineOriginalBench" | Add-Content -Encoding utf8 sms-runtime-mainline-ab-environment.txt
+          "baseline_normalized_harness_sha256=$baselineHarness" | Add-Content -Encoding utf8 sms-runtime-mainline-ab-environment.txt
+          "candidate_benchmark_source_sha256=$candidateBench" | Add-Content -Encoding utf8 sms-runtime-mainline-ab-environment.txt
+          "rust=$((rustc --version).Trim())" | Add-Content -Encoding utf8 sms-runtime-mainline-ab-environment.txt
+          "cpu=$((Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name))" | Add-Content -Encoding utf8 sms-runtime-mainline-ab-environment.txt
+          "benchmark_scope=synthetic all-NOP cartridge; 1:1 software clock; fixed 4-T-state raster; not gameplay or hardware timing" | Add-Content -Encoding utf8 sms-runtime-mainline-ab-environment.txt
+      - name: Build exact baseline and candidate benchmark executables
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP "sun-runtime-baseline"
+          $targetDir = Join-Path $env:GITHUB_WORKSPACE "target\runtime-ab-shared"
+          $env:CARGO_TARGET_DIR = $targetDir
+          $baseExe = Join-Path $env:GITHUB_WORKSPACE "sms-runtime-bench-base.exe"
+          $candidateExe = Join-Path $env:GITHUB_WORKSPACE "sms-runtime-bench-candidate.exe"
+
+          Push-Location $baseline
+          try {
+            cargo build --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench
+            if ($LASTEXITCODE -ne 0) { throw "Baseline release benchmark build failed at $env:BASE_SHA." }
+            Copy-Item (Join-Path $targetDir "x86_64-pc-windows-msvc\release\sms-runtime-bench.exe") $baseExe -Force
+          } finally { Pop-Location }
+
+          Push-Location $env:GITHUB_WORKSPACE
+          try {
+            cargo build --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench
+            if ($LASTEXITCODE -ne 0) { throw "Candidate release benchmark build failed." }
+            Copy-Item (Join-Path $targetDir "x86_64-pc-windows-msvc\release\sms-runtime-bench.exe") $candidateExe -Force
+          } finally { Pop-Location }
+      - name: Run three interleaved baseline/candidate benchmark pairs
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP "sun-runtime-baseline"
+          $baseExe = Join-Path $env:GITHUB_WORKSPACE "sms-runtime-bench-base.exe"
+          $candidateExe = Join-Path $env:GITHUB_WORKSPACE "sms-runtime-bench-candidate.exe"
+          $env:RUSTC_VERSION = (rustc --version).Trim()
+          Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue
+
+          for ($run = 1; $run -le 3; $run++) {
+            Push-Location $baseline
+            try {
+              $env:SUN_BENCH_COMMIT = $env:BASE_SHA
+              $env:SUN_BENCH_RUN_ID = "base-$run"
+              & $baseExe
+              if ($LASTEXITCODE -ne 0) { throw "Baseline benchmark process $run failed." }
+              $report = Join-Path (Get-Location) "target/sms-runtime-benchmark-base-$run.csv"
+              if (!(Test-Path $report)) { throw "Baseline benchmark process $run did not produce a report." }
+              Copy-Item $report (Join-Path $env:GITHUB_WORKSPACE "sms-runtime-mainline-ab-base-$run.csv") -Force
+            } finally { Pop-Location }
+
+            Push-Location $env:GITHUB_WORKSPACE
+            try {
+              $env:SUN_BENCH_COMMIT = $env:HEAD_SHA
+              $env:SUN_BENCH_RUN_ID = "candidate-$run"
+              & $candidateExe
+              if ($LASTEXITCODE -ne 0) { throw "Candidate benchmark process $run failed." }
+              $report = Join-Path (Get-Location) "target/sms-runtime-benchmark-candidate-$run.csv"
+              if (!(Test-Path $report)) { throw "Candidate benchmark process $run did not produce a report." }
+              Copy-Item $report (Join-Path $env:GITHUB_WORKSPACE "sms-runtime-mainline-ab-candidate-$run.csv") -Force
+            } finally { Pop-Location }
+          }
+      - name: Validate reports and calculate A/B summary
+        shell: pwsh
+        run: |
+          function Get-Median([double[]]$Values) {
+            $sorted = @($Values | Sort-Object)
+            if ($sorted.Count -eq 0) { throw "Cannot calculate median of an empty sample." }
+            $middle = [int][math]::Floor($sorted.Count / 2)
+            if (($sorted.Count % 2) -eq 1) { return $sorted[$middle] }
+            return ($sorted[$middle - 1] + $sorted[$middle]) / 2.0
+          }
+
+          $requiredMetrics = @(
+            "chronos_grant_path_inclusive",
+            "z80_completion",
+            "bus_memory_endpoint",
+            "psg_input_clock",
+            "vdp_scanline_render",
+            "machine_runtime_slice_inclusive",
+            "psg_capture_run_inclusive",
+            "audio_dsp",
+            "vdp_frame_path_inclusive",
+            "presenter_pack",
+            "integrated_machine_frame_inclusive"
+          )
+          $stageMetrics = @(
+            "machine_runtime_slice_inclusive",
+            "psg_capture_run_inclusive",
+            "audio_dsp",
+            "vdp_frame_path_inclusive",
+            "presenter_pack",
+            "integrated_machine_frame_inclusive"
+          )
+          $sides = @("base", "candidate")
+          foreach ($side in $sides) {
+            for ($run = 1; $run -le 3; $run++) {
+              $path = "sms-runtime-mainline-ab-$side-$run.csv"
+              if (!(Test-Path $path)) { throw "Missing benchmark report $path." }
+              $rows = @( (Get-Content $path | Where-Object { $_ -notmatch '^#' }) | ConvertFrom-Csv )
+              foreach ($metric in $requiredMetrics) {
+                $row = $rows | Where-Object { $_.metric -eq $metric } | Select-Object -First 1
+                if ($null -eq $row -or [int]$row.samples -lt 1) { throw "$path missing metric $metric." }
+                if ($stageMetrics -contains $metric) {
+                  if ([int]$row.samples -ne 101) { throw "$path has incomplete stage metric $metric." }
+                  if ($row.allocation_metrics_available -ne "True") { throw "$path omitted allocation instrumentation for $metric." }
+                } elseif ($row.percentile_method -ne "log2_histogram_upper_bound") {
+                  throw "$path omitted internal histogram percentiles for $metric."
+                }
+              }
+              foreach ($metric in @("vdp_frame_path_inclusive", "integrated_machine_frame_inclusive")) {
+                $row = $rows | Where-Object { $_.metric -eq $metric } | Select-Object -First 1
+                if ([uint64]$row.main_thread_allocations -ne 0 -or [uint64]$row.main_thread_allocated_bytes -ne 0) {
+                  throw "$path recorded main-thread allocations in $metric."
+                }
+              }
+              if (!(Select-String -Path $path -Pattern '^# integrated_machine_frames=101$')) {
+                throw "$path did not complete all integrated machine frames."
+              }
+            }
+          }
+
+          $summary = @()
+          foreach ($metric in $requiredMetrics) {
+            $baseRows = @()
+            $candidateRows = @()
+            foreach ($run in 1..3) {
+              foreach ($side in $sides) {
+                $path = "sms-runtime-mainline-ab-$side-$run.csv"
+                $rows = @( (Get-Content $path | Where-Object { $_ -notmatch '^#' }) | ConvertFrom-Csv )
+                $row = $rows | Where-Object { $_.metric -eq $metric } | Select-Object -First 1
+                if ($side -eq "base") { $baseRows += $row } else { $candidateRows += $row }
+              }
+            }
+            $baseP50 = Get-Median -Values @($baseRows | ForEach-Object { [double]$_.p50_ns })
+            $candidateP50 = Get-Median -Values @($candidateRows | ForEach-Object { [double]$_.p50_ns })
+            $baseP95 = Get-Median -Values @($baseRows | ForEach-Object { [double]$_.p95_ns })
+            $candidateP95 = Get-Median -Values @($candidateRows | ForEach-Object { [double]$_.p95_ns })
+            $baseP99 = Get-Median -Values @($baseRows | ForEach-Object { [double]$_.p99_ns })
+            $candidateP99 = Get-Median -Values @($candidateRows | ForEach-Object { [double]$_.p99_ns })
+            $baseMean = Get-Median -Values @($baseRows | ForEach-Object { [double]$_.mean_ns })
+            $candidateMean = Get-Median -Values @($candidateRows | ForEach-Object { [double]$_.mean_ns })
+            $baseTotal = Get-Median -Values @($baseRows | ForEach-Object { [double]$_.total_ns })
+            $candidateTotal = Get-Median -Values @($candidateRows | ForEach-Object { [double]$_.total_ns })
+            $comparable = $metric -ne "chronos_grant_path_inclusive"
+            $summary += [pscustomobject]@{
+              metric = $metric
+              comparability = if ($comparable) { "COMPARABLE" } else { "BOUNDARY_CHANGED" }
+              baseline_mean_ns = $baseMean
+              candidate_mean_ns = $candidateMean
+              mean_delta_pct = if ($comparable -and $baseMean -gt 0) { 100.0 * ($candidateMean - $baseMean) / $baseMean } else { "" }
+              baseline_p50_ns = $baseP50
+              candidate_p50_ns = $candidateP50
+              p50_delta_pct = if ($comparable -and $baseP50 -gt 0) { 100.0 * ($candidateP50 - $baseP50) / $baseP50 } else { "" }
+              baseline_p95_ns = $baseP95
+              candidate_p95_ns = $candidateP95
+              p95_delta_pct = if ($comparable -and $baseP95 -gt 0) { 100.0 * ($candidateP95 - $baseP95) / $baseP95 } else { "" }
+              baseline_p99_ns = $baseP99
+              candidate_p99_ns = $candidateP99
+              p99_delta_pct = if ($comparable -and $baseP99 -gt 0) { 100.0 * ($candidateP99 - $baseP99) / $baseP99 } else { "" }
+              baseline_total_ns = $baseTotal
+              candidate_total_ns = $candidateTotal
+            }
+          }
+          $summary | Export-Csv -NoTypeInformation -Encoding utf8 sms-runtime-mainline-ab-summary.csv
+          $summary | Format-Table -AutoSize | Out-String | Set-Content -Encoding utf8 sms-runtime-mainline-ab-summary.txt
+          Get-Content sms-runtime-mainline-ab-summary.txt
+      - name: Upload exact baseline/candidate A/B results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-v2-sms-runtime-mainline-ab-${{ github.event.pull_request.head.sha }}
+          path: |
+            sms-runtime-mainline-ab-environment.txt
+            sms-runtime-mainline-ab-*.csv
+            sms-runtime-mainline-ab-summary.txt
+            sms-runtime-bench-base.exe
+            sms-runtime-bench-candidate.exe
+          if-no-files-found: warn
           retention-days: 30

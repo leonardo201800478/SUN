@@ -268,6 +268,7 @@ impl std::error::Error for OutcomeError {}
 ///
 /// The caller is responsible for converting every domain-local timestamp to the
 /// active profile's common timeline before calling this function.
+#[inline]
 pub fn plan_advance(
     current: MachineTime,
     requested_target: MachineTime,
@@ -277,41 +278,80 @@ pub fn plan_advance(
         return Err(PlanError::TargetBeforeCurrent);
     }
 
-    let candidates = [
-        (LimitSource::SafeHorizon, Some(constraints.safe_horizon)),
-        (
-            LimitSource::AutonomousDeadline,
-            constraints.next_deadline.map(|deadline| deadline.at),
-        ),
-        (
-            LimitSource::ExternalBoundary,
-            constraints
-                .next_external_boundary
-                .map(|boundary| boundary.at),
-        ),
-        (
-            LimitSource::CausalLimit,
-            constraints.causal_limit.map(|boundary| boundary.at),
-        ),
-    ];
-
     let mut limit = requested_target;
     let mut sources = LimitSources::default();
     sources.insert(LimitSource::RequestedTarget);
 
-    for (source, candidate) in candidates {
-        let Some(candidate) = candidate else {
-            continue;
-        };
-        if candidate < current {
-            return Err(PlanError::ConstraintBeforeCurrent { source });
+    if constraints.safe_horizon < current {
+        return Err(PlanError::ConstraintBeforeCurrent {
+            source: LimitSource::SafeHorizon,
+        });
+    }
+    if constraints.safe_horizon < limit {
+        limit = constraints.safe_horizon;
+        sources = LimitSources::default();
+        sources.insert(LimitSource::SafeHorizon);
+    } else if constraints.safe_horizon == limit {
+        sources.insert(LimitSource::SafeHorizon);
+    }
+
+    let mut limiting_deadline = None;
+    if let Some(deadline) = constraints.next_deadline {
+        if deadline.at < current {
+            return Err(PlanError::ConstraintBeforeCurrent {
+                source: LimitSource::AutonomousDeadline,
+            });
         }
-        if candidate < limit {
-            limit = candidate;
+        if deadline.at < limit {
+            limit = deadline.at;
             sources = LimitSources::default();
-            sources.insert(source);
-        } else if candidate == limit {
-            sources.insert(source);
+            sources.insert(LimitSource::AutonomousDeadline);
+        } else if deadline.at == limit {
+            sources.insert(LimitSource::AutonomousDeadline);
+        }
+        if deadline.at == limit {
+            limiting_deadline = Some(deadline.identity);
+        }
+    }
+
+    let mut limiting_external_boundary = None;
+    if let Some(boundary) = constraints.next_external_boundary {
+        if boundary.at < current {
+            return Err(PlanError::ConstraintBeforeCurrent {
+                source: LimitSource::ExternalBoundary,
+            });
+        }
+        if boundary.at < limit {
+            limit = boundary.at;
+            sources = LimitSources::default();
+            sources.insert(LimitSource::ExternalBoundary);
+            limiting_deadline = None;
+        } else if boundary.at == limit {
+            sources.insert(LimitSource::ExternalBoundary);
+        }
+        if boundary.at == limit {
+            limiting_external_boundary = Some(boundary.identity);
+        }
+    }
+
+    let mut limiting_causal_boundary = None;
+    if let Some(boundary) = constraints.causal_limit {
+        if boundary.at < current {
+            return Err(PlanError::ConstraintBeforeCurrent {
+                source: LimitSource::CausalLimit,
+            });
+        }
+        if boundary.at < limit {
+            limit = boundary.at;
+            sources = LimitSources::default();
+            sources.insert(LimitSource::CausalLimit);
+            limiting_deadline = None;
+            limiting_external_boundary = None;
+        } else if boundary.at == limit {
+            sources.insert(LimitSource::CausalLimit);
+        }
+        if boundary.at == limit {
+            limiting_causal_boundary = Some(boundary.identity);
         }
     }
 
@@ -319,18 +359,9 @@ pub fn plan_advance(
         requested_target,
         limit,
         limiting_sources: sources,
-        limiting_deadline: constraints
-            .next_deadline
-            .filter(|deadline| deadline.at == limit)
-            .map(|deadline| deadline.identity),
-        limiting_external_boundary: constraints
-            .next_external_boundary
-            .filter(|boundary| boundary.at == limit)
-            .map(|boundary| boundary.identity),
-        limiting_causal_boundary: constraints
-            .causal_limit
-            .filter(|boundary| boundary.at == limit)
-            .map(|boundary| boundary.identity),
+        limiting_deadline,
+        limiting_external_boundary,
+        limiting_causal_boundary,
     })
 }
 

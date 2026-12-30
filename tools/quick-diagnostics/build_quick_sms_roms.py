@@ -130,7 +130,7 @@ class Z80:
 def video_start(z: Z80) -> None:
     """Create a deterministic solid-color Mode 4 screen independent of VRAM power-on state."""
     z.write_vdp_register(0, 0x16)
-    z.write_vdp_register(1, 0x40)  # blank display during deterministic setup
+    z.write_vdp_register(1, 0x00)  # blank display during deterministic setup
     z.write_vdp_register(2, 0x0E)  # name table at $3800
     z.write_vdp_register(4, 0x00)  # pattern table at $0000
     z.write_vdp_register(5, 0x7E)  # sprite table at $3F00
@@ -143,7 +143,7 @@ def video_start(z: Z80) -> None:
     z.out_many(0x00BE, [0] * (32 * 28 * 2), "name_table_zero")
     z.vdp_address(0x3F00, True, "sprite_terminator")
     z.out(0x00BE, 0xD0, "sprite_table_terminator")
-    z.write_vdp_register(1, 0x00)  # unblank display after deterministic setup
+    z.write_vdp_register(1, 0x40)  # enable display after deterministic setup
 
 
 def set_result(z: Z80, passed: bool) -> None:
