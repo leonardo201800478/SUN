@@ -526,9 +526,7 @@ fn save_ppm(
 
 #[cfg(test)]
 mod scripted_input_tests {
-    use super::{
-        SmsControllerInput, is_2048_sms_rom, scripted_console_pause, scripted_input,
-    };
+    use super::{SmsControllerInput, is_2048_sms_rom, scripted_console_pause, scripted_input};
 
     #[test]
     fn console_pause_is_limited_to_the_2048_homebrew_rom() {
