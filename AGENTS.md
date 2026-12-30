@@ -1,3 +1,13 @@
+# Nota de atualização documental — 30/12/2026
+
+- Estado operacional corrente: [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md).
+- Hierarquia e inventário documental: [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
+- O SHA de referência desta atualização é `08183570a31a9e1313272566b73561b952dc3096`; não reutilizar checkpoints anteriores como estado atual.
+- PRs #2240, #2243 e #2244 estão integradas na main. PR #2134 permanece Draft e não constitui integração YM2413/FM.
+- As instruções e decisões técnicas existentes abaixo permanecem válidas quando compatíveis com ADRs e contratos normativos; os resumos operacionais antigos devem ser lidos como histórico.
+
+---
+
 # Instruções para agentes — SUN V2
 
 ## Fonte de verdade e linha ativa
