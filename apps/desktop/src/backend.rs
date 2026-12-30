@@ -542,7 +542,7 @@ fn run_sms_worker(
         observability.mode_label(),
         observability.interval.as_millis(),
     )));
-    run_sms_worker_loop(
+    run_sms_worker_loop_with_sram(
         session,
         media_path,
         sram_save_path,
@@ -583,6 +583,38 @@ fn next_deadline_miss_count(
 
 #[allow(clippy::too_many_arguments)]
 fn run_sms_worker_loop<S, R>(
+    session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
+    media_path: Option<PathBuf>,
+    sprite_limit_mode: SpriteLimitMode,
+    commands: Receiver<WorkerCommand>,
+    frames: SyncSender<DesktopFramePacket>,
+    statuses: Sender<WorkerStatus>,
+    observability: ObservabilityConfig,
+    on_reset: R,
+) where
+    S: PcmSink,
+    R: FnMut(
+        &mut SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
+        Option<&std::path::Path>,
+        SpriteLimitMode,
+    ) -> Result<(), String>,
+{
+    run_sms_worker_loop_with_sram(
+        session,
+        media_path,
+        None,
+        PathBuf::new(),
+        sprite_limit_mode,
+        commands,
+        frames,
+        statuses,
+        observability,
+        on_reset,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_sms_worker_loop_with_sram<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     media_path: Option<PathBuf>,
     sram_save_path: Option<PathBuf>,
