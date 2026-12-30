@@ -90,6 +90,11 @@ export component MainWindow inherits Window {
     in property <string> graphics-backend: "Não inicializado";
     in-out property <string> graphics-mode: "vulkan";
     in-out property <string> firmware-directory: "";
+    in-out property <string> roms-directory: "";
+    in-out property <string> save-state-directory: "";
+    in-out property <string> sram-directory: "";
+    in-out property <string> controls-directory: "";
+    in-out property <string> shaders-directory: "";
     in-out property <string> firmware-status: "Diretório de firmware não configurado.";
     in-out property <string> firmware-region: "Automático";
     in-out property <string> firmware-console: "Master System I (SMS1)";
@@ -262,6 +267,11 @@ export component MainWindow inherits Window {
                     graphics-backend: root.graphics-backend;
                     graphics-mode: root.graphics-mode;
                     firmware-directory: root.firmware-directory;
+                    roms-directory: root.roms-directory;
+                    save-state-directory: root.save-state-directory;
+                    sram-directory: root.sram-directory;
+                    controls-directory: root.controls-directory;
+                    shaders-directory: root.shaders-directory;
                     firmware-status: root.firmware-status;
                     firmware-region: root.firmware-region;
                     firmware-console: root.firmware-console;
