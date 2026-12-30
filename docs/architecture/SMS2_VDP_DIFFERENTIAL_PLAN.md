@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** a antiga afirmação “renderer SMS2 ainda não implementado / testes SUN V2 NOT RUN por ausência de fatia vertical” foi supersedida. A PR #2243 integrou o VDP 315-5246 no software V2, incluindo seleção Mode 4 e renderização de scanlines em alturas estendidas, com 240 linhas restritas ao caminho PAL e NTSC+240 fail-closed. Isso não fecha a auditoria diferencial completa: máscaras legadas, sprite zoom e diferenças de portas/flags ainda exigem cobertura discriminante; zoom horizontal SMS1 continua UNKNOWN/BLOCKED. A execução do corpus externo SMS VDP Test continua NOT RUN até ser realizada e registrada com ROM local autorizada. Consulte a [matriz de capacidades por part number](SMS_VDP_PART_NUMBER_CAPABILITY_MATRIX.md) e o [estado operacional](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # HP-2 — Plano diferencial dos VDPs 315-5124 e 315-5246
 
 **Status:** diferenças documentais consolidadas com ressalvas; seleção horizontal de zoom do 315-5124 permanece UNKNOWN/BLOCKED por conflito entre fontes; testes SUN V2 NOT RUN.
