@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** a PR #2223 fechou a primeira fatia F1 de execução direta e composição real Z80/CHRONOS/Bus/SMS, preservando os contratos descritos. Isso não significa conclusão de F2, cobertura integral do Z80, snapshot persistente do coordinator CHRONOS ou gameplay geral. Os detalhes de integração e os checkpoints antigos permanecem evidência vinculada aos seus SHAs; consulte [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md) para status corrente.
+
+---
+
 > **Estado vigente — 27/12/2026:** o corpo deste contrato conserva a decisão arquitetural original e os detalhes de causalidade. Status de tarefas, SHAs e frases PENDING de seções históricas descrevem o baseline quando foram registradas; para o estado operacional, use `Z80_COMPLETION_TRACKING_PLAN_20261226.md` e `OPERATIONAL_STATE_20261227.md`.
 
 # Z80 V2 — contrato de integração com CHRONOS
