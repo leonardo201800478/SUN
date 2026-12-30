@@ -4,7 +4,7 @@
 
 # SMS1 PSG — digital state core 001
 
-**Status:** deterministic device-local digital core with caller-owned per-tick digital output snapshots; partial CHRONOS T-state advancement and bounded capture are implemented in `sun-sms-machine`; production PSG I/O remains blocked, while PCM/DSP and WASAPI adapter crates exist without gameplay/desktop connection
+**Status:** deterministic device-local digital core; CHRONOS T-state advancement and bounded timestamped capture are integrated; SMS1 software-compatibility PSG writes on low-byte `$40-$7F` are admitted through the separate software registry; PSG-only DSP/session/WASAPI desktop path is integrated. This is not physical I/O admission or proof of universal gameplay compatibility.
 **Profile:** SMS1 integrated PSG in Sega 315-5124 VDP
 **Crate:** `sun-sms-psg`
 **Related evidence:** [PSG_SMS1_001.md](../../docs/sms/PSG_SMS1_001.md), [PSG_SMS1_REFERENCE_VECTORS.md](../../docs/sms/PSG_SMS1_REFERENCE_VECTORS.md), issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
@@ -227,10 +227,7 @@ FIR/analog DSP in `sun-sms-audio-dsp`, and a standalone native WASAPI adapter
 in `sun-sms-audio-host`. These layers consume committed digital snapshots;
 they do not move the PSG's clock or resolve its device-local UNKNOWNs.
 
-The desktop still does not construct an active SMS session or instantiate the
-audio worker. `BackendCapabilities::audio_output` remains false. Production
-write acceptance through PSG port `$7F` remains blocked by
-`PsgWriteOrderingUnresolved`; no gameplay PCM is claimed.
+The desktop session factory and WASAPI worker are integrated by PR #2244. The SMS1 software-compatibility profile admits PSG writes on low-byte `$40-$7F` through its separate software registry; the physical-hardware registry remains empty. Do not generalize this admission to other profiles or infer electrical write timing.
 
 The current `sun-sms-psg` source contains 26 unit tests. Older references to
 19 or 21 tests in this document are historical counts and are superseded by
