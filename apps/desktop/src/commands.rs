@@ -58,8 +58,13 @@ pub enum CommandId {
 impl CommandId {
     pub fn parse(value: &str) -> Option<Self> {
         if let Some(key) = value.strip_prefix("directory.choose:") {
-            return matches!(key, "roms" | "save_states" | "sram" | "controls" | "shaders")
-                .then(|| Self::ChooseDirectory(key.to_owned()));
+            return match key {
+                "bios" => Some(Self::ChooseFirmwareDirectory),
+                "roms" | "save_states" | "sram" | "controls" | "shaders" => {
+                    Some(Self::ChooseDirectory(key.to_owned()))
+                }
+                _ => None,
+            };
         }
         if let Some(key) = value.strip_prefix("directory.reset:") {
             return matches!(key, "roms" | "bios" | "save_states" | "sram" | "controls" | "shaders")
@@ -290,6 +295,7 @@ mod tests {
     fn command_ids_are_stable_and_unknown_commands_fail_closed() {
         assert_eq!(CommandId::parse("media.open"), Some(CommandId::OpenMedia));
         assert_eq!(CommandId::parse("directory.choose:roms"), Some(CommandId::ChooseDirectory("roms".to_owned())));
+        assert_eq!(CommandId::parse("directory.choose:bios"), Some(CommandId::ChooseFirmwareDirectory));
         assert_eq!(CommandId::parse("directory.reset:sram"), Some(CommandId::ResetDirectory("sram".to_owned())));
         assert_eq!(CommandId::parse("directory.choose:unknown"), None);
         assert_eq!(
