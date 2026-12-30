@@ -87,8 +87,7 @@ pub(crate) fn dispatch_m1_t4(
     if is_daa || is_cpl || is_scf || is_ccf {
         let previous_flags = cpu.architectural_state.f;
         if is_daa {
-            let (accumulator, flags) =
-                crate::alu8::decimal_adjust(cpu.registers.a, previous_flags);
+            let (accumulator, flags) = crate::alu8::decimal_adjust(cpu.registers.a, previous_flags);
             cpu.registers.a = accumulator;
             cpu.write_flags(flags);
         } else if is_cpl {
@@ -1085,7 +1084,10 @@ mod tests {
     fn base_accumulator_flag_dispatch_preserves_daa_cpl_scf_ccf_semantics() {
         for opcode in [0x27, 0x2F, 0x37, 0x3F] {
             let mut cpu = cpu_with_registers(
-                Z80Registers { a: 0x9A, ..Z80Registers::default() },
+                Z80Registers {
+                    a: 0x9A,
+                    ..Z80Registers::default()
+                },
                 0x91,
             );
             cpu.architectural_state.q_previous = Some(0x28);
@@ -1104,7 +1106,10 @@ mod tests {
                 0x3F => {
                     let xy = (before_a | (0x28 ^ before_flags)) & 0x28;
                     let carry = before_flags & 0x01;
-                    (before_a, (before_flags & 0xC4) | xy | ((carry ^ 1) | (carry << 4)))
+                    (
+                        before_a,
+                        (before_flags & 0xC4) | xy | ((carry ^ 1) | (carry << 4)),
+                    )
                 }
                 _ => unreachable!(),
             };
@@ -1114,7 +1119,10 @@ mod tests {
                 "opcode {opcode:#04X}"
             );
             assert_eq!(cpu.registers.a, expected.0, "opcode {opcode:#04X}");
-            assert_eq!(cpu.architectural_state.f, expected.1, "opcode {opcode:#04X}");
+            assert_eq!(
+                cpu.architectural_state.f, expected.1,
+                "opcode {opcode:#04X}"
+            );
             assert_eq!(cpu.registers.pc, 0x4001);
             assert_eq!(cpu.registers.r, 0x82);
             assert_eq!(cpu.execution, Execution::InstructionBoundary { opcode });
