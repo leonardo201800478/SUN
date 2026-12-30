@@ -1,8 +1,8 @@
 # SUN V2 — estado operacional consolidado
 
-**Data:** 30/12/2026  
-**Branch de referência:** `main`  
-**SHA de referência:** `08183570a31a9e1313272566b73561b952dc3096`  
+**Data:** 30/12/2026
+**Branch de referência:** `main`
+**SHA de referência:** `08183570a31a9e1313272566b73561b952dc3096`
 **Escopo:** estado observado no repositório até o commit acima. Este documento substitui os resumos operacionais anteriores como ponto de entrada; não reescreve nem invalida evidências históricas.
 
 ## 1. Resumo executivo
