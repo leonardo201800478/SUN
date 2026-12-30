@@ -26,6 +26,10 @@ pub enum SmsSoftwareMapper {
     Janggun,
     /// 4 PAK All Action mapper ($3FFE/$7FFF/$BFFF).
     FourPak,
+    /// Korean 2000-XOR-1F multi-cart mapper ($2000).
+    Korean2000Xor1F,
+    /// Korean HiCom 32 KiB multi-cart mapper ($FFFF).
+    KoreanHiCom,
 }
 
 /// Reason used by the software classifier.
@@ -168,6 +172,7 @@ fn detect_by_z80_bank_write_heuristic(rom: &[u8]) -> Option<SmsSoftwareMapper> {
     let mut sega_hits = 0u32;
     let mut korean_hits = 0u32;
     let mut msx_hits = 0u32;
+    let mut xor1f_hits = 0u32;
     let mut i = 0;
     while i + 2 < limit {
         if rom[i] == 0x32 {
@@ -175,7 +180,8 @@ fn detect_by_z80_bank_write_heuristic(rom: &[u8]) -> Option<SmsSoftwareMapper> {
             match addr {
                 0xFFFD..=0xFFFF => sega_hits += 1,
                 0xA000 => korean_hits += 1,
-                0x0002 | 0x0003 => msx_hits += 1,
+                0x0000..=0x0003 => msx_hits += 1,
+                0x2000 => xor1f_hits += 1,
                 _ => {}
             }
         }
@@ -183,6 +189,8 @@ fn detect_by_z80_bank_write_heuristic(rom: &[u8]) -> Option<SmsSoftwareMapper> {
     }
     if korean_hits >= 2 && korean_hits > sega_hits && korean_hits >= msx_hits {
         Some(SmsSoftwareMapper::Korean)
+    } else if xor1f_hits >= 2 && xor1f_hits > sega_hits && xor1f_hits >= msx_hits {
+        Some(SmsSoftwareMapper::Korean2000Xor1F)
     } else if msx_hits >= 2 && msx_hits > sega_hits {
         Some(SmsSoftwareMapper::Msx)
     } else {

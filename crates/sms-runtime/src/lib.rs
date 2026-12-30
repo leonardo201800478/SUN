@@ -543,12 +543,26 @@ impl SmsRuntime {
         latched_vertical_scroll: u8,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<VdpRgbScanline, VdpRenderError> {
-        let composed = machine.vdp().render_mode4_scanline_with_sprite_limit(
+        let composed = match machine.vdp().render_mode4_scanline_with_sprite_limit(
             scanline_index,
             display_height,
             latched_vertical_scroll,
             sprite_limit_mode,
-        )?;
+        ) {
+            Ok(composed) => composed,
+            Err(VdpRenderError::BlockUnresolved(VdpRenderBlockReason::Mode4NotEnabled)) => {
+                if let Some(tms_line) = machine
+                    .vdp()
+                    .render_tms9918a_rgb8_scanline(scanline_index, sprite_limit_mode)
+                {
+                    return Ok(tms_line);
+                }
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Mode4NotEnabled,
+                ));
+            }
+            Err(error) => return Err(error),
+        };
         machine.latch_vdp_sprite_scanline_status(&composed);
         let palette = sms1_cram_palette_to_rgb(machine.vdp().cram());
         Ok(VdpRgbScanline {

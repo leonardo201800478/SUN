@@ -44,6 +44,8 @@ enum CartridgeMappingIdentity {
     Nemesis,
     Janggun,
     FourPak,
+    Korean2000Xor1F,
+    KoreanHiCom,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +78,12 @@ enum CartridgeMapperSnapshot {
     },
     FourPak {
         banks: [u8; 3],
+    },
+    Korean2000Xor1F {
+        banks: [u8; 4],
+    },
+    KoreanHiCom {
+        game_bank: u8,
     },
 }
 
@@ -201,6 +209,18 @@ fn cartridge_snapshot(cartridge: &crate::Cartridge) -> CartridgeSnapshot {
                 banks: mapper.banks,
             },
         ),
+        CartridgeMapper::Korean2000Xor1F(mapper) => (
+            CartridgeMappingIdentity::Korean2000Xor1F,
+            CartridgeMapperSnapshot::Korean2000Xor1F {
+                banks: mapper.banks,
+            },
+        ),
+        CartridgeMapper::KoreanHiCom(mapper) => (
+            CartridgeMappingIdentity::KoreanHiCom,
+            CartridgeMapperSnapshot::KoreanHiCom {
+                game_bank: mapper.game_bank,
+            },
+        ),
     };
     CartridgeSnapshot {
         sha256: cartridge.rom_sha256,
@@ -312,6 +332,14 @@ impl SmsMemory {
                             | (
                                 CartridgeMapper::FourPak(_),
                                 CartridgeMapperSnapshot::FourPak { .. }
+                            )
+                            | (
+                                CartridgeMapper::Korean2000Xor1F(_),
+                                CartridgeMapperSnapshot::Korean2000Xor1F { .. }
+                            )
+                            | (
+                                CartridgeMapper::KoreanHiCom(_),
+                                CartridgeMapperSnapshot::KoreanHiCom { .. }
                             )
                     )
                 {
@@ -472,6 +500,18 @@ impl SmsMemory {
                 }
                 (CartridgeMapper::FourPak(mapper), CartridgeMapperSnapshot::FourPak { banks }) => {
                     mapper.banks = banks;
+                }
+                (
+                    CartridgeMapper::Korean2000Xor1F(mapper),
+                    CartridgeMapperSnapshot::Korean2000Xor1F { banks },
+                ) => {
+                    mapper.banks = banks;
+                }
+                (
+                    CartridgeMapper::KoreanHiCom(mapper),
+                    CartridgeMapperSnapshot::KoreanHiCom { game_bank },
+                ) => {
+                    mapper.game_bank = game_bank;
                 }
                 _ => {}
             }

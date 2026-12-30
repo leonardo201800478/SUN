@@ -11,6 +11,7 @@ mod frame_rgb;
 pub use frame_rgb::{
     VDP_RGBA8_FRAME_BYTES, VdpRgbScanline, VdpRgbStaticFrame, VdpRgba8BufferError,
 };
+mod tms9918a;
 
 use super::{
     DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, VdpPartNumber, mode4_selection,
