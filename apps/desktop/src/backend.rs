@@ -14,8 +14,8 @@ use crate::audio_output::{
     SmsAudioSession, SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome,
     create_sms1_session_with_audio_policy,
 };
-use crate::telemetry::ObservabilityConfig;
 use crate::sram_store;
+use crate::telemetry::ObservabilityConfig;
 use sun_audio_policy::AudioProcessingMode;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::CartridgeSramSize;
@@ -441,8 +441,9 @@ fn create_session(
         sram_size.and_then(|_| sram_store::save_path(sram_directory, item.source()))
     });
     let initial_sram = match (sram_path.as_deref(), sram_size) {
-        (Some(path), Some(size)) => sram_store::load(path, size.bytes())
-            .map_err(|error| format!("Não foi possível validar SRAM {}: {error}", path.display()))?,
+        (Some(path), Some(size)) => sram_store::load(path, size.bytes()).map_err(|error| {
+            format!("Não foi possível validar SRAM {}: {error}", path.display())
+        })?,
         _ => None,
     };
     let mut runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode_and_sram(
@@ -454,7 +455,8 @@ fn create_session(
     )
     .map_err(|error| format!("Composição do runtime SMS recusada: {error}"))?;
     if let Some(contents) = initial_sram {
-        runtime.load_cartridge_sram(&contents)
+        runtime
+            .load_cartridge_sram(&contents)
             .map_err(|error| format!("SRAM existente incompatível com o perfil da ROM: {error}"))?;
     }
     runtime.set_sprite_limit_mode(sprite_limit_mode);
