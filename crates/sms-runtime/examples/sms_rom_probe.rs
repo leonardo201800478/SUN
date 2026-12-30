@@ -118,10 +118,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut total_psg_samples = 0_usize;
     let mut total_psg_active_samples = 0_usize;
     let mut strict_success = false;
-    let is_2048_sms = std::path::Path::new(&rom_path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name.eq_ignore_ascii_case("2048.sms"));
+    let is_2048_sms = is_2048_sms_rom(&rom_path);
 
     for request_index in 0..frame_limit {
         // SMS "START" is the console Pause/NMI input, not joypad Button 1.
@@ -423,6 +420,13 @@ fn scripted_input(frame: u64) -> SmsControllerInput {
     }
 }
 
+fn is_2048_sms_rom(path: &str) -> bool {
+    std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("2048-sms-1.02.sms"))
+}
+
 fn scripted_console_pause(frame: u64) -> bool {
     frame == 180
 }
@@ -522,7 +526,16 @@ fn save_ppm(
 
 #[cfg(test)]
 mod scripted_input_tests {
-    use super::{SmsControllerInput, scripted_console_pause, scripted_input};
+    use super::{
+        SmsControllerInput, is_2048_sms_rom, scripted_console_pause, scripted_input,
+    };
+
+    #[test]
+    fn console_pause_is_limited_to_the_2048_homebrew_rom() {
+        assert!(is_2048_sms_rom("2048-sms-1.02.sms"));
+        assert!(is_2048_sms_rom("2048-SMS-1.02.SMS"));
+        assert!(!is_2048_sms_rom("smsmemtest-v0.40.sms"));
+    }
 
     #[test]
     fn console_pause_starts_after_title_and_directions_are_one_frame_pulses() {
