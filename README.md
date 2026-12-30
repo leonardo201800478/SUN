@@ -14,6 +14,10 @@
 
 ---
 
+## Arquivo de checkpoints históricos
+
+As seções datadas abaixo preservam evidências e decisões de sprints anteriores. Não representam estado atual nem prioridades abertas; use OPERATIONAL_STATE_20261230.md e ROADMAP.md como referências vigentes.
+
 ## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
 
 - Main após PR #2223: `fba4e0168314bc166c3906cbb8aa64c28692a502`; PR #2223 integrada por squash.
