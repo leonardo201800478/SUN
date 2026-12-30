@@ -589,37 +589,6 @@ fn next_deadline_miss_count(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_sms_worker_loop<S, R>(
-    session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
-    media_path: Option<PathBuf>,
-    sprite_limit_mode: SpriteLimitMode,
-    commands: Receiver<WorkerCommand>,
-    frames: SyncSender<DesktopFramePacket>,
-    statuses: Sender<WorkerStatus>,
-    observability: ObservabilityConfig,
-    on_reset: R,
-) where
-    S: PcmSink,
-    R: FnMut(
-        &mut SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
-        Option<&std::path::Path>,
-        SpriteLimitMode,
-    ) -> Result<(), String>,
-{
-    run_sms_worker_loop_with_sram(
-        session,
-        media_path,
-        None,
-        sprite_limit_mode,
-        commands,
-        frames,
-        statuses,
-        observability,
-        on_reset,
-    );
-}
-
-#[allow(clippy::too_many_arguments)]
 fn run_sms_worker_loop_with_sram<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     media_path: Option<PathBuf>,
@@ -1325,7 +1294,7 @@ mod tests {
 
     #[test]
     fn worker_applies_controller_input_while_paused_without_advancing_chronos() {
-        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop_with_sram};
         use std::sync::mpsc;
         use sun_sms_runtime::SmsControllerInput;
 
@@ -1350,9 +1319,10 @@ mod tests {
 
         let handle = std::thread::spawn(move || {
             let mut reset_count = 0_u8;
-            run_sms_worker_loop(
+            run_sms_worker_loop_with_sram(
                 session,
                 Some(std::path::PathBuf::from("worker-input.sms")),
+                None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1393,7 +1363,7 @@ mod tests {
 
     #[test]
     fn worker_applies_controller_input_from_running_command_queue() {
-        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop_with_sram};
         use std::sync::mpsc;
         use sun_sms_runtime::SmsControllerInput;
 
@@ -1416,9 +1386,10 @@ mod tests {
         cmd_tx.send(WorkerCommand::Stop).unwrap();
 
         let handle = std::thread::spawn(move || {
-            run_sms_worker_loop(
+            run_sms_worker_loop_with_sram(
                 session,
                 Some(std::path::PathBuf::from("worker-input-running.sms")),
+                None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1444,7 +1415,7 @@ mod tests {
     #[test]
     fn worker_loop_passes_wait_observation_and_completes_unconfigured_frame_or_reports_real_block()
     {
-        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop_with_sram};
         use std::sync::mpsc;
 
         // 1) Valid ROM (JR -2) with zeroed VDP registers must complete Frame 0 as Unconfigured,
@@ -1457,9 +1428,10 @@ mod tests {
         let (status_tx, status_rx) = mpsc::channel();
         cmd_tx.send(WorkerCommand::StepFrame).unwrap();
         let handle = std::thread::spawn(move || {
-            run_sms_worker_loop(
+            run_sms_worker_loop_with_sram(
                 session,
                 Some(std::path::PathBuf::from("worker-test.sms")),
+                None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1499,9 +1471,10 @@ mod tests {
         let (frame_tx, _frame_rx) = mpsc::sync_channel(1);
         let (status_tx, status_rx) = mpsc::channel();
         let handle = std::thread::spawn(move || {
-            run_sms_worker_loop(
+            run_sms_worker_loop_with_sram(
                 hcounter_session,
                 Some(std::path::PathBuf::from("worker-hcounter.sms")),
+                None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
