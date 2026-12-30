@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** a identidade física de uma unidade concreta permanece NÃO ADMITIDA (0/9 campos para o alvo auditado), mas a pré-condição “SUN V2 sem fatia vertical executável” está supersedida. O runtime e os caminhos de software SMS1/SMS2 já existem; o protocolo SMS VDP Test pode ser executado quando houver ROM local autorizada e captura reprodutível. Não promover um perfil de software ou uma seleção VDP a identidade física.
+
+---
+
 # HP-1 — Auditoria da identidade física SMS1
 
 **Status:** auditoria documental concluída; identidade física de unidade concreta NÃO ADMITIDA.
