@@ -3840,4 +3840,286 @@ mod reset_tests {
         );
         assert_eq!(bridge.snapshot(), before);
     }
+
+    #[test]
+    fn bridge_uninterrupted_vs_partitioned_wait_and_snapshot_equivalence() {
+        // Mixed BASE / ED (including reserved ED CB) / DD / CB program.
+        let program: &[u8] = &[
+            0x3E, 0x15, // LD A, 0x15
+            0x06, 0x02, // LD B, 2
+            0x21, 0x00, 0xC0, // LD HL, 0xC000
+            0x77, // LD (HL), A
+            0xED, 0xCB, // reserved ED CB (8T NOP)
+            0xCB, 0x00, // RLC B
+            0xDD, 0x21, 0x04, 0xC0, // LD IX, 0xC004
+            0xDD, 0x36, 0x01, 0xA5, // LD (IX+1), 0xA5
+            0x10, 0xFE, // DJNZ -2 (loops until B == 0)
+            0x00, // NOP
+        ];
+        let start_pc = 0x0100u16;
+        let end_pc = start_pc + program.len() as u16;
+
+        let make_bridge = || {
+            let clock = ClockDomain::new(
+                sun_chronos_time::ClockRatio::new(1, 1).unwrap(),
+                MachineTime::ZERO,
+            );
+            let cpu = Z80::new_with_identity_and_architectural_state(
+                sun_z80_core::Z80Registers {
+                    pc: start_pc,
+                    sp: 0xDFF0,
+                    r: 0x80,
+                    ..sun_z80_core::Z80Registers::default()
+                },
+                sun_z80_core::Z80ArchitecturalState::synthetic_zeroed(),
+                7,
+                1,
+            );
+            Z80ChronosBridge::new(clock, cpu, Z80BusAdapter::new(7, 1))
+        };
+
+        // Run 1: Continuous uninterrupted fast-path execution.
+        let mut ram_fast = [0u8; 65536];
+        ram_fast[usize::from(start_pc)..usize::from(end_pc)].copy_from_slice(program);
+        let mut bridge_fast = make_bridge();
+        let big_horizon = AdvanceConstraints::new(MachineTime::from_ticks(1_000_000));
+        while bridge_fast.cpu.registers().pc != end_pc {
+            bridge_fast.begin_instruction().unwrap();
+            loop {
+                match bridge_fast.cpu.next_action().unwrap() {
+                    Z80Action::M1(pins) if pins.phase == M1Phase::T1 => {
+                        let byte = ram_fast[usize::from(pins.address)];
+                        let executed = bridge_fast
+                            .try_execute_uninterrupted_m1(
+                                pins.transaction_id,
+                                pins.address,
+                                WaitSource::Fixture,
+                                byte,
+                                big_horizon,
+                                |_| Ok::<(), ()>(()),
+                            )
+                            .unwrap()
+                            .unwrap();
+                        assert!(executed);
+                    }
+                    Z80Action::MemoryRead(pins)
+                        if bridge_fast.cpu.is_three_tstate_memory_read_t1() =>
+                    {
+                        let byte = ram_fast[usize::from(pins.address)];
+                        let executed = bridge_fast
+                            .try_execute_uninterrupted_memory_read(
+                                pins.transaction_id,
+                                pins.address,
+                                WaitSource::Fixture,
+                                byte,
+                                big_horizon,
+                                |_| Ok::<(), ()>(()),
+                            )
+                            .unwrap()
+                            .unwrap();
+                        assert!(executed);
+                    }
+                    Z80Action::MemoryWrite(pins) if pins.phase == MemoryWritePhase::T1 => {
+                        let executed = bridge_fast
+                            .try_execute_uninterrupted_memory_write_infallible(
+                                pins.transaction_id,
+                                pins.address,
+                                pins.data,
+                                pins.transaction_id,
+                                WaitSource::Fixture,
+                                big_horizon,
+                                |_| Ok::<(), ()>(()),
+                                || {
+                                    ram_fast[usize::from(pins.address)] = pins.data;
+                                },
+                            )
+                            .unwrap()
+                            .unwrap();
+                        assert!(executed);
+                    }
+                    Z80Action::InstructionBoundary { .. } => {
+                        bridge_fast.acknowledge_instruction_boundary().unwrap();
+                        break;
+                    }
+                    _ => {
+                        let GrantDecision::Granted(grant) = bridge_fast
+                            .grant_next_tstate(MachineTime::from_ticks(1_000_000))
+                            .unwrap()
+                        else {
+                            panic!("expected grant");
+                        };
+                        bridge_fast
+                            .complete_grant(grant, Z80TStateInput::default())
+                            .unwrap();
+                    }
+                }
+            }
+        }
+
+        // Run 2: Partitioned 1-T-state-horizon stepped execution with snapshot/restore
+        // every 7 T-states, and Run 3: stepped execution with injected external WAITs.
+        let run_stepped = |inject_wait: bool| {
+            let mut ram = [0u8; 65536];
+            ram[usize::from(start_pc)..usize::from(end_pc)].copy_from_slice(program);
+            let mut br = make_bridge();
+            let mut wait_tstates = 0u64;
+            let mut step_counter = 0u64;
+            let mut wait_sample_counts = std::collections::HashMap::<TransactionKey, u32>::new();
+
+            while br.cpu.registers().pc != end_pc {
+                br.begin_instruction().unwrap();
+                loop {
+                    if matches!(
+                        br.cpu.next_action().unwrap(),
+                        Z80Action::InstructionBoundary { .. }
+                    ) {
+                        br.acknowledge_instruction_boundary().unwrap();
+                        break;
+                    }
+                    let next_horizon = MachineTime::from_ticks(br.current_time().ticks() + 1);
+                    let GrantDecision::Granted(grant) = br.grant_next_tstate(next_horizon).unwrap()
+                    else {
+                        panic!("expected 1-T-state grant");
+                    };
+                    let input = match grant.action() {
+                        Z80Action::M1(pins) => match pins.phase {
+                            M1Phase::T1 | M1Phase::T4 => Z80TStateInput::default(),
+                            M1Phase::T2 | M1Phase::Wait => {
+                                let k = grant.transaction_key().unwrap();
+                                let sid = *wait_sample_counts.get(&k).unwrap_or(&0);
+                                wait_sample_counts.insert(k, sid + 1);
+                                let assert_wait = inject_wait && pins.phase == M1Phase::T2;
+                                if assert_wait {
+                                    wait_tstates += 1;
+                                }
+                                let obs = br
+                                    .record_wait_sample(
+                                        grant,
+                                        sid,
+                                        WaitSource::Fixture,
+                                        assert_wait,
+                                    )
+                                    .unwrap();
+                                Z80TStateInput {
+                                    wait_observation: Some(obs),
+                                    ..Z80TStateInput::default()
+                                }
+                            }
+                            M1Phase::T3 => {
+                                let sample = br
+                                    .sample_read(grant, ram[usize::from(pins.address)])
+                                    .unwrap();
+                                Z80TStateInput {
+                                    opcode_sample: Some(sample),
+                                    ..Z80TStateInput::default()
+                                }
+                            }
+                        },
+                        Z80Action::MemoryRead(pins) => match pins.phase {
+                            MemoryReadPhase::T1 | MemoryReadPhase::T4 => Z80TStateInput::default(),
+                            MemoryReadPhase::T2 | MemoryReadPhase::Wait => {
+                                let k = grant.transaction_key().unwrap();
+                                let sid = *wait_sample_counts.get(&k).unwrap_or(&0);
+                                wait_sample_counts.insert(k, sid + 1);
+                                let assert_wait = inject_wait && pins.phase == MemoryReadPhase::T2;
+                                if assert_wait {
+                                    wait_tstates += 1;
+                                }
+                                let obs = br
+                                    .record_wait_sample(
+                                        grant,
+                                        sid,
+                                        WaitSource::Fixture,
+                                        assert_wait,
+                                    )
+                                    .unwrap();
+                                Z80TStateInput {
+                                    wait_observation: Some(obs),
+                                    ..Z80TStateInput::default()
+                                }
+                            }
+                            MemoryReadPhase::T3 => {
+                                let sample = br
+                                    .sample_read(grant, ram[usize::from(pins.address)])
+                                    .unwrap();
+                                Z80TStateInput {
+                                    memory_sample: Some(sample),
+                                    ..Z80TStateInput::default()
+                                }
+                            }
+                        },
+                        Z80Action::MemoryWrite(pins) => match pins.phase {
+                            MemoryWritePhase::T1 => Z80TStateInput::default(),
+                            MemoryWritePhase::T2 | MemoryWritePhase::Wait => {
+                                let k = grant.transaction_key().unwrap();
+                                let sid = *wait_sample_counts.get(&k).unwrap_or(&0);
+                                wait_sample_counts.insert(k, sid + 1);
+                                let assert_wait = inject_wait && pins.phase == MemoryWritePhase::T2;
+                                if assert_wait {
+                                    wait_tstates += 1;
+                                }
+                                let obs = br
+                                    .record_wait_sample(
+                                        grant,
+                                        sid,
+                                        WaitSource::Fixture,
+                                        assert_wait,
+                                    )
+                                    .unwrap();
+                                Z80TStateInput {
+                                    wait_observation: Some(obs),
+                                    ..Z80TStateInput::default()
+                                }
+                            }
+                            MemoryWritePhase::T3 => {
+                                let receipt = br
+                                    .commit_write_infallible(grant, pins.transaction_id, || {
+                                        ram[usize::from(pins.address)] = pins.data;
+                                    })
+                                    .unwrap();
+                                Z80TStateInput {
+                                    memory_commit: Some(receipt),
+                                    ..Z80TStateInput::default()
+                                }
+                            }
+                        },
+                        Z80Action::InternalTState { .. } | Z80Action::NmiInternalTState { .. } => {
+                            Z80TStateInput::default()
+                        }
+                        other => panic!("unexpected action: {other:?}"),
+                    };
+                    br.complete_grant(grant, input).unwrap();
+                    step_counter += 1;
+                    if step_counter.is_multiple_of(7) {
+                        let snap = br.snapshot();
+                        br = Z80ChronosBridge::restore(snap).unwrap();
+                    }
+                }
+            }
+            (br, ram, wait_tstates)
+        };
+
+        let (bridge_stepped, ram_stepped, _) = run_stepped(false);
+        let (bridge_wait, ram_wait, wait_tstates) = run_stepped(true);
+
+        assert_eq!(bridge_fast.current_time(), bridge_stepped.current_time());
+        assert_eq!(bridge_fast.cpu.registers(), bridge_stepped.cpu.registers());
+        assert_eq!(
+            bridge_fast.cpu.architectural_state(),
+            bridge_stepped.cpu.architectural_state()
+        );
+        assert_eq!(ram_fast, ram_stepped);
+
+        assert!(wait_tstates > 0);
+        assert_eq!(
+            bridge_wait.current_time().ticks(),
+            bridge_stepped.current_time().ticks() + u128::from(wait_tstates)
+        );
+        assert_eq!(bridge_wait.cpu.registers(), bridge_stepped.cpu.registers());
+        assert_eq!(
+            bridge_wait.cpu.architectural_state(),
+            bridge_stepped.cpu.architectural_state()
+        );
+        assert_eq!(ram_wait, ram_stepped);
+    }
 }
