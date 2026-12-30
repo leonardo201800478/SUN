@@ -1,4 +1,4 @@
-> **Precisão de escopo — 30/12/2026:** a sessão PSG/DSP/WASAPI está integrada, mas a escrita de produção na porta PSG `$7F` permanece bloqueada por `PsgWriteOrderingUnresolved`. Portanto, “pipeline de áudio integrado” descreve a composição/captura/entrega host, não comprova que uma ROM comercial consiga escrever no PSG e gerar áudio de gameplay. YM2413 V2 e composição PSG+FM também permanecem não integrados.
+> **Precisão de escopo — 30/12/2026:** a sessão PSG/DSP/WASAPI está integrada e o perfil de software `SMS1_NTSC_JAPAN` admite writes PSG na janela low-byte `$40-$7F` por registry de software-compatibility. Isso permite o caminho de software modelado, mas não é admissão de hardware físico nem prova de compatibilidade de todos os jogos. YM2413 V2 e composição PSG+FM permanecem não integrados.
 
 ---
 
