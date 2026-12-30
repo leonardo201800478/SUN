@@ -118,14 +118,28 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut total_psg_samples = 0_usize;
     let mut total_psg_active_samples = 0_usize;
     let mut strict_success = false;
+    let is_2048_sms = rom_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("2048.sms"));
 
     for request_index in 0..frame_limit {
+        // SMS "START" is the console Pause/NMI input, not joypad Button 1.
+        let console_pause = !strict && is_2048_sms && scripted_console_pause(request_index);
+        if console_pause {
+            runtime.request_console_pause();
+        }
         let input = if strict {
             SmsControllerInput::default()
         } else {
             scripted_input(request_index)
         };
         runtime.set_controller_input(input);
+        let applied_input_label = if console_pause {
+            "console-pause"
+        } else {
+            input_label(input)
+        };
         captured_samples.clear();
         let before = runtime.diagnostic_snapshot();
         let result = runtime.run_software_modeled_frame_with_psg_capture_and_software_wait(
@@ -188,7 +202,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                             after.pc,
                             before.chronos_ticks,
                             after.chronos_ticks,
-                            input_label(input),
+                            applied_input_label,
                             saved_path
                                 .as_deref()
                                 .map_or_else(|| "-".to_owned(), |path| path.display().to_string()),
@@ -257,7 +271,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                             after.pc,
                             before.chronos_ticks,
                             after.chronos_ticks,
-                            input_label(input),
+                            applied_input_label,
                         );
                     }
                 }
@@ -380,23 +394,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// The inputs are host observations applied at software-frame boundaries. This
-/// script exercises start/attack and directions; it is not cycle-accurate input.
+/// The inputs are host observations applied at software-frame boundaries.
+/// Directional joypad input is not cycle-accurate; console Pause is a separate NMI.
 fn scripted_input(frame: u64) -> SmsControllerInput {
-    // Pulse controls for one software frame. Holding START/RESET for 60 frames
-    // repeatedly restarts games such as 2048-SMS and invalidates gameplay checks.
+    // Pulse each direction for one software frame after the title-start event.
     match frame {
-        // The 2048-SMS title screen is first visible after its VDP startup.
-        // Send Button 1 after that point, then exercise directions on later frames.
-        90 => SmsControllerInput {
-            player1_button_1: true,
-            ..SmsControllerInput::default()
-        },
-        150 => SmsControllerInput {
+        210 => SmsControllerInput {
             player1_right: true,
             ..SmsControllerInput::default()
         },
-        210 => SmsControllerInput {
+        240 => SmsControllerInput {
             player1_up: true,
             ..SmsControllerInput::default()
         },
@@ -404,12 +411,20 @@ fn scripted_input(frame: u64) -> SmsControllerInput {
             player1_left: true,
             ..SmsControllerInput::default()
         },
-        330 => SmsControllerInput {
+        300 => SmsControllerInput {
             player1_down: true,
+            ..SmsControllerInput::default()
+        },
+        330 => SmsControllerInput {
+            player1_right: true,
             ..SmsControllerInput::default()
         },
         _ => SmsControllerInput::default(),
     }
+}
+
+fn scripted_console_pause(frame: u64) -> bool {
+    frame == 180
 }
 
 fn input_label(input: SmsControllerInput) -> &'static str {
@@ -507,16 +522,19 @@ fn save_ppm(
 
 #[cfg(test)]
 mod scripted_input_tests {
-    use super::{SmsControllerInput, scripted_input};
+    use super::{SmsControllerInput, scripted_console_pause, scripted_input};
 
     #[test]
-    fn start_pulse_occurs_after_title_startup_and_directions_are_one_frame_pulses() {
-        assert_eq!(scripted_input(30), SmsControllerInput::default());
-        assert!(scripted_input(90).player1_button_1);
-        assert!(scripted_input(150).player1_right);
-        assert!(scripted_input(210).player1_up);
+    fn console_pause_starts_after_title_and_directions_are_one_frame_pulses() {
+        assert!(!scripted_console_pause(179));
+        assert!(scripted_console_pause(180));
+        assert!(!scripted_console_pause(181));
+        assert_eq!(scripted_input(180), SmsControllerInput::default());
+        assert!(scripted_input(210).player1_right);
+        assert!(scripted_input(240).player1_up);
         assert!(scripted_input(270).player1_left);
-        assert!(scripted_input(330).player1_down);
+        assert!(scripted_input(300).player1_down);
+        assert!(scripted_input(330).player1_right);
         assert_eq!(scripted_input(331), SmsControllerInput::default());
     }
 }

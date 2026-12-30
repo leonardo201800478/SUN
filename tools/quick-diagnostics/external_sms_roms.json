@@ -63,7 +63,7 @@
       "require_psg": false,
       "focus": ["fixed 32 KiB cartridge", "Mode 4 tilemap", "controller input", "game-state updates"],
       "runtime_acceptance": false,
-      "runtime_acceptance_reason": "Exploratory only: the current PR run renders a stable 4-color Mode 4 title screen in the frame-90 capture, but the prior Button 1 pulse occurred at frame 30 before the title/game loop was polling input. No gameplay-state transition was demonstrated. The probe now sends Button 1 at frame 90 and directional pulses later; keep exploratory until a subsequent run proves changing gameplay frames."
+      "runtime_acceptance_reason": "Exploratory only: the current run reaches the 2048-SMS title screen, which asks for START. On SMS this is the console Pause/NMI input, not joypad Button 1; the prior scripted Button 1 pulse therefore did not start the game. The probe now pulses console Pause at frame 180 and sends directions at frames 210-330. Keep exploratory until a subsequent run demonstrates changing gameplay frames."
     },
     {
       "id": "skyhaul-v0.0.1",
