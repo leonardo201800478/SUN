@@ -1,3 +1,7 @@
+> **AUDITORIA HISTÓRICA — 19/12/2026.** Este documento registra uma base anterior à admissão de mapper e I/O de software por perfil. As afirmações de que mapper/cartridge/I/O writes não são autorizados e que o registry de produção não possui entradas descrevem o baseline auditado, não o contrato atual de software-compatibility. O registry físico continua vazio; os registries de software são separados e delimitados. Consulte [SMS-MEM-002](SMS_MEM_002_ADMISSION_MATRIX_20261222.md) e [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md).
+
+---
+
 # SUN V2 — N02, MemoryWrite and device-clock audit
 
 **Date:** 2026-12-19
