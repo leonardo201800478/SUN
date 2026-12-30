@@ -49,6 +49,9 @@ pub(crate) fn dispatch_m1_t4(
     let is_cpl = opcode == 0x2F;
     let is_scf = opcode == 0x37;
     let is_ccf = opcode == 0x3F;
+    let is_accumulator_rotate = matches!(opcode, 0x07 | 0x0F | 0x17 | 0x1F);
+    let is_exchange = matches!(opcode, 0x08 | 0xD9 | 0xEB);
+    let is_interrupt_flip = matches!(opcode, 0xF3 | 0xFB);
     if relative_branch.is_none()
         && immediate_register.is_none()
         && immediate_register_pair.is_none()
@@ -68,6 +71,9 @@ pub(crate) fn dispatch_m1_t4(
         && !is_cpl
         && !is_scf
         && !is_ccf
+        && !is_accumulator_rotate
+        && !is_exchange
+        && !is_interrupt_flip
     {
         return Ok(false);
     }
@@ -82,6 +88,56 @@ pub(crate) fn dispatch_m1_t4(
         || m1.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
     {
         return Err(Z80Error::InvalidSnapshot);
+    }
+
+    if is_accumulator_rotate || is_exchange || is_interrupt_flip {
+        if is_accumulator_rotate {
+            // FACT: RLCA/RRCA/RLA/RRA preserve S/Z/PV, clear H/N and replace C.
+            // OBSERVATION: F3/F5 are preserved by the admitted compatibility contract.
+            let carry_in = cpu.architectural_state.f & 0x01;
+            let accumulator = cpu.registers.a;
+            let (result, carry_out) = match opcode {
+                0x07 => (accumulator.rotate_left(1), accumulator >> 7),
+                0x0F => (accumulator.rotate_right(1), accumulator & 0x01),
+                0x17 => ((accumulator << 1) | carry_in, accumulator >> 7),
+                _ => ((accumulator >> 1) | (carry_in << 7), accumulator & 0x01),
+            };
+            cpu.registers.a = result;
+            cpu.write_flags((cpu.architectural_state.f & 0xEC) | carry_out);
+        } else if opcode == 0x08 {
+            core::mem::swap(
+                &mut cpu.registers.a,
+                &mut cpu.architectural_state.alternate.a,
+            );
+            core::mem::swap(
+                &mut cpu.architectural_state.f,
+                &mut cpu.architectural_state.alternate.f,
+            );
+        } else if opcode == 0xD9 {
+            core::mem::swap(
+                &mut cpu.registers.bc,
+                &mut cpu.architectural_state.alternate.bc,
+            );
+            core::mem::swap(
+                &mut cpu.registers.de,
+                &mut cpu.architectural_state.alternate.de,
+            );
+            core::mem::swap(
+                &mut cpu.registers.hl,
+                &mut cpu.architectural_state.alternate.hl,
+            );
+        } else if opcode == 0xEB {
+            core::mem::swap(&mut cpu.registers.de, &mut cpu.registers.hl);
+        } else {
+            let enabled = opcode == 0xFB;
+            cpu.architectural_state.iff1 = enabled;
+            cpu.architectural_state.iff2 = enabled;
+            cpu.architectural_state.ei_delay = enabled;
+        }
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::InstructionBoundary { opcode };
+        return Ok(true);
     }
 
     if is_daa || is_cpl || is_scf || is_ccf {
@@ -1127,6 +1183,127 @@ mod tests {
             assert_eq!(cpu.registers.r, 0x82);
             assert_eq!(cpu.execution, Execution::InstructionBoundary { opcode });
             assert_eq!(cpu.next_transaction_id, 3);
+        }
+    }
+
+    #[test]
+    fn base_rotate_exchange_and_interrupt_flip_dispatch_preserves_architectural_state() {
+        for (opcode, accumulator, flags, expected_a, expected_flags) in [
+            (0x07, 0x81, 0xD5, 0x03, 0xC5),
+            (0x0F, 0x03, 0xD5, 0x81, 0xC5),
+            (0x17, 0x80, 0xD5, 0x01, 0xC5),
+            (0x1F, 0x01, 0xD5, 0x80, 0xC5),
+        ] {
+            let mut cpu = cpu_with_registers(
+                Z80Registers {
+                    a: accumulator,
+                    ..Z80Registers::default()
+                },
+                flags,
+            );
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
+                Ok(true)
+            );
+            assert_eq!(cpu.registers.a, expected_a, "opcode {opcode:#04X}");
+            assert_eq!(
+                cpu.architectural_state.f, expected_flags,
+                "opcode {opcode:#04X}"
+            );
+            assert_eq!(cpu.registers.pc, 0x4001);
+            assert_eq!(cpu.registers.r, 0x82);
+            assert_eq!(cpu.execution, Execution::InstructionBoundary { opcode });
+            assert_eq!(cpu.next_transaction_id, 3);
+        }
+
+        let mut ex_af = cpu_with_registers(
+            Z80Registers {
+                a: 0x12,
+                ..Z80Registers::default()
+            },
+            0x34,
+        );
+        ex_af.architectural_state.alternate.a = 0x56;
+        ex_af.architectural_state.alternate.f = 0x78;
+        assert_eq!(
+            dispatch_m1_t4(&mut ex_af, sampled_base_m1(0x08), 0x08, 0x4001, true),
+            Ok(true)
+        );
+        assert_eq!(
+            (ex_af.registers.a, ex_af.architectural_state.f),
+            (0x56, 0x78)
+        );
+        assert_eq!(
+            (
+                ex_af.architectural_state.alternate.a,
+                ex_af.architectural_state.alternate.f
+            ),
+            (0x12, 0x34)
+        );
+
+        let mut exx = cpu_with_registers(
+            Z80Registers {
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+                ..Z80Registers::default()
+            },
+            0,
+        );
+        exx.architectural_state.alternate.bc = 0xDEF0;
+        exx.architectural_state.alternate.de = 0x1357;
+        exx.architectural_state.alternate.hl = 0x2468;
+        assert_eq!(
+            dispatch_m1_t4(&mut exx, sampled_base_m1(0xD9), 0xD9, 0x4001, true),
+            Ok(true)
+        );
+        assert_eq!(
+            (exx.registers.bc, exx.registers.de, exx.registers.hl),
+            (0xDEF0, 0x1357, 0x2468)
+        );
+        assert_eq!(
+            (
+                exx.architectural_state.alternate.bc,
+                exx.architectural_state.alternate.de,
+                exx.architectural_state.alternate.hl
+            ),
+            (0x1234, 0x5678, 0x9ABC)
+        );
+
+        let mut ex_de_hl = cpu_with_registers(
+            Z80Registers {
+                de: 0x1234,
+                hl: 0x5678,
+                ..Z80Registers::default()
+            },
+            0xA5,
+        );
+        assert_eq!(
+            dispatch_m1_t4(&mut ex_de_hl, sampled_base_m1(0xEB), 0xEB, 0x4001, true),
+            Ok(true)
+        );
+        assert_eq!(
+            (ex_de_hl.registers.de, ex_de_hl.registers.hl),
+            (0x5678, 0x1234)
+        );
+        assert_eq!(ex_de_hl.architectural_state.f, 0xA5);
+
+        for (opcode, enabled) in [(0xF3, false), (0xFB, true)] {
+            let mut cpu = cpu_with_registers(Z80Registers::default(), 0xA5);
+            cpu.architectural_state.iff1 = !enabled;
+            cpu.architectural_state.iff2 = !enabled;
+            cpu.architectural_state.ei_delay = false;
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
+                Ok(true)
+            );
+            assert_eq!(cpu.architectural_state.iff1, enabled);
+            assert_eq!(cpu.architectural_state.iff2, enabled);
+            assert_eq!(cpu.architectural_state.ei_delay, enabled);
+            assert_eq!(cpu.architectural_state.f, 0xA5);
+            assert_eq!(cpu.registers.pc, 0x4001);
+            assert_eq!(cpu.registers.r, 0x82);
+            assert_eq!(cpu.execution, Execution::InstructionBoundary { opcode });
         }
     }
 

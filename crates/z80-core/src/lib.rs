@@ -4774,20 +4774,6 @@ impl Z80 {
             return Ok(());
         }
 
-        if opcode == 0xF3 || opcode == 0xFB {
-            // DI/EI are single-M1 instructions. ZiLOG documents both
-            // IFF flip-flops as affected; EI additionally inhibits
-            // maskable interrupt acceptance through the next instruction.
-            let enabled = opcode == 0xFB;
-            self.architectural_state.iff1 = enabled;
-            self.architectural_state.iff2 = enabled;
-            self.architectural_state.ei_delay = enabled;
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
-            return Ok(());
-        }
-
         if opcode == 0xCD || opcode & 0xC7 == 0xC4 {
             let condition_taken = opcode == 0xCD
                 || jump_condition(opcode, self.architectural_state.f).unwrap_or(false);
@@ -4883,40 +4869,6 @@ impl Z80 {
             return Ok(());
         }
 
-        if opcode == 0x08 {
-            core::mem::swap(
-                &mut self.registers.a,
-                &mut self.architectural_state.alternate.a,
-            );
-            core::mem::swap(
-                &mut self.architectural_state.f,
-                &mut self.architectural_state.alternate.f,
-            );
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
-            return Ok(());
-        }
-
-        if opcode == 0xD9 {
-            core::mem::swap(
-                &mut self.registers.bc,
-                &mut self.architectural_state.alternate.bc,
-            );
-            core::mem::swap(
-                &mut self.registers.de,
-                &mut self.architectural_state.alternate.de,
-            );
-            core::mem::swap(
-                &mut self.registers.hl,
-                &mut self.architectural_state.alternate.hl,
-            );
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
-            return Ok(());
-        }
-
         if opcode == 0xF9 {
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
@@ -4930,33 +4882,6 @@ impl Z80 {
                 refresh_after_m1: m1.refresh_after_m1,
                 phase: InternalTStatePhase::T5,
             });
-            return Ok(());
-        }
-
-        if opcode == 0x07 || opcode == 0x0F || opcode == 0x17 || opcode == 0x1F {
-            // RLCA/RRCA/RLA/RRA (4T): C = bit que sai; H=N=0; S/Z/PV inalterados;
-            // F3/F5 são UNKNOWN neste contrato e permanecem preservados.
-            let carry_in = self.architectural_state.f & 0x01;
-            let a = self.registers.a;
-            let (new_a, new_carry) = match opcode {
-                0x07 => (a.rotate_left(1), a >> 7),
-                0x0F => (a.rotate_right(1), a & 0x01),
-                0x17 => (((a << 1) | carry_in), a >> 7),
-                _ => (((a >> 1) | (carry_in << 7)), a & 0x01),
-            };
-            self.registers.a = new_a;
-            self.write_flags((self.architectural_state.f & 0xEC) | new_carry);
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
-            return Ok(());
-        }
-
-        if opcode == 0xEB {
-            core::mem::swap(&mut self.registers.de, &mut self.registers.hl);
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
             return Ok(());
         }
 
