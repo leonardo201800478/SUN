@@ -1,3 +1,7 @@
+> **Aviso de proveniência — 30/12/2026:** esta matriz de contagens foi verificada em 28/12/2026 na main SHA `ae779ea8ec6c8901e5409eacbad95a29c9a7fa9d`. Não reutilizar as contagens nem o estado de validação como inventário da main atual sem reexecutar `opcode_matrix_inventory.rs` e os probes vinculados ao SHA corrente. A conclusão de F1 pela PR #2223 é uma evidência posterior de composição/execução, não uma promoção automática de todos os encodings a cobertura diferencial. Estado atual e limites: [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # Z80 V2 — matriz consolidada de opcodes e prefixos
 
 **Estado verificado:** 28/12/2026
