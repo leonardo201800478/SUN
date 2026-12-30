@@ -38,7 +38,7 @@ pub use architectural_state::{
     Z80InterruptMode, Z80ResetPolicy,
 };
 
-use alu8::{Alu8Operation, apply_accumulator, decimal_adjust, decrement, increment};
+use alu8::{Alu8Operation, apply_accumulator, decrement, increment};
 use index_prefix::{
     IndexOpcodeClass, classify_index_opcode, indexed_half_alu_operation,
     indexed_half_register_transfer_fields, indexed_memory_load_register,
@@ -4954,62 +4954,6 @@ impl Z80 {
 
         if opcode == 0xEB {
             core::mem::swap(&mut self.registers.de, &mut self.registers.hl);
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
-            return Ok(());
-        }
-
-        if opcode == 0x27 {
-            let (accumulator, flags) = decimal_adjust(self.registers.a, self.architectural_state.f);
-            self.registers.a = accumulator;
-            self.write_flags(flags);
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
-            return Ok(());
-        }
-
-        if opcode == 0x2F {
-            self.registers.a = !self.registers.a;
-            self.write_flags((self.architectural_state.f & 0xED) | 0x12);
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
-            return Ok(());
-        }
-
-        if opcode == 0x37 {
-            // OBSERVATION: SCF F3/F5 use A | (Q_previous ^ F) when Q-previous is known.
-            let previous_flags = self.architectural_state.f;
-            let undocumented_xy = self
-                .architectural_state
-                .q_previous
-                .map_or(previous_flags & 0x28, |q_previous| {
-                    (self.registers.a | (q_previous ^ previous_flags)) & 0x28
-                });
-            self.write_flags((previous_flags & 0xC4) | undocumented_xy | 0x01);
-            self.registers.pc = next_pc;
-            self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::InstructionBoundary { opcode };
-            return Ok(());
-        }
-
-        if opcode == 0x3F {
-            // OBSERVATION: CCF shares the Q-dependent undocumented F3/F5 source with SCF.
-            let previous_flags = self.architectural_state.f;
-            let previous_carry = previous_flags & 0x01;
-            let undocumented_xy = self
-                .architectural_state
-                .q_previous
-                .map_or(previous_flags & 0x28, |q_previous| {
-                    (self.registers.a | (q_previous ^ previous_flags)) & 0x28
-                });
-            self.write_flags(
-                (previous_flags & 0xC4)
-                    | undocumented_xy
-                    | ((previous_carry ^ 0x01) | (previous_carry << 4)),
-            );
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
