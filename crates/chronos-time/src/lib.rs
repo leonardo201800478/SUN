@@ -248,6 +248,7 @@ impl ClockDomain {
     }
 
     /// Prepare an exact advance without mutating this domain.
+    #[inline]
     pub fn preview_advance_to(
         &self,
         target: MachineTime,
@@ -275,6 +276,7 @@ impl ClockDomain {
     }
 
     /// Commit a preview only if the source ratio and state are unchanged.
+    #[inline]
     pub fn commit_advance(&mut self, advance: ClockDomainAdvance) -> Result<u128, ClockError> {
         if self.ratio != advance.source_ratio || self.state != advance.source {
             return Err(ClockError::StalePreview);
@@ -284,9 +286,21 @@ impl ClockDomain {
     }
 
     /// Advance monotonically; retained phase makes permitted chunking invariant.
+    #[inline]
     pub fn advance_to(&mut self, target: MachineTime) -> Result<u128, ClockError> {
-        let preview = self.preview_advance_to(target)?;
-        self.commit_advance(preview)
+        let elapsed = target
+            .checked_duration_since(self.state.time)
+            .ok_or(ClockError::TimeWentBackwards)?;
+        let (delta_cycles, phase) = convert_elapsed(elapsed, self.ratio, self.state.phase)?;
+        let total_cycles = self
+            .state
+            .total_cycles
+            .checked_add(delta_cycles)
+            .ok_or(ClockError::ArithmeticOverflow)?;
+        self.state.time = target;
+        self.state.total_cycles = total_cycles;
+        self.state.phase = phase;
+        Ok(delta_cycles)
     }
 
     /// Exact common-time coordinate of a future local edge; never rounds to a tick.
@@ -370,6 +384,19 @@ fn convert_elapsed(
         return Ok((0, phase));
     }
     let num = u128::from(ratio.numerator);
+    if den == 1 {
+        let cycles = if num == 1 {
+            elapsed
+        } else {
+            elapsed
+                .checked_mul(num)
+                .ok_or(ClockError::ArithmeticOverflow)?
+        };
+        return Ok((cycles, 0));
+    }
+    if elapsed == den {
+        return Ok((num, phase));
+    }
     if elapsed < den {
         if num == 1 {
             // phase < den <= u64::MAX and elapsed < den <= u64::MAX, so elapsed + phase cannot overflow u128.
@@ -384,19 +411,36 @@ fn convert_elapsed(
             .checked_mul(num)
             .and_then(|v| v.checked_add(phase))
             .ok_or(ClockError::ArithmeticOverflow)?;
+        if tail <= u128::from(u64::MAX) {
+            let t64 = tail as u64;
+            let d64 = ratio.denominator;
+            return Ok((u128::from(t64 / d64), u128::from(t64 % d64)));
+        }
         return Ok((tail / den, tail % den));
     }
-    let q = elapsed / den;
-    let r = elapsed % den;
+    let (q, r) = if elapsed <= u128::from(u64::MAX) {
+        let e64 = elapsed as u64;
+        let d64 = ratio.denominator;
+        (u128::from(e64 / d64), u128::from(e64 % d64))
+    } else {
+        (elapsed / den, elapsed % den)
+    };
     let tail = r
         .checked_mul(num)
         .and_then(|v| v.checked_add(phase))
         .ok_or(ClockError::ArithmeticOverflow)?;
     let whole = q.checked_mul(num).ok_or(ClockError::ArithmeticOverflow)?;
+    let (tail_q, tail_r) = if tail <= u128::from(u64::MAX) {
+        let t64 = tail as u64;
+        let d64 = ratio.denominator;
+        (u128::from(t64 / d64), u128::from(t64 % d64))
+    } else {
+        (tail / den, tail % den)
+    };
     let cycles = whole
-        .checked_add(tail / den)
+        .checked_add(tail_q)
         .ok_or(ClockError::ArithmeticOverflow)?;
-    Ok((cycles, tail % den))
+    Ok((cycles, tail_r))
 }
 
 #[cfg(test)]
