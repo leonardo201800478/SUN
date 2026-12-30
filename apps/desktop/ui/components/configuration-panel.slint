@@ -18,6 +18,9 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> rom-path: "";
     in property <bool> crop-left-column: false;
     in property <bool> sprite-limit-enabled: true;
+    in property <bool> integer-scale: false;
+    in property <string> pixel-filter: "nearest";
+    in property <bool> show-fps: true;
     in property <string> firmware-directory: "";
     in property <string> firmware-status: "Diretório de firmware não configurado.";
     in property <string> firmware-region: "Automático";
@@ -126,10 +129,31 @@ export component ConfigurationPanel inherits Rectangle {
                         HorizontalLayout {
                             spacing: 5px;
                             Button { text: "4:3"; primary: root.aspect-ratio == "4:3"; clicked => { root.command-requested("view.aspect.4:3"); } }
+                            Button { text: "Nativa"; primary: root.aspect-ratio == "native"; clicked => { root.command-requested("view.aspect.native"); } }
                             Button { text: "1:1"; primary: root.aspect-ratio == "1:1"; clicked => { root.command-requested("view.aspect.1:1"); } }
                             Button { text: "16:9"; primary: root.aspect-ratio == "16:9"; clicked => { root.command-requested("view.aspect.16:9"); } }
                         }
                         Text { text: "Proporção ativa: " + root.aspect-ratio; color: #9fb1c2; font-size: 10px; }
+                        Text { text: "Filtro de escala"; color: #edf4fb; font-size: 12px; font-weight: 600; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "Pixelado (Nearest)"; primary: root.pixel-filter == "nearest"; clicked => { root.command-requested("video.filter.nearest"); } }
+                            Button { text: "Suavizado (Linear)"; primary: root.pixel-filter == "linear"; clicked => { root.command-requested("video.filter.linear"); } }
+                        }
+                        CheckBox {
+                            text: "Escala inteira (1×, 2×, 3×…)";
+                            checked: root.integer-scale;
+                            toggled => { root.command-requested(self.checked ? "video.integer-scale.on" : "video.integer-scale.off"); }
+                        }
+                        CheckBox {
+                            text: "Exibir contador de FPS na tela";
+                            checked: root.show-fps;
+                            toggled => { root.command-requested(self.checked ? "view.fps.on" : "view.fps.off"); }
+                        }
+                        Button {
+                            text: "Alternar tela cheia (F11)";
+                            clicked => { root.command-requested("view.fullscreen"); }
+                        }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "APRESENTAÇÃO SMS"; color: #8da7bd; font-size: 10px; font-weight: 800; }
                         CheckBox {

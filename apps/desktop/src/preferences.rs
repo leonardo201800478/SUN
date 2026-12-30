@@ -1,4 +1,5 @@
 use std::{collections::BTreeMap, env, fs, io, path::PathBuf};
+use sun_sms_firmware::{SmsFirmwareId, SmsFirmwareScanEntry, SmsFirmwareScanStatus};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preferences {
@@ -6,6 +7,9 @@ pub struct Preferences {
     pub graphics_mode: String,
     pub crop_left_column: bool,
     pub sprite_limit_enabled: bool,
+    pub integer_scale: bool,
+    pub pixel_filter: String,
+    pub show_fps: bool,
     /// Project-wide emulated audio processing policy; defaults to enabled.
     pub audio_enabled: bool,
     /// User-selected directory scanned explicitly by the host firmware manager.
@@ -40,6 +44,9 @@ impl Default for Preferences {
             graphics_mode: "vulkan".to_owned(),
             crop_left_column: false,
             sprite_limit_enabled: true,
+            integer_scale: false,
+            pixel_filter: "nearest".to_owned(),
+            show_fps: true,
             audio_enabled: true,
             firmware_directory: String::new(),
             firmware_region: "japan".to_owned(),
@@ -75,7 +82,7 @@ impl Preferences {
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
-            if key == "aspect_ratio" && matches!(value, "4:3" | "1:1" | "16:9") {
+            if key == "aspect_ratio" && matches!(value, "4:3" | "native" | "1:1" | "16:9") {
                 preferences.aspect_ratio = value.to_owned();
             } else if key == "graphics_mode" && value == "vulkan" {
                 preferences.graphics_mode = "vulkan".to_owned();
@@ -83,6 +90,12 @@ impl Preferences {
                 preferences.crop_left_column = value == "true";
             } else if key == "sprite_limit_enabled" && matches!(value, "true" | "false") {
                 preferences.sprite_limit_enabled = value == "true";
+            } else if key == "integer_scale" && matches!(value, "true" | "false") {
+                preferences.integer_scale = value == "true";
+            } else if key == "pixel_filter" && matches!(value, "nearest" | "linear") {
+                preferences.pixel_filter = value.to_owned();
+            } else if key == "show_fps" && matches!(value, "true" | "false") {
+                preferences.show_fps = value == "true";
             } else if key == "audio_enabled" && matches!(value, "true" | "false") {
                 preferences.audio_enabled = value == "true";
             } else if key == "firmware_directory" {
@@ -135,11 +148,14 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\naudio_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
             self.sprite_limit_enabled,
+            self.integer_scale,
+            self.pixel_filter,
+            self.show_fps,
             self.audio_enabled,
             self.firmware_directory,
             self.firmware_region,
@@ -286,6 +302,182 @@ fn settings_path() -> Option<PathBuf> {
     })
 }
 
+fn firmware_scan_cache_path() -> Option<PathBuf> {
+    settings_path().and_then(|path| path.parent().map(|dir| dir.join("firmware_scan.ini")))
+}
+
+/// Persist the host firmware scan result for the active directory.
+pub fn save_firmware_scan_cache(
+    directory: &str,
+    entries: &[SmsFirmwareScanEntry],
+) -> io::Result<()> {
+    let Some(path) = firmware_scan_cache_path() else {
+        return Ok(());
+    };
+    let Some(parent) = path.parent() else {
+        return Ok(());
+    };
+    fs::create_dir_all(parent)?;
+    fs::write(path, serialize_firmware_scan_cache(directory, entries))
+}
+
+/// Load the persisted firmware scan cache if it matches the active directory.
+pub fn load_firmware_scan_cache(directory: &str) -> Vec<SmsFirmwareScanEntry> {
+    if directory.trim().is_empty() {
+        return Vec::new();
+    }
+    let Some(path) = firmware_scan_cache_path() else {
+        return Vec::new();
+    };
+    let Ok(contents) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    parse_firmware_scan_cache(&contents, directory)
+}
+
+/// Remove any stale persisted firmware scan cache.
+pub fn clear_firmware_scan_cache() {
+    if let Some(path) = firmware_scan_cache_path() {
+        let _ = fs::remove_file(path);
+    }
+}
+
+fn serialize_firmware_scan_cache(directory: &str, entries: &[SmsFirmwareScanEntry]) -> String {
+    let mut out = format!("directory={directory}\n");
+    for entry in entries {
+        let status = match &entry.status {
+            SmsFirmwareScanStatus::Identified => "identified",
+            SmsFirmwareScanStatus::DuplicateHash => "duplicate",
+            SmsFirmwareScanStatus::UnknownContent => "unknown",
+            SmsFirmwareScanStatus::UnsupportedSize => "unsupported_size",
+            SmsFirmwareScanStatus::ReadError(_) => "read_error",
+        };
+        let id = entry.firmware_id.map(firmware_id_key).unwrap_or("");
+        let sha256 = entry
+            .sha256
+            .map(|bytes| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())
+            .unwrap_or_default();
+        let path = entry.path.to_string_lossy().replace(['\r', '\n'], "");
+        out.push_str(&format!(
+            "entry={status}|{id}|{}|{sha256}|{path}\n",
+            entry.size_bytes
+        ));
+    }
+    out
+}
+
+fn parse_firmware_scan_cache(
+    contents: &str,
+    expected_directory: &str,
+) -> Vec<SmsFirmwareScanEntry> {
+    let mut directory_matches = false;
+    let mut entries = Vec::new();
+    for line in contents.lines() {
+        if let Some(dir) = line.strip_prefix("directory=") {
+            directory_matches = dir == expected_directory;
+            continue;
+        }
+        if !directory_matches {
+            continue;
+        }
+        let Some(rest) = line.strip_prefix("entry=") else {
+            continue;
+        };
+        let mut parts = rest.splitn(5, '|');
+        let (Some(status_raw), Some(id_raw), Some(size_raw), Some(sha_raw), Some(path_raw)) = (
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+        ) else {
+            continue;
+        };
+        let Ok(size_bytes) = size_raw.parse::<u64>() else {
+            continue;
+        };
+        let status = match status_raw {
+            "identified" => SmsFirmwareScanStatus::Identified,
+            "duplicate" => SmsFirmwareScanStatus::DuplicateHash,
+            "unknown" => SmsFirmwareScanStatus::UnknownContent,
+            "unsupported_size" => SmsFirmwareScanStatus::UnsupportedSize,
+            "read_error" => SmsFirmwareScanStatus::ReadError("cached read error".to_owned()),
+            _ => continue,
+        };
+        let firmware_id = if id_raw.is_empty() {
+            None
+        } else {
+            parse_firmware_id_key(id_raw)
+        };
+        let sha256 = parse_sha256_hex(sha_raw);
+        if path_raw.is_empty() {
+            continue;
+        }
+        entries.push(SmsFirmwareScanEntry {
+            path: PathBuf::from(path_raw),
+            size_bytes,
+            sha256,
+            firmware_id,
+            status,
+        });
+    }
+    if directory_matches {
+        entries
+    } else {
+        Vec::new()
+    }
+}
+
+fn firmware_id_key(id: SmsFirmwareId) -> &'static str {
+    match id {
+        SmsFirmwareId::JapanV21 => "JapanV21",
+        SmsFirmwareId::ExportUsEuV13 => "ExportUsEuV13",
+        SmsFirmwareId::PrototypeM404 => "PrototypeM404",
+        SmsFirmwareId::PrototypeV10 => "PrototypeV10",
+        SmsFirmwareId::EuropeV20RegionUnknown => "EuropeV20RegionUnknown",
+        SmsFirmwareId::AlexKiddUsEuBrazil1990 => "AlexKiddUsEuBrazil1990",
+        SmsFirmwareId::HangOnUsEuV34 => "HangOnUsEuV34",
+        SmsFirmwareId::HangOnSafariHuntUsEuBrazilV24 => "HangOnSafariHuntUsEuBrazilV24",
+        SmsFirmwareId::MissileDefense3dUsEuV44 => "MissileDefense3dUsEuV44",
+        SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd => "SamsungGamBoyIiKoreaAlexKidd",
+        SmsFirmwareId::SonicEurope => "SonicEurope",
+        SmsFirmwareId::StoreDisplayUnitUsa => "StoreDisplayUnitUsa",
+        SmsFirmwareId::Unclassified128KiBFirmwareVariant => "Unclassified128KiBFirmwareVariant",
+    }
+}
+
+fn parse_firmware_id_key(raw: &str) -> Option<SmsFirmwareId> {
+    match raw {
+        "JapanV21" => Some(SmsFirmwareId::JapanV21),
+        "ExportUsEuV13" => Some(SmsFirmwareId::ExportUsEuV13),
+        "PrototypeM404" => Some(SmsFirmwareId::PrototypeM404),
+        "PrototypeV10" => Some(SmsFirmwareId::PrototypeV10),
+        "EuropeV20RegionUnknown" => Some(SmsFirmwareId::EuropeV20RegionUnknown),
+        "AlexKiddUsEuBrazil1990" => Some(SmsFirmwareId::AlexKiddUsEuBrazil1990),
+        "HangOnUsEuV34" => Some(SmsFirmwareId::HangOnUsEuV34),
+        "HangOnSafariHuntUsEuBrazilV24" => Some(SmsFirmwareId::HangOnSafariHuntUsEuBrazilV24),
+        "MissileDefense3dUsEuV44" => Some(SmsFirmwareId::MissileDefense3dUsEuV44),
+        "SamsungGamBoyIiKoreaAlexKidd" => Some(SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd),
+        "SonicEurope" => Some(SmsFirmwareId::SonicEurope),
+        "StoreDisplayUnitUsa" => Some(SmsFirmwareId::StoreDisplayUnitUsa),
+        "Unclassified128KiBFirmwareVariant" => {
+            Some(SmsFirmwareId::Unclassified128KiBFirmwareVariant)
+        }
+        _ => None,
+    }
+}
+
+fn parse_sha256_hex(raw: &str) -> Option<[u8; 32]> {
+    if raw.len() != 64 {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (i, slot) in out.iter_mut().enumerate() {
+        *slot = u8::from_str_radix(&raw[i * 2..i * 2 + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::Preferences;
@@ -395,5 +587,55 @@ mod tests {
             Some(r"C:\BIOS\sonic.sms")
         );
         assert_eq!(preferences.selected_firmware("sms1", "europe"), None);
+    }
+
+    #[test]
+    fn video_presentation_preferences_round_trip_and_reject_invalid_values() {
+        let parsed = Preferences::parse(
+            "aspect_ratio=native\ninteger_scale=true\npixel_filter=linear\nshow_fps=false\n",
+        );
+        assert_eq!(parsed.aspect_ratio, "native");
+        assert!(parsed.integer_scale);
+        assert_eq!(parsed.pixel_filter, "linear");
+        assert!(!parsed.show_fps);
+
+        let invalid = Preferences::parse(
+            "aspect_ratio=21:9\ninteger_scale=maybe\npixel_filter=crt\nshow_fps=2\n",
+        );
+        assert_eq!(invalid.aspect_ratio, "4:3");
+        assert!(!invalid.integer_scale);
+        assert_eq!(invalid.pixel_filter, "nearest");
+        assert!(invalid.show_fps);
+    }
+
+    #[test]
+    fn firmware_scan_cache_round_trips_and_invalidates_on_directory_change() {
+        use super::{parse_firmware_scan_cache, serialize_firmware_scan_cache};
+        use std::path::PathBuf;
+        use sun_sms_firmware::{SmsFirmwareId, SmsFirmwareScanEntry, SmsFirmwareScanStatus};
+
+        let entries = vec![
+            SmsFirmwareScanEntry {
+                path: PathBuf::from(r"C:\BIOS\alex-kidd.sms"),
+                size_bytes: 131_072,
+                sha256: Some([0xAB; 32]),
+                firmware_id: Some(SmsFirmwareId::AlexKiddUsEuBrazil1990),
+                status: SmsFirmwareScanStatus::Identified,
+            },
+            SmsFirmwareScanEntry {
+                path: PathBuf::from(r"C:\BIOS\unknown.bin"),
+                size_bytes: 8_192,
+                sha256: None,
+                firmware_id: None,
+                status: SmsFirmwareScanStatus::UnknownContent,
+            },
+        ];
+
+        let serialized = serialize_firmware_scan_cache(r"C:\BIOS", &entries);
+        let restored = parse_firmware_scan_cache(&serialized, r"C:\BIOS");
+        assert_eq!(restored, entries);
+
+        let mismatched = parse_firmware_scan_cache(&serialized, r"D:\OTHER");
+        assert!(mismatched.is_empty());
     }
 }

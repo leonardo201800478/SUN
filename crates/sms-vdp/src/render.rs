@@ -12,7 +12,9 @@ pub use frame_rgb::{
     VDP_RGBA8_FRAME_BYTES, VdpRgbScanline, VdpRgbStaticFrame, VdpRgba8BufferError,
 };
 
-use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
+use super::{
+    DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, VdpPartNumber, mode4_selection,
+};
 
 mod sprites;
 pub use sprites::{
@@ -111,7 +113,9 @@ impl SmsVdp {
         display_height: DisplayHeight,
         latched_vertical_scroll: u8,
     ) -> Result<VdpBackgroundScanline, VdpRenderError> {
-        if display_height != DisplayHeight::Lines192 {
+        if self.part_number == VdpPartNumber::Sms3155124
+            && display_height != DisplayHeight::Lines192
+        {
             return Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::UnsupportedDisplayHeight,
             ));
@@ -126,16 +130,19 @@ impl SmsVdp {
         let r0 = self.registers[0];
         let r1 = self.registers[1];
         match mode4_selection(self.part_number, r0, r1) {
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) if r0 & 0x02 != 0 => {}
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::Mode4M3ClearUnresolved,
-                ));
-            }
-            VdpMode4Selection::Mode4(_) => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::UnsupportedDisplayHeight,
-                ));
+            VdpMode4Selection::Mode4(selected_height) => {
+                if self.part_number == VdpPartNumber::Sms3155124 {
+                    if selected_height != DisplayHeight::Lines192 {
+                        return Err(VdpRenderError::BlockUnresolved(
+                            VdpRenderBlockReason::UnsupportedDisplayHeight,
+                        ));
+                    }
+                    if r0 & 0x02 == 0 {
+                        return Err(VdpRenderError::BlockUnresolved(
+                            VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                        ));
+                    }
+                }
             }
             VdpMode4Selection::NotMode4 => {
                 return Err(VdpRenderError::BlockUnresolved(
@@ -150,140 +157,221 @@ impl SmsVdp {
         }
 
         let backdrop_index = SMS1_MODE4_BACKDROP_PALETTE_BASE + (self.registers[7] & 0x0F);
-        let mut output = VdpBackgroundScanline {
-            palette_indices: [backdrop_index; VDP_SCANLINE_WIDTH],
-            priority: [false; VDP_SCANLINE_WIDTH],
-            backdrop: [true; VDP_SCANLINE_WIDTH],
-        };
 
-        // SMS1 R1 D6 is display enable: set means visible, clear means blank.
+        // SMS1/SMS2 R1 D6 is display enable: set means visible, clear means blank.
         if r1 & 0x40 == 0 {
-            return Ok(output);
+            return Ok(VdpBackgroundScanline {
+                palette_indices: [backdrop_index; VDP_SCANLINE_WIDTH],
+                priority: [false; VDP_SCANLINE_WIDTH],
+                backdrop: [true; VDP_SCANLINE_WIDTH],
+            });
         }
 
+        let mut output = VdpBackgroundScanline {
+            palette_indices: [0; VDP_SCANLINE_WIDTH],
+            priority: [false; VDP_SCANLINE_WIDTH],
+            backdrop: [false; VDP_SCANLINE_WIDTH],
+        };
+        self.render_background_into_buffers(
+            scanline,
+            display_height,
+            latched_vertical_scroll,
+            &mut output.palette_indices,
+            &mut output.priority,
+        );
+        Ok(output)
+    }
+
+    fn render_background_into_buffers(
+        &self,
+        scanline: u16,
+        display_height: DisplayHeight,
+        latched_vertical_scroll: u8,
+        palette_indices: &mut [u8; VDP_SCANLINE_WIDTH],
+        priority: &mut [bool; VDP_SCANLINE_WIDTH],
+    ) {
+        let r0 = self.registers[0];
         let horizontal_scroll = if r0 & 0x40 != 0 && scanline < 16 {
             0
         } else {
             self.registers[8]
         };
-        let name_table_base = u16::from(self.registers[2] & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
-        let pattern_mask_low_planes = (u16::from(self.registers[3]) << 6) | 0x003F;
-        let pattern_mask_high_planes = (u16::from(self.registers[4] & 0x07) << 11) | 0x07FF;
-        let fine_scroll_leading_pixels = u16::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base = if fine_scroll_leading_pixels != 0 {
-            // SMS1 selects BG color 0 for the leading fine-scroll pixels
-            // from plane 1, pixel 4 of tile $100. The source row includes
-            // the low three bits of the latched vertical scroll.
+        let r2 = self.registers[2];
+        let extended_height = display_height != DisplayHeight::Lines192;
+        let name_table_base = if extended_height {
+            (u16::from(r2 & 0x0C) << 10) | 0x0700
+        } else {
+            u16::from(r2 & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10
+        };
+        let mask_name_row_high_bit =
+            self.part_number == VdpPartNumber::Sms3155124 && !extended_height && r2 & 0x01 == 0;
+        let pattern_mask_low_planes = if self.part_number == VdpPartNumber::Sms3155246 {
+            VRAM_ADDRESS_MASK
+        } else {
+            ((u16::from(self.registers[3]) << 6) | 0x003F) & VRAM_ADDRESS_MASK
+        };
+        let pattern_mask_high_planes = if self.part_number == VdpPartNumber::Sms3155246 {
+            VRAM_ADDRESS_MASK
+        } else {
+            ((u16::from(self.registers[4] & 0x07) << 11) | 0x07FF) & VRAM_ADDRESS_MASK
+        };
+        let fine_scroll_leading_pixels = usize::from(horizontal_scroll & 0x07);
+        if fine_scroll_leading_pixels != 0 {
             let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
             let raw_selector_address = 0x2000 + selector_row * 4 + 1;
-            let selector_address =
-                raw_selector_address & pattern_mask_low_planes & VRAM_ADDRESS_MASK;
-            if self.vram[selector_address as usize] & 0x08 != 0 {
-                16
-            } else {
-                0
-            }
-        } else {
-            0
-        };
-
-        // A tile row contributes eight adjacent output pixels. Cache its
-        // name-table word and four planar pattern bytes instead of fetching
-        // the same six bytes again for every pixel in that tile.
-        let mut cached_tile: Option<(u16, u16, u64)> = None;
-        for x in 0..VDP_SCANLINE_WIDTH {
-            if (x as u16) < fine_scroll_leading_pixels {
-                output.palette_indices[x] = fine_scroll_leading_palette_base;
-                output.priority[x] = false;
-                output.backdrop[x] = false;
-                continue;
-            }
-
-            let source_x = (x as u16).wrapping_sub(u16::from(horizontal_scroll)) & 0x00FF;
-            let effective_vertical_scroll = if r0 & 0x80 != 0 && x >= 192 {
-                0
-            } else {
-                latched_vertical_scroll
-            };
-            let source_y = (scanline + u16::from(effective_vertical_scroll))
-                % (SMS1_MODE4_NAME_TABLE_ROWS * 8);
-
-            let tile_row = source_y / 8;
-            let tile_column = source_x / 8;
-            // Include the pixel row: vertical-scroll lock can change source_y
-            // at x=192 while remaining inside the same name-table tile row.
-            let tile_key = source_y * 32 + tile_column;
-            let (cached_name_word, cached_expanded_pixels) = match cached_tile {
-                Some((key, name_word, expanded_pixels)) if key == tile_key => {
-                    (name_word, expanded_pixels)
-                }
-                _ => {
-                    // On the SMS1 VDP, R2 bit 0 masks the high bit of the
-                    // name-table row address. Clearing it mirrors rows 16-27
-                    // onto rows 0-11.
-                    let masked_tile_row = if self.registers[2] & 0x01 == 0 {
-                        tile_row & 0x0F
-                    } else {
-                        tile_row
-                    };
-                    let name_address = (name_table_base
-                        + masked_tile_row * SMS1_MODE4_NAME_TABLE_ROW_BYTES
-                        + tile_column * 2)
-                        & VRAM_ADDRESS_MASK;
-                    let name_word = u16::from_le_bytes([
-                        self.vram[name_address as usize],
-                        self.vram[((name_address + 1) & VRAM_ADDRESS_MASK) as usize],
-                    ]);
-
-                    let tile_index = name_word & 0x01FF;
-                    let tile_pixel_y = (source_y & 0x07) as u8;
-                    let pattern_y = if name_word & 0x0400 != 0 {
-                        7 - tile_pixel_y
-                    } else {
-                        tile_pixel_y
-                    };
-                    let raw_pattern_base = (tile_index << 5) | (u16::from(pattern_y) << 2);
-                    let planes = [
-                        self.vram[(raw_pattern_base & pattern_mask_low_planes & VRAM_ADDRESS_MASK)
-                            as usize],
-                        self.vram[((raw_pattern_base | 1)
-                            & pattern_mask_low_planes
-                            & VRAM_ADDRESS_MASK) as usize],
-                        self.vram[((raw_pattern_base | 2)
-                            & pattern_mask_high_planes
-                            & VRAM_ADDRESS_MASK) as usize],
-                        self.vram[((raw_pattern_base | 3)
-                            & pattern_mask_high_planes
-                            & VRAM_ADDRESS_MASK) as usize],
-                    ];
-                    let expanded_pixels = SMS1_PLANAR_ROW_LUT[0][usize::from(planes[0])]
-                        | SMS1_PLANAR_ROW_LUT[1][usize::from(planes[1])]
-                        | SMS1_PLANAR_ROW_LUT[2][usize::from(planes[2])]
-                        | SMS1_PLANAR_ROW_LUT[3][usize::from(planes[3])];
-                    cached_tile = Some((tile_key, name_word, expanded_pixels));
-                    (name_word, expanded_pixels)
-                }
-            };
-
-            let tile_pixel_x = (source_x & 0x07) as u8;
-            let pattern_x = if cached_name_word & 0x0200 != 0 {
-                7 - tile_pixel_x
-            } else {
-                tile_pixel_x
-            };
-            let color = (cached_expanded_pixels >> (u32::from(pattern_x) * 8)) as u8;
-
-            let palette_base = if cached_name_word & 0x0800 != 0 {
-                16
-            } else {
-                0
-            };
-            output.palette_indices[x] = palette_base + color;
-            output.priority[x] = cached_name_word & 0x1000 != 0;
-            output.backdrop[x] = false;
+            let selector_address = raw_selector_address & pattern_mask_low_planes;
+            let fine_scroll_leading_palette_base =
+                if self.vram[selector_address as usize] & 0x08 != 0 {
+                    16
+                } else {
+                    0
+                };
+            palette_indices[..fine_scroll_leading_pixels].fill(fine_scroll_leading_palette_base);
         }
 
-        Ok(output)
+        let vertical_lock = r0 & 0x80 != 0;
+        let split_x = if vertical_lock {
+            192
+        } else {
+            VDP_SCANLINE_WIDTH
+        };
+        let raw_source_y_left = scanline + u16::from(latched_vertical_scroll);
+        let source_y_left = if extended_height {
+            raw_source_y_left & 0xFF
+        } else if raw_source_y_left >= SMS1_MODE4_NAME_TABLE_ROWS * 8 {
+            raw_source_y_left - SMS1_MODE4_NAME_TABLE_ROWS * 8
+        } else {
+            raw_source_y_left
+        };
+
+        self.render_background_segment(
+            palette_indices,
+            priority,
+            fine_scroll_leading_pixels,
+            split_x,
+            horizontal_scroll,
+            source_y_left,
+            name_table_base,
+            mask_name_row_high_bit,
+            pattern_mask_low_planes,
+            pattern_mask_high_planes,
+        );
+        if vertical_lock {
+            let source_y_right = if extended_height {
+                scanline & 0xFF
+            } else {
+                scanline
+            };
+            self.render_background_segment(
+                palette_indices,
+                priority,
+                192,
+                VDP_SCANLINE_WIDTH,
+                horizontal_scroll,
+                source_y_right,
+                name_table_base,
+                mask_name_row_high_bit,
+                pattern_mask_low_planes,
+                pattern_mask_high_planes,
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_background_segment(
+        &self,
+        output_palette: &mut [u8; VDP_SCANLINE_WIDTH],
+        output_priority: &mut [bool; VDP_SCANLINE_WIDTH],
+        start_x: usize,
+        end_x: usize,
+        horizontal_scroll: u8,
+        source_y: u16,
+        name_table_base: u16,
+        mask_name_row_high_bit: bool,
+        pattern_mask_low_planes: u16,
+        pattern_mask_high_planes: u16,
+    ) {
+        let tile_row = source_y >> 3;
+        // On the SMS1 VDP, R2 bit 0 masks the high bit of the
+        // name-table row address. Clearing it mirrors rows 16-27
+        // onto rows 0-11.
+        let masked_tile_row = if mask_name_row_high_bit {
+            tile_row & 0x0F
+        } else {
+            tile_row
+        };
+        let name_row_base = name_table_base + masked_tile_row * SMS1_MODE4_NAME_TABLE_ROW_BYTES;
+        let tile_pixel_y = (source_y & 0x07) as u8;
+        let flipped_pixel_y = 7 - tile_pixel_y;
+        let hscroll = u16::from(horizontal_scroll);
+
+        let mut x = start_x;
+        while x < end_x {
+            let source_x = (x as u16).wrapping_sub(hscroll) & 0x00FF;
+            let tile_column = source_x >> 3;
+            let first_px = usize::from(source_x & 0x07);
+            let span = (8 - first_px).min(end_x - x);
+
+            let name_address = (name_row_base + tile_column * 2) & VRAM_ADDRESS_MASK;
+            let name_word = u16::from_le_bytes([
+                self.vram[name_address as usize],
+                self.vram[((name_address + 1) & VRAM_ADDRESS_MASK) as usize],
+            ]);
+
+            let tile_index = name_word & 0x01FF;
+            let pattern_y = if name_word & 0x0400 != 0 {
+                flipped_pixel_y
+            } else {
+                tile_pixel_y
+            };
+            let raw_pattern_base = (tile_index << 5) | (u16::from(pattern_y) << 2);
+            let p0 = self.vram[(raw_pattern_base & pattern_mask_low_planes) as usize];
+            let p1 = self.vram[((raw_pattern_base | 1) & pattern_mask_low_planes) as usize];
+            let p2 = self.vram[((raw_pattern_base | 2) & pattern_mask_high_planes) as usize];
+            let p3 = self.vram[((raw_pattern_base | 3) & pattern_mask_high_planes) as usize];
+            let expanded = (SMS1_PLANAR_ROW_LUT[0][usize::from(p0)]
+                | SMS1_PLANAR_ROW_LUT[1][usize::from(p1)]
+                | SMS1_PLANAR_ROW_LUT[2][usize::from(p2)]
+                | SMS1_PLANAR_ROW_LUT[3][usize::from(p3)])
+            .to_le_bytes();
+
+            let palette_base = if name_word & 0x0800 != 0 { 16u8 } else { 0u8 };
+            let priority = name_word & 0x1000 != 0;
+            let hflip = name_word & 0x0200 != 0;
+
+            if span == 8 {
+                let mut out = [0u8; 8];
+                if hflip {
+                    for i in 0..8 {
+                        out[i] = palette_base + expanded[7 - i];
+                    }
+                } else {
+                    for i in 0..8 {
+                        out[i] = palette_base + expanded[i];
+                    }
+                }
+                output_palette[x..x + 8].copy_from_slice(&out);
+                if priority {
+                    output_priority[x..x + 8].fill(true);
+                }
+            } else {
+                let dst_pal = &mut output_palette[x..x + span];
+                if hflip {
+                    for (i, slot) in dst_pal.iter_mut().enumerate() {
+                        *slot = palette_base + expanded[7 - (first_px + i)];
+                    }
+                } else {
+                    for (i, slot) in dst_pal.iter_mut().enumerate() {
+                        *slot = palette_base + expanded[first_px + i];
+                    }
+                }
+                if priority {
+                    output_priority[x..x + span].fill(true);
+                }
+            }
+
+            x += span;
+        }
     }
 }
 

@@ -53,6 +53,9 @@ pub enum NoiseDividerWritePolicy {
 pub enum Tone2NoiseClockPolicy {
     BlockUnresolved,
     IndependentCounterObservation,
+    /// Software-compatibility mode: uses Tone 2's period, clamping 0/1 to 1
+    /// so games that select Tone 2 noise before loading Tone 2 do not halt.
+    SmsCompatibilityClampToOne,
 }
 
 /// PSG register selected by the latch/data protocol.
@@ -543,6 +546,9 @@ fn noise_counter_reload(state: &SmsPsgSnapshotV1) -> Result<u16, PsgError> {
                     } else {
                         Ok(period)
                     }
+                }
+                Tone2NoiseClockPolicy::SmsCompatibilityClampToOne => {
+                    Ok(state.tone_periods[2].max(1))
                 }
             },
         },

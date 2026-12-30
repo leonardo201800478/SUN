@@ -15,11 +15,11 @@ use sun_sms_firmware::{
     FirmwareImage, SmsFirmwareCatalogEntry, SmsFirmwareMapping, SmsFirmwareModel,
 };
 use sun_sms_machine::{
-    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
-    SmsMachineContextAuthority, SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
+    DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+    SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
 };
 use sun_sms_memory::{
-    BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError,
+    BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError, CartridgeSramSize,
     FirmwareMappingError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMapperDetection,
     SmsMemory, SmsSoftwareMapper,
 };
@@ -75,6 +75,17 @@ pub enum SmsCartridgeMapping {
         initial_control: u8,
         revision: SegaMapperRevision,
     },
+    /// Sega mapper with explicit initial register state, revision, and cartridge SRAM capacity.
+    SegaMapperWithSram {
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        revision: SegaMapperRevision,
+        sram_size: CartridgeSramSize,
+    },
+    /// Codemasters mapper ($0000/$4000/$8000 slots + optional 8 KiB RAM at $A000-$BFFF).
+    Codemasters,
+    /// Korean mapper (fixed slots 0-1, switchable slot 2 via $A000).
+    Korean,
 }
 
 /// Complete explicit input required to compose one SMS runtime session.
@@ -221,6 +232,42 @@ impl SmsRuntime {
         )
     }
 
+    /// Compose an SMS1 profile session with an explicit cartridge SRAM capacity.
+    ///
+    /// Capacity is supplied explicitly by the caller and is never inferred from
+    /// ROM size, title, header, or mapper family.
+    pub fn from_media_for_profile_with_sram(
+        media: SmsRuntimeMedia,
+        profile: SmsSoftwareProfile,
+        z80_owner: u64,
+        sram_size: CartridgeSramSize,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        Self::from_optional_media_for_profile_with_boot_mode_and_sram(
+            Some(media),
+            profile,
+            z80_owner,
+            SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
+            Some(sram_size),
+        )
+    }
+
+    /// Compose an SMS1 profile session with explicit firmware policy and optional cartridge SRAM.
+    pub fn from_media_for_profile_with_boot_mode_and_sram(
+        media: SmsRuntimeMedia,
+        profile: SmsSoftwareProfile,
+        z80_owner: u64,
+        boot_mode: SmsRuntimeBootMode,
+        cartridge_sram: Option<CartridgeSramSize>,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        Self::from_optional_media_for_profile_with_boot_mode_and_sram(
+            Some(media),
+            profile,
+            z80_owner,
+            boot_mode,
+            cartridge_sram,
+        )
+    }
+
     /// Compose a BIOS session with an optional external cartridge.
     /// None models an empty cartridge slot; it does not extract or synthesize
     /// any built-in firmware game.
@@ -230,23 +277,27 @@ impl SmsRuntime {
         z80_owner: u64,
         boot_mode: SmsRuntimeBootMode,
     ) -> Result<Self, SmsRuntimeSessionError> {
-        if profile != SMS1_NTSC_JAPAN {
-            return Err(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
-                profile.id(),
-            ));
-        }
-        if let Some(media) = media.as_ref() {
-            let detection = media.mapper_detection();
-            if detection.mapper() != SmsSoftwareMapper::SegaStandard {
-                return Err(SmsRuntimeSessionError::UnsupportedMapper(detection));
-            }
-        }
+        Self::from_optional_media_for_profile_with_boot_mode_and_sram(
+            media, profile, z80_owner, boot_mode, None,
+        )
+    }
+
+    /// Compose a BIOS or direct-cartridge session with optional external cartridge
+    /// and explicitly declared cartridge SRAM capacity.
+    pub fn from_optional_media_for_profile_with_boot_mode_and_sram(
+        media: Option<SmsRuntimeMedia>,
+        profile: SmsSoftwareProfile,
+        z80_owner: u64,
+        boot_mode: SmsRuntimeBootMode,
+        cartridge_sram: Option<CartridgeSramSize>,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        let detected_mapper = media.as_ref().map(|item| item.mapper_detection().mapper());
 
         let profile_identity = profile.profile_identity().ok_or(
             SmsRuntimeSessionError::UnsupportedSoftwareProfile(profile.id()),
         )?;
         let device_model = DeviceModelIdentity::new(
-            profile.id(),
+            "sms1-ntsc-japan",
             profile.revision(),
             profile.contract_revision(),
         )
@@ -284,12 +335,35 @@ impl SmsRuntime {
 
         let cartridge = media
             .map(|media| {
-                Cartridge::new_sega_image(
-                    media.into_image(),
-                    [0, 1, 2],
-                    0,
-                    SegaMapperRevision::Standard,
-                )
+                let mapper = detected_mapper.unwrap_or(SmsSoftwareMapper::SegaStandard);
+                let image = media.into_image();
+                match (mapper, cartridge_sram) {
+                    (SmsSoftwareMapper::Codemasters, _) => Cartridge::new_codemasters_image(image),
+                    (SmsSoftwareMapper::SegaExtended, Some(sram_size)) => {
+                        Cartridge::new_sega_image_with_sram(
+                            image,
+                            [0, 1, 2],
+                            0,
+                            SegaMapperRevision::Extended,
+                            sram_size,
+                        )
+                    }
+                    (SmsSoftwareMapper::SegaExtended, None) => {
+                        Cartridge::new_sega_image(image, [0, 1, 2], 0, SegaMapperRevision::Extended)
+                    }
+                    (SmsSoftwareMapper::SegaStandard, Some(sram_size)) => {
+                        Cartridge::new_sega_image_with_sram(
+                            image,
+                            [0, 1, 2],
+                            0,
+                            SegaMapperRevision::Standard,
+                            sram_size,
+                        )
+                    }
+                    (SmsSoftwareMapper::SegaStandard, None) => {
+                        Cartridge::new_sega_image(image, [0, 1, 2], 0, SegaMapperRevision::Standard)
+                    }
+                }
                 .map_err(SmsRuntimeSessionError::Cartridge)
             })
             .transpose()?;
@@ -345,7 +419,7 @@ impl SmsRuntime {
             SmsMemory::with_bios_and_cartridge(bios, cartridge, memory_control, initial_system_ram);
 
         let vdp = SmsVdp::new(SmsVdpInitialState {
-            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            part_number: profile.vdp_part_number(),
             registers: [0; sun_sms_vdp::REGISTER_COUNT],
             vram: Box::new([0; sun_sms_vdp::VRAM_BYTES]),
             cram: [0; sun_sms_vdp::CRAM_BYTES],
@@ -375,10 +449,11 @@ impl SmsRuntime {
             noise_clock_model: sun_sms_psg::NoiseClockModel::SmsPowerCounterObservation,
             tone_counter_write_policy: sun_sms_psg::ToneCounterWritePolicy::PreserveCurrentCounter,
             noise_divider_write_policy: sun_sms_psg::NoiseDividerWritePolicy::PreserveCurrentPhase,
-            tone2_noise_clock_policy: sun_sms_psg::Tone2NoiseClockPolicy::BlockUnresolved,
+            tone2_noise_clock_policy:
+                sun_sms_psg::Tone2NoiseClockPolicy::SmsCompatibilityClampToOne,
         })
         .map_err(SmsRuntimeSessionError::Psg)?;
-        let machine = SmsMachine::new_with_architectural_state(
+        let mut machine = SmsMachine::new_with_architectural_state(
             context,
             clock,
             z80_registers,
@@ -387,6 +462,7 @@ impl SmsRuntime {
             vdp,
             psg,
         );
+        machine.set_export_th_readback(!profile.is_japanese_th());
         let mut runtime = Self::new_with_context_authority(machine, raster_cursor, authority)
             .map_err(SmsRuntimeSessionError::Raster)?;
         runtime
@@ -428,6 +504,24 @@ impl SmsRuntime {
                 revision,
             } => Cartridge::new_sega_image(image, initial_banks, initial_control, revision)
                 .map_err(SmsRuntimeSessionError::Cartridge)?,
+            SmsCartridgeMapping::SegaMapperWithSram {
+                initial_banks,
+                initial_control,
+                revision,
+                sram_size,
+            } => Cartridge::new_sega_image_with_sram(
+                image,
+                initial_banks,
+                initial_control,
+                revision,
+                sram_size,
+            )
+            .map_err(SmsRuntimeSessionError::Cartridge)?,
+            SmsCartridgeMapping::Codemasters => Cartridge::new_codemasters_image(image)
+                .map_err(SmsRuntimeSessionError::Cartridge)?,
+            SmsCartridgeMapping::Korean => {
+                Cartridge::new_korean_image(image).map_err(SmsRuntimeSessionError::Cartridge)?
+            }
         };
 
         let memory = SmsMemory::new(cartridge, config.memory_control, config.initial_system_ram);
@@ -446,18 +540,30 @@ impl SmsRuntime {
         runtime.set_sprite_limit_mode(config.sprite_limit_mode);
         Ok(runtime)
     }
+
+    pub fn cartridge_sram_size(&self) -> Option<CartridgeSramSize> {
+        self.machine.cartridge_sram_size()
+    }
+
+    pub fn cartridge_sram(&self) -> Option<&[u8]> {
+        self.machine.cartridge_sram()
+    }
+
+    pub fn load_cartridge_sram(&mut self, contents: &[u8]) -> Result<(), CartridgeError> {
+        self.machine.load_cartridge_sram(contents)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        SMS1_NTSC_JAPAN, SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig,
-        SmsRuntimeSessionError,
+        SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig, SmsRuntimeSessionError,
     };
     use crate::{SmsRuntime, SmsRuntimeMedia};
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
+    use sun_sms_machine::SMS1_NTSC_JAPAN;
     use sun_sms_machine::{DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpRasterCursor};
     use sun_sms_memory::{
         CartridgeError, MemoryControl, SMS_HEADER_MAGIC, SYSTEM_RAM_BYTES, SegaMapperRevision,
@@ -490,21 +596,21 @@ mod tests {
     }
 
     #[test]
-    fn codemasters_mapper_is_detected_but_rejected_before_runtime_composition() {
+    fn codemasters_mapper_is_detected_and_composed_into_runtime() {
         let media = SmsRuntimeMedia::from_bytes("codemasters.sms", codemasters_test_rom()).unwrap();
         assert_eq!(
             media.mapper_detection().mapper(),
             SmsSoftwareMapper::Codemasters
         );
-        assert!(matches!(
-            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 97),
-            Err(SmsRuntimeSessionError::UnsupportedMapper(detection))
-                if detection.mapper() == SmsSoftwareMapper::Codemasters
-        ));
+        let runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 97).unwrap();
+        assert_eq!(
+            runtime.machine().memory().cartridge().mapper_kind(),
+            sun_sms_memory::MapperKind::Codemasters
+        );
     }
 
     #[test]
-    fn extended_sega_mapper_is_detected_but_rejected_before_runtime_composition() {
+    fn extended_sega_mapper_is_detected_and_composed_into_runtime() {
         let mut bytes = vec![0xFF; 0x10_4000];
         bytes[0x7FF0..0x7FF8].copy_from_slice(SMS_HEADER_MAGIC);
         let media = SmsRuntimeMedia::from_bytes("extended-sega.sms", bytes).unwrap();
@@ -512,11 +618,11 @@ mod tests {
             media.mapper_detection().mapper(),
             SmsSoftwareMapper::SegaExtended
         );
-        assert!(matches!(
-            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 98),
-            Err(SmsRuntimeSessionError::UnsupportedMapper(detection))
-                if detection.mapper() == SmsSoftwareMapper::SegaExtended
-        ));
+        let runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 98).unwrap();
+        assert_eq!(
+            runtime.machine().memory().cartridge().sega_revision(),
+            Some(SegaMapperRevision::Extended)
+        );
     }
 
     fn session_config(cartridge_mapping: SmsCartridgeMapping) -> SmsRuntimeSessionConfig {
@@ -1232,6 +1338,112 @@ mod tests {
     }
 
     #[test]
+    fn from_media_for_profile_with_sram_enables_slot_two_banks_and_load_validation() {
+        use sun_sms_memory::{BusRead, CartridgeError, CartridgeSramSize};
+
+        let mut rom = vec![0x00; 0x8000];
+        // LD A,$08; LD ($FFFC),A; LD A,$5A; LD ($8000),A;
+        // LD A,$0C; LD ($FFFC),A; LD A,$A5; LD ($8000),A; JR -2
+        let code = [
+            0x3E, 0x08, 0x32, 0xFC, 0xFF, // select SRAM bank 0 in slot 2
+            0x3E, 0x5A, 0x32, 0x00, 0x80, // write 0x5A to SRAM bank 0 offset 0
+            0x3E, 0x0C, 0x32, 0xFC, 0xFF, // select SRAM bank 1 in slot 2
+            0x3E, 0xA5, 0x32, 0x00, 0x80, // write 0xA5 to SRAM bank 1 offset 0
+            0x18, 0xFE, // JR $
+        ];
+        rom[..code.len()].copy_from_slice(&code);
+        let media = SmsRuntimeMedia::from_bytes("sram-32k.sms", rom).unwrap();
+
+        let mut runtime = SmsRuntime::from_media_for_profile_with_sram(
+            media,
+            SMS1_NTSC_JAPAN,
+            0x5241_4D01,
+            CartridgeSramSize::KiB32,
+        )
+        .unwrap();
+        assert_eq!(
+            runtime.cartridge_sram_size(),
+            Some(CartridgeSramSize::KiB32)
+        );
+        assert_eq!(runtime.cartridge_sram().map(<[u8]>::len), Some(0x8000));
+
+        // Mismatched save length must be rejected atomically.
+        assert_eq!(
+            runtime.load_cartridge_sram(&[0xFF; 16]),
+            Err(CartridgeError::InvalidSramSize {
+                size: 16,
+                expected: 0x8000,
+            })
+        );
+
+        let mut initial_save = vec![0x00; 0x8000];
+        initial_save[0x0001] = 0x77;
+        runtime.load_cartridge_sram(&initial_save).unwrap();
+
+        let mut scratch = [sun_sms_machine::SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: sun_sms_psg::PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [15; 4],
+            },
+        }; 64];
+        let mut captured = Vec::new();
+        let outcome = runtime
+            .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                0,
+                &mut scratch,
+                &mut captured,
+            )
+            .unwrap();
+        assert!(matches!(
+            outcome,
+            crate::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+        ));
+
+        let sram = runtime.cartridge_sram().unwrap();
+        assert_eq!(sram[0x0000], 0x5A);
+        assert_eq!(sram[0x0001], 0x77);
+        assert_eq!(sram[0x4000], 0xA5);
+        assert_eq!(
+            runtime.machine().memory().read(0x8000),
+            BusRead::Driven(0xA5)
+        );
+    }
+
+    #[test]
+    fn from_media_for_profile_without_sram_keeps_fffc_sram_bits_fail_closed() {
+        let mut rom = vec![0x00; 0x8000];
+        let code = [0x3E, 0x08, 0x32, 0xFC, 0xFF]; // LD A,$08; LD ($FFFC),A
+        rom[..code.len()].copy_from_slice(&code);
+        let media = SmsRuntimeMedia::from_bytes("no-sram.sms", rom).unwrap();
+
+        let mut runtime =
+            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 0x5241_4D02).unwrap();
+        assert_eq!(runtime.cartridge_sram_size(), None);
+        assert_eq!(runtime.cartridge_sram(), None);
+
+        let mut scratch = [sun_sms_machine::SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: sun_sms_psg::PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [15; 4],
+            },
+        }; 64];
+        let mut captured = Vec::new();
+        let outcome = runtime
+            .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                0,
+                &mut scratch,
+                &mut captured,
+            )
+            .unwrap();
+        assert!(matches!(
+            outcome,
+            crate::SmsRuntimeSoftwareFrameCaptureOutcome::StoppedBeforeBoundary { .. }
+        ));
+    }
+
+    #[test]
     fn compatibility_firmware_bypass_starts_in_im1_for_post_bios_games() {
         let media = SmsRuntimeMedia::from_bytes("im1-bypass.sms", vec![0x00; 0x8000]).unwrap();
         let runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
@@ -1251,5 +1463,55 @@ mod tests {
                 .interrupt_mode,
             Z80InterruptMode::Mode1
         );
+    }
+
+    #[test]
+    fn all_sms1_sms2_ntsc_pal_and_palm_profiles_compose_and_step_frames() {
+        use sun_sms_machine::{
+            SMS1_NTSC_EXPORT, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT,
+            SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL,
+        };
+
+        let profiles = [
+            SMS1_NTSC_JAPAN,
+            SMS1_NTSC_EXPORT,
+            SMS1_PAL_M_BRAZIL,
+            SMS1_PAL_EUROPE,
+            SMS2_NTSC_EXPORT,
+            SMS2_PAL_M_BRAZIL,
+            SMS2_PAL_EUROPE,
+        ];
+        for (idx, profile) in profiles.into_iter().enumerate() {
+            let mut rom = vec![0x00; 0x8000];
+            rom[0] = 0x18;
+            rom[1] = 0xFE; // JR $
+            let media = SmsRuntimeMedia::from_bytes("profile-smoke.sms", rom).unwrap();
+            let mut runtime =
+                SmsRuntime::from_media_for_profile(media, profile, 0x5052_0001 + idx as u64)
+                    .unwrap();
+            let mut scratch = [sun_sms_machine::SmsPsgCaptureSample {
+                at: MachineTime::ZERO,
+                output: sun_sms_psg::PsgDigitalOutput {
+                    channel_logic_levels: [false; 4],
+                    attenuation: [15; 4],
+                },
+            }; 64];
+            let mut captured = Vec::new();
+            let outcome = runtime
+                .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                    0,
+                    &mut scratch,
+                    &mut captured,
+                )
+                .unwrap();
+            assert!(
+                matches!(
+                    outcome,
+                    crate::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+                ),
+                "profile {} failed to complete frame",
+                profile.id()
+            );
+        }
     }
 }

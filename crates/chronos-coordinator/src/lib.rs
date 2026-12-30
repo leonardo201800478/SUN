@@ -369,6 +369,7 @@ pub fn plan_advance(
 ///
 /// In particular, Reached is accepted only when the selected limit equals the
 /// requested target. StoppedAt at the target remains distinct from Reached.
+#[inline]
 pub fn validate_outcome(
     current: MachineTime,
     plan: AdvancePlan,

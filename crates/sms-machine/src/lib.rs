@@ -15,7 +15,10 @@
 mod io_decode;
 mod software_profile;
 use io_decode::{SmsIoReadTarget, SmsIoWriteTarget, decode_sms_io_read, decode_sms_io_write};
-pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
+pub use software_profile::{
+    SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT,
+    SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL, SmsConsoleModel, SmsMarket, SmsSoftwareProfile,
+};
 
 mod raster_dispatch;
 mod snapshot;
@@ -385,7 +388,7 @@ pub struct SmsMachinePerformanceCounters {
 /// or PSG divider phase. The stepping API permits M1/memory reads and decoded
 /// enabled system-RAM writes at the existing transaction-completion boundary.
 /// Under the explicit `sms1-ntsc-japan` software-compatibility profile, Standard
-/// Sega mapper writes (`FFFD–FFFF` under slot preconditions and `FFFC` values
+/// Sega mapper writes (`FFFDÔÇôFFFF` under slot preconditions and `FFFC` values
 /// `0x00`/`0x80` only), PSG writes on low-byte `$40-$7F` (A7:A6 = 01), canonical VDP
 /// `$BE` R/W, and `$BF` W are admitted; `$BF` read and all other device I/O
 /// remain fail-closed/blocked. Physical identity remains `UNKNOWN`.
@@ -397,6 +400,7 @@ pub struct SmsMachine {
     vdp: SmsVdp,
     psg: SmsPsg,
     controller_port_3f: u8,
+    export_th_readback: bool,
     controller_input: SmsControllerInput,
     active_instruction_id: Option<u64>,
     // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
@@ -414,6 +418,7 @@ pub struct SmsMachine {
     performance_counters: SmsMachinePerformanceCounters,
     profile_recorder: ProfileRecorder,
     deep_prefix_state: u8,
+    is_sms1_software_compat: bool,
 }
 
 impl SmsMachine {
@@ -462,6 +467,7 @@ impl SmsMachine {
         );
         let adapter = Z80BusAdapter::new(context.z80_owner, context.generation);
         let bridge = Z80ChronosBridge::new(clock, cpu, adapter);
+        let is_sms1_software_compat = compute_is_sms1_software_compatibility_context(&context);
 
         Self {
             context,
@@ -471,6 +477,7 @@ impl SmsMachine {
             psg,
             // SMS1_NTSC_JAPAN software-profile all-input default; not a universal physical reset claim.
             controller_port_3f: 0xFF,
+            export_th_readback: false,
             controller_input: SmsControllerInput::default(),
             active_instruction_id: None,
             pending_wait_sample: None,
@@ -487,6 +494,7 @@ impl SmsMachine {
             performance_counters: SmsMachinePerformanceCounters::default(),
             profile_recorder: ProfileRecorder::default(),
             deep_prefix_state: 0,
+            is_sms1_software_compat,
         }
     }
 
@@ -514,7 +522,10 @@ impl SmsMachine {
                 matches!(self.memory.read(pins.address), BusRead::Driven(_)).then_some(inactive)
             }
             Z80Action::MemoryRead(pins) if pins.wait_sample => {
-                matches!(self.memory.read(pins.address), BusRead::Driven(_)).then_some(inactive)
+                let read = self.memory.read(pins.address);
+                let admitted = matches!(read, BusRead::Driven(_))
+                    || (self.memory.bios().is_some() && matches!(read, BusRead::OpenBus));
+                admitted.then_some(inactive)
             }
             Z80Action::MemoryWrite(pins) if pins.wait_sample => {
                 let system_ram_target = pins.address >= SYSTEM_RAM_START
@@ -526,7 +537,9 @@ impl SmsMachine {
                         .is_none()
                         .then_some(inactive);
                 }
-                if self.is_admitted_software_rom_no_effect_write(pins.address) {
+                if self.is_admitted_software_bios_memory_write(pins.address, pins.data)
+                    || self.is_admitted_software_rom_no_effect_write(pins.address)
+                {
                     return Some(inactive);
                 }
                 let cartridge_write_target = (0xFFFC..=0xFFFF).contains(&pins.address)
@@ -658,6 +671,20 @@ impl SmsMachine {
         }
     }
 
+    fn is_admitted_software_bios_memory_write(&self, address: u16, value: u8) -> bool {
+        if !self.is_sms1_software_compatibility_context()
+            || self.pending_mapper_write_authorization.is_some()
+            || self.memory.bios().is_none()
+            || !self.memory.memory_control().bios_slot_selected()
+        {
+            return false;
+        }
+        if (0xFFFC..=0xFFFF).contains(&address) {
+            return address != 0xFFFC || (value & !0x80 == 0);
+        }
+        address <= CARTRIDGE_ADDRESS_END
+    }
+
     fn is_admitted_software_rom_no_effect_write(&self, address: u16) -> bool {
         if !self.is_sms1_software_compatibility_context()
             || self.pending_mapper_write_authorization.is_some()
@@ -686,20 +713,27 @@ impl SmsMachine {
         }
     }
 
+    #[inline]
     fn is_sms1_software_compatibility_context(&self) -> bool {
-        let expected_profile = SMS1_NTSC_JAPAN.profile_identity();
-        let expected_model = SoftwareDeviceModelIdentity::new(
-            SMS1_NTSC_JAPAN.id(),
-            SMS1_NTSC_JAPAN.revision(),
-            SMS1_NTSC_JAPAN.contract_revision(),
-        );
-        expected_profile == Some(self.context.profile)
-            && self.context.device_model.contract_identity() == expected_model
-            && self.context.hardware.family() == "sms-physical-identity-unresolved"
-            && self.context.hardware.revision() == sun_device_contracts::DeviceRevision::Unknown
-            && self.context.sms_hardware_profile.is_none()
+        self.is_sms1_software_compat
     }
+}
 
+fn compute_is_sms1_software_compatibility_context(context: &SmsMachineContext) -> bool {
+    let expected_profile = SMS1_NTSC_JAPAN.profile_identity();
+    let expected_model = SoftwareDeviceModelIdentity::new(
+        SMS1_NTSC_JAPAN.id(),
+        SMS1_NTSC_JAPAN.revision(),
+        SMS1_NTSC_JAPAN.contract_revision(),
+    );
+    expected_profile == Some(context.profile)
+        && context.device_model.contract_identity() == expected_model
+        && context.hardware.family() == "sms-physical-identity-unresolved"
+        && context.hardware.revision() == sun_device_contracts::DeviceRevision::Unknown
+        && context.sms_hardware_profile.is_none()
+}
+
+impl SmsMachine {
     /// Resolve an exact operation capability from this immutable machine context.
     /// Software compatibility uses its separate registry and leaves all physical
     /// identity fields UNKNOWN; hardware-backed operations retain the nine-field path.
@@ -1273,6 +1307,335 @@ impl SmsMachine {
                 None
             };
 
+            // Uninterrupted M1 (4T), 3T MemoryRead, and enabled-RAM MemoryWrite
+            // cycles under the SMS1 software-compatibility WAIT policy can be
+            // committed as one exact CHRONOS interval when no horizon, deadline,
+            // external boundary, or causal limit falls inside the cycle.
+            if SOFTWARE_WAIT
+                && !wait_required
+                && wait_input.is_none()
+                && self.is_sms1_software_compat
+            {
+                let remaining = max_tstates - tstates_completed;
+                enum FastMCycle {
+                    M1 {
+                        transaction_id: u64,
+                        address: u16,
+                        opcode: u8,
+                    },
+                    MemoryRead {
+                        transaction_id: u64,
+                        address: u16,
+                        value: u8,
+                    },
+                    MemoryWrite {
+                        transaction_id: u64,
+                        address: u16,
+                        data: u8,
+                        effect_id: u64,
+                    },
+                }
+                let candidate = match action {
+                    Z80Action::M1(pins) if pins.phase == M1Phase::T1 && remaining >= 4 => {
+                        match self.memory.read(pins.address) {
+                            BusRead::Driven(opcode) => Some((
+                                4_u8,
+                                FastMCycle::M1 {
+                                    transaction_id: pins.transaction_id,
+                                    address: pins.address,
+                                    opcode,
+                                },
+                            )),
+                            _ => None,
+                        }
+                    }
+                    Z80Action::MemoryRead(pins)
+                        if pins.phase == sun_z80_core::MemoryReadPhase::T1
+                            && remaining >= 3
+                            && self.bridge.cpu().is_three_tstate_memory_read_t1() =>
+                    {
+                        match self.memory.read(pins.address) {
+                            BusRead::Driven(value) => Some((
+                                3_u8,
+                                FastMCycle::MemoryRead {
+                                    transaction_id: pins.transaction_id,
+                                    address: pins.address,
+                                    value,
+                                },
+                            )),
+                            _ => None,
+                        }
+                    }
+                    Z80Action::MemoryWrite(pins)
+                        if pins.phase == MemoryWritePhase::T1
+                            && remaining >= 3
+                            && pins.address >= SYSTEM_RAM_START
+                            && pins.address <= SYSTEM_RAM_MIRROR_END
+                            && self.memory.memory_control().system_ram_enabled()
+                            && self.pending_mapper_write_authorization.is_none() =>
+                    {
+                        pins.transaction_id.checked_add(1).map(|effect_id| {
+                            (
+                                3_u8,
+                                FastMCycle::MemoryWrite {
+                                    transaction_id: pins.transaction_id,
+                                    address: pins.address,
+                                    data: pins.data,
+                                    effect_id,
+                                },
+                            )
+                        })
+                    }
+                    _ => None,
+                };
+
+                if let Some((cycle_tstates, fast_cycle)) = candidate {
+                    enum FastPreflightAbort {
+                        Fallback,
+                        PsgUnresolved,
+                        PsgClock(sun_sms_psg::PsgError),
+                    }
+                    let mut psg_after_cycle = self.psg;
+                    let mut staged_sample: Option<SmsPsgCaptureSample> = None;
+                    let phase_before = self.psg.input_divider_phase();
+                    let available_capture = if CAPTURE_PSG {
+                        psg_capture
+                            .as_deref()
+                            .map(|output| output.len().saturating_sub(*capture_written))
+                            .unwrap_or(0)
+                    } else {
+                        0
+                    };
+                    let profiling = self.profile_recorder.is_enabled();
+                    let cycle_started = profiling.then(std::time::Instant::now);
+                    let mut psg_profile_ns: Option<u64> = None;
+                    let mut capture_sample_clock: Option<u128> = None;
+                    let mut capture_output: Option<PsgDigitalOutput> = None;
+                    let preflight = |cycles: u128| -> Result<(), FastPreflightAbort> {
+                        if !advance_psg_clock {
+                            return Ok(());
+                        }
+                        let started = profiling.then(std::time::Instant::now);
+                        if CAPTURE_PSG {
+                            let mut out_buf = [PsgDigitalOutput {
+                                channel_logic_levels: [false; 4],
+                                attenuation: [0; 4],
+                            }; 1];
+                            let res =
+                                psg_after_cycle.advance_input_clocks_into(cycles, &mut out_buf);
+                            if let Some(s) = started {
+                                psg_profile_ns =
+                                    Some(s.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64);
+                            }
+                            match res {
+                                Ok(report) => {
+                                    if report.internal_ticks > 0 {
+                                        if available_capture == 0 || report.internal_ticks > 1 {
+                                            return Err(FastPreflightAbort::Fallback);
+                                        }
+                                        capture_sample_clock = Some(u128::from(
+                                            INPUT_CLOCK_DIVIDER.saturating_sub(phase_before),
+                                        ));
+                                        capture_output = Some(out_buf[0]);
+                                    }
+                                    Ok(())
+                                }
+                                Err(sun_sms_psg::PsgError::OutputBufferTooSmall { .. }) => {
+                                    Err(FastPreflightAbort::Fallback)
+                                }
+                                Err(
+                                    sun_sms_psg::PsgError::Tone2NoiseClockBlocked
+                                    | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
+                                ) => Err(FastPreflightAbort::PsgUnresolved),
+                                Err(error) => Err(FastPreflightAbort::PsgClock(error)),
+                            }
+                        } else {
+                            let res = psg_after_cycle.advance_input_clocks(cycles);
+                            if let Some(s) = started {
+                                psg_profile_ns =
+                                    Some(s.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64);
+                            }
+                            match res {
+                                Ok(_) => Ok(()),
+                                Err(
+                                    sun_sms_psg::PsgError::Tone2NoiseClockBlocked
+                                    | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
+                                ) => Err(FastPreflightAbort::PsgUnresolved),
+                                Err(error) => Err(FastPreflightAbort::PsgClock(error)),
+                            }
+                        }
+                    };
+
+                    // Pre-compute capture timestamp before committing clock if a
+                    // /16 PSG edge falls inside this M-cycle.
+                    let pre_capture_time = if CAPTURE_PSG
+                        && advance_psg_clock
+                        && u16::from(phase_before) + u16::from(cycle_tstates)
+                            >= u16::from(INPUT_CLOCK_DIVIDER)
+                    {
+                        let clock_idx =
+                            u128::from(INPUT_CLOCK_DIVIDER.saturating_sub(phase_before));
+                        Some(
+                            self.bridge
+                                .edge_time_after_tstates(clock_idx)
+                                .map_err(SmsMachineError::Bridge)?,
+                        )
+                    } else {
+                        None
+                    };
+
+                    let exec_res = match fast_cycle {
+                        FastMCycle::M1 {
+                            transaction_id,
+                            address,
+                            opcode,
+                        } => self
+                            .bridge
+                            .try_execute_uninterrupted_m1(
+                                transaction_id,
+                                address,
+                                WaitSource::SoftwareProfile,
+                                opcode,
+                                constraints,
+                                preflight,
+                            )
+                            .map_err(SmsMachineError::Bridge)?,
+                        FastMCycle::MemoryRead {
+                            transaction_id,
+                            address,
+                            value,
+                        } => self
+                            .bridge
+                            .try_execute_uninterrupted_memory_read(
+                                transaction_id,
+                                address,
+                                WaitSource::SoftwareProfile,
+                                value,
+                                constraints,
+                                preflight,
+                            )
+                            .map_err(SmsMachineError::Bridge)?,
+                        FastMCycle::MemoryWrite {
+                            transaction_id,
+                            address,
+                            data,
+                            effect_id,
+                        } => {
+                            let memory = &mut self.memory;
+                            self.bridge
+                                .try_execute_uninterrupted_memory_write_infallible(
+                                    transaction_id,
+                                    address,
+                                    data,
+                                    effect_id,
+                                    WaitSource::SoftwareProfile,
+                                    constraints,
+                                    preflight,
+                                    || {
+                                        let _ = memory.write(address, data);
+                                    },
+                                )
+                                .map_err(SmsMachineError::Bridge)?
+                        }
+                    };
+
+                    if let Some(elapsed_ns) = psg_profile_ns {
+                        self.profile_recorder.record_work(
+                            ProfileMetric::Psg,
+                            elapsed_ns,
+                            u64::from(cycle_tstates),
+                        );
+                    }
+
+                    match exec_res {
+                        Ok(true) => {
+                            if let Some(started) = cycle_started {
+                                self.profile_recorder.record_work(
+                                    ProfileMetric::Chronos,
+                                    started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64,
+                                    u64::from(cycle_tstates),
+                                );
+                            }
+                            if advance_psg_clock {
+                                self.psg = psg_after_cycle;
+                                self.performance_counters.psg_input_clocks_advanced = self
+                                    .performance_counters
+                                    .psg_input_clocks_advanced
+                                    .saturating_add(u64::from(cycle_tstates));
+                            }
+                            if CAPTURE_PSG
+                                && let (Some(_), Some(out), Some(at)) =
+                                    (capture_sample_clock, capture_output, pre_capture_time)
+                            {
+                                staged_sample = Some(SmsPsgCaptureSample { at, output: out });
+                            }
+                            if let Some(sample) = staged_sample {
+                                let output = psg_capture.as_deref_mut().expect(
+                                    "capture specialization requires caller-owned output storage",
+                                );
+                                output[*capture_written] = sample;
+                                *capture_written += 1;
+                            }
+                            self.performance_counters.z80_tstates_completed = self
+                                .performance_counters
+                                .z80_tstates_completed
+                                .saturating_add(u64::from(cycle_tstates));
+                            self.performance_counters.chronos_clock_cycles_advanced = self
+                                .performance_counters
+                                .chronos_clock_cycles_advanced
+                                .saturating_add(u64::from(cycle_tstates));
+                            self.performance_counters.wait_samples_recorded = self
+                                .performance_counters
+                                .wait_samples_recorded
+                                .saturating_add(1);
+                            self.performance_counters.bus_transactions_completed = self
+                                .performance_counters
+                                .bus_transactions_completed
+                                .saturating_add(1);
+                            match fast_cycle {
+                                FastMCycle::M1 { opcode, .. } => {
+                                    self.performance_counters.memory_read_transactions = self
+                                        .performance_counters
+                                        .memory_read_transactions
+                                        .saturating_add(1);
+                                    if self.profile_mode() == ProfileMode::Deep {
+                                        self.observe_deep_opcode_sample(opcode);
+                                    }
+                                }
+                                FastMCycle::MemoryRead { .. } => {
+                                    self.performance_counters.memory_read_transactions = self
+                                        .performance_counters
+                                        .memory_read_transactions
+                                        .saturating_add(1);
+                                }
+                                FastMCycle::MemoryWrite { .. } => {
+                                    self.performance_counters.memory_write_transactions = self
+                                        .performance_counters
+                                        .memory_write_transactions
+                                        .saturating_add(1);
+                                }
+                            }
+                            tstates_completed += u64::from(cycle_tstates);
+                            continue;
+                        }
+                        Ok(false) | Err(FastPreflightAbort::Fallback) => {}
+                        Err(FastPreflightAbort::PsgUnresolved) => {
+                            return Ok(finish(
+                                self,
+                                tstates_completed,
+                                instructions_completed,
+                                SmsCpuRunStopReason::BlockUnresolved {
+                                    reason: MachineStepBlockReason::PsgClockUnresolved,
+                                },
+                            ));
+                        }
+                        Err(FastPreflightAbort::PsgClock(error)) => {
+                            return Err(SmsMachineError::PsgClock(error));
+                        }
+                    }
+                }
+            }
+
             // Internal CPU-local spans can be consumed as one exact CHRONOS
             // interval. The bridge rejects any span containing a bus transaction,
             // pending adapter state, deadline, external boundary or causal limit.
@@ -1823,9 +2186,11 @@ impl SmsMachine {
                             reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                         });
                     }
-                } else if self.is_admitted_software_rom_no_effect_write(pins.address) {
-                    // Software-compatibility read-only cartridge ROM window write:
-                    // completes with one bus commit receipt and zero state mutation.
+                } else if self.is_admitted_software_bios_memory_write(pins.address, pins.data)
+                    || self.is_admitted_software_rom_no_effect_write(pins.address)
+                {
+                    // Software-compatibility BIOS internal mapper ($FFFC-$FFFF) or
+                    // read-only ROM window ($0000-$BFFF) write: completes with one bus commit receipt.
                 } else if self.is_sms1_software_compatibility_context()
                     && ((0xFFFC..=0xFFFF).contains(&pins.address)
                         || (0x8000..=0xBFFF).contains(&pins.address)
@@ -2925,7 +3290,8 @@ impl SmsMachine {
             }
             SmsIoWriteTarget::MemoryControlRamAndIoEnable => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
-                    && (pins.data ^ self.memory.memory_control().port_value()) & !0x17 == 0
+                    && (self.memory.bios().is_some()
+                        || (pins.data ^ self.memory.memory_control().port_value()) & !0x17 == 0)
             }
         }
     }
@@ -2963,6 +3329,25 @@ impl SmsMachine {
     }
     pub const fn memory(&self) -> &SmsMemory {
         &self.memory
+    }
+
+    pub fn cartridge_sram_size(&self) -> Option<sun_sms_memory::CartridgeSramSize> {
+        self.memory
+            .cartridge_opt()
+            .and_then(sun_sms_memory::Cartridge::cartridge_sram_size)
+    }
+
+    pub fn cartridge_sram(&self) -> Option<&[u8]> {
+        self.memory
+            .cartridge_opt()
+            .and_then(sun_sms_memory::Cartridge::cartridge_sram)
+    }
+
+    pub fn load_cartridge_sram(
+        &mut self,
+        contents: &[u8],
+    ) -> Result<(), sun_sms_memory::CartridgeError> {
+        self.memory.load_cartridge_sram(contents)
     }
     pub const fn vdp(&self) -> &SmsVdp {
         &self.vdp
@@ -3022,14 +3407,27 @@ impl SmsMachine {
         // level. This is a profile compatibility rule, not a physical
         // identity claim for unresolved board revisions.
         if self.is_sms1_software_compatibility_context() {
-            if self.controller_port_3f & 0x02 == 0 {
-                value &= !0x40; // Port A TH -> $DD bit 6.
-            }
-            if self.controller_port_3f & 0x08 == 0 {
-                value &= !0x80; // Port B TH -> $DD bit 7.
+            if self.export_th_readback {
+                if self.controller_port_3f & 0x02 == 0 {
+                    value = (value & !0x40) | ((self.controller_port_3f & 0x20) << 1);
+                }
+                if self.controller_port_3f & 0x08 == 0 {
+                    value = (value & !0x80) | (self.controller_port_3f & 0x80);
+                }
+            } else {
+                if self.controller_port_3f & 0x02 == 0 {
+                    value &= !0x40; // Port A TH -> $DD bit 6.
+                }
+                if self.controller_port_3f & 0x08 == 0 {
+                    value &= !0x80; // Port B TH -> $DD bit 7.
+                }
             }
         }
         value
+    }
+
+    pub fn set_export_th_readback(&mut self, enabled: bool) {
+        self.export_th_readback = enabled;
     }
 
     pub const fn controller_input(&self) -> SmsControllerInput {
@@ -9011,7 +9409,7 @@ mod tests {
     #[test]
     fn sms1_high_port_write_completes_once_without_mutating_devices() {
         let mut machine = synthetic_machine_with_context(
-            vec![0xD3, 0xDF], // OUT ($DF),A — admitted no-effect high-port write.
+            vec![0xD3, 0xDF], // OUT ($DF),A ÔÇö admitted no-effect high-port write.
             0,
             Z80Registers {
                 a: 0x5A,
@@ -9150,9 +9548,9 @@ mod tests {
     fn rom_write_enable_bit_allows_kenseiden_mapper_initialization_sequence() {
         let mut rom = vec![0; 8 * 0x4000];
         rom[..8].copy_from_slice(&[
-            0x32, 0xFC, 0xFF, // LD ($FFFC),A — enable ROM writes (bit 7)
+            0x32, 0xFC, 0xFF, // LD ($FFFC),A ÔÇö enable ROM writes (bit 7)
             0x3E, 0x03, // LD A,$03
-            0x32, 0xFD, 0xFF, // LD ($FFFD),A — select slot 0 bank 3
+            0x32, 0xFD, 0xFF, // LD ($FFFD),A ÔÇö select slot 0 bank 3
         ]);
         rom[3 * 0x4000..4 * 0x4000].fill(0xA3);
         let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
@@ -9336,10 +9734,10 @@ mod tests {
     #[test]
     fn software_port_3e_joy_bit_disables_and_restores_controller_reads() {
         let program = vec![
-            0x3E, 0xAF, 0xD3, 0x3E, // LD A,$AF; OUT ($3E),A — disable I/O
-            0xDB, 0xDC, // IN A,($DC) — disabled port reads as $FF
-            0x3E, 0xAB, 0xD3, 0x3E, // LD A,$AB; OUT ($3E),A — re-enable I/O
-            0xDB, 0xDC, // IN A,($DC) — controller input visible again
+            0x3E, 0xAF, 0xD3, 0x3E, // LD A,$AF; OUT ($3E),A ÔÇö disable I/O
+            0xDB, 0xDC, // IN A,($DC) ÔÇö disabled port reads as $FF
+            0x3E, 0xAB, 0xD3, 0x3E, // LD A,$AB; OUT ($3E),A ÔÇö re-enable I/O
+            0xDB, 0xDC, // IN A,($DC) ÔÇö controller input visible again
         ];
         let mut machine = synthetic_machine_with_context(
             program,
@@ -9635,7 +10033,7 @@ mod tests {
     #[test]
     fn unsupported_memory_control_slot_bits_block_before_chronos_advances() {
         let mut machine = synthetic_machine_with_context(
-            vec![0x3E, 0xEB, 0xD3, 0x3E], // LD A,$EB; OUT ($3E),A — unsupported bit 6
+            vec![0x3E, 0xEB, 0xD3, 0x3E], // LD A,$EB; OUT ($3E),A ÔÇö unsupported bit 6
             0xAB,
             Z80Registers::default(),
             software_compatibility_context(),
@@ -9747,13 +10145,13 @@ mod tests {
     #[test]
     fn software_port_3e_allows_unused_low_bits_and_io_ram_toggles() {
         let program = vec![
-            0x3E, 0xA8, 0xD3, 0x3E, // LD A,$A8; OUT ($3E),A — clear unused bits 1:0
+            0x3E, 0xA8, 0xD3, 0x3E, // LD A,$A8; OUT ($3E),A ÔÇö clear unused bits 1:0
             0x3E, 0xAC, 0xD3,
-            0x3E, // LD A,$AC; OUT ($3E),A — unused bits 1:0 clear + I/O disabled
-            0xDB, 0xDC, // IN A,($DC) — I/O disabled reads as $FF
+            0x3E, // LD A,$AC; OUT ($3E),A ÔÇö unused bits 1:0 clear + I/O disabled
+            0xDB, 0xDC, // IN A,($DC) ÔÇö I/O disabled reads as $FF
             0x3E, 0xA8, 0xD3,
-            0x3E, // LD A,$A8; OUT ($3E),A — re-enable I/O with bits 1:0 clear
-            0xDB, 0xDC, // IN A,($DC) — controller input visible again
+            0x3E, // LD A,$A8; OUT ($3E),A ÔÇö re-enable I/O with bits 1:0 clear
+            0xDB, 0xDC, // IN A,($DC) ÔÇö controller input visible again
         ];
         let mut machine = synthetic_machine_with_context(
             program,
@@ -10812,5 +11210,137 @@ mod tests {
         );
         assert_eq!(read_receipt.sampled_value(0), Some(0x5A));
         assert!(!partitioned.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn chronos_m_cycle_fast_path_matches_single_tstate_stepping_bit_for_bit() {
+        // Exercises M1 (4T), 3T MemoryRead (LD A,n / LD HL,nn / LD A,(HL)),
+        // enabled System RAM MemoryWrite (LD (HL),A), 4T MemoryRead (INC (HL)),
+        // and InternalTState (DJNZ) under sms1-ntsc-japan software WAIT + PSG.
+        let program: &[u8] = &[
+            0x21, 0x00, 0xC0, // LD HL,$C000
+            0x3E, 0x41, // LD A,$41
+            0x77, // LD (HL),A
+            0x34, // INC (HL) -> 4T MemoryRead + MemoryWrite
+            0x7E, // LD A,(HL)
+            0x06, 0x03, // LD B,3
+            0x10, 0xFE, // DJNZ -2 (taken twice, not taken once)
+            0x00, // NOP
+        ];
+        let make_machine = || {
+            let mut rom = vec![0; 8 * 0x4000];
+            rom[..program.len()].copy_from_slice(program);
+            let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+            let memory = SmsMemory::new(
+                cartridge,
+                MemoryControl::from_port_value(0xAB),
+                [0; SYSTEM_RAM_BYTES],
+            );
+            let vdp = SmsVdp::new(sun_sms_vdp::SmsVdpInitialState {
+                part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+                registers: [0; sun_sms_vdp::REGISTER_COUNT],
+                vram: Box::new([0; sun_sms_vdp::VRAM_BYTES]),
+                cram: [0; sun_sms_vdp::CRAM_BYTES],
+                address: 0,
+                code: 0,
+                read_buffer: 0,
+                control_pending: false,
+                first_control_byte: 0,
+                frame_interrupt_pending: false,
+                line_interrupt_pending: false,
+                sprite_overflow: false,
+                sprite_collision: false,
+                line_counter: 0,
+            })
+            .unwrap();
+            let psg = SmsPsg::new(sun_sms_psg::SmsPsgSnapshotV1 {
+                tone_periods: [1; 3],
+                attenuation: [15; 4],
+                noise_control: 0,
+                latched_register: 0,
+                input_divider_phase: 0,
+                tone_counters: [1; 3],
+                tone_outputs: [false; 3],
+                noise_counter: 1,
+                noise_counter_output: false,
+                lfsr: 0x8000,
+                noise_clock_model: sun_sms_psg::NoiseClockModel::SmsPowerCounterObservation,
+                tone_counter_write_policy:
+                    sun_sms_psg::ToneCounterWritePolicy::PreserveCurrentCounter,
+                noise_divider_write_policy:
+                    sun_sms_psg::NoiseDividerWritePolicy::PreserveCurrentPhase,
+                tone2_noise_clock_policy: sun_sms_psg::Tone2NoiseClockPolicy::BlockUnresolved,
+            })
+            .unwrap();
+            SmsMachine::new_with_architectural_state(
+                software_compatibility_context(),
+                ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO),
+                Z80Registers::default(),
+                Z80ArchitecturalState::synthetic_zeroed(),
+                memory,
+                vdp,
+                psg,
+            )
+        };
+
+        let total_tstates: u64 = 96;
+        let mut fast = make_machine();
+        let fast_target = MachineTime::from_ticks(u128::from(total_tstates) * 3);
+        let fast_report = fast
+            .run_sms_until_with_audio_policy_and_software_wait(
+                AdvanceConstraints::new(fast_target),
+                total_tstates,
+                sun_audio_policy::AudioProcessingMode::Enabled,
+            )
+            .unwrap();
+        assert_eq!(fast_report.tstates_completed, total_tstates);
+        assert_eq!(fast.current_time(), fast_target);
+        assert_eq!(fast.bridge().cpu().registers().a, 0x42);
+        assert_eq!(fast.memory().read(0xC000), BusRead::Driven(0x42));
+
+        // Compare against chunked stepping where every chunk is 1, 2, 3, 5, or 7
+        // T-states (forcing single-T-state fallback at every phase boundary).
+        for chunk_tstates in [1_u64, 2, 3, 5, 7] {
+            let mut stepped = make_machine();
+            let mut done = 0_u64;
+            while done < total_tstates {
+                let step = chunk_tstates.min(total_tstates - done);
+                let target = MachineTime::from_ticks(u128::from(done + step) * 3);
+                let report = stepped
+                    .run_sms_until_with_audio_policy_and_software_wait(
+                        AdvanceConstraints::new(target),
+                        step,
+                        sun_audio_policy::AudioProcessingMode::Enabled,
+                    )
+                    .unwrap();
+                assert_eq!(report.tstates_completed, step);
+                done += step;
+            }
+            assert_eq!(
+                stepped.bridge().snapshot(),
+                fast.bridge().snapshot(),
+                "bridge snapshot diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.psg().snapshot(),
+                fast.psg().snapshot(),
+                "psg snapshot diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.vdp().snapshot(),
+                fast.vdp().snapshot(),
+                "vdp snapshot diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.memory().read(0xC000),
+                fast.memory().read(0xC000),
+                "memory diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.performance_counters(),
+                fast.performance_counters(),
+                "performance counters diverged for chunk_tstates={chunk_tstates}"
+            );
+        }
     }
 }

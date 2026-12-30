@@ -470,57 +470,96 @@ impl TransactionDescriptor {
         self.cancellable_after_sample
     }
 
+    #[inline]
     pub fn opcode_fetch(key: TransactionKey, address: u16) -> Result<Self, TransactionError> {
-        Self::new(
+        Ok(Self {
             key,
-            BusOperation::OpcodeFetch,
+            operation: BusOperation::OpcodeFetch,
             address,
-            None,
-            &[SamplePlan {
-                marker_id: 0,
-                boundary: BusBoundary::M1OpcodeT3,
-                evidence: EvidenceClass::Fact,
-            }],
-            &[],
-            false,
-        )
+            write_data: None,
+            io_read_authorization: None,
+            interrupt_ack_authorization: None,
+            interrupt_ack_mode: None,
+            sample_plans: [
+                Some(SamplePlan {
+                    marker_id: 0,
+                    boundary: BusBoundary::M1OpcodeT3,
+                    evidence: EvidenceClass::Fact,
+                }),
+                None,
+                None,
+                None,
+            ],
+            commit_plans: [None; MAX_MARKERS],
+            sample_count: 1,
+            commit_count: 0,
+            cancellable_after_sample: false,
+            sample_reversibility: [Some(EffectReversibility::Unknown), None, None, None],
+            commit_reversibility: [None; MAX_MARKERS],
+        })
     }
 
+    #[inline]
     pub fn memory_read(key: TransactionKey, address: u16) -> Result<Self, TransactionError> {
-        Self::new(
+        Ok(Self {
             key,
-            BusOperation::MemoryRead,
+            operation: BusOperation::MemoryRead,
             address,
-            None,
-            &[SamplePlan {
-                marker_id: 0,
-                boundary: BusBoundary::MemoryReadT3,
-                evidence: EvidenceClass::Inference,
-            }],
-            &[],
-            false,
-        )
+            write_data: None,
+            io_read_authorization: None,
+            interrupt_ack_authorization: None,
+            interrupt_ack_mode: None,
+            sample_plans: [
+                Some(SamplePlan {
+                    marker_id: 0,
+                    boundary: BusBoundary::MemoryReadT3,
+                    evidence: EvidenceClass::Inference,
+                }),
+                None,
+                None,
+                None,
+            ],
+            commit_plans: [None; MAX_MARKERS],
+            sample_count: 1,
+            commit_count: 0,
+            cancellable_after_sample: false,
+            sample_reversibility: [Some(EffectReversibility::Unknown), None, None, None],
+            commit_reversibility: [None; MAX_MARKERS],
+        })
     }
 
+    #[inline]
     pub fn memory_write(
         key: TransactionKey,
         address: u16,
         data: u8,
     ) -> Result<Self, TransactionError> {
-        Self::new(
+        Ok(Self {
             key,
-            BusOperation::MemoryWrite,
+            operation: BusOperation::MemoryWrite,
             address,
-            Some(data),
-            &[],
-            &[CommitPlan {
-                marker_id: 0,
-                boundary: BusBoundary::MemoryWriteWrDeassert,
-                evidence: EvidenceClass::Fact,
-                authorization: None,
-            }],
-            false,
-        )
+            write_data: Some(data),
+            io_read_authorization: None,
+            interrupt_ack_authorization: None,
+            interrupt_ack_mode: None,
+            sample_plans: [None; MAX_MARKERS],
+            commit_plans: [
+                Some(CommitPlan {
+                    marker_id: 0,
+                    boundary: BusBoundary::MemoryWriteWrDeassert,
+                    evidence: EvidenceClass::Fact,
+                    authorization: None,
+                }),
+                None,
+                None,
+                None,
+            ],
+            sample_count: 0,
+            commit_count: 1,
+            cancellable_after_sample: false,
+            sample_reversibility: [None; MAX_MARKERS],
+            commit_reversibility: [Some(EffectReversibility::Unknown), None, None, None],
+        })
     }
 
     /// Legacy unauthenticated read constructor. It deliberately fails closed;
@@ -674,7 +713,57 @@ impl TransactionDescriptor {
             })
     }
 
+    #[inline]
     fn plans_valid(&self) -> bool {
+        if self.io_read_authorization.is_none()
+            && self.interrupt_ack_authorization.is_none()
+            && self.interrupt_ack_mode.is_none()
+        {
+            match self.operation {
+                BusOperation::OpcodeFetch | BusOperation::MemoryRead
+                    if self.sample_count == 1
+                        && self.commit_count == 0
+                        && self.write_data.is_none()
+                        && self.sample_plans[0].is_some_and(|p| {
+                            p.boundary != BusBoundary::IoWriteOperationCompletion
+                                && boundary_evidence_valid(p.boundary, p.evidence)
+                        })
+                        && self.sample_plans[1].is_none()
+                        && self.sample_plans[2].is_none()
+                        && self.sample_plans[3].is_none()
+                        && self.commit_plans.iter().all(Option::is_none)
+                        && self.sample_reversibility[0].is_some()
+                        && self.sample_reversibility[1].is_none()
+                        && self.sample_reversibility[2].is_none()
+                        && self.sample_reversibility[3].is_none()
+                        && self.commit_reversibility.iter().all(Option::is_none) =>
+                {
+                    return true;
+                }
+                BusOperation::MemoryWrite
+                    if self.sample_count == 0
+                        && self.commit_count == 1
+                        && self.write_data.is_some()
+                        && self.commit_plans[0].is_some_and(|p| {
+                            p.authorization.is_none()
+                                && p.boundary != BusBoundary::IoWriteOperationCompletion
+                                && boundary_evidence_valid(p.boundary, p.evidence)
+                        })
+                        && self.commit_plans[1].is_none()
+                        && self.commit_plans[2].is_none()
+                        && self.commit_plans[3].is_none()
+                        && self.sample_plans.iter().all(Option::is_none)
+                        && self.commit_reversibility[0].is_some()
+                        && self.commit_reversibility[1].is_none()
+                        && self.commit_reversibility[2].is_none()
+                        && self.commit_reversibility[3].is_none()
+                        && self.sample_reversibility.iter().all(Option::is_none) =>
+                {
+                    return true;
+                }
+                _ => {}
+            }
+        }
         if self.sample_count as usize > MAX_MARKERS || self.commit_count as usize > MAX_MARKERS {
             return false;
         }
@@ -1019,6 +1108,7 @@ pub enum CommitError<E> {
 }
 
 impl PendingBusTransaction {
+    #[inline]
     pub fn new(descriptor: TransactionDescriptor) -> Result<Self, TransactionError> {
         if !descriptor.plans_valid() {
             return Err(TransactionError::InvalidDescriptor);
@@ -1078,6 +1168,7 @@ impl PendingBusTransaction {
             .is_some_and(|(index, _)| self.commits[index].is_some())
     }
 
+    #[inline]
     pub fn begin(&mut self) -> Result<(), TransactionError> {
         match self.state {
             TransactionState::Created => {
@@ -1095,6 +1186,7 @@ impl PendingBusTransaction {
         }
     }
 
+    #[inline]
     pub fn record_wait_sample(
         &mut self,
         key: TransactionKey,
@@ -1272,6 +1364,7 @@ impl PendingBusTransaction {
         Ok(())
     }
 
+    #[inline]
     pub fn sample(
         &mut self,
         key: TransactionKey,

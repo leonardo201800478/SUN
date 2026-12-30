@@ -156,6 +156,7 @@ impl Z80BusAdapter {
         )
     }
 
+    #[inline]
     pub fn admit_action_with_device_authorizations(
         &mut self,
         action: Z80Action,
@@ -174,6 +175,42 @@ impl Z80BusAdapter {
                     None,
                     None,
                 ),
+                Z80Action::MemoryRead(pins) => (
+                    pins.transaction_id,
+                    BusOperation::MemoryRead,
+                    pins.address,
+                    None,
+                    false,
+                    None,
+                    None,
+                ),
+                Z80Action::MemoryWrite(pins) => (
+                    pins.transaction_id,
+                    BusOperation::MemoryWrite,
+                    pins.address,
+                    Some(pins.data),
+                    false,
+                    None,
+                    None,
+                ),
+                Z80Action::IoRead(pins) => (
+                    pins.transaction_id,
+                    BusOperation::IoRead,
+                    pins.port_address,
+                    None,
+                    false,
+                    None,
+                    None,
+                ),
+                Z80Action::IoWrite(pins) => (
+                    pins.transaction_id,
+                    BusOperation::IoWrite,
+                    pins.port_address,
+                    Some(pins.data),
+                    false,
+                    None,
+                    None,
+                ),
                 Z80Action::InterruptAcknowledge(pins) => (
                     pins.transaction_id,
                     BusOperation::InterruptAcknowledge,
@@ -188,51 +225,11 @@ impl Z80BusAdapter {
                     Some(pins),
                 ),
                 Z80Action::InterruptAcknowledgeComplete { .. }
-                | Z80Action::MemoryRead(_)
-                | Z80Action::MemoryWrite(_)
-                | Z80Action::IoRead(_)
-                | Z80Action::IoWrite(_)
                 | Z80Action::InternalTState { .. }
                 | Z80Action::NmiInternalTState { .. }
-                | Z80Action::InstructionBoundary { .. } => match action {
-                    Z80Action::MemoryRead(pins) => (
-                        pins.transaction_id,
-                        BusOperation::MemoryRead,
-                        pins.address,
-                        None,
-                        false,
-                        None,
-                        None,
-                    ),
-                    Z80Action::MemoryWrite(pins) => (
-                        pins.transaction_id,
-                        BusOperation::MemoryWrite,
-                        pins.address,
-                        Some(pins.data),
-                        false,
-                        None,
-                        None,
-                    ),
-                    Z80Action::IoRead(pins) => (
-                        pins.transaction_id,
-                        BusOperation::IoRead,
-                        pins.port_address,
-                        None,
-                        false,
-                        None,
-                        None,
-                    ),
-                    Z80Action::IoWrite(pins) => (
-                        pins.transaction_id,
-                        BusOperation::IoWrite,
-                        pins.port_address,
-                        Some(pins.data),
-                        false,
-                        None,
-                        None,
-                    ),
-                    _ => return Err(AdapterError::WrongOperation),
-                },
+                | Z80Action::InstructionBoundary { .. } => {
+                    return Err(AdapterError::WrongOperation);
+                }
             };
 
         let key = TransactionKey {
@@ -340,39 +337,14 @@ impl Z80BusAdapter {
             .map_err(AdapterError::Ledger)
         };
 
-        // A terminal retry is idempotent even while a newer transaction is
-        // pending. Preserve that precedence without constructing descriptors
-        // for ordinary pending T-state repetitions.
-        if m1_refresh {
-            if let Some(terminal) = self.terminal.as_ref()
-                && terminal.key() == key
-            {
-                return if terminal.operation() == BusOperation::OpcodeFetch {
-                    Ok(key)
-                } else {
-                    Err(AdapterError::InvalidInput)
-                };
-            }
-        } else if let Some(terminal) = self.terminal.as_ref()
-            && terminal.key() == key
+        // Fast path: repeated T-state actions for the currently pending
+        // transaction match `pending_key == Some(key)`. Since pending and
+        // terminal keys are always disjoint in a monotonic-ID adapter, check
+        // the pending match before inspecting `self.terminal`.
+        if let Some(pending) = self.pending.as_ref()
+            && pending.descriptor().key() == key
         {
-            let descriptor = build_descriptor()?;
-            return if terminal.descriptor() == &descriptor {
-                Ok(key)
-            } else {
-                Err(AdapterError::InvalidInput)
-            };
-        }
-
-        // A transaction descriptor is immutable for the lifetime of one
-        // admitted M-cycle. Repeated T-state actions compare against the
-        // retained descriptor, not a newly built/copy of its marker arrays
-        // and authorization payloads.
-        if let Some(pending) = self.pending.as_ref() {
             let pending_descriptor = pending.descriptor();
-            if pending_descriptor.key() != key {
-                return Err(AdapterError::PendingTransactionActive);
-            }
             if m1_refresh {
                 return if pending_descriptor.operation() == BusOperation::OpcodeFetch
                     && pending_descriptor.write_data() == write_data
@@ -433,6 +405,34 @@ impl Z80BusAdapter {
             };
         }
 
+        // A terminal retry is idempotent even while a newer transaction is
+        // pending. Preserve that precedence without constructing descriptors
+        // for ordinary pending T-state repetitions.
+        if m1_refresh {
+            if let Some(terminal) = self.terminal.as_ref()
+                && terminal.key() == key
+            {
+                return if terminal.operation() == BusOperation::OpcodeFetch {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::InvalidInput)
+                };
+            }
+        } else if let Some(terminal) = self.terminal.as_ref()
+            && terminal.key() == key
+        {
+            let descriptor = build_descriptor()?;
+            return if terminal.descriptor() == &descriptor {
+                Ok(key)
+            } else {
+                Err(AdapterError::InvalidInput)
+            };
+        }
+
+        if self.pending.is_some() {
+            return Err(AdapterError::PendingTransactionActive);
+        }
+
         if m1_refresh {
             if self
                 .terminal_through
@@ -461,6 +461,7 @@ impl Z80BusAdapter {
         Ok(key)
     }
 
+    #[inline]
     pub fn record_wait_sample(
         &mut self,
         key: TransactionKey,
@@ -491,6 +492,7 @@ impl Z80BusAdapter {
             .map_err(AdapterError::Ledger)
     }
 
+    #[inline]
     pub fn sample_read(
         &mut self,
         key: TransactionKey,
@@ -699,6 +701,7 @@ impl Z80BusAdapter {
     }
 
     /// Complete the transaction after the CPU has consumed its sample/receipt.
+    #[inline]
     pub fn complete(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
         let terminal = {
@@ -713,6 +716,140 @@ impl Z80BusAdapter {
         self.terminal_through = Some(key.id);
         self.clear_pending();
         Ok(())
+    }
+
+    /// Record a complete uninterrupted OpcodeFetch (M1) transaction with
+    /// inactive T2 WAIT and T3 opcode sample, leaving the adapter in the exact
+    /// same terminal state as phase-by-phase admission and completion.
+    #[inline]
+    pub fn record_completed_opcode_fetch(
+        &mut self,
+        transaction_id: u64,
+        address: u16,
+        wait_source: WaitSource,
+        opcode: u8,
+    ) -> Result<(WaitObservation, BusSample), AdapterError> {
+        if self.pending.is_some() {
+            return Err(AdapterError::PendingTransactionActive);
+        }
+        if self
+            .terminal_through
+            .is_some_and(|terminal| transaction_id <= terminal)
+        {
+            return Err(AdapterError::TransactionAlreadyTerminal);
+        }
+        let key = TransactionKey {
+            owner: self.owner,
+            id: transaction_id,
+            generation: self.generation,
+        };
+        let descriptor =
+            TransactionDescriptor::opcode_fetch(key, address).map_err(AdapterError::Ledger)?;
+        let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
+        pending.begin().map_err(AdapterError::Ledger)?;
+        let wait_obs = pending
+            .record_wait_sample(key, 0, wait_source, WaitBoundary::T2Falling, false)
+            .map_err(AdapterError::Ledger)?;
+        let sample = pending
+            .sample(key, 0, BusBoundary::M1OpcodeT3, u64::from(opcode))
+            .map_err(AdapterError::Ledger)?;
+        pending.complete().map_err(AdapterError::Ledger)?;
+        self.terminal = Some(pending.snapshot());
+        self.terminal_through = Some(transaction_id);
+        Ok((wait_obs, sample))
+    }
+
+    /// Record a complete uninterrupted 3-T-state MemoryRead transaction with
+    /// inactive T2 WAIT and T3 data sample.
+    #[inline]
+    pub fn record_completed_memory_read(
+        &mut self,
+        transaction_id: u64,
+        address: u16,
+        wait_source: WaitSource,
+        value: u8,
+    ) -> Result<(WaitObservation, BusSample), AdapterError> {
+        if self.pending.is_some() {
+            return Err(AdapterError::PendingTransactionActive);
+        }
+        if self
+            .terminal_through
+            .is_some_and(|terminal| transaction_id <= terminal)
+        {
+            return Err(AdapterError::TransactionAlreadyTerminal);
+        }
+        let key = TransactionKey {
+            owner: self.owner,
+            id: transaction_id,
+            generation: self.generation,
+        };
+        let descriptor =
+            TransactionDescriptor::memory_read(key, address).map_err(AdapterError::Ledger)?;
+        let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
+        pending.begin().map_err(AdapterError::Ledger)?;
+        let wait_obs = pending
+            .record_wait_sample(key, 0, wait_source, WaitBoundary::T2Falling, false)
+            .map_err(AdapterError::Ledger)?;
+        let sample = pending
+            .sample(key, 0, BusBoundary::MemoryReadT3, u64::from(value))
+            .map_err(AdapterError::Ledger)?;
+        pending.complete().map_err(AdapterError::Ledger)?;
+        self.terminal = Some(pending.snapshot());
+        self.terminal_through = Some(transaction_id);
+        Ok((wait_obs, sample))
+    }
+
+    /// Record a complete uninterrupted 3-T-state infallible MemoryWrite
+    /// transaction with inactive T2 WAIT and T3 WR-deassert commit.
+    #[inline]
+    pub fn record_completed_memory_write_infallible<F>(
+        &mut self,
+        transaction_id: u64,
+        address: u16,
+        data: u8,
+        effect_id: u64,
+        wait_source: WaitSource,
+        apply_effect: F,
+    ) -> Result<(WaitObservation, CommitReceipt), AdapterError>
+    where
+        F: FnOnce(),
+    {
+        if self.pending.is_some() {
+            return Err(AdapterError::PendingTransactionActive);
+        }
+        if self
+            .terminal_through
+            .is_some_and(|terminal| transaction_id <= terminal)
+        {
+            return Err(AdapterError::TransactionAlreadyTerminal);
+        }
+        let key = TransactionKey {
+            owner: self.owner,
+            id: transaction_id,
+            generation: self.generation,
+        };
+        let descriptor = TransactionDescriptor::memory_write(key, address, data)
+            .map_err(AdapterError::Ledger)?;
+        let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
+        pending.begin().map_err(AdapterError::Ledger)?;
+        let wait_obs = pending
+            .record_wait_sample(key, 0, wait_source, WaitBoundary::T2Falling, false)
+            .map_err(AdapterError::Ledger)?;
+        let receipt = match pending.commit_infallible(
+            key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            effect_id,
+            apply_effect,
+        ) {
+            Ok(receipt) => receipt,
+            Err(CommitError::Transaction(err)) => return Err(AdapterError::Ledger(err)),
+            Err(CommitError::Effect(never)) => match never {},
+        };
+        pending.complete().map_err(AdapterError::Ledger)?;
+        self.terminal = Some(pending.snapshot());
+        self.terminal_through = Some(transaction_id);
+        Ok((wait_obs, receipt))
     }
 
     /// Local ledger cancellation test hook. Production cancellation stays
