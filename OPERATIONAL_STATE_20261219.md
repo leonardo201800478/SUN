@@ -1,3 +1,7 @@
+> **SNAPSHOT HISTÓRICO — 20261219.** Este arquivo registra o estado da main no corte indicado. Foi supersedido pelo [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md); preservar os registros e SHAs abaixo como evidência histórica, não como status atual.
+
+---
+
 # SUN V2 — Estado operacional consolidado
 
 **Atualizado em:** 2026-12-19
