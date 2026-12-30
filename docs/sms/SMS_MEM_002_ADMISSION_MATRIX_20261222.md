@@ -4,7 +4,7 @@
 
 # SMS-MEM-002 — Sega mapper write admission matrix
 
-**Status:** OWNER SCOPE ACCEPTED; PR #2112 implements the bounded port `$3E` RAM-control extension; normative reconciliation and exact-SHA validation are in progress. PR #2111 (Z80 ED aliases) has been squash-merged independently.
+**Status:** HISTORICAL ADMISSION MATRIX — the bounded RAM-control and mapper software-compatibility paths described here were integrated by subsequent PRs; see the 30/12/2026 update above and current profile contract.
 **Historical baseline:** `main` `f0301eb7cb138b1c34c94b5037c1d7b541577e0a`.
 **Current integration base:** post-PR1 `main` `24d40abccb5472dfc7f22bcf2afba5e3baf97f46`.
 **Scope:** Sega mapper register writes `FFFC–FFFF`, canonical VDP I/O, bounded system-RAM enable control on low-byte port `$3E`, ROM bank selection, SRAM/RAM mapping, provenance, commit effects and replay.
