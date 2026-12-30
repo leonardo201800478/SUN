@@ -32,7 +32,13 @@ const BATTERY_SRAM_8K_SHA1: &[&str] = &[
 /// Return persistent SRAM capacity only for exact, evidence-backed ROM identities.
 pub fn verified_battery_sram_size(media: &SmsRuntimeMedia) -> Option<CartridgeSramSize> {
     let sha1 = media.sha1_hex();
-    BATTERY_SRAM_8K_SHA1.contains(&sha1.as_str()).then_some(CartridgeSramSize::KiB8)
+    verified_battery_sram_size_for_sha1(&sha1)
+}
+
+fn verified_battery_sram_size_for_sha1(sha1: &str) -> Option<CartridgeSramSize> {
+    BATTERY_SRAM_8K_SHA1
+        .contains(&sha1)
+        .then_some(CartridgeSramSize::KiB8)
 }
 
 /// Resolve the default host save directory when the user has not configured one.
@@ -102,8 +108,33 @@ pub fn save_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{load, save_atomic, save_path};
+    use super::{load, save_atomic, save_path, verified_battery_sram_size_for_sha1};
     use std::{fs, path::Path};
+
+    #[test]
+    fn known_battery_sram_roms_include_all_verified_phantasy_star_regions() {
+        for sha1 in [
+            "07fcf297be4f4c9d92cd3f119a7ac48467e06838",
+            "fd8dad6acb6fa75dc8e9bbaea2a7e9fd486fc2dd",
+            "c9a40ddd217c58dddcd6b5c0fe66c3a50d3e68e4",
+            "257ca76ebcd54c75a414ca7ce968fa59ea42f150",
+            "fbda0486b393708a89756bb57d116ad6007484e4",
+            "d0b964dd7cd8ccdd730de4d8e4bb2e87bea7686e",
+            "f952406bca4918ee91a89b27e949e224eae96d85",
+            "8dd7bb4f666f70f7f57687823d0068c9100af8e5",
+            "6bad7176011dd4bbd007498d167399daacde173d",
+            "8762239c339a084dfb8443cc38515301476bde28",
+            "a90e21e5961bcf2e10b715a009c04e7c2017a3b1",
+            "614b589080b732e17cc0d253e17216a72a268955",
+            "e73e836c353543e9f48315410b0d72278899ff59",
+        ] {
+            assert_eq!(verified_battery_sram_size_for_sha1(sha1), Some(sun_sms_memory::CartridgeSramSize::KiB8));
+        }
+        assert_eq!(verified_battery_sram_size_for_sha1("unknown"), None);
+        // Evidence-only, unlicensed or volatile RAM identities are intentionally excluded.
+        assert_eq!(verified_battery_sram_size_for_sha1("52b2aa52a1c96e15869498a8e42b074705070007"), None);
+        assert_eq!(verified_battery_sram_size_for_sha1("60e2b6ec69d73dd73c1ef846634942c81800655b"), None);
+    }
 
     #[test]
     fn save_path_uses_rom_stem_and_srm_extension() {
