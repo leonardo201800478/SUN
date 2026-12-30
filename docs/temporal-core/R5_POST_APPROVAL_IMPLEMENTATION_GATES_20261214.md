@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** os estados G1/G3 que estavam condicionados à ausência de runtime SMS são históricos. O runtime executável foi integrado desde então, mas isso não fecha automaticamente os gates de snapshot global, integração temporal completa, I/O físico ou gameplay. Reavaliar cada gate com evidência atual e manter UNKNOWN/NOT RUN onde ainda não há teste. A decisão R5 Modelo F permanece vigente.
+
+---
+
 # SUN V2 — gates de implementação e habilitação pós-R5
 
 **Date:** 2026-12-14
