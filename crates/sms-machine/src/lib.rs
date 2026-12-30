@@ -414,6 +414,7 @@ pub struct SmsMachine {
     performance_counters: SmsMachinePerformanceCounters,
     profile_recorder: ProfileRecorder,
     deep_prefix_state: u8,
+    is_sms1_software_compat: bool,
 }
 
 impl SmsMachine {
@@ -462,6 +463,7 @@ impl SmsMachine {
         );
         let adapter = Z80BusAdapter::new(context.z80_owner, context.generation);
         let bridge = Z80ChronosBridge::new(clock, cpu, adapter);
+        let is_sms1_software_compat = compute_is_sms1_software_compatibility_context(&context);
 
         Self {
             context,
@@ -487,6 +489,7 @@ impl SmsMachine {
             performance_counters: SmsMachinePerformanceCounters::default(),
             profile_recorder: ProfileRecorder::default(),
             deep_prefix_state: 0,
+            is_sms1_software_compat,
         }
     }
 
@@ -655,20 +658,27 @@ impl SmsMachine {
         }
     }
 
+    #[inline]
     fn is_sms1_software_compatibility_context(&self) -> bool {
-        let expected_profile = SMS1_NTSC_JAPAN.profile_identity();
-        let expected_model = SoftwareDeviceModelIdentity::new(
-            SMS1_NTSC_JAPAN.id(),
-            SMS1_NTSC_JAPAN.revision(),
-            SMS1_NTSC_JAPAN.contract_revision(),
-        );
-        expected_profile == Some(self.context.profile)
-            && self.context.device_model.contract_identity() == expected_model
-            && self.context.hardware.family() == "sms-physical-identity-unresolved"
-            && self.context.hardware.revision() == sun_device_contracts::DeviceRevision::Unknown
-            && self.context.sms_hardware_profile.is_none()
+        self.is_sms1_software_compat
     }
+}
 
+fn compute_is_sms1_software_compatibility_context(context: &SmsMachineContext) -> bool {
+    let expected_profile = SMS1_NTSC_JAPAN.profile_identity();
+    let expected_model = SoftwareDeviceModelIdentity::new(
+        SMS1_NTSC_JAPAN.id(),
+        SMS1_NTSC_JAPAN.revision(),
+        SMS1_NTSC_JAPAN.contract_revision(),
+    );
+    expected_profile == Some(context.profile)
+        && context.device_model.contract_identity() == expected_model
+        && context.hardware.family() == "sms-physical-identity-unresolved"
+        && context.hardware.revision() == sun_device_contracts::DeviceRevision::Unknown
+        && context.sms_hardware_profile.is_none()
+}
+
+impl SmsMachine {
     /// Resolve an exact operation capability from this immutable machine context.
     /// Software compatibility uses its separate registry and leaves all physical
     /// identity fields UNKNOWN; hardware-backed operations retain the nine-field path.
@@ -1241,6 +1251,335 @@ impl SmsMachine {
             } else {
                 None
             };
+
+            // Uninterrupted M1 (4T), 3T MemoryRead, and enabled-RAM MemoryWrite
+            // cycles under the SMS1 software-compatibility WAIT policy can be
+            // committed as one exact CHRONOS interval when no horizon, deadline,
+            // external boundary, or causal limit falls inside the cycle.
+            if SOFTWARE_WAIT
+                && !wait_required
+                && wait_input.is_none()
+                && self.is_sms1_software_compat
+            {
+                let remaining = max_tstates - tstates_completed;
+                enum FastMCycle {
+                    M1 {
+                        transaction_id: u64,
+                        address: u16,
+                        opcode: u8,
+                    },
+                    MemoryRead {
+                        transaction_id: u64,
+                        address: u16,
+                        value: u8,
+                    },
+                    MemoryWrite {
+                        transaction_id: u64,
+                        address: u16,
+                        data: u8,
+                        effect_id: u64,
+                    },
+                }
+                let candidate = match action {
+                    Z80Action::M1(pins) if pins.phase == M1Phase::T1 && remaining >= 4 => {
+                        match self.memory.read(pins.address) {
+                            BusRead::Driven(opcode) => Some((
+                                4_u8,
+                                FastMCycle::M1 {
+                                    transaction_id: pins.transaction_id,
+                                    address: pins.address,
+                                    opcode,
+                                },
+                            )),
+                            _ => None,
+                        }
+                    }
+                    Z80Action::MemoryRead(pins)
+                        if pins.phase == sun_z80_core::MemoryReadPhase::T1
+                            && remaining >= 3
+                            && self.bridge.cpu().is_three_tstate_memory_read_t1() =>
+                    {
+                        match self.memory.read(pins.address) {
+                            BusRead::Driven(value) => Some((
+                                3_u8,
+                                FastMCycle::MemoryRead {
+                                    transaction_id: pins.transaction_id,
+                                    address: pins.address,
+                                    value,
+                                },
+                            )),
+                            _ => None,
+                        }
+                    }
+                    Z80Action::MemoryWrite(pins)
+                        if pins.phase == MemoryWritePhase::T1
+                            && remaining >= 3
+                            && pins.address >= SYSTEM_RAM_START
+                            && pins.address <= SYSTEM_RAM_MIRROR_END
+                            && self.memory.memory_control().system_ram_enabled()
+                            && self.pending_mapper_write_authorization.is_none() =>
+                    {
+                        pins.transaction_id.checked_add(1).map(|effect_id| {
+                            (
+                                3_u8,
+                                FastMCycle::MemoryWrite {
+                                    transaction_id: pins.transaction_id,
+                                    address: pins.address,
+                                    data: pins.data,
+                                    effect_id,
+                                },
+                            )
+                        })
+                    }
+                    _ => None,
+                };
+
+                if let Some((cycle_tstates, fast_cycle)) = candidate {
+                    enum FastPreflightAbort {
+                        Fallback,
+                        PsgUnresolved,
+                        PsgClock(sun_sms_psg::PsgError),
+                    }
+                    let mut psg_after_cycle = self.psg;
+                    let mut staged_sample: Option<SmsPsgCaptureSample> = None;
+                    let phase_before = self.psg.input_divider_phase();
+                    let available_capture = if CAPTURE_PSG {
+                        psg_capture
+                            .as_deref()
+                            .map(|output| output.len().saturating_sub(*capture_written))
+                            .unwrap_or(0)
+                    } else {
+                        0
+                    };
+                    let profiling = self.profile_recorder.is_enabled();
+                    let cycle_started = profiling.then(std::time::Instant::now);
+                    let mut psg_profile_ns: Option<u64> = None;
+                    let mut capture_sample_clock: Option<u128> = None;
+                    let mut capture_output: Option<PsgDigitalOutput> = None;
+                    let preflight = |cycles: u128| -> Result<(), FastPreflightAbort> {
+                        if !advance_psg_clock {
+                            return Ok(());
+                        }
+                        let started = profiling.then(std::time::Instant::now);
+                        if CAPTURE_PSG {
+                            let mut out_buf = [PsgDigitalOutput {
+                                channel_logic_levels: [false; 4],
+                                attenuation: [0; 4],
+                            }; 1];
+                            let res =
+                                psg_after_cycle.advance_input_clocks_into(cycles, &mut out_buf);
+                            if let Some(s) = started {
+                                psg_profile_ns =
+                                    Some(s.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64);
+                            }
+                            match res {
+                                Ok(report) => {
+                                    if report.internal_ticks > 0 {
+                                        if available_capture == 0 || report.internal_ticks > 1 {
+                                            return Err(FastPreflightAbort::Fallback);
+                                        }
+                                        capture_sample_clock = Some(u128::from(
+                                            INPUT_CLOCK_DIVIDER.saturating_sub(phase_before),
+                                        ));
+                                        capture_output = Some(out_buf[0]);
+                                    }
+                                    Ok(())
+                                }
+                                Err(sun_sms_psg::PsgError::OutputBufferTooSmall { .. }) => {
+                                    Err(FastPreflightAbort::Fallback)
+                                }
+                                Err(
+                                    sun_sms_psg::PsgError::Tone2NoiseClockBlocked
+                                    | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
+                                ) => Err(FastPreflightAbort::PsgUnresolved),
+                                Err(error) => Err(FastPreflightAbort::PsgClock(error)),
+                            }
+                        } else {
+                            let res = psg_after_cycle.advance_input_clocks(cycles);
+                            if let Some(s) = started {
+                                psg_profile_ns =
+                                    Some(s.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64);
+                            }
+                            match res {
+                                Ok(_) => Ok(()),
+                                Err(
+                                    sun_sms_psg::PsgError::Tone2NoiseClockBlocked
+                                    | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
+                                ) => Err(FastPreflightAbort::PsgUnresolved),
+                                Err(error) => Err(FastPreflightAbort::PsgClock(error)),
+                            }
+                        }
+                    };
+
+                    // Pre-compute capture timestamp before committing clock if a
+                    // /16 PSG edge falls inside this M-cycle.
+                    let pre_capture_time = if CAPTURE_PSG
+                        && advance_psg_clock
+                        && u16::from(phase_before) + u16::from(cycle_tstates)
+                            >= u16::from(INPUT_CLOCK_DIVIDER)
+                    {
+                        let clock_idx =
+                            u128::from(INPUT_CLOCK_DIVIDER.saturating_sub(phase_before));
+                        Some(
+                            self.bridge
+                                .edge_time_after_tstates(clock_idx)
+                                .map_err(SmsMachineError::Bridge)?,
+                        )
+                    } else {
+                        None
+                    };
+
+                    let exec_res = match fast_cycle {
+                        FastMCycle::M1 {
+                            transaction_id,
+                            address,
+                            opcode,
+                        } => self
+                            .bridge
+                            .try_execute_uninterrupted_m1(
+                                transaction_id,
+                                address,
+                                WaitSource::SoftwareProfile,
+                                opcode,
+                                constraints,
+                                preflight,
+                            )
+                            .map_err(SmsMachineError::Bridge)?,
+                        FastMCycle::MemoryRead {
+                            transaction_id,
+                            address,
+                            value,
+                        } => self
+                            .bridge
+                            .try_execute_uninterrupted_memory_read(
+                                transaction_id,
+                                address,
+                                WaitSource::SoftwareProfile,
+                                value,
+                                constraints,
+                                preflight,
+                            )
+                            .map_err(SmsMachineError::Bridge)?,
+                        FastMCycle::MemoryWrite {
+                            transaction_id,
+                            address,
+                            data,
+                            effect_id,
+                        } => {
+                            let memory = &mut self.memory;
+                            self.bridge
+                                .try_execute_uninterrupted_memory_write_infallible(
+                                    transaction_id,
+                                    address,
+                                    data,
+                                    effect_id,
+                                    WaitSource::SoftwareProfile,
+                                    constraints,
+                                    preflight,
+                                    || {
+                                        let _ = memory.write(address, data);
+                                    },
+                                )
+                                .map_err(SmsMachineError::Bridge)?
+                        }
+                    };
+
+                    if let Some(elapsed_ns) = psg_profile_ns {
+                        self.profile_recorder.record_work(
+                            ProfileMetric::Psg,
+                            elapsed_ns,
+                            u64::from(cycle_tstates),
+                        );
+                    }
+
+                    match exec_res {
+                        Ok(true) => {
+                            if let Some(started) = cycle_started {
+                                self.profile_recorder.record_work(
+                                    ProfileMetric::Chronos,
+                                    started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64,
+                                    u64::from(cycle_tstates),
+                                );
+                            }
+                            if advance_psg_clock {
+                                self.psg = psg_after_cycle;
+                                self.performance_counters.psg_input_clocks_advanced = self
+                                    .performance_counters
+                                    .psg_input_clocks_advanced
+                                    .saturating_add(u64::from(cycle_tstates));
+                            }
+                            if CAPTURE_PSG
+                                && let (Some(_), Some(out), Some(at)) =
+                                    (capture_sample_clock, capture_output, pre_capture_time)
+                            {
+                                staged_sample = Some(SmsPsgCaptureSample { at, output: out });
+                            }
+                            if let Some(sample) = staged_sample {
+                                let output = psg_capture.as_deref_mut().expect(
+                                    "capture specialization requires caller-owned output storage",
+                                );
+                                output[*capture_written] = sample;
+                                *capture_written += 1;
+                            }
+                            self.performance_counters.z80_tstates_completed = self
+                                .performance_counters
+                                .z80_tstates_completed
+                                .saturating_add(u64::from(cycle_tstates));
+                            self.performance_counters.chronos_clock_cycles_advanced = self
+                                .performance_counters
+                                .chronos_clock_cycles_advanced
+                                .saturating_add(u64::from(cycle_tstates));
+                            self.performance_counters.wait_samples_recorded = self
+                                .performance_counters
+                                .wait_samples_recorded
+                                .saturating_add(1);
+                            self.performance_counters.bus_transactions_completed = self
+                                .performance_counters
+                                .bus_transactions_completed
+                                .saturating_add(1);
+                            match fast_cycle {
+                                FastMCycle::M1 { opcode, .. } => {
+                                    self.performance_counters.memory_read_transactions = self
+                                        .performance_counters
+                                        .memory_read_transactions
+                                        .saturating_add(1);
+                                    if self.profile_mode() == ProfileMode::Deep {
+                                        self.observe_deep_opcode_sample(opcode);
+                                    }
+                                }
+                                FastMCycle::MemoryRead { .. } => {
+                                    self.performance_counters.memory_read_transactions = self
+                                        .performance_counters
+                                        .memory_read_transactions
+                                        .saturating_add(1);
+                                }
+                                FastMCycle::MemoryWrite { .. } => {
+                                    self.performance_counters.memory_write_transactions = self
+                                        .performance_counters
+                                        .memory_write_transactions
+                                        .saturating_add(1);
+                                }
+                            }
+                            tstates_completed += u64::from(cycle_tstates);
+                            continue;
+                        }
+                        Ok(false) | Err(FastPreflightAbort::Fallback) => {}
+                        Err(FastPreflightAbort::PsgUnresolved) => {
+                            return Ok(finish(
+                                self,
+                                tstates_completed,
+                                instructions_completed,
+                                SmsCpuRunStopReason::BlockUnresolved {
+                                    reason: MachineStepBlockReason::PsgClockUnresolved,
+                                },
+                            ));
+                        }
+                        Err(FastPreflightAbort::PsgClock(error)) => {
+                            return Err(SmsMachineError::PsgClock(error));
+                        }
+                    }
+                }
+            }
 
             // Internal CPU-local spans can be consumed as one exact CHRONOS
             // interval. The bridge rejects any span containing a bus transaction,
@@ -10706,5 +11045,137 @@ mod tests {
         );
         assert_eq!(read_receipt.sampled_value(0), Some(0x5A));
         assert!(!partitioned.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn chronos_m_cycle_fast_path_matches_single_tstate_stepping_bit_for_bit() {
+        // Exercises M1 (4T), 3T MemoryRead (LD A,n / LD HL,nn / LD A,(HL)),
+        // enabled System RAM MemoryWrite (LD (HL),A), 4T MemoryRead (INC (HL)),
+        // and InternalTState (DJNZ) under sms1-ntsc-japan software WAIT + PSG.
+        let program: &[u8] = &[
+            0x21, 0x00, 0xC0, // LD HL,$C000
+            0x3E, 0x41, // LD A,$41
+            0x77, // LD (HL),A
+            0x34, // INC (HL) -> 4T MemoryRead + MemoryWrite
+            0x7E, // LD A,(HL)
+            0x06, 0x03, // LD B,3
+            0x10, 0xFE, // DJNZ -2 (taken twice, not taken once)
+            0x00, // NOP
+        ];
+        let make_machine = || {
+            let mut rom = vec![0; 8 * 0x4000];
+            rom[..program.len()].copy_from_slice(program);
+            let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+            let memory = SmsMemory::new(
+                cartridge,
+                MemoryControl::from_port_value(0xAB),
+                [0; SYSTEM_RAM_BYTES],
+            );
+            let vdp = SmsVdp::new(sun_sms_vdp::SmsVdpInitialState {
+                part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+                registers: [0; sun_sms_vdp::REGISTER_COUNT],
+                vram: Box::new([0; sun_sms_vdp::VRAM_BYTES]),
+                cram: [0; sun_sms_vdp::CRAM_BYTES],
+                address: 0,
+                code: 0,
+                read_buffer: 0,
+                control_pending: false,
+                first_control_byte: 0,
+                frame_interrupt_pending: false,
+                line_interrupt_pending: false,
+                sprite_overflow: false,
+                sprite_collision: false,
+                line_counter: 0,
+            })
+            .unwrap();
+            let psg = SmsPsg::new(sun_sms_psg::SmsPsgSnapshotV1 {
+                tone_periods: [1; 3],
+                attenuation: [15; 4],
+                noise_control: 0,
+                latched_register: 0,
+                input_divider_phase: 0,
+                tone_counters: [1; 3],
+                tone_outputs: [false; 3],
+                noise_counter: 1,
+                noise_counter_output: false,
+                lfsr: 0x8000,
+                noise_clock_model: sun_sms_psg::NoiseClockModel::SmsPowerCounterObservation,
+                tone_counter_write_policy:
+                    sun_sms_psg::ToneCounterWritePolicy::PreserveCurrentCounter,
+                noise_divider_write_policy:
+                    sun_sms_psg::NoiseDividerWritePolicy::PreserveCurrentPhase,
+                tone2_noise_clock_policy: sun_sms_psg::Tone2NoiseClockPolicy::BlockUnresolved,
+            })
+            .unwrap();
+            SmsMachine::new_with_architectural_state(
+                software_compatibility_context(),
+                ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO),
+                Z80Registers::default(),
+                Z80ArchitecturalState::synthetic_zeroed(),
+                memory,
+                vdp,
+                psg,
+            )
+        };
+
+        let total_tstates: u64 = 96;
+        let mut fast = make_machine();
+        let fast_target = MachineTime::from_ticks(u128::from(total_tstates) * 3);
+        let fast_report = fast
+            .run_sms_until_with_audio_policy_and_software_wait(
+                AdvanceConstraints::new(fast_target),
+                total_tstates,
+                sun_audio_policy::AudioProcessingMode::Enabled,
+            )
+            .unwrap();
+        assert_eq!(fast_report.tstates_completed, total_tstates);
+        assert_eq!(fast.current_time(), fast_target);
+        assert_eq!(fast.bridge().cpu().registers().a, 0x42);
+        assert_eq!(fast.memory().read(0xC000), BusRead::Driven(0x42));
+
+        // Compare against chunked stepping where every chunk is 1, 2, 3, 5, or 7
+        // T-states (forcing single-T-state fallback at every phase boundary).
+        for chunk_tstates in [1_u64, 2, 3, 5, 7] {
+            let mut stepped = make_machine();
+            let mut done = 0_u64;
+            while done < total_tstates {
+                let step = chunk_tstates.min(total_tstates - done);
+                let target = MachineTime::from_ticks(u128::from(done + step) * 3);
+                let report = stepped
+                    .run_sms_until_with_audio_policy_and_software_wait(
+                        AdvanceConstraints::new(target),
+                        step,
+                        sun_audio_policy::AudioProcessingMode::Enabled,
+                    )
+                    .unwrap();
+                assert_eq!(report.tstates_completed, step);
+                done += step;
+            }
+            assert_eq!(
+                stepped.bridge().snapshot(),
+                fast.bridge().snapshot(),
+                "bridge snapshot diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.psg().snapshot(),
+                fast.psg().snapshot(),
+                "psg snapshot diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.vdp().snapshot(),
+                fast.vdp().snapshot(),
+                "vdp snapshot diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.memory().read(0xC000),
+                fast.memory().read(0xC000),
+                "memory diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.performance_counters(),
+                fast.performance_counters(),
+                "performance counters diverged for chunk_tstates={chunk_tstates}"
+            );
+        }
     }
 }

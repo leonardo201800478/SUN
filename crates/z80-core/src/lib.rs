@@ -5051,6 +5051,27 @@ impl Z80 {
         Ok(())
     }
 
+    /// Returns true if the active action is a MemoryRead T1 phase that completes
+    /// in exactly three T-states (T1, T2, T3) without a T4 phase.
+    #[inline]
+    pub const fn is_three_tstate_memory_read_t1(&self) -> bool {
+        matches!(
+            self.execution,
+            Execution::MemoryRead(read)
+                if matches!(read.phase, MemoryReadPhase::T1)
+                    && !matches!(
+                        read.purpose,
+                        MemoryReadPurpose::IncDecIndirectHl { .. }
+                            | MemoryReadPurpose::IndexedIncDec { .. }
+                            | MemoryReadPurpose::CallAddressHigh { .. }
+                            | MemoryReadPurpose::ExSpHlHigh { .. }
+                            | MemoryReadPurpose::CbBit { .. }
+                            | MemoryReadPurpose::CbMemory { .. }
+                            | MemoryReadPurpose::IndexedCbEffective { .. }
+                    )
+        )
+    }
+
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::MemoryRead(mut read) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
