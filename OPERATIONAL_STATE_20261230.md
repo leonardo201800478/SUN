@@ -3,7 +3,7 @@
 **Data:** 30/12/2026
 **Branch de referência:** `main`
 **SHA de referência:** `08183570a31a9e1313272566b73561b952dc3096`
-**Escopo:** estado observado no repositório até o commit acima. Este documento substitui os resumos operacionais anteriores como ponto de entrada; não reescreve nem invalida evidências históricas.
+**Escopo:** estado de código observado até o commit acima. A PR documental #2245 foi integrada por squash em `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0` sem alterar código de produção. Este documento substitui os resumos operacionais anteriores como ponto de entrada; não reescreve nem invalida evidências históricas.
 
 ## 1. Resumo executivo
 
