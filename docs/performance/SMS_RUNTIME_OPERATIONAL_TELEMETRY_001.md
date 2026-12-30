@@ -127,3 +127,12 @@ The implementation candidate includes discriminating tests for:
 - host log configuration, bounded queueing and orderly file flush.
 
 The deterministic instrumentation and reporting tests must pass on the exact PR HEAD before the implementation is considered delivered. No runtime cost or profiling overhead is claimed as measured until the corresponding CI/local output is available. No gameplay baseline is claimed without the accepted real workload.
+
+
+## Addendum — PR #2238 profiling boundary (2026-12-29)
+
+The runtime now stages the PSG input-clock candidate in the CHRONOS grant preflight, before virtual-time commit. Consequently, `chronos_grant_path_inclusive` includes the preflight callback when a Z80 T-state crosses a PSG input-clock edge. The `psg_input_clock` span is nested within that inclusive grant path; these values must not be summed or interpreted as independent exclusive costs.
+
+The reported approximately 18 ms for `chronos_grant_path_inclusive` remains an **OBSERVATION** supplied from a local run. It has not yet been reproduced by the controlled benchmark and is not evidence that CHRONOS alone consumes that duration. The benchmark now captures internal CHRONOS/Z80/bus/VDP/PSG profile histograms in a separate profiled replay, while retaining an unprofiled integrated-frame timing series.
+
+The integrated benchmark remains a synthetic workload (all-NOP cartridge, 1:1 software clock, fixed raster boundaries). It can establish comparative host-cost evidence on the same runner, but it is not a gameplay-throughput or physical hardware-timing claim.

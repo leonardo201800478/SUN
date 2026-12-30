@@ -386,26 +386,25 @@ fn scripted_input(frame: u64) -> SmsControllerInput {
     // Pulse controls for one software frame. Holding START/RESET for 60 frames
     // repeatedly restarts games such as 2048-SMS and invalidates gameplay checks.
     match frame {
-        // Let cartridge startup and VDP initialization finish before the
-        // first edge-triggered game action. A button held during the first
-        // boot frame can be consumed before the title/game loop polls input.
-        30 => SmsControllerInput {
+        // The 2048-SMS title screen is first visible after its VDP startup.
+        // Send Button 1 after that point, then exercise directions on later frames.
+        90 => SmsControllerInput {
             player1_button_1: true,
             ..SmsControllerInput::default()
         },
-        90 => SmsControllerInput {
+        150 => SmsControllerInput {
             player1_right: true,
             ..SmsControllerInput::default()
         },
-        150 => SmsControllerInput {
+        210 => SmsControllerInput {
             player1_up: true,
             ..SmsControllerInput::default()
         },
-        210 => SmsControllerInput {
+        270 => SmsControllerInput {
             player1_left: true,
             ..SmsControllerInput::default()
         },
-        270 => SmsControllerInput {
+        330 => SmsControllerInput {
             player1_down: true,
             ..SmsControllerInput::default()
         },
@@ -504,4 +503,21 @@ fn save_ppm(
     }
     writer.flush()?;
     Ok(path)
+}
+
+
+#[cfg(test)]
+mod scripted_input_tests {
+    use super::{SmsControllerInput, scripted_input};
+
+    #[test]
+    fn start_pulse_occurs_after_title_startup_and_directions_are_one_frame_pulses() {
+        assert_eq!(scripted_input(30), SmsControllerInput::default());
+        assert!(scripted_input(90).player1_button_1);
+        assert!(scripted_input(150).player1_right);
+        assert!(scripted_input(210).player1_up);
+        assert!(scripted_input(270).player1_left);
+        assert!(scripted_input(330).player1_down);
+        assert_eq!(scripted_input(331), SmsControllerInput::default());
+    }
 }

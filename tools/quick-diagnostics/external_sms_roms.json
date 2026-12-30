@@ -63,7 +63,7 @@
       "require_psg": false,
       "focus": ["fixed 32 KiB cartridge", "Mode 4 tilemap", "controller input", "game-state updates"],
       "runtime_acceptance": false,
-      "runtime_acceptance_reason": "Exploratory only: on HEAD dbf7b3b, 360/360 frames completed in Mode 4, but only 27/360 met the visible-frame threshold; output returned to fully black for long intervals (max 3 colors, max 28,713 non-black pixels). The game loop continued executing, but sustained gameplay/rendering has not been demonstrated. Preserve captures and investigate the VDP/game-state path; do not weaken the acceptance threshold or claim runtime acceptance."
+      "runtime_acceptance_reason": "Exploratory only: the current PR run renders a stable 4-color Mode 4 title screen in the frame-90 capture, but the prior Button 1 pulse occurred at frame 30 before the title/game loop was polling input. No gameplay-state transition was demonstrated. The probe now sends Button 1 at frame 90 and directional pulses later; keep exploratory until a subsequent run proves changing gameplay frames."
     },
     {
       "id": "skyhaul-v0.0.1",
