@@ -431,7 +431,11 @@ fn create_session(
             SmsRuntimeBootMode::WithCatalogBios { entry, image }
         }
     };
-    let sram_size = media.as_ref().and_then(sram_store::verified_battery_sram_size);
+    let sram_size = media.as_ref().and_then(|item| {
+        (profile.id() == SMS1_NTSC_JAPAN.id())
+            .then(|| sram_store::verified_battery_sram_size(item))
+            .flatten()
+    });
     let sram_path = media.as_ref().and_then(|item| {
         sram_size.and_then(|_| sram_store::save_path(sram_directory, item.source()))
     });
@@ -510,7 +514,9 @@ fn run_sms_worker(
     };
     let observability = ObservabilityConfig::from_env();
     let sram_save_path = media.as_ref().and_then(|item| {
-        sram_store::verified_battery_sram_size(item)
+        (profile.id() == SMS1_NTSC_JAPAN.id())
+            .then(|| sram_store::verified_battery_sram_size(item))
+            .flatten()
             .and_then(|_| sram_store::save_path(&sram_directory, item.source()))
     });
     let mut session = match create_session(
