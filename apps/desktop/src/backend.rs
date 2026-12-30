@@ -15,8 +15,10 @@ use crate::audio_output::{
     create_sms1_session_with_audio_policy,
 };
 use crate::telemetry::ObservabilityConfig;
+use crate::sram_store;
 use sun_audio_policy::AudioProcessingMode;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
+use sun_sms_memory::CartridgeSramSize;
 use sun_sms_runtime::{
     ProfileSnapshot, SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE,
     SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT, SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL,
@@ -405,6 +407,7 @@ fn create_session(
     profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
+    sram_directory: &Path,
     audio_policy: AudioProcessingMode,
     audio_dsp: &AudioDspSettings,
 ) -> Result<DesktopAudioSession, String> {
@@ -428,13 +431,27 @@ fn create_session(
             SmsRuntimeBootMode::WithCatalogBios { entry, image }
         }
     };
-    let mut runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode(
+    let sram_size = media.as_ref().and_then(sram_store::verified_battery_sram_size);
+    let sram_path = media.as_ref().and_then(|item| {
+        sram_size.and_then(|_| sram_store::save_path(sram_directory, item.source()))
+    });
+    let initial_sram = match (sram_path.as_deref(), sram_size) {
+        (Some(path), Some(size)) => sram_store::load(path, size.bytes())
+            .map_err(|error| format!("Não foi possível validar SRAM {}: {error}", path.display()))?,
+        _ => None,
+    };
+    let mut runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode_and_sram(
         media,
         profile,
         owner,
         runtime_boot_mode,
+        sram_size,
     )
     .map_err(|error| format!("Composição do runtime SMS recusada: {error}"))?;
+    if let Some(contents) = initial_sram {
+        runtime.load_cartridge_sram(&contents)
+            .map_err(|error| format!("SRAM existente incompatível com o perfil da ROM: {error}"))?;
+    }
     runtime.set_sprite_limit_mode(sprite_limit_mode);
     create_sms1_session_with_audio_policy(
         runtime,
@@ -492,6 +509,10 @@ fn run_sms_worker(
         }
     };
     let observability = ObservabilityConfig::from_env();
+    let sram_save_path = media.as_ref().and_then(|item| {
+        sram_store::verified_battery_sram_size(item)
+            .and_then(|_| sram_store::save_path(&sram_directory, item.source()))
+    });
     let mut session = match create_session(
         media,
         profile,
@@ -524,7 +545,8 @@ fn run_sms_worker(
     run_sms_worker_loop(
         session,
         media_path,
-        sram_directory,
+        sram_save_path,
+        sram_directory.clone(),
         sprite_limit_mode,
         commands,
         frames,
@@ -563,6 +585,7 @@ fn next_deadline_miss_count(
 fn run_sms_worker_loop<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     media_path: Option<PathBuf>,
+    sram_save_path: Option<PathBuf>,
     sram_directory: PathBuf,
     sprite_limit_mode: SpriteLimitMode,
     commands: Receiver<WorkerCommand>,
@@ -670,6 +693,7 @@ fn run_sms_worker_loop<S, R>(
                 }
                 Ok(WorkerCommand::SetSpriteLimitMode(mode)) => sprite_limit_mode = mode,
                 Ok(WorkerCommand::Stop) | Err(_) => {
+                    persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
                     stop_worker_session(&mut session, &statuses);
                     break;
                 }
@@ -704,6 +728,7 @@ fn run_sms_worker_loop<S, R>(
                 continue;
             }
             Ok(WorkerCommand::Reset) => {
+                persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
                 match on_reset(&mut session, media_path.as_deref(), sprite_limit_mode) {
                     Ok(()) => {
                         session.set_profile_mode(observability.mode);
@@ -747,6 +772,7 @@ fn run_sms_worker_loop<S, R>(
                 continue;
             }
             Ok(WorkerCommand::Stop) | Err(TryRecvError::Disconnected) => {
+                persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
                 stop_worker_session(&mut session, &statuses);
                 break;
             }
@@ -967,6 +993,28 @@ fn pace_until_deadline(deadline: Instant) {
     }
 }
 
+fn persist_session_sram<S: PcmSink>(
+    session: &SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
+    path: Option<&Path>,
+    statuses: &Sender<WorkerStatus>,
+) {
+    let (Some(path), Some(bytes)) = (path, session.runtime().cartridge_sram()) else {
+        return;
+    };
+    if let Err(error) = sram_store::save_atomic(path, bytes) {
+        let _ = statuses.send(WorkerStatus::Info(format!(
+            "Falha ao persistir SRAM em {}: {error}",
+            path.display()
+        )));
+    } else {
+        let _ = statuses.send(WorkerStatus::Info(format!(
+            "SRAM salva: {} ({} bytes)",
+            path.display(),
+            bytes.len()
+        )));
+    }
+}
+
 fn stop_worker_session<S: PcmSink>(
     session: &mut SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     statuses: &Sender<WorkerStatus>,
@@ -1037,6 +1085,7 @@ fn reset_session(
         profile,
         sprite_limit_mode,
         boot_mode,
+        sram_directory,
         audio_policy,
         audio_dsp,
     )?;
