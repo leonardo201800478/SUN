@@ -568,6 +568,21 @@ fn settings_path() -> Option<PathBuf> {
     })
 }
 
+
+/// Create the default host-side directory tree next to the SUN preferences file.
+pub fn ensure_default_directories() -> io::Result<()> {
+    let Some(settings) = settings_path() else {
+        return Ok(());
+    };
+    let Some(root) = settings.parent() else {
+        return Ok(());
+    };
+    for name in ["ROMs", "BIOS", "Save States", "Saves", "Controls", "Shaders"] {
+        fs::create_dir_all(root.join(name))?;
+    }
+    Ok(())
+}
+
 fn firmware_scan_cache_path() -> Option<PathBuf> {
     settings_path().and_then(|path| path.parent().map(|dir| dir.join("firmware_scan.ini")))
 }
