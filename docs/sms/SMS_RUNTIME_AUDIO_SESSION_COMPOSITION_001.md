@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026 (PR #2244):** a sessão host-independent, captura PSG, DSP/resampling, worker WASAPI e controles desktop estão integrados. O caminho permanece PSG-only; o core YM2413 não está integrado. A sessão é construída após admissão do runtime e não assume autoridade temporal: CHRONOS continua dono dos clocks/snapshots.
+
+---
+
 # SMS runtime audio-session composition
 
 **Status:** implemented host-independent PSG capture-to-PCM session API and a project-wide Enabled/Disabled audio policy; desktop session factory applies the selected policy after runtime admission.
