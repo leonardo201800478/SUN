@@ -303,8 +303,8 @@ The pinned source audit dated 2026-12-16 is the bounded software differential re
 
 ### 14.5 Required disposition for implementation
 
-1. Keep the candidate mirror table as a research/compatibility model only; do not create a general production decoder from it.
-2. Keep production `IoRead` and `IoWrite` as `BlockUnresolved`; the BUS-A07 production registry remains empty.
+1. Keep the candidate mirror table as a research/compatibility model only; do not create a general physical-hardware decoder from it.
+2. Keep physical-hardware `IoRead`/`IoWrite` fail-closed; the physical BUS-A07 registry remains empty. The separate `SMS1_NTSC_JAPAN` software-compatibility registry authorizes only the bounded operations listed in the 30/12 update.
 3. The R4/N02 `CompletedIoWriteOperation` acceptance boundary applies only to the five named VDP fixtures and the exact PSG Tone-0 volume-latch/DATA 12T sequence. It is not a physical latch edge and must not be generalized to other ports, registers, profiles or reads.
 4. Keep VDP data/status reads blocked until destructive read effects, status flag combinations and electrical per-bit drive/resolution are specified.
 5. Do not infer a VDP slot, T-state, T3, `/WR` edge, clock phase, setup/hold or sub-T-state from emulator implementation differences or the manual's 16/29T access interval.
