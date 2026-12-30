@@ -35,7 +35,7 @@ use firmware_manager::{
 use input::{ControllerSnapshot, KeyboardInput, combine_sms_controller_input};
 use media::load_rom;
 use preferences::{
-    Preferences, clear_firmware_scan_cache, load_firmware_scan_cache, save_firmware_scan_cache,
+    Preferences, clear_firmware_scan_cache, ensure_default_directories, load_firmware_scan_cache, save_firmware_scan_cache,
 };
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
@@ -53,6 +53,7 @@ slint::include_modules!();
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let observability_config = ObservabilityConfig::from_env();
     let operational_log = Rc::new(RefCell::new(OperationalLog::open().ok()));
+    ensure_default_directories()?;
     let preferences = Rc::new(RefCell::new(Preferences::load()));
     let graphics_backend = match select_graphics_backend() {
         Ok(selection) => selection,
