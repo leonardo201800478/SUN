@@ -5,7 +5,7 @@
 **Índice e hierarquia documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
 
 - **Baseline de código do estado abaixo:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244); a PR documental #2245 foi integrada por squash em `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`, sem código de produção.
-- **Integração de plataforma SMS:** PR #2243 MERGED — seleção de perfil SMS1/SMS2 e região, boot por BIOS/BIOS-only, mappers admitidos e caminhos VDP 192/224/240. Zoom horizontal permanece bloqueado; perfis de software não provam identidade física.
+- **Integração de plataforma SMS:** PR #2243 MERGED — opções de perfil SMS1/SMS2/região, boot por BIOS/BIOS-only, mappers e caminhos VDP 192/224/240. Auditoria de 30/12 encontrou contexto/modelo SMS1 hardcoded para todos os perfis; isolamento de I/O SMS2/regional e clock por perfil não estão validados. Zoom horizontal permanece bloqueado.
 - **Áudio/DSP:** PR #2244 MERGED — otimizações do caminho PSG/DSP e controles de DSP na GUI. O processamento permanece downstream dos snapshots PSG confirmados por CHRONOS; não altera o tempo virtual.
 - **Compatibilidade de software:** PR #2240 MERGED — probe de gameplay 2048-SMS aceito em CI e correções de compatibilidade SMS1. Isso não equivale a compatibilidade ampla de catálogo.
 - **Z80:** F1 é uma fatia executável limitada concluída, não cobertura integral das sete spaces nem conclusão de E7/gameplay geral. F2 e cobertura ampliada permanecem trabalho separado.
