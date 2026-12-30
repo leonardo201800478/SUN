@@ -11,7 +11,7 @@ This increment adds an explicit machine execution path that advances the existin
 - The existing `step_tstate`, `step_read_only_tstate`, and `run_cpu_until` remain CPU-only diagnostic paths and do not advance the PSG.
 - The PSG's initial registers, counters and divider phase remain explicit constructor inputs. No power-on state or phase is inferred.
 
-The increment does not add VDP clocking, Z80 production I/O, PCM generation, a mixer, frame publication, mapper behavior, interrupt delivery, machine-wide snapshots or gameplay support.
+At the original increment baseline, this path did not add VDP clocking, production I/O, PCM generation, a mixer, frame publication, mapper behavior, interrupt delivery, machine-wide snapshots or gameplay support. Subsequent PRs integrated bounded software-profile I/O, memory/mapper paths, audio session/DSP/WASAPI and composite snapshots; these later capabilities are not implied by the original scope statement.
 
 ## Clock contract and evidence
 
