@@ -1,3 +1,18 @@
+## Estado documental vigente — 30/12/2026
+
+**Fonte operacional canônica:** [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md).  
+**Índice e hierarquia documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
+
+- **Main de referência:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244).
+- **Integração de plataforma SMS:** PR #2243 MERGED — seleção de perfil SMS1/SMS2 e região, boot por BIOS/BIOS-only, mappers admitidos e caminhos de vídeo 192/224/240 linhas; verifique os limites de cada perfil nos contratos de hardware.
+- **Áudio/DSP:** PR #2244 MERGED — otimizações do caminho PSG/DSP e controles de DSP na GUI. O processamento permanece downstream dos snapshots PSG confirmados por CHRONOS; não altera o tempo virtual.
+- **Compatibilidade de software:** PR #2240 MERGED — probe de gameplay 2048-SMS aceito em CI e correções de compatibilidade SMS1. Isso não equivale a compatibilidade ampla de catálogo.
+- **Z80:** F1 é uma fatia executável limitada concluída, não cobertura integral das sete spaces nem conclusão de E7/gameplay geral. F2 e cobertura ampliada permanecem trabalho separado.
+- **YM2413/FM:** a PR #2134 continua Draft e não integrada; o core isolado não constitui suporte FM no runtime. Não declarar FM funcional até existir integração autorizada com CHRONOS, I/O, mixer e GUI.
+- **Evidência:** distinguir FACT, OBSERVATION, HYPOTHESIS/INFERENCE e UNKNOWN. Checkpoints antigos abaixo são histórico e não substituem o estado canônico acima.
+
+---
+
 ## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
 
 - Main após PR #2223: `fba4e0168314bc166c3906cbb8aa64c28692a502`; PR #2223 integrada por squash.
