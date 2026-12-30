@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** o limite histórico de bloqueio total para `FFFC–FFFF` foi estreitado por contratos posteriores. No perfil `SMS1_NTSC_JAPAN`, o mapper Sega Standard tem writes admitidos sob precondições explícitas; `FFFC` aceita `0x00/0x80` sem SRAM declarada e bits adicionais somente quando capacidade SRAM é explicitamente configurada. Ver [SMS-MEM-002](SMS_MEM_002_ADMISSION_MATRIX_20261222.md) e [contrato de admissão atual](../compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md). A implementação não autoriza mapper físico universal nem remove os bloqueios fora do perfil.
+
+---
+
 # SMS-MEM-001 — Memory, cartridge and Z80 bus slice
 
 **Status:** IMPLEMENTED — SMS-MEM-001 acceptance PASS. This does not imply full SMS machine or gameplay validation.
