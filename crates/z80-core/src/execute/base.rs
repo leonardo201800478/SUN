@@ -8,7 +8,7 @@
 use crate::{
     Execution, InternalTStatePhase, InternalTStateState, M1Phase, M1Prefix, M1Purpose, M1State,
     MemoryReadPhase, MemoryReadPurpose, MemoryReadState, MemoryWritePhase, MemoryWritePurpose,
-    MemoryWriteState, Z80, Z80Error,
+    MemoryWriteState, RetCcNotTakenState, RetCcTakenPreReadState, Z80, Z80Error,
 };
 
 /// Execute the direct BASE subset after M1 T4 SAMPLE.
@@ -45,6 +45,7 @@ pub(crate) fn dispatch_m1_t4(
     let is_jump_hl = opcode == 0xE9;
     let absolute_jump = opcode == 0xC3 || opcode & 0xC7 == 0xC2;
     let absolute_call = opcode == 0xCD || opcode & 0xC7 == 0xC4;
+    let return_instruction = opcode == 0xC9 || opcode & 0xC7 == 0xC0;
     if relative_branch.is_none()
         && immediate_register.is_none()
         && immediate_register_pair.is_none()
@@ -59,6 +60,7 @@ pub(crate) fn dispatch_m1_t4(
         && !is_jump_hl
         && !absolute_jump
         && !absolute_call
+        && !return_instruction
     {
         return Ok(false);
     }
@@ -201,6 +203,54 @@ pub(crate) fn dispatch_m1_t4(
         return Ok(true);
     }
 
+    if return_instruction {
+        let original_sp = cpu.registers.sp;
+        let previous_flags = cpu.architectural_state.f;
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+
+        if opcode != 0xC9 {
+            let condition_taken = crate::base_decode::jump_condition(opcode, previous_flags)
+                .ok_or(Z80Error::InvalidSnapshot)?;
+            cpu.execution = if condition_taken {
+                Execution::RetCcTakenPreRead(RetCcTakenPreReadState {
+                    transaction_id: m1.transaction_id,
+                    instruction_address: m1.address,
+                    opcode,
+                    original_sp,
+                    previous_flags,
+                    refresh_after_m1: m1.refresh_after_m1,
+                })
+            } else {
+                Execution::RetCcNotTaken(RetCcNotTakenState {
+                    transaction_id: m1.transaction_id,
+                    instruction_address: m1.address,
+                    opcode,
+                    original_sp,
+                    previous_flags,
+                    refresh_after_m1: m1.refresh_after_m1,
+                })
+            };
+            return Ok(true);
+        }
+
+        cpu.execution = Execution::MemoryRead(MemoryReadState {
+            transaction_id: m1.operand_transaction_id,
+            address: original_sp,
+            phase: MemoryReadPhase::T1,
+            purpose: MemoryReadPurpose::ReturnLow {
+                opcode,
+                prefix: M1Prefix::Base,
+                instruction_address: m1.address,
+                original_sp,
+                previous_flags,
+                m1_transaction_id: m1.transaction_id,
+                refresh_after_m1: m1.refresh_after_m1,
+            },
+        });
+        return Ok(true);
+    }
+
     if absolute_call {
         let condition_taken = opcode == 0xCD
             || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f) == Some(true);
@@ -298,8 +348,9 @@ mod tests {
     use super::dispatch_m1_t4;
     use crate::{
         Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, MemoryReadPhase,
-        MemoryReadPurpose, MemoryWritePhase, MemoryWritePurpose, Z80, Z80ArchitecturalState,
-        Z80Error, Z80Registers,
+        MemoryReadPurpose, MemoryReadState, MemoryWritePhase, MemoryWritePurpose,
+        RetCcNotTakenState, RetCcTakenPreReadState, Z80, Z80ArchitecturalState, Z80Error,
+        Z80Registers,
     };
 
     fn sampled_base_m1(opcode: u8) -> M1State {
@@ -786,6 +837,100 @@ mod tests {
             assert_eq!(cpu.architectural_state.f, flags);
             assert_eq!(cpu.next_transaction_id, 3);
         }
+    }
+
+    #[test]
+    fn base_return_dispatch_preserves_existing_stack_read_and_conditional_paths() {
+        for (opcode, flags, taken) in [
+            (0xC0, 0x00, true),
+            (0xC0, 0x40, false),
+            (0xC8, 0x40, true),
+            (0xC8, 0x00, false),
+            (0xD0, 0x00, true),
+            (0xD0, 0x01, false),
+            (0xD8, 0x01, true),
+            (0xD8, 0x00, false),
+            (0xE0, 0x00, true),
+            (0xE0, 0x04, false),
+            (0xE8, 0x04, true),
+            (0xE8, 0x00, false),
+            (0xF0, 0x00, true),
+            (0xF0, 0x80, false),
+            (0xF8, 0x80, true),
+            (0xF8, 0x00, false),
+        ] {
+            let mut cpu = cpu_with_registers(
+                Z80Registers {
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                },
+                flags,
+            );
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
+                Ok(true),
+                "opcode {opcode:#04X}, flags {flags:#04X}"
+            );
+            assert_eq!(cpu.registers.pc, 0x4001);
+            assert_eq!(cpu.registers.sp, 0xD000);
+            assert_eq!(cpu.registers.r, 0x82);
+            assert_eq!(cpu.architectural_state.f, flags);
+            assert_eq!(cpu.next_transaction_id, 3);
+            if taken {
+                assert_eq!(
+                    cpu.execution,
+                    Execution::RetCcTakenPreRead(RetCcTakenPreReadState {
+                        transaction_id: 1,
+                        instruction_address: 0x4000,
+                        opcode,
+                        original_sp: 0xD000,
+                        previous_flags: flags,
+                        refresh_after_m1: 0x82,
+                    })
+                );
+            } else {
+                assert_eq!(
+                    cpu.execution,
+                    Execution::RetCcNotTaken(RetCcNotTakenState {
+                        transaction_id: 1,
+                        instruction_address: 0x4000,
+                        opcode,
+                        original_sp: 0xD000,
+                        previous_flags: flags,
+                        refresh_after_m1: 0x82,
+                    })
+                );
+            }
+        }
+
+        let mut ret = cpu_with_registers(
+            Z80Registers {
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+            0xA5,
+        );
+        assert_eq!(
+            dispatch_m1_t4(&mut ret, sampled_base_m1(0xC9), 0xC9, 0x4001, true),
+            Ok(true)
+        );
+        assert_eq!(
+            ret.execution,
+            Execution::MemoryRead(MemoryReadState {
+                transaction_id: 2,
+                address: 0xD000,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::ReturnLow {
+                    opcode: 0xC9,
+                    prefix: M1Prefix::Base,
+                    instruction_address: 0x4000,
+                    original_sp: 0xD000,
+                    previous_flags: 0xA5,
+                    m1_transaction_id: 1,
+                    refresh_after_m1: 0x82,
+                },
+            })
+        );
     }
 
     #[test]
