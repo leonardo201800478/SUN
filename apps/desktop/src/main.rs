@@ -22,7 +22,10 @@ use std::{
 };
 
 use audio_output::{PcmSinkStats, SmsAudioCounters};
-use backend::{BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus};
+use backend::{
+    BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus,
+    resolve_desktop_profile,
+};
 use commands::CommandId;
 use firmware_manager::{
     available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
@@ -30,7 +33,9 @@ use firmware_manager::{
 };
 use input::KeyboardInput;
 use media::load_rom;
-use preferences::Preferences;
+use preferences::{
+    Preferences, clear_firmware_scan_cache, load_firmware_scan_cache, save_firmware_scan_cache,
+};
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
@@ -66,7 +71,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     apply_keyboard_mapping(&window, &preferences.borrow());
     let keyboard = Rc::new(RefCell::new(KeyboardInput::default()));
     let loaded_media = Rc::new(RefCell::new(None::<SmsRuntimeMedia>));
-    let firmware_entries = Arc::new(Mutex::new(Vec::<SmsFirmwareScanEntry>::new()));
+    let initial_firmware_entries =
+        load_firmware_scan_cache(&preferences.borrow().firmware_directory);
+    let initial_firmware_status = if initial_firmware_entries.is_empty() {
+        "Selecione uma pasta e execute o scan explícito de firmware.".to_owned()
+    } else {
+        format_scan_report(&initial_firmware_entries)
+    };
+    let firmware_entries = Arc::new(Mutex::new(initial_firmware_entries));
     let firmware_scan_generation = Arc::new(AtomicU64::new(0));
     let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
     video_presenter
@@ -103,6 +115,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
     window.set_crop_left_column(preferences.borrow().crop_left_column);
     window.set_sprite_limit_enabled(preferences.borrow().sprite_limit_enabled);
+    window.set_integer_scale(preferences.borrow().integer_scale);
+    window.set_pixel_filter(preferences.borrow().pixel_filter.clone().into());
+    window.set_show_fps(preferences.borrow().show_fps);
     window.set_audio_enabled(preferences.borrow().audio_enabled);
     video_presenter
         .borrow_mut()
@@ -115,9 +130,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         firmware_console_label(&preferences.borrow().firmware_console).into(),
     );
     window.set_firmware_boot_mode(preferences.borrow().firmware_boot_mode.clone().into());
-    window
-        .set_firmware_status("Selecione uma pasta e execute o scan explícito de firmware.".into());
+    window.set_firmware_status(initial_firmware_status.into());
     refresh_firmware_options(&window, &firmware_entries, &preferences.borrow());
+    window.set_can_start(can_start_from_state(
+        &window,
+        &preferences.borrow(),
+        &firmware_entries,
+    ));
     let log_path = operational_log
         .borrow()
         .as_ref()
@@ -180,12 +199,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             CommandId::ClearMedia => {
-                if let Some(worker) = command_worker.borrow().as_ref() { worker.stop(); }
+                let stopping = command_worker.borrow().as_ref().is_some_and(|worker| {
+                    worker.stop();
+                    true
+                });
                 window.set_session_ready(false);
-                window.set_can_start(false);
                 command_media.borrow_mut().take();
                 window.set_rom_path("".into());
                 window.set_has_media(false);
+                window.set_can_start(
+                    !stopping
+                        && can_start_from_state(
+                            &window,
+                            &command_preferences.borrow(),
+                            &command_firmware_entries,
+                        ),
+                );
                 window.set_status_text("Seleção de mídia removida.".into());
             }
             CommandId::Quit => slint::quit_event_loop().unwrap_or(()),
@@ -204,10 +233,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 {
                     command_firmware_generation.fetch_add(1, Ordering::Relaxed);
                     if let Ok(mut entries) = command_firmware_entries.lock() { entries.clear(); }
+                    clear_firmware_scan_cache();
                     set_firmware_option_model(&window, Vec::new(), None);
                     let directory = path.to_string_lossy().into_owned();
                     command_preferences.borrow_mut().firmware_directory = directory.clone();
                     window.set_firmware_directory(directory.into());
+                    window.set_can_start(can_start_from_state(
+                        &window,
+                        &command_preferences.borrow(),
+                        &command_firmware_entries,
+                    ));
                     if let Err(error) = command_preferences.borrow().save() {
                         window.set_status_text(format!("Diretório selecionado, mas não foi possível salvar a preferência: {error}").into());
                     } else {
@@ -223,6 +258,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     window.set_firmware_status("Varredura em andamento fora da thread da interface e do CHRONOS…".into());
                     window.set_status_text("Scan de firmware SMS em andamento.".into());
+                    let scanned_directory = directory.clone();
                     let path = PathBuf::from(directory);
                     if let Ok(mut entries) = command_firmware_entries.lock() { entries.clear(); }
                     set_firmware_option_model(&window, Vec::new(), None);
@@ -231,12 +267,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let weak_window = window.as_weak();
                     let shared_entries = Arc::clone(&command_firmware_entries);
                     let selected_selections = command_preferences.borrow().firmware_selections.clone();
+                    let boot_mode_snapshot = command_preferences.borrow().firmware_boot_mode.clone();
                     std::thread::spawn(move || {
                         let catalog = SmsFirmwareCatalog::sms_default();
                         let scan_result = catalog.scan_directory(&path);
                         if generation_source.load(Ordering::Relaxed) != generation { return; }
                         match scan_result {
                             Ok(entries) => {
+                                let save_warning = save_firmware_scan_cache(&scanned_directory, &entries).err();
                                 if let Ok(mut current) = shared_entries.lock() {
                                     *current = entries.clone();
                                 }
@@ -249,17 +287,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     let region = firmware_region_key(window.get_firmware_region().as_str());
                                     let console = firmware_console_key(window.get_firmware_console().as_str());
                                     let options = available_firmware_names(&entries, region, console);
-                                    let selected = selected_selections
+                                    let selected_entry = selected_selections
                                         .get(&format!("{console}_{region}"))
                                         .map(|selection| {
                                             selection
                                                 .split_once('|')
-                                                .map_or(selection.as_str(), |(id, _)| id)
-                                        })
-                                        .and_then(firmware_name_for_id);
+                                                .unwrap_or((selection.as_str(), ""))
+                                        });
+                                    let selected = selected_entry
+                                        .and_then(|(id, _)| firmware_name_for_id(id));
+                                    let bios_ready = boot_mode_snapshot == "selected_firmware"
+                                        && selected_entry.is_some_and(|(id, sel_path)| {
+                                            resolve_selected_firmware_boot_mode(id, sel_path, &entries).is_ok()
+                                        });
                                     window.set_firmware_status(report.into());
                                     set_firmware_option_model(&window, options, selected);
-                                    window.set_status_text("Scan concluído. Identificação não equivale a boot validado.".into());
+                                    window.set_can_start(!window.get_rom_path().is_empty() || bios_ready);
+                                    if let Some(error) = save_warning {
+                                        window.set_status_text(format!("Scan concluído, mas não foi possível salvar o cache: {error}").into());
+                                    } else {
+                                        window.set_status_text("Scan concluído e salvo. Você pode iniciar com ROM ou direto pela BIOS selecionada.".into());
+                                    }
                                 });
                             }
                             Err(error) => {
@@ -288,6 +336,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_status_text(format!("Região não salva: {error}").into());
                 }
                 refresh_firmware_options(&window, &command_firmware_entries, &command_preferences.borrow());
+                if command_worker.borrow().is_none() {
+                    window.set_can_start(can_start_from_state(
+                        &window,
+                        &command_preferences.borrow(),
+                        &command_firmware_entries,
+                    ));
+                }
             }
             CommandId::SetFirmwareConsole(console) => {
                 command_preferences.borrow_mut().firmware_console = console.clone();
@@ -296,12 +351,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_status_text(format!("Modelo não salvo: {error}").into());
                 }
                 refresh_firmware_options(&window, &command_firmware_entries, &command_preferences.borrow());
+                if command_worker.borrow().is_none() {
+                    window.set_can_start(can_start_from_state(
+                        &window,
+                        &command_preferences.borrow(),
+                        &command_firmware_entries,
+                    ));
+                }
             }
             CommandId::SetFirmwareBootMode(mode) => {
                 command_preferences.borrow_mut().firmware_boot_mode = mode.clone();
                 window.set_firmware_boot_mode(mode.clone().into());
                 if let Err(error) = command_preferences.borrow().save() {
                     window.set_status_text(format!("Modo de boot não salvo: {error}").into());
+                }
+                if command_worker.borrow().is_none() {
+                    window.set_can_start(can_start_from_state(
+                        &window,
+                        &command_preferences.borrow(),
+                        &command_firmware_entries,
+                    ));
                 }
             }
             CommandId::SelectFirmware(name) => {
@@ -325,7 +394,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 window.set_status_text(format!("Seleção alterada, mas não foi possível salvar: {error}").into());
                             } else {
                                 window.set_selected_firmware(name.into());
-                            window.set_status_text("Firmware e arquivo selecionados. O worker revalidará tamanho, SHA-256 e mapeamento no próximo boot.".into());
+                                if command_worker.borrow().is_none() {
+                                    window.set_can_start(can_start_from_state(
+                                        &window,
+                                        &command_preferences.borrow(),
+                                        &command_firmware_entries,
+                                    ));
+                                }
+                                window.set_status_text("Firmware e arquivo selecionados. Você pode iniciar com ROM ou direto pela BIOS.".into());
                             }
                         } else {
                             window.set_status_text("Seleção recusada: arquivo não está mais disponível no resultado do scan.".into());
@@ -354,8 +430,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             CommandId::Aspect4x3 => update_aspect(&window, &command_preferences, "4:3"),
+            CommandId::AspectNative => update_aspect(&window, &command_preferences, "native"),
             CommandId::Aspect1x1 => update_aspect(&window, &command_preferences, "1:1"),
             CommandId::Aspect16x9 => update_aspect(&window, &command_preferences, "16:9"),
+            CommandId::SetIntegerScale(enabled) => {
+                command_preferences.borrow_mut().integer_scale = enabled;
+                window.set_integer_scale(enabled);
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(if enabled {
+                        "Escala inteira ativada (múltiplos exatos da resolução SMS).".into()
+                    } else {
+                        "Escala inteira desativada (ajuste proporcional livre).".into()
+                    });
+                }
+            }
+            CommandId::SetPixelFilter(filter) => {
+                command_preferences.borrow_mut().pixel_filter = filter.clone();
+                window.set_pixel_filter(filter.clone().into());
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(if filter == "linear" {
+                        "Filtro de imagem ajustado para suavizado (Linear).".into()
+                    } else {
+                        "Filtro de imagem ajustado para pixelado (Nearest).".into()
+                    });
+                }
+            }
+            CommandId::SetShowFps(enabled) => {
+                command_preferences.borrow_mut().show_fps = enabled;
+                window.set_show_fps(enabled);
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                }
+            }
             CommandId::SetCropLeftColumn(enabled) => {
                 command_preferences.borrow_mut().crop_left_column = enabled;
                 window.set_crop_left_column(enabled);
@@ -400,12 +510,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_fullscreen(fullscreen);
             }
             CommandId::Start => {
-                if !supports_current_runtime_console(window.get_firmware_console().as_str()) {
-                    window.set_status_text(
-                        "Início bloqueado: o runtime atual admite somente Master System I (SMS1). A região selecionada para firmware não altera o perfil temporal SMS1 NTSC Japan.".into(),
-                    );
-                    return;
-                }
                 if !command_presenter.borrow().is_initialized() {
                     window.set_status_text(
                         "Início aguardando: o presenter WGPU 30/Vulkan ainda não recebeu o dispositivo gráfico do Slint.".into(),
@@ -452,91 +556,110 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     Ok(media) => Some(media),
                                     Err(error) => {
                                         window.set_status_text(format!("Não foi possível recarregar a ROM: {error}").into());
-                                        None
+                                        return;
                                     }
                                 }
                             }
                         }
                     };
-                    if let Some(media) = media {
-                        let sprite_mode = if command_preferences.borrow().sprite_limit_enabled {
-                            SpriteLimitMode::HardwareLimit
-                        } else {
-                            SpriteLimitMode::UnlockedCompatibility
-                        };
-                        let initial_controller_input =
-                            command_keyboard.borrow().snapshot().into();
-                        let boot_mode = {
-                            let preferences = command_preferences.borrow();
-                            if preferences.firmware_boot_mode == "compatibility_bypass" {
-                                Ok(SmsDesktopBootMode::ExplicitCompatibilityBypass)
+                    let sprite_mode = if command_preferences.borrow().sprite_limit_enabled {
+                        SpriteLimitMode::HardwareLimit
+                    } else {
+                        SpriteLimitMode::UnlockedCompatibility
+                    };
+                    let initial_controller_input =
+                        command_keyboard.borrow().snapshot().into();
+                    let active_profile = {
+                        let prefs = command_preferences.borrow();
+                        resolve_desktop_profile(
+                            prefs.firmware_console.as_str(),
+                            prefs.firmware_region.as_str(),
+                        )
+                    };
+                    let boot_mode = {
+                        let preferences = command_preferences.borrow();
+                        if preferences.firmware_boot_mode == "compatibility_bypass" {
+                            if media.is_none() {
+                                Err("Selecione uma ROM SMS ou ative uma BIOS catalogada antes de iniciar.".to_owned())
                             } else {
-                                let console = preferences.firmware_console.as_str();
-                                let region = preferences.firmware_region.as_str();
-                                let descriptor_id = preferences.selected_firmware(console, region);
-                                let selected_path = preferences.selected_firmware_path(console, region);
-                                match (descriptor_id, selected_path) {
-                                    (Some(id), Some(path)) => {
-                                        match command_firmware_entries.lock() {
-                                            Ok(entries) => resolve_selected_firmware_boot_mode(id, path, &entries),
-                                            Err(_) => Err("Não foi possível acessar o scan de firmware.".to_owned()),
-                                        }
-                                    }
-                                    _ => Err("Selecione e faça o scan de um firmware compatível ou escolha explicitamente o bypass de compatibilidade.".to_owned()),
-                                }
+                                Ok(SmsDesktopBootMode::ExplicitCompatibilityBypass)
                             }
-                        };
-                        match boot_mode {
-                            Ok(boot_mode) => {
-                                window.set_firmware_controls_enabled(false);
-                                let boot_label = match &boot_mode {
-                                    SmsDesktopBootMode::SelectedFirmware { .. } => "firmware catalogado",
-                                    SmsDesktopBootMode::ExplicitCompatibilityBypass => "bypass explícito",
-                                };
-                                match SmsDesktopWorker::start_with_boot_mode(
-                                    media,
-                                    sprite_mode,
-                                    initial_controller_input,
-                                    boot_mode,
-                                    if command_preferences.borrow().audio_enabled {
-                                        sun_audio_policy::AudioProcessingMode::Enabled
+                        } else {
+                            let console = preferences.firmware_console.as_str();
+                            let region = preferences.firmware_region.as_str();
+                            let descriptor_id = preferences.selected_firmware(console, region);
+                            let selected_path = preferences.selected_firmware_path(console, region);
+                            match (descriptor_id, selected_path) {
+                                (Some(id), Some(path)) => {
+                                    match command_firmware_entries.lock() {
+                                        Ok(entries) => resolve_selected_firmware_boot_mode(id, path, &entries),
+                                        Err(_) => Err("Não foi possível acessar o scan de firmware.".to_owned()),
+                                    }
+                                }
+                                _ => Err("Selecione e faça o scan de um firmware compatível ou escolha explicitamente o bypass de compatibilidade.".to_owned()),
+                            }
+                        }
+                    };
+                    match boot_mode {
+                        Ok(boot_mode) => {
+                            window.set_firmware_controls_enabled(false);
+                            let boot_label = match &boot_mode {
+                                SmsDesktopBootMode::SelectedFirmware { .. } if media.is_none() => {
+                                    "BIOS catalogada (sem cartucho — jogo embutido se presente)"
+                                }
+                                SmsDesktopBootMode::SelectedFirmware { .. } => "firmware catalogado",
+                                SmsDesktopBootMode::ExplicitCompatibilityBypass => "bypass explícito",
+                            };
+                            match SmsDesktopWorker::start_with_boot_mode(
+                                media,
+                                active_profile,
+                                sprite_mode,
+                                initial_controller_input,
+                                boot_mode,
+                                if command_preferences.borrow().audio_enabled {
+                                    sun_audio_policy::AudioProcessingMode::Enabled
+                                } else {
+                                    sun_audio_policy::AudioProcessingMode::Disabled
+                                },
+                            ) {
+                                Ok(worker) => {
+                                    *command_worker.borrow_mut() = Some(worker);
+                                    window.set_session_ready(false);
+                                    window.set_can_start(false);
+                                    let audio_enabled = command_preferences.borrow().audio_enabled;
+                                    window.set_audio_status(if audio_enabled {
+                                        "PSG/WASAPI inicializando".into()
                                     } else {
-                                        sun_audio_policy::AudioProcessingMode::Disabled
-                                    },
-                                ) {
-                                    Ok(worker) => {
-                                        *command_worker.borrow_mut() = Some(worker);
-                                        window.set_session_ready(false);
-                                        window.set_can_start(false);
-                                        let audio_enabled = command_preferences.borrow().audio_enabled;
-                                        window.set_audio_status(if audio_enabled {
-                                            "PSG/WASAPI inicializando".into()
-                                        } else {
-                                            "Processamento de áudio totalmente desativado".into()
-                                        });
-                                        window.set_backend_status(format!(
-                                            "Inicializando runtime SMS1, {boot_label} e {}…",
-                                            if audio_enabled { "saída WASAPI" } else { "áudio desativado" }
-                                        ).into());
+                                        "Processamento de áudio totalmente desativado".into()
+                                    });
+                                    window.set_backend_status(format!(
+                                        "Inicializando runtime SMS1, {boot_label} e {}…",
+                                        if audio_enabled { "saída WASAPI" } else { "áudio desativado" }
+                                    ).into());
                                     window.set_status_text("Composição SMS1 solicitada; o worker revalidará firmware e ROM antes de publicar a sessão. Identidade física permanece UNKNOWN.".into());
                                 }
                                 Err(error) => {
                                     window.set_firmware_controls_enabled(true);
                                     window.set_session_ready(false);
-                                    window.set_can_start(true);
+                                    window.set_can_start(can_start_from_state(
+                                        &window,
+                                        &command_preferences.borrow(),
+                                        &command_firmware_entries,
+                                    ));
                                     window.set_status_text(format!("Falha ao iniciar sessão SMS1: {error}").into());
                                 }
                             }
-                            },
-                            Err(error) => {
-                                window.set_firmware_controls_enabled(true);
-                                window.set_session_ready(false);
-                                window.set_can_start(true);
-                                window.set_status_text(format!("Boot SMS1 não autorizado: {error}").into());
-                            }
                         }
-                    } else if window.get_rom_path().is_empty() {
-                        window.set_status_text("Selecione uma ROM SMS antes de iniciar.".into());
+                        Err(error) => {
+                            window.set_firmware_controls_enabled(true);
+                            window.set_session_ready(false);
+                            window.set_can_start(can_start_from_state(
+                                &window,
+                                &command_preferences.borrow(),
+                                &command_firmware_entries,
+                            ));
+                            window.set_status_text(format!("Boot SMS1 não autorizado: {error}").into());
+                        }
                     }
                 }
             }
@@ -563,7 +686,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "Parada solicitada; aguardando o encerramento do worker e da saída de áudio, se ativa.".into(),
                     );
                 } else {
-                    window.set_can_start(!window.get_rom_path().is_empty());
+                    window.set_can_start(can_start_from_state(
+                        &window,
+                        &command_preferences.borrow(),
+                        &command_firmware_entries,
+                    ));
                 }
             }
             CommandId::Reset => {
@@ -690,6 +817,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let poll_presenter = Rc::clone(&video_presenter);
     let poll_telemetry = Rc::clone(&gui_telemetry);
     let poll_log = Rc::clone(&operational_log);
+    let poll_preferences = Rc::clone(&preferences);
+    let poll_firmware_entries = Arc::clone(&firmware_entries);
     let poll_config = observability_config;
     let weak_window = window.as_weak();
     let ui_timer = Timer::default();
@@ -858,6 +987,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 packet.last_mode4_lines,
                 packet.last_total_lines,
             ).into());
+            window.set_fps_text(format!("{submission_rate_hz:.1} FPS").into());
             window.set_telemetry_text(format!(
                 "SUBMIT/s {submission_rate_hz:.1} · worker slice {:.2} ms · backend frame {} ms · integrated {} ms · gerados {} (M4 {} / Uncfg {}) · submetidos {} (display=N/A) · descartados {} · PSG {}/{} · PCM accepted {} · endpoint written {} · dropped {} · underruns {} · overflows {}",
                 packet.emulation_time.as_secs_f64() * 1000.0,
@@ -1020,7 +1150,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             window.set_session_ready(false);
             window.set_firmware_controls_enabled(true);
-            window.set_can_start(!window.get_rom_path().is_empty());
+            window.set_fps_text("".into());
+            window.set_can_start(can_start_from_state(
+                &window,
+                &poll_preferences.borrow(),
+                &poll_firmware_entries,
+            ));
         }
     });
 
@@ -1490,10 +1625,38 @@ fn select_graphics_backend() -> Result<&'static str, Box<dyn std::error::Error>>
         })
 }
 
-/// The current runtime profile is SMS1 NTSC Japan; firmware territory is a
-/// separate selection and must not gate compatibility-profile startup.
+/// Return true if either a ROM is loaded or a valid catalog BIOS is ready to boot.
+fn can_start_from_state(
+    window: &MainWindow,
+    preferences: &Preferences,
+    entries: &Arc<Mutex<Vec<SmsFirmwareScanEntry>>>,
+) -> bool {
+    if !window.get_rom_path().is_empty() {
+        return true;
+    }
+    if preferences.firmware_boot_mode != "selected_firmware" {
+        return false;
+    }
+    let console = preferences.firmware_console.as_str();
+    let region = preferences.firmware_region.as_str();
+    let (Some(id), Some(path)) = (
+        preferences.selected_firmware(console, region),
+        preferences.selected_firmware_path(console, region),
+    ) else {
+        return false;
+    };
+    entries
+        .lock()
+        .is_ok_and(|scanned| resolve_selected_firmware_boot_mode(id, path, &scanned).is_ok())
+}
+
+/// Return whether the selected console model is supported by the SMS runtime profiles.
+#[cfg_attr(not(test), allow(dead_code))]
 fn supports_current_runtime_console(console_label: &str) -> bool {
-    console_label == "Master System I (SMS1)"
+    matches!(
+        console_label,
+        "Master System I (SMS1)" | "Master System II (SMS2)" | "Samsung Gam*Boy II"
+    )
 }
 
 fn select_media(
@@ -1583,9 +1746,10 @@ mod runtime_profile_gate_tests {
     }
 
     #[test]
-    fn unsupported_console_models_remain_blocked() {
-        assert!(!supports_current_runtime_console("Master System II (SMS2)"));
-        assert!(!supports_current_runtime_console("Samsung Gam*Boy II"));
+    fn supported_and_unknown_console_models_are_classified_explicitly() {
+        assert!(supports_current_runtime_console("Master System I (SMS1)"));
+        assert!(supports_current_runtime_console("Master System II (SMS2)"));
+        assert!(supports_current_runtime_console("Samsung Gam*Boy II"));
         assert!(!supports_current_runtime_console("Automático"));
     }
 }

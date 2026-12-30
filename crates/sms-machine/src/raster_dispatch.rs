@@ -219,9 +219,8 @@ impl SmsMachine {
         {
             return Err(VdpRasterDispatchError::IdentityMismatch);
         }
-        if self.vdp.part_number() != VdpPartNumber::Sms3155124
-            || cursor.region != VdpRegion::Ntsc
-            || cursor.display_height != DisplayHeight::Lines192
+        if self.vdp.part_number() == VdpPartNumber::Sms3155124
+            && cursor.display_height != DisplayHeight::Lines192
         {
             return Err(VdpRasterDispatchError::SoftwareRasterUnsupportedVdp);
         }
@@ -232,8 +231,36 @@ impl SmsMachine {
             Some(_) if next_scanline_index == 0 => cursor.region.frame_lines() - 1,
             Some(_) => next_scanline_index - 1,
         };
-        v_counter_value_for_scanline(cursor.region, cursor.display_height, current_scanline_index)
+        let effective_height = self.effective_vdp_display_height(cursor);
+        v_counter_value_for_scanline(cursor.region, effective_height, current_scanline_index)
             .map_err(VdpRasterDispatchError::UnsupportedDisplayMode)
+    }
+
+    /// Return the active VDP display height for the current raster cursor.
+    ///
+    /// On SMS2 (`315-5246`), games can dynamically switch between 192, 224,
+    /// and (on PAL) 240 active lines via R0/R1. On NTSC, 240-line mode is not
+    /// supported by the V-counter table so it falls back to the cursor height.
+    pub fn active_vdp_display_height(&self) -> DisplayHeight {
+        match self.vdp_raster_cursor {
+            Some(cursor) => self.effective_vdp_display_height(cursor),
+            None => self.vdp.active_display_height(),
+        }
+    }
+
+    fn effective_vdp_display_height(&self, cursor: SmsVdpRasterCursor) -> DisplayHeight {
+        if self.vdp.part_number() == VdpPartNumber::Sms3155246 {
+            let active = self.vdp.active_display_height();
+            if cursor.region == VdpRegion::Ntsc && active == DisplayHeight::Lines240 {
+                cursor.display_height
+            } else if active != DisplayHeight::Lines192 {
+                active
+            } else {
+                cursor.display_height
+            }
+        } else {
+            cursor.display_height
+        }
     }
 
     /// Enable the admitted integer raster cadence for the selected SMS1 software profile.
@@ -257,8 +284,8 @@ impl SmsMachine {
         {
             return Err(VdpRasterDispatchError::SoftwareRasterProfileMismatch);
         }
-        if self.vdp.part_number() != VdpPartNumber::Sms3155124
-            || cursor.display_height != DisplayHeight::Lines192
+        if self.vdp.part_number() == VdpPartNumber::Sms3155124
+            && cursor.display_height != DisplayHeight::Lines192
         {
             return Err(VdpRasterDispatchError::SoftwareRasterUnsupportedVdp);
         }
@@ -399,9 +426,10 @@ impl SmsMachine {
 
         // All validation and next-position arithmetic complete before the VDP
         // mutates. The line transition itself has no fallible operation.
+        let effective_height = self.effective_vdp_display_height(cursor);
         let event = self
             .vdp
-            .on_scanline_boundary(boundary.scanline_index, cursor.display_height);
+            .on_scanline_boundary(boundary.scanline_index, effective_height);
         self.vdp_raster_cursor = Some(SmsVdpRasterCursor {
             frame_index: next_frame,
             next_scanline_index: next_scanline,

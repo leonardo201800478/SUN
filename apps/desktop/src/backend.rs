@@ -17,10 +17,11 @@ use crate::telemetry::ObservabilityConfig;
 use sun_audio_policy::AudioProcessingMode;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
-    ProfileSnapshot, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput,
-    SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsMachinePerformanceCounters,
+    ProfileSnapshot, SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE,
+    SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT, SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL,
+    SmsControllerInput, SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsMachinePerformanceCounters,
     SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeCompletedFrame,
-    SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
+    SmsRuntimeMedia, SmsRuntimePerformanceCounters, SmsSoftwareProfile, SpriteLimitMode,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
@@ -246,16 +247,33 @@ pub struct SmsDesktopWorker {
     stop_requested: Arc<AtomicBool>,
 }
 
+/// Resolve the active desktop console + region selection into its SMS software profile.
+pub fn resolve_desktop_profile(console: &str, region: &str) -> SmsSoftwareProfile {
+    match (console, region) {
+        ("sms1", "japan") => SMS1_NTSC_JAPAN,
+        ("sms1", "brazil") => SMS1_PAL_M_BRAZIL,
+        ("sms1", "europe") => SMS1_PAL_EUROPE,
+        ("sms1", _) => SMS1_NTSC_EXPORT,
+        ("sms2" | "samsung", "brazil") => SMS2_PAL_M_BRAZIL,
+        ("sms2" | "samsung", "europe") => SMS2_PAL_EUROPE,
+        ("sms2" | "samsung", _) => SMS2_NTSC_EXPORT,
+        _ => SMS1_NTSC_JAPAN,
+    }
+}
+
 impl SmsDesktopWorker {
     /// Start a session with an explicit firmware-backed or compatibility-bypass boot path.
+    /// When `media` is `None`, a catalog firmware must be selected; the BIOS boots
+    /// directly and launches any built-in game stored in BIOS memory.
     pub fn start_with_boot_mode(
-        media: SmsRuntimeMedia,
+        media: Option<SmsRuntimeMedia>,
+        profile: SmsSoftwareProfile,
         sprite_limit_mode: SpriteLimitMode,
         initial_controller_input: SmsControllerInput,
         boot_mode: SmsDesktopBootMode,
         audio_policy: AudioProcessingMode,
     ) -> Result<Self, String> {
-        let media_path = media.source().to_path_buf();
+        let media_path = media.as_ref().map(|item| item.source().to_path_buf());
         let (command_tx, command_rx) = mpsc::channel();
         let (frame_tx, frame_rx) = mpsc::sync_channel(1);
         let (status_tx, status_rx) = mpsc::channel();
@@ -266,6 +284,7 @@ impl SmsDesktopWorker {
                 run_sms_worker(
                     media,
                     media_path,
+                    profile,
                     sprite_limit_mode,
                     SmsWorkerStartupConfig {
                         initial_controller_input,
@@ -372,7 +391,8 @@ impl Drop for SmsDesktopWorker {
 }
 
 fn create_session(
-    media: SmsRuntimeMedia,
+    media: Option<SmsRuntimeMedia>,
+    profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
     audio_policy: AudioProcessingMode,
@@ -397,13 +417,13 @@ fn create_session(
             SmsRuntimeBootMode::WithCatalogBios { entry, image }
         }
     };
-    let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
+    let mut runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode(
         media,
-        SMS1_NTSC_JAPAN,
+        profile,
         owner,
         runtime_boot_mode,
     )
-    .map_err(|error| format!("Composição do runtime SMS1 recusada: {error}"))?;
+    .map_err(|error| format!("Composição do runtime SMS recusada: {error}"))?;
     runtime.set_sprite_limit_mode(sprite_limit_mode);
     create_sms1_session_with_audio_policy(
         runtime,
@@ -421,9 +441,11 @@ struct SmsWorkerStartupConfig {
     audio_policy: AudioProcessingMode,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_sms_worker(
-    media: SmsRuntimeMedia,
-    media_path: PathBuf,
+    media: Option<SmsRuntimeMedia>,
+    media_path: Option<PathBuf>,
+    profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     startup: SmsWorkerStartupConfig,
     commands: Receiver<WorkerCommand>,
@@ -453,22 +475,24 @@ fn run_sms_worker(
         }
     };
     let observability = ObservabilityConfig::from_env();
-    let mut session = match create_session(media, sprite_limit_mode, &boot_mode, audio_policy) {
-        Ok(session) => session,
-        Err(error) => {
-            let _ = statuses.send(WorkerStatus::InitFailed(
-                StructuredRuntimeDiagnostic::without_snapshot(
-                    "SessionInitError".to_owned(),
-                    format!("Falha ao inicializar sessão SMS1: {error}"),
-                ),
-            ));
-            return;
-        }
-    };
+    let mut session =
+        match create_session(media, profile, sprite_limit_mode, &boot_mode, audio_policy) {
+            Ok(session) => session,
+            Err(error) => {
+                let _ = statuses.send(WorkerStatus::InitFailed(
+                    StructuredRuntimeDiagnostic::without_snapshot(
+                        "SessionInitError".to_owned(),
+                        format!("Falha ao inicializar sessão SMS: {error}"),
+                    ),
+                ));
+                return;
+            }
+        };
     session.set_controller_input(initial_controller_input);
     session.set_profile_mode(observability.mode);
     let _ = statuses.send(WorkerStatus::Info(format!(
-        "SMS1 NTSC · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · {} · telemetria {} · intervalo {} ms",
+        "{} · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · {} · telemetria {} · intervalo {} ms",
+        profile.id(),
         if audio_policy.is_enabled() { "PSG/WASAPI conectado" } else { "processamento de áudio totalmente desativado" },
         observability.mode_label(),
         observability.interval.as_millis(),
@@ -481,7 +505,9 @@ fn run_sms_worker(
         frames,
         statuses,
         observability,
-        move |session, path, mode| reset_session(session, path, mode, &boot_mode, audio_policy),
+        move |session, path, mode| {
+            reset_session(session, path, profile, mode, &boot_mode, audio_policy)
+        },
     );
 }
 
@@ -502,7 +528,7 @@ fn next_deadline_miss_count(
 #[allow(clippy::too_many_arguments)]
 fn run_sms_worker_loop<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
-    media_path: PathBuf,
+    media_path: Option<PathBuf>,
     sprite_limit_mode: SpriteLimitMode,
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
@@ -513,7 +539,7 @@ fn run_sms_worker_loop<S, R>(
     S: PcmSink,
     R: FnMut(
         &mut SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
-        &std::path::Path,
+        Option<&std::path::Path>,
         SpriteLimitMode,
     ) -> Result<(), String>,
 {
@@ -576,7 +602,7 @@ fn run_sms_worker_loop<S, R>(
                     }
                 }
                 Ok(WorkerCommand::Reset) => {
-                    match on_reset(&mut session, &media_path, sprite_limit_mode) {
+                    match on_reset(&mut session, media_path.as_deref(), sprite_limit_mode) {
                         Ok(()) => {
                             session.set_profile_mode(observability.mode);
                             session.set_controller_input(controller_input);
@@ -638,7 +664,7 @@ fn run_sms_worker_loop<S, R>(
                 continue;
             }
             Ok(WorkerCommand::Reset) => {
-                match on_reset(&mut session, &media_path, sprite_limit_mode) {
+                match on_reset(&mut session, media_path.as_deref(), sprite_limit_mode) {
                     Ok(()) => {
                         session.set_profile_mode(observability.mode);
                         session.set_controller_input(controller_input);
@@ -693,11 +719,11 @@ fn run_sms_worker_loop<S, R>(
             Ok(SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, sink }) => {
                 produced_frames = produced_frames.saturating_add(1);
                 let (last_unconfigured_lines, last_mode4_lines, last_total_lines) = match &frame {
-                    SmsRuntimeCompletedFrame::Mode4(_) => {
+                    SmsRuntimeCompletedFrame::Mode4(mode4_frame) => {
                         mode4_frames = mode4_frames.saturating_add(1);
                         (
                             0_u16,
-                            192_u16,
+                            u16::try_from(mode4_frame.scanlines().len()).unwrap_or(192),
                             session
                                 .runtime()
                                 .raster_cursor()
@@ -866,7 +892,8 @@ fn stop_worker_session<S: PcmSink>(
 
 fn reset_session(
     session: &mut DesktopAudioSession,
-    media_path: &std::path::Path,
+    media_path: Option<&std::path::Path>,
+    profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
     audio_policy: AudioProcessingMode,
@@ -874,9 +901,13 @@ fn reset_session(
     session.stop().map_err(|error| {
         format!("Reset bloqueado: não foi possível encerrar a saída WASAPI anterior: {error}")
     })?;
-    let media = SmsRuntimeMedia::read_file(media_path)
-        .map_err(|error| format!("Reset não conseguiu recarregar a mídia: {error}"))?;
-    *session = create_session(media, sprite_limit_mode, boot_mode, audio_policy)?;
+    let media = media_path
+        .map(|path| {
+            SmsRuntimeMedia::read_file(path)
+                .map_err(|error| format!("Reset não conseguiu recarregar a mídia: {error}"))
+        })
+        .transpose()?;
+    *session = create_session(media, profile, sprite_limit_mode, boot_mode, audio_policy)?;
     Ok(())
 }
 
@@ -899,7 +930,7 @@ mod tests {
         use super::{SmsDesktopBootMode, create_session};
         use std::path::PathBuf;
         use sun_sms_firmware::SmsFirmwareId;
-        use sun_sms_runtime::{SmsRuntimeMedia, SpriteLimitMode};
+        use sun_sms_runtime::{SMS1_NTSC_JAPAN, SmsRuntimeMedia, SpriteLimitMode};
 
         let media = SmsRuntimeMedia::from_bytes("firmware-boot-test.sms", vec![0; 0x8000])
             .expect("synthetic cartridge fixture is valid");
@@ -908,7 +939,8 @@ mod tests {
             path: PathBuf::from("missing-sms1-japan-bios.bin"),
         };
         let error = match create_session(
-            media,
+            Some(media),
+            SMS1_NTSC_JAPAN,
             SpriteLimitMode::HardwareLimit,
             &boot_mode,
             sun_audio_policy::AudioProcessingMode::Enabled,
@@ -1084,7 +1116,7 @@ mod tests {
             let mut reset_count = 0_u8;
             run_sms_worker_loop(
                 session,
-                std::path::PathBuf::from("worker-input.sms"),
+                Some(std::path::PathBuf::from("worker-input.sms")),
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1150,7 +1182,7 @@ mod tests {
         let handle = std::thread::spawn(move || {
             run_sms_worker_loop(
                 session,
-                std::path::PathBuf::from("worker-input-running.sms"),
+                Some(std::path::PathBuf::from("worker-input-running.sms")),
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1191,7 +1223,7 @@ mod tests {
         let handle = std::thread::spawn(move || {
             run_sms_worker_loop(
                 session,
-                std::path::PathBuf::from("worker-test.sms"),
+                Some(std::path::PathBuf::from("worker-test.sms")),
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1233,7 +1265,7 @@ mod tests {
         let handle = std::thread::spawn(move || {
             run_sms_worker_loop(
                 hcounter_session,
-                std::path::PathBuf::from("worker-hcounter.sms"),
+                Some(std::path::PathBuf::from("worker-hcounter.sms")),
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,

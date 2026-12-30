@@ -753,6 +753,7 @@ impl Z80ChronosBridge {
     /// exact local clock edge, strictly before committing virtual time or
     /// admitting a bus transaction. If `preflight` returns `Err`, no time, CPU
     /// or adapter state is mutated.
+    #[inline]
     pub fn grant_next_tstate_with_device_authorizations_and_preflight<E, F>(
         &mut self,
         constraints: AdvanceConstraints,
@@ -907,36 +908,45 @@ impl Z80ChronosBridge {
                 transaction_id,
             }));
         }
-        let (adapter_owner, adapter_generation) = self.adapter.identity();
-        if let Some(port_address) = blocked_io_write_boundary(
-            action,
-            io_write_commit_plan,
-            adapter_owner,
-            adapter_generation,
-        )? {
-            return Ok(Ok(GrantDecision::BlockedIoWriteBoundary { port_address }));
-        }
-        if let Some(port_address) = blocked_io_read_authorization(
-            action,
-            io_read_authorization,
-            adapter_owner,
-            adapter_generation,
-        )? {
-            return Ok(Ok(GrantDecision::BlockedIoReadAuthorization {
-                port_address,
-            }));
-        }
-        if blocked_interrupt_ack_authorization(
-            action,
-            interrupt_ack_authorization,
-            adapter_owner,
-            adapter_generation,
-        )? {
-            return Ok(Ok(
-                GrantDecision::BlockedInterruptAcknowledgeAuthorization {
-                    transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
-                },
-            ));
+        if io_write_commit_plan.is_some()
+            || io_read_authorization.is_some()
+            || interrupt_ack_authorization.is_some()
+            || matches!(
+                action,
+                Z80Action::IoWrite(_) | Z80Action::IoRead(_) | Z80Action::InterruptAcknowledge(_)
+            )
+        {
+            let (adapter_owner, adapter_generation) = self.adapter.identity();
+            if let Some(port_address) = blocked_io_write_boundary(
+                action,
+                io_write_commit_plan,
+                adapter_owner,
+                adapter_generation,
+            )? {
+                return Ok(Ok(GrantDecision::BlockedIoWriteBoundary { port_address }));
+            }
+            if let Some(port_address) = blocked_io_read_authorization(
+                action,
+                io_read_authorization,
+                adapter_owner,
+                adapter_generation,
+            )? {
+                return Ok(Ok(GrantDecision::BlockedIoReadAuthorization {
+                    port_address,
+                }));
+            }
+            if blocked_interrupt_ack_authorization(
+                action,
+                interrupt_ack_authorization,
+                adapter_owner,
+                adapter_generation,
+            )? {
+                return Ok(Ok(
+                    GrantDecision::BlockedInterruptAcknowledgeAuthorization {
+                        transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
+                    },
+                ));
+            }
         }
 
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
@@ -1031,23 +1041,20 @@ impl Z80ChronosBridge {
 
         let id = self.next_grant_id;
         let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
-        let preview = self
-            .clock
-            .preview_advance_to(target)
-            .map_err(BridgeError::Clock)?;
-        let cycles = preview.elapsed_cycles();
+        if self.clock.total_cycles() == u128::MAX {
+            return Err(BridgeError::Clock(ClockError::ArithmeticOverflow));
+        }
+        if let Err(err) = preflight(1) {
+            return Ok(Err(err));
+        }
+        let cycles = self.clock.advance_to(target).map_err(BridgeError::Clock)?;
         if cycles != 1 {
+            self.faulted = true;
             return Err(BridgeError::UnexpectedCycleCount {
                 expected: 1,
                 actual: cycles,
             });
         }
-        if let Err(err) = preflight(1) {
-            return Ok(Err(err));
-        }
-        self.clock
-            .commit_advance(preview)
-            .map_err(BridgeError::Clock)?;
         self.next_grant_id = next_grant_id;
         let key = if matches!(
             action,
@@ -1081,6 +1088,7 @@ impl Z80ChronosBridge {
     }
 
     /// Record WAIT at the falling edge identified by the current Z80 action.
+    #[inline]
     pub fn record_wait_sample(
         &mut self,
         grant: TStateGrant,
@@ -1170,6 +1178,7 @@ impl Z80ChronosBridge {
     }
 
     /// Capture a byte at the sample boundary declared by the current action.
+    #[inline]
     pub fn sample_read(&mut self, grant: TStateGrant, value: u8) -> Result<BusSample, BridgeError> {
         self.validate_grant(grant)?;
         let key = grant.key.ok_or(BridgeError::StaleGrant)?;
@@ -1603,6 +1612,7 @@ impl Z80ChronosBridge {
     /// Complete the CPU continuation associated with a consumed grant.
     /// Any CPU protocol error after time was committed is terminal; this bridge
     /// will not issue another grant or replay the elapsed interval.
+    #[inline]
     pub fn complete_grant(
         &mut self,
         grant: TStateGrant,
@@ -1614,6 +1624,7 @@ impl Z80ChronosBridge {
     /// Complete a T-state with the independently sampled INTACK vector byte.
     /// The sample receipt is distinct from the ordinary T-state input because
     /// IM1 has no vector SAMPLE while IM0/IM2 require exactly one.
+    #[inline]
     pub fn complete_grant_with_interrupt_vector_sample(
         &mut self,
         grant: TStateGrant,
@@ -1718,6 +1729,242 @@ impl Z80ChronosBridge {
         Ok(())
     }
 
+    /// Check CHRONOS runway for an uninterrupted `tstates`-cycle M-cycle, run
+    /// `preflight(tstates)` before mutating time, and commit the exact clock
+    /// advance if no horizon/deadline/external/causal obligation intervenes.
+    ///
+    /// Returns `Ok(Ok(Some(())))` when CHRONOS committed the full `tstates`
+    /// interval, `Ok(Ok(None))` when a boundary/obligation requires falling
+    /// back to single-T-state stepping, and `Ok(Err(e))` when `preflight`
+    /// declined before any mutation.
+    #[inline]
+    fn try_commit_uninterrupted_m_cycle_clock<E, F>(
+        &mut self,
+        tstates: u8,
+        constraints: AdvanceConstraints,
+        preflight: F,
+    ) -> Result<Result<Option<()>, E>, BridgeError>
+    where
+        F: FnOnce(u128) -> Result<(), E>,
+    {
+        self.ensure_operational()?;
+        if self.pending_grant.is_some()
+            || self.pending_plan.is_some()
+            || self.pending_endpoint.is_some()
+            || self.adapter.has_pending_transaction()
+        {
+            return Ok(Ok(None));
+        }
+        let Some(next_grant_id) = self.next_grant_id.checked_add(u64::from(tstates)) else {
+            return Ok(Ok(None));
+        };
+        let tstates_u128 = u128::from(tstates);
+        if self
+            .clock
+            .total_cycles()
+            .checked_add(tstates_u128)
+            .is_none()
+        {
+            return Ok(Ok(None));
+        }
+        let edge = self
+            .clock
+            .edge_time_after(tstates_u128)
+            .map_err(BridgeError::Clock)?;
+        let target = exact_machine_time(edge)?;
+        let current = self.clock.current_time();
+        let plan = plan_advance(current, target, constraints).map_err(|_| BridgeError::Plan)?;
+        if plan.limit() != target || has_endpoint_obligation(plan) {
+            return Ok(Ok(None));
+        }
+        if let Err(err) = preflight(tstates_u128) {
+            return Ok(Err(err));
+        }
+        let cycles = self.clock.advance_to(target).map_err(BridgeError::Clock)?;
+        if cycles != tstates_u128 {
+            self.faulted = true;
+            return Err(BridgeError::UnexpectedCycleCount {
+                expected: tstates_u128,
+                actual: cycles,
+            });
+        }
+        self.next_grant_id = next_grant_id;
+        Ok(Ok(Some(())))
+    }
+
+    /// Execute a complete uninterrupted 4-T-state M1 opcode fetch as a single
+    /// CHRONOS interval when no boundary, obligation, or active WAIT intervenes.
+    #[inline]
+    pub fn try_execute_uninterrupted_m1<E, F>(
+        &mut self,
+        transaction_id: u64,
+        address: u16,
+        wait_source: WaitSource,
+        opcode: u8,
+        constraints: AdvanceConstraints,
+        preflight: F,
+    ) -> Result<Result<bool, E>, BridgeError>
+    where
+        F: FnOnce(u128) -> Result<(), E>,
+    {
+        if wait_source == WaitSource::AutomaticTw {
+            return Ok(Ok(false));
+        }
+        match self.try_commit_uninterrupted_m_cycle_clock(4, constraints, preflight)? {
+            Ok(Some(())) => {}
+            Ok(None) => return Ok(Ok(false)),
+            Err(err) => return Ok(Err(err)),
+        }
+        let (wait_obs, sample) = match self.adapter.record_completed_opcode_fetch(
+            transaction_id,
+            address,
+            wait_source,
+            opcode,
+        ) {
+            Ok(pair) => pair,
+            Err(error) => {
+                self.faulted = true;
+                return Err(BridgeError::Adapter(error));
+            }
+        };
+        let t2 = Z80TStateInput {
+            wait_observation: Some(wait_obs),
+            ..Z80TStateInput::default()
+        };
+        let t3 = Z80TStateInput {
+            opcode_sample: Some(sample),
+            ..Z80TStateInput::default()
+        };
+        if let Err(error) = self
+            .cpu
+            .complete_m1_tstate(Z80TStateInput::default())
+            .and_then(|()| self.cpu.complete_m1_tstate(t2))
+            .and_then(|()| self.cpu.complete_m1_tstate(t3))
+            .and_then(|()| self.cpu.complete_m1_tstate(Z80TStateInput::default()))
+        {
+            self.faulted = true;
+            return Err(BridgeError::Z80(error));
+        }
+        Ok(Ok(true))
+    }
+
+    /// Execute a complete uninterrupted 3-T-state MemoryRead as a single
+    /// CHRONOS interval when no boundary, obligation, or active WAIT intervenes.
+    #[inline]
+    pub fn try_execute_uninterrupted_memory_read<E, F>(
+        &mut self,
+        transaction_id: u64,
+        address: u16,
+        wait_source: WaitSource,
+        value: u8,
+        constraints: AdvanceConstraints,
+        preflight: F,
+    ) -> Result<Result<bool, E>, BridgeError>
+    where
+        F: FnOnce(u128) -> Result<(), E>,
+    {
+        if wait_source == WaitSource::AutomaticTw || !self.cpu.is_three_tstate_memory_read_t1() {
+            return Ok(Ok(false));
+        }
+        match self.try_commit_uninterrupted_m_cycle_clock(3, constraints, preflight)? {
+            Ok(Some(())) => {}
+            Ok(None) => return Ok(Ok(false)),
+            Err(err) => return Ok(Err(err)),
+        }
+        let (wait_obs, sample) = match self.adapter.record_completed_memory_read(
+            transaction_id,
+            address,
+            wait_source,
+            value,
+        ) {
+            Ok(pair) => pair,
+            Err(error) => {
+                self.faulted = true;
+                return Err(BridgeError::Adapter(error));
+            }
+        };
+        let t2 = Z80TStateInput {
+            wait_observation: Some(wait_obs),
+            ..Z80TStateInput::default()
+        };
+        let t3 = Z80TStateInput {
+            memory_sample: Some(sample),
+            ..Z80TStateInput::default()
+        };
+        if let Err(error) = self
+            .cpu
+            .complete_memory_read_tstate(Z80TStateInput::default())
+            .and_then(|()| self.cpu.complete_memory_read_tstate(t2))
+            .and_then(|()| self.cpu.complete_memory_read_tstate(t3))
+        {
+            self.faulted = true;
+            return Err(BridgeError::Z80(error));
+        }
+        Ok(Ok(true))
+    }
+
+    /// Execute a complete uninterrupted 3-T-state infallible MemoryWrite as a
+    /// single CHRONOS interval when no boundary, obligation, or active WAIT
+    /// intervenes.
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_execute_uninterrupted_memory_write_infallible<E, F, W>(
+        &mut self,
+        transaction_id: u64,
+        address: u16,
+        data: u8,
+        effect_id: u64,
+        wait_source: WaitSource,
+        constraints: AdvanceConstraints,
+        preflight: F,
+        apply_effect: W,
+    ) -> Result<Result<bool, E>, BridgeError>
+    where
+        F: FnOnce(u128) -> Result<(), E>,
+        W: FnOnce(),
+    {
+        if wait_source == WaitSource::AutomaticTw {
+            return Ok(Ok(false));
+        }
+        match self.try_commit_uninterrupted_m_cycle_clock(3, constraints, preflight)? {
+            Ok(Some(())) => {}
+            Ok(None) => return Ok(Ok(false)),
+            Err(err) => return Ok(Err(err)),
+        }
+        let (wait_obs, receipt) = match self.adapter.record_completed_memory_write_infallible(
+            transaction_id,
+            address,
+            data,
+            effect_id,
+            wait_source,
+            apply_effect,
+        ) {
+            Ok(pair) => pair,
+            Err(error) => {
+                self.faulted = true;
+                return Err(BridgeError::Adapter(error));
+            }
+        };
+        let t2 = Z80TStateInput {
+            wait_observation: Some(wait_obs),
+            ..Z80TStateInput::default()
+        };
+        let t3 = Z80TStateInput {
+            memory_commit: Some(receipt),
+            ..Z80TStateInput::default()
+        };
+        if let Err(error) = self
+            .cpu
+            .complete_memory_write_tstate(Z80TStateInput::default())
+            .and_then(|()| self.cpu.complete_memory_write_tstate(t2))
+            .and_then(|()| self.cpu.complete_memory_write_tstate(t3))
+        {
+            self.faulted = true;
+            return Err(BridgeError::Z80(error));
+        }
+        Ok(Ok(true))
+    }
+
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, BridgeError> {
         self.ensure_operational()?;
         if self.pending_grant.is_some()
@@ -1751,9 +1998,14 @@ impl Z80ChronosBridge {
         Ok(())
     }
 
+    #[inline]
     fn validate_grant(&mut self, grant: TStateGrant) -> Result<(), BridgeError> {
         self.ensure_operational()?;
-        if self.pending_grant == Some(grant) && self.pending_plan.is_some() {
+        if let Some(pending) = self.pending_grant
+            && pending.id == grant.id
+            && pending == grant
+            && self.pending_plan.is_some()
+        {
             Ok(())
         } else {
             Err(BridgeError::StaleGrant)

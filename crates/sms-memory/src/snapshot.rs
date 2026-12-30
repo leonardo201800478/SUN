@@ -38,6 +38,8 @@ enum BiosMappingIdentity {
 enum CartridgeMappingIdentity {
     Linear,
     Sega { revision: SegaMapperRevision },
+    Codemasters,
+    Korean,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +52,8 @@ enum BiosMapperSnapshot {
 enum CartridgeMapperSnapshot {
     Linear,
     Sega { control: u8, banks: [u8; 3] },
+    Codemasters { banks: [u8; 3], ram_enabled: bool },
+    Korean { slot2_bank: u8 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,6 +139,19 @@ fn cartridge_snapshot(cartridge: &crate::Cartridge) -> CartridgeSnapshot {
             CartridgeMapperSnapshot::Sega {
                 control: mapper.control,
                 banks: mapper.banks,
+            },
+        ),
+        CartridgeMapper::Codemasters(mapper) => (
+            CartridgeMappingIdentity::Codemasters,
+            CartridgeMapperSnapshot::Codemasters {
+                banks: mapper.banks,
+                ram_enabled: mapper.ram_enabled,
+            },
+        ),
+        CartridgeMapper::Korean(mapper) => (
+            CartridgeMappingIdentity::Korean,
+            CartridgeMapperSnapshot::Korean {
+                slot2_bank: mapper.slot2_bank,
             },
         ),
     };
@@ -231,6 +248,14 @@ impl SmsMemory {
                             | (
                                 CartridgeMapper::Sega(_),
                                 CartridgeMapperSnapshot::Sega { .. }
+                            )
+                            | (
+                                CartridgeMapper::Codemasters(_),
+                                CartridgeMapperSnapshot::Codemasters { .. }
+                            )
+                            | (
+                                CartridgeMapper::Korean(_),
+                                CartridgeMapperSnapshot::Korean { .. }
                             )
                     )
                 {
@@ -353,14 +378,30 @@ impl SmsMemory {
             mapper.control = control;
             mapper.banks = banks;
         }
-        if let (Some(cartridge), Some(saved)) = (&mut self.cartridge, snapshot.cartridge)
-            && let (
-                CartridgeMapper::Sega(mapper),
-                CartridgeMapperSnapshot::Sega { control, banks, .. },
-            ) = (&mut cartridge.mapper, saved.mapper)
-        {
-            mapper.control = control;
-            mapper.banks = banks;
+        if let (Some(cartridge), Some(saved)) = (&mut self.cartridge, snapshot.cartridge) {
+            match (&mut cartridge.mapper, saved.mapper) {
+                (
+                    CartridgeMapper::Sega(mapper),
+                    CartridgeMapperSnapshot::Sega { control, banks, .. },
+                ) => {
+                    mapper.control = control;
+                    mapper.banks = banks;
+                }
+                (
+                    CartridgeMapper::Codemasters(mapper),
+                    CartridgeMapperSnapshot::Codemasters { banks, ram_enabled },
+                ) => {
+                    mapper.banks = banks;
+                    mapper.ram_enabled = ram_enabled;
+                }
+                (
+                    CartridgeMapper::Korean(mapper),
+                    CartridgeMapperSnapshot::Korean { slot2_bank },
+                ) => {
+                    mapper.slot2_bank = slot2_bank;
+                }
+                _ => {}
+            }
         }
         if let (Some(cartridge), Some(saved_sram)) =
             (&mut self.cartridge, snapshot.cartridge_sram.as_deref())

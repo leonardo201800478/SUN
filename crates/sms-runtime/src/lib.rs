@@ -33,18 +33,21 @@ pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRun
 
 pub use sun_sms_machine::SmsVdpBoundaryRunOutcome;
 pub use sun_sms_machine::{
-    DeviceModelIdentity, ProfileMetric, ProfileMode, ProfileSnapshot, SMS1_NTSC_JAPAN,
-    SmsControllerInput, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
-    SmsMachinePerformanceCounters, SmsVdpRasterCursor,
+    DeviceModelIdentity, ProfileMetric, ProfileMode, ProfileSnapshot, SMS1_NTSC_EXPORT,
+    SMS1_NTSC_JAPAN, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT, SMS2_PAL_EUROPE,
+    SMS2_PAL_M_BRAZIL, SmsControllerInput, SmsMachine, SmsMachineContext,
+    SmsMachineContextAuthority, SmsMachinePerformanceCounters, SmsSoftwareProfile,
+    SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
 use sun_sms_machine::{SmsMachineError, SmsVdpBoundaryRunError, SmsVdpLineBoundary};
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
+pub use sun_sms_memory::{CartridgeError, CartridgeSramSize};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
-    VDP_MODE4_STATIC_FRAME_LINES, VdpRenderBlockReason, VdpRenderError, VdpRgbScanline,
-    VdpRgbStaticFrame, sms1_cram_palette_to_rgb,
+    DisplayHeight, VDP_MODE4_STATIC_FRAME_LINES, VdpRenderBlockReason, VdpRenderError,
+    VdpRgbScanline, VdpRgbStaticFrame, sms1_cram_palette_to_rgb,
 };
 use sun_z80_chronos_bridge::Z80BridgeResetReceipt;
 use sun_z80_core::Z80Action;
@@ -1495,6 +1498,7 @@ pub struct SmsRuntimeFrameAssembler {
     temporal_identity: (u64, u64, u64),
     next_frame_index: Option<u64>,
     next_scanline_index: u16,
+    expected_display_height: DisplayHeight,
     scanlines: Vec<VdpRgbScanline>,
     mode4_lines: u16,
     unconfigured_lines: u16,
@@ -1537,11 +1541,22 @@ impl SmsRuntimeFrameAssembler {
             temporal_identity: (identity.owner, identity.id, identity.generation),
             next_frame_index: Some(frame_index),
             next_scanline_index: 0,
+            expected_display_height: DisplayHeight::Lines192,
             scanlines: Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES),
             mode4_lines: 0,
             unconfigured_lines: 0,
             poisoned: false,
         })
+    }
+
+    pub const fn expected_display_height(&self) -> DisplayHeight {
+        self.expected_display_height
+    }
+
+    fn set_expected_display_height(&mut self, height: DisplayHeight) {
+        if self.next_scanline_index == 0 {
+            self.expected_display_height = height;
+        }
     }
 
     /// Recycles a completed frame's backing allocation for the next frame.
@@ -1603,7 +1618,7 @@ impl SmsRuntimeFrameAssembler {
         };
         let (actual_frame, actual_scanline) = boundary.position();
         if (actual_frame, actual_scanline) != (expected_frame, self.next_scanline_index)
-            || actual_scanline >= VDP_MODE4_STATIC_FRAME_LINES as u16
+            || actual_scanline >= self.expected_display_height.lines()
         {
             return Err(SmsRuntimeFrameAssemblyError::OutOfOrderBoundary {
                 expected_frame,
@@ -1635,12 +1650,14 @@ impl SmsRuntimeFrameAssembler {
             self.next_scanline_index = self.next_scanline_index.saturating_add(1);
             return Ok(None);
         }
-        if self.scanlines.capacity() == 0 {
-            self.scanlines = Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES);
+        let expected_lines = usize::from(self.expected_display_height.lines());
+        if self.scanlines.capacity() < expected_lines {
+            self.scanlines
+                .reserve(expected_lines - self.scanlines.len());
         }
         self.scanlines.push(scanline);
         self.mode4_lines = self.mode4_lines.saturating_add(1);
-        if self.scanlines.len() < VDP_MODE4_STATIC_FRAME_LINES {
+        if self.scanlines.len() < expected_lines {
             self.next_scanline_index += 1;
             return Ok(None);
         }
@@ -2104,6 +2121,7 @@ impl SmsRuntime {
                     VdpRasterDispatchError::NotConfigured,
                 ))?;
         let target_frame = start_cursor.next_position().0;
+        let mut frame_display_height = assembler.expected_display_height();
         loop {
             let cursor =
                 self.machine
@@ -2120,7 +2138,7 @@ impl SmsRuntime {
                 .machine
                 .next_software_modeled_line_boundary()
                 .map_err(SmsRuntimeSoftwareFrameError::Raster)?;
-            if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
+            if scanline_index < frame_display_height.lines() {
                 assembler
                     .validate_boundary(boundary)
                     .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
@@ -2149,13 +2167,16 @@ impl SmsRuntime {
                         .performance_counters
                         .scanlines_dispatched
                         .saturating_add(1);
-                    if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
-                        let display_height = cursor.display_height();
+                    if scanline_index == 0 {
+                        frame_display_height = self.machine.active_vdp_display_height();
+                        assembler.set_expected_display_height(frame_display_height);
+                    }
+                    if scanline_index < frame_display_height.lines() {
                         let render_started = self.machine.profile_enabled().then(Instant::now);
                         let scanline_result = Self::render_mode4_rgb8_scanline(
                             &mut self.machine,
                             scanline_index,
-                            display_height,
+                            frame_display_height,
                             latched_vertical_scroll,
                             self.sprite_limit_mode,
                         );
@@ -2251,6 +2272,7 @@ impl SmsRuntime {
                     VdpRasterDispatchError::NotConfigured,
                 ))?;
         let target_frame = start_cursor.next_position().0;
+        let mut frame_display_height = assembler.expected_display_height();
         loop {
             let cursor =
                 self.machine
@@ -2267,7 +2289,7 @@ impl SmsRuntime {
                 .machine
                 .next_software_modeled_line_boundary()
                 .map_err(SmsRuntimeSoftwareFrameError::Raster)?;
-            if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
+            if scanline_index < frame_display_height.lines() {
                 assembler
                     .validate_boundary(boundary)
                     .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
@@ -2307,13 +2329,16 @@ impl SmsRuntime {
                         .performance_counters
                         .scanlines_dispatched
                         .saturating_add(1);
-                    if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
-                        let display_height = cursor.display_height();
+                    if scanline_index == 0 {
+                        frame_display_height = self.machine.active_vdp_display_height();
+                        assembler.set_expected_display_height(frame_display_height);
+                    }
+                    if scanline_index < frame_display_height.lines() {
                         let render_started = self.machine.profile_enabled().then(Instant::now);
                         let rendered = Self::render_mode4_rgb8_scanline(
                             &mut self.machine,
                             scanline_index,
-                            display_height,
+                            frame_display_height,
                             latched_vertical_scroll,
                             self.sprite_limit_mode,
                         );
@@ -2356,7 +2381,8 @@ impl SmsRuntime {
                             }
                             Err(VdpRenderError::BlockUnresolved(
                                 VdpRenderBlockReason::Mode4NotEnabled
-                                | VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                                | VdpRenderBlockReason::Mode4M3ClearUnresolved
+                                | VdpRenderBlockReason::InvalidModeCombination,
                             )) => {
                                 self.performance_counters.unconfigured_scanlines = self
                                     .performance_counters
@@ -2499,6 +2525,7 @@ impl SmsRuntime {
                     VdpRasterDispatchError::NotConfigured,
                 ))?;
         let target_frame = start_cursor.next_position().0;
+        let mut frame_display_height = assembler.expected_display_height();
 
         loop {
             let cursor = self.machine.vdp_raster_cursor().ok_or(
@@ -2512,7 +2539,7 @@ impl SmsRuntime {
                 .machine
                 .next_software_modeled_line_boundary()
                 .map_err(SmsRuntimeSoftwareFrameCaptureError::Raster)?;
-            if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
+            if scanline_index < frame_display_height.lines() {
                 assembler
                     .validate_boundary(boundary)
                     .map_err(SmsRuntimeSoftwareFrameCaptureError::Assembly)?;
@@ -2602,12 +2629,16 @@ impl SmsRuntime {
                         .performance_counters
                         .scanlines_dispatched
                         .saturating_add(1);
-                    if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
+                    if scanline_index == 0 {
+                        frame_display_height = self.machine.active_vdp_display_height();
+                        assembler.set_expected_display_height(frame_display_height);
+                    }
+                    if scanline_index < frame_display_height.lines() {
                         let render_started = self.machine.profile_enabled().then(Instant::now);
                         let rendered = Self::render_mode4_rgb8_scanline(
                             &mut self.machine,
                             scanline_index,
-                            cursor.display_height(),
+                            frame_display_height,
                             latched_vertical_scroll,
                             self.sprite_limit_mode,
                         );
@@ -2654,7 +2685,8 @@ impl SmsRuntime {
                             }
                             Err(VdpRenderError::BlockUnresolved(
                                 VdpRenderBlockReason::Mode4NotEnabled
-                                | VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                                | VdpRenderBlockReason::Mode4M3ClearUnresolved
+                                | VdpRenderBlockReason::InvalidModeCombination,
                             )) => {
                                 self.performance_counters.unconfigured_scanlines = self
                                     .performance_counters

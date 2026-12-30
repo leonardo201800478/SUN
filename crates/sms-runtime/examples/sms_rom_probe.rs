@@ -22,8 +22,9 @@ use std::{
 use sun_chronos_time::MachineTime;
 use sun_sms_psg::PsgDigitalOutput;
 use sun_sms_runtime::{
-    SMS1_NTSC_JAPAN, SmsControllerInput, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeBootMode,
-    SmsRuntimeCompletedFrame, SmsRuntimeMedia,
+    CartridgeSramSize, SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL,
+    SMS2_NTSC_EXPORT, SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL, SmsControllerInput, SmsPsgCaptureSample,
+    SmsRuntime, SmsRuntimeBootMode, SmsRuntimeCompletedFrame, SmsRuntimeMedia,
 };
 
 const DEFAULT_FRAME_LIMIT: u64 = 360;
@@ -33,12 +34,46 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut strict = false;
     let mut acceptance = false;
     let mut require_psg = false;
+    let mut cartridge_sram: Option<CartridgeSramSize> = None;
+    let mut profile = SMS1_NTSC_JAPAN;
     let mut positional = Vec::new();
-    for argument in env::args().skip(1) {
+    let mut raw_args = env::args().skip(1);
+    while let Some(argument) = raw_args.next() {
         match argument.as_str() {
             "--strict" => strict = true,
             "--acceptance" => acceptance = true,
             "--require-psg" => require_psg = true,
+            "--profile" => {
+                let value = raw_args
+                    .next()
+                    .ok_or("--profile requires a profile id (e.g. sms2-pal)")?;
+                profile = match value.to_ascii_lowercase().as_str() {
+                    "sms1-ntsc-japan" => SMS1_NTSC_JAPAN,
+                    "sms1-ntsc-export" | "sms1-ntsc" => SMS1_NTSC_EXPORT,
+                    "sms1-pal-m" | "sms1-pal-m-brazil" => SMS1_PAL_M_BRAZIL,
+                    "sms1-pal" | "sms1-pal-europe" => SMS1_PAL_EUROPE,
+                    "sms2-ntsc" | "sms2-ntsc-export" => SMS2_NTSC_EXPORT,
+                    "sms2-pal-m" | "sms2-pal-m-brazil" => SMS2_PAL_M_BRAZIL,
+                    "sms2-pal" | "sms2-pal-europe" => SMS2_PAL_EUROPE,
+                    other => return Err(format!("unsupported --profile '{other}'").into()),
+                };
+            }
+            "--sram" => {
+                let value = raw_args
+                    .next()
+                    .ok_or("--sram requires a capacity: 8k, 16k, or 32k")?;
+                cartridge_sram = Some(match value.to_ascii_lowercase().as_str() {
+                    "8k" | "8kib" => CartridgeSramSize::KiB8,
+                    "16k" | "16kib" => CartridgeSramSize::KiB16,
+                    "32k" | "32kib" => CartridgeSramSize::KiB32,
+                    other => {
+                        return Err(format!(
+                            "unsupported --sram capacity '{other}' (use 8k, 16k, or 32k)"
+                        )
+                        .into());
+                    }
+                });
+            }
             _ => positional.push(argument),
         }
     }
@@ -78,18 +113,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         media.mapper_detection()
     );
     println!(
-        "BOOT profile={} mode=ExplicitCompatibilityFirmwareBypass initial_banks=[0,1,2] raster=software-modeled-NTSC strict={} acceptance={} require_psg={}",
-        SMS1_NTSC_JAPAN.id(),
+        "BOOT profile={} mode=ExplicitCompatibilityFirmwareBypass initial_banks=[0,1,2] raster=software-modeled strict={} acceptance={} require_psg={}",
+        profile.id(),
         strict,
         acceptance,
         require_psg
     );
 
-    let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
+    let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode_and_sram(
         media,
-        SMS1_NTSC_JAPAN,
+        profile,
         0x4B45_4E53,
         SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
+        cartridge_sram,
     )?;
     let reset_registers = runtime.machine().bridge().cpu().registers();
     println!(

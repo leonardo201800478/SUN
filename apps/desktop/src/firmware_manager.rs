@@ -8,8 +8,8 @@
 use crate::backend::SmsDesktopBootMode;
 use std::path::{Path, PathBuf};
 use sun_sms_firmware::{
-    SmsFirmwareCatalog, SmsFirmwareConsoleVariant, SmsFirmwareId, SmsFirmwareScanEntry,
-    SmsFirmwareScanStatus,
+    SmsFirmwareCatalog, SmsFirmwareConsoleVariant, SmsFirmwareId, SmsFirmwareMapping,
+    SmsFirmwareModel, SmsFirmwareScanEntry, SmsFirmwareScanStatus,
 };
 
 /// Return catalogued firmware names found by the scanner and compatible with
@@ -95,9 +95,11 @@ pub fn resolve_selected_firmware_boot_mode(
         .ok_or_else(|| {
             format!("Identificador de firmware não existe no catálogo: {descriptor_id}")
         })?;
-    if !supports_region(entry.id, "japan") || !supports_console(entry.console, "sms1") {
+    if entry.descriptor.model() != SmsFirmwareModel::MasterSystem
+        || entry.mapping == SmsFirmwareMapping::Unresolved
+    {
         return Err(format!(
-            "Firmware {descriptor_id} não é compatível com o runtime ativo SMS1 NTSC Japão."
+            "Firmware {descriptor_id} não possui mapeamento Master System suportado para boot."
         ));
     }
     let path = Path::new(selected_path);
@@ -244,27 +246,53 @@ mod tests {
         );
 
         let catalog = SmsFirmwareCatalog::sms_default();
-        let europe_id = catalog
-            .descriptor(SmsFirmwareId::SonicEurope)
+        let alex_kidd_id = catalog
+            .descriptor(SmsFirmwareId::AlexKiddUsEuBrazil1990)
             .unwrap()
             .descriptor
             .id();
-        let europe_path = PathBuf::from("C:/BIOS/sonic-europe.sms");
-        let europe_entries = [SmsFirmwareScanEntry {
-            path: europe_path.clone(),
+        let alex_kidd_path = PathBuf::from("C:/BIOS/alex-kidd.sms");
+        let alex_kidd_entries = [SmsFirmwareScanEntry {
+            path: alex_kidd_path.clone(),
             size_bytes: 128 * 1024,
             sha256: None,
-            firmware_id: Some(SmsFirmwareId::SonicEurope),
+            firmware_id: Some(SmsFirmwareId::AlexKiddUsEuBrazil1990),
+            status: SmsFirmwareScanStatus::Identified,
+        }];
+        assert_eq!(
+            resolve_selected_firmware_boot_mode(
+                alex_kidd_id,
+                alex_kidd_path.to_str().unwrap(),
+                &alex_kidd_entries,
+            )
+            .unwrap(),
+            crate::backend::SmsDesktopBootMode::SelectedFirmware {
+                id: SmsFirmwareId::AlexKiddUsEuBrazil1990,
+                path: alex_kidd_path,
+            }
+        );
+
+        let store_id = catalog
+            .descriptor(SmsFirmwareId::StoreDisplayUnitUsa)
+            .unwrap()
+            .descriptor
+            .id();
+        let store_path = PathBuf::from("C:/BIOS/store.sms");
+        let store_entries = [SmsFirmwareScanEntry {
+            path: store_path.clone(),
+            size_bytes: 16 * 1024,
+            sha256: None,
+            firmware_id: Some(SmsFirmwareId::StoreDisplayUnitUsa),
             status: SmsFirmwareScanStatus::Identified,
         }];
         assert!(
             resolve_selected_firmware_boot_mode(
-                europe_id,
-                europe_path.to_str().unwrap(),
-                &europe_entries,
+                store_id,
+                store_path.to_str().unwrap(),
+                &store_entries,
             )
             .is_err(),
-            "SMS2 Europe firmware must not be mapped into the SMS1 Japan runtime"
+            "StoreDisplayUnit / unresolved mapping firmware must remain blocked"
         );
     }
 
