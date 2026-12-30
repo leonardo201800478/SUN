@@ -8,8 +8,7 @@ use std::{
     io::{self, Write},
     path::{Path, PathBuf},
 };
-use sun_sms_runtime::CartridgeSramSize;
-use sun_sms_runtime::SmsRuntimeMedia;
+use sun_sms_runtime::{CartridgeSramSize, SmsRuntimeMedia};
 
 /// Exact SHA-1 identities with verified Sega Standard mapper, battery-backed 8 KiB SRAM.
 /// Evidence basis: archived cartridge audit joined to No-Intro DAT and MAME.
@@ -128,7 +127,7 @@ mod tests {
             "614b589080b732e17cc0d253e17216a72a268955",
             "e73e836c353543e9f48315410b0d72278899ff59",
         ] {
-            assert_eq!(verified_battery_sram_size_for_sha1(sha1), Some(sun_sms_memory::CartridgeSramSize::KiB8));
+            assert_eq!(verified_battery_sram_size_for_sha1(sha1), Some(super::CartridgeSramSize::KiB8));
         }
         assert_eq!(verified_battery_sram_size_for_sha1("unknown"), None);
         // Evidence-only, unlicensed or volatile RAM identities are intentionally excluded.
