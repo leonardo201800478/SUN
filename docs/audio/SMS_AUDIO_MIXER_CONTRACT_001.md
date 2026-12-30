@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026 (PR #2244 integrada):** este documento permanece contrato de pesquisa/calibração e não deve ser usado como descrição da implementação atual do desktop. O caminho PSG-only de captura digital, DSP/resampling, sessão e WASAPI está integrado, e os controles DSP foram expostos na GUI. Não há YM2413 V2 integrado nem pipeline híbrido PSG+FM. Os requisitos de calibração de ganho/placa, medição de saída analógica e equivalência de PCM permanecem pendentes; não selecionar ganhos arbitrários. A fonte operacional atual é [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md); a composição executável está em [SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md](../sms/SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md).
+
+---
+
 # SMS1 audio mixer — gain staging and acceptance contract
 
 **Date:** 2026-12-03
