@@ -5,7 +5,7 @@
 # SMS1 PSG — I/O write acceptance evidence 001
 
 **Date:** 2026-12-03
-**Status:** R4/N02 volume-latch/DATA compatibility event accepted; test-only N02 machine replay integrated by PR #1789; production I/O remains blocked; silicon edge UNKNOWN
+**Status:** R4/N02 fixture contract retained; later SMS1 software-compatibility PSG write window `$40-$7F` integrated separately; physical silicon edge UNKNOWN
 **Profile:** SMS1 integrated PSG / 315-5124
 **Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [reference differential protocol](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
