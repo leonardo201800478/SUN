@@ -467,6 +467,9 @@ pub struct SmsMachine {
     profile_recorder: ProfileRecorder,
     deep_prefix_state: u8,
     is_sms1_software_compat: bool,
+    cached_vdp_data_write_auth: Option<IoCommitAuthorization>,
+    cached_vdp_control_write_auth: Option<IoCommitAuthorization>,
+    cached_psg_write_auth: Option<IoCommitAuthorization>,
 }
 
 impl SmsMachine {
@@ -517,7 +520,7 @@ impl SmsMachine {
         let bridge = Z80ChronosBridge::new(clock, cpu, adapter);
         let is_sms1_software_compat = compute_is_sms1_software_compatibility_context(&context);
 
-        Self {
+        let mut machine = Self {
             context,
             bridge,
             memory,
@@ -547,7 +550,22 @@ impl SmsMachine {
             profile_recorder: ProfileRecorder::default(),
             deep_prefix_state: 0,
             is_sms1_software_compat,
+            cached_vdp_data_write_auth: None,
+            cached_vdp_control_write_auth: None,
+            cached_psg_write_auth: None,
+        };
+        if is_sms1_software_compat {
+            machine.cached_vdp_data_write_auth = IoOperationId::new("sms1.vdp.data-write")
+                .zip(PortMatch::new(0x0080, 0x00C1))
+                .and_then(|(op, port)| machine.resolve_io_write_authorization(op, port).ok());
+            machine.cached_vdp_control_write_auth = IoOperationId::new("sms1.vdp.control-write")
+                .zip(PortMatch::new(0x0081, 0x00C1))
+                .and_then(|(op, port)| machine.resolve_io_write_authorization(op, port).ok());
+            machine.cached_psg_write_auth = IoOperationId::new("sms1.psg.data-write")
+                .zip(PortMatch::new(0x0040, 0x00C0))
+                .and_then(|(op, port)| machine.resolve_io_write_authorization(op, port).ok());
         }
+        machine
     }
 
     /// Configure the virtual YM2413 (OPLL) FM device mode (`Off`, `Auto`, `On`).
@@ -775,13 +793,8 @@ impl SmsMachine {
                             && self.io_write_is_authorized(pins, pending.authorization)
                     }
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let port = Self::io_write_port_match(decoded, pins.port_address)?;
-                        let operation = IoOperationId::new(decoded.operation_id())?;
-                        let Ok(authorization) =
-                            self.resolve_io_write_authorization(operation, port)
-                        else {
-                            return None;
-                        };
+                        let authorization = self
+                            .resolve_decoded_io_write_authorization(decoded, pins.port_address)?;
                         self.io_write_is_authorized(pins, authorization)
                     }
                     None => false,
@@ -881,6 +894,35 @@ fn compute_is_sms1_software_compatibility_context(context: &SmsMachineContext) -
 }
 
 impl SmsMachine {
+    #[inline]
+    fn resolve_decoded_io_write_authorization(
+        &self,
+        decoded: SmsIoWriteTarget,
+        port_address: u16,
+    ) -> Option<IoCommitAuthorization> {
+        match decoded {
+            SmsIoWriteTarget::VdpData => {
+                if let Some(auth) = self.cached_vdp_data_write_auth {
+                    return Some(auth);
+                }
+            }
+            SmsIoWriteTarget::VdpControl => {
+                if let Some(auth) = self.cached_vdp_control_write_auth {
+                    return Some(auth);
+                }
+            }
+            SmsIoWriteTarget::PsgSoftwareCompatibility => {
+                if let Some(auth) = self.cached_psg_write_auth {
+                    return Some(auth);
+                }
+            }
+            _ => {}
+        }
+        let port = Self::io_write_port_match(decoded, port_address)?;
+        let operation = IoOperationId::new(decoded.operation_id())?;
+        self.resolve_io_write_authorization(operation, port).ok()
+    }
+
     /// Resolve an exact operation capability from this immutable machine context.
     /// Software compatibility uses its separate registry and leaves all physical
     /// identity fields UNKNOWN; hardware-backed operations retain the nine-field path.
@@ -2623,27 +2665,15 @@ impl SmsMachine {
                 let pending = match self.pending_io_write_authorization {
                     Some(pending) => pending,
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let port = Self::io_write_port_match(decoded, pins.port_address)
-                            .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
                         #[cfg(test)]
                         let authorization = if decoded.is_software_compatibility() {
-                            self.resolve_io_write_authorization(
-                                IoOperationId::new(decoded.operation_id())
-                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
-                                port,
-                            )
-                            .ok()
+                            self.resolve_decoded_io_write_authorization(decoded, pins.port_address)
                         } else {
                             self.io_commit_authorization
                         };
                         #[cfg(not(test))]
-                        let authorization = self
-                            .resolve_io_write_authorization(
-                                IoOperationId::new(decoded.operation_id())
-                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
-                                port,
-                            )
-                            .ok();
+                        let authorization =
+                            self.resolve_decoded_io_write_authorization(decoded, pins.port_address);
                         let Some(authorization) = authorization else {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
