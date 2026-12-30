@@ -11,7 +11,7 @@
 |---|---|---|
 | SMS1/SMS2 e regiões | INTEGRADO | PR #2243 integrou opções de vídeo, boot por firmware/BIOS, perfis SMS1/SMS2, NTSC/PAL/PAL-M e caminhos de 192/224/240 linhas. |
 | Mappers | INTEGRADO COM LIMITES | PR #2243 inclui Sega Standard, Codemasters, Sega Extended e mappers coreanos; a admissão efetiva depende do contrato de cada mapper/perfil. Não inferir suporte universal. |
-| PSG | INTEGRADO | O PSG permanece no caminho CHRONOS/runtime. PR #2244 otimizou caminhos de avanço/captura; preservar equivalência e determinismo como critérios de validação. |
+| PSG | INTEGRADO NO PERFIL DE SOFTWARE ADMITIDO | Avanço/captura timestamped sob CHRONOS e writes low-byte `$40-$7F` admitidos pelo registry separado de software-compatibility `SMS1_NTSC_JAPAN`; o registry de hardware físico permanece vazio. PR #2244 otimizou avanço/captura e integrou a sessão DSP/WASAPI. |
 | Áudio host/DSP | INTEGRADO | PR #2222 estabeleceu a política global; PR #2244 adicionou configurações de curva, canais, filtros e soft clip na GUI/host. São controles downstream e não autoridade temporal. |
 | Z80 F1 | FATIA LIMITADA CONCLUÍDA | PR #2223 fechou a primeira fatia de execução direta integrada. Não significa cobertura integral das sete spaces, E7 completo ou compatibilidade geral. |
 | Z80 F2 / cobertura ampliada | EM ANDAMENTO / NÃO FECHADA | Não declarar cobertura integral nem executar suites bloqueadas sem fechamento dos pré-requisitos correspondentes. |
