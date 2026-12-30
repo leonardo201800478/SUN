@@ -51,6 +51,12 @@ pub(crate) enum SmsIoWriteTarget {
     HighPortWriteNoEffect,
     /// Optional Japanese FM ports when no YM2413 device is attached in this software profile.
     FmPortNoEffectWithoutYm2413,
+    /// YM2413 register address latch (`$F0`) when YM2413 is attached.
+    FmYm2413Address,
+    /// YM2413 register data write (`$F1`) when YM2413 is attached.
+    FmYm2413Data,
+    /// SMS FM audio routing/detection control write (`$F2`) when YM2413 is attached.
+    FmAudioControl,
     VdpData,
     VdpControl,
     MemoryControlRamAndIoEnable,
@@ -64,6 +70,9 @@ impl SmsIoWriteTarget {
             Self::PsgSoftwareCompatibility => "sms1.psg.data-write",
             Self::HighPortWriteNoEffect => "sms1.io.high-port-write-no-effect",
             Self::FmPortNoEffectWithoutYm2413 => "sms1.fm.port-write-no-effect-without-ym2413",
+            Self::FmYm2413Address => "sms1.fm.ym2413-address-write",
+            Self::FmYm2413Data => "sms1.fm.ym2413-data-write",
+            Self::FmAudioControl => "sms1.fm.audio-control-write",
             Self::VdpData => "sms1.vdp.data-write",
             Self::VdpControl => "sms1.vdp.control-write",
             Self::MemoryControlRamAndIoEnable => "sms1.memory-control.ram-and-io-enable",
@@ -77,6 +86,9 @@ impl SmsIoWriteTarget {
             Self::PsgSoftwareCompatibility
                 | Self::HighPortWriteNoEffect
                 | Self::FmPortNoEffectWithoutYm2413
+                | Self::FmYm2413Address
+                | Self::FmYm2413Data
+                | Self::FmAudioControl
                 | Self::VdpData
                 | Self::VdpControl
                 | Self::MemoryControlRamAndIoEnable
@@ -124,6 +136,7 @@ pub(crate) enum SmsIoReadTarget {
     VdpStatus,
     ControllerPortA,
     ControllerPortB,
+    FmAudioControl,
 }
 
 /// Decode SMS I/O reads using the hardware-visible A7/A6/A0 lines.

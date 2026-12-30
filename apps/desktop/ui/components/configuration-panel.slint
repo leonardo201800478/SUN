@@ -16,6 +16,9 @@ export component ConfigurationPanel inherits Rectangle {
     in property <bool> audio-enabled: true;
     in property <int> audio-volume: 85;
     in property <bool> audio-muted: false;
+    in property <bool> session-active: false;
+    in property <string> audio-fm-mode: "auto";
+    in property <int> audio-fm-gain: 100;
     in property <string> audio-transfer-curve: "ares_v148";
     in property <bool> audio-channel-0: true;
     in property <bool> audio-channel-1: true;
@@ -220,9 +223,17 @@ export component ConfigurationPanel inherits Rectangle {
                         CheckBox {
                             text: "Desativar totalmente o processamento de áudio";
                             checked: !root.audio-enabled;
+                            enabled: !root.session-active;
                             toggled => { root.command-requested(self.checked ? "audio.processing.off" : "audio.processing.on"); }
                         }
-                        Text { text: "Desativado (ADR-0014): sem clocks de síntese, captura, DSP, PCM ou dispositivo de áudio. Aplicado ao iniciar nova sessão."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Text {
+                            text: root.session-active
+                                ? "Bloqueado durante a sessão ativa (ADR-0014): pare a emulação para ativar ou desativar totalmente o áudio."
+                                : "Desativado (ADR-0014): sem clocks de síntese, captura, DSP, PCM ou dispositivo de áudio. Aplicado ao iniciar nova sessão.";
+                            color: root.session-active ? #e6b66e : #8197aa;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
                         Rectangle { height: 1px; background: #2b4054; }
 
                         Text { text: "SAÍDA DO HOST"; color: #8da7bd; font-size: 10px; font-weight: 800; }
@@ -244,6 +255,36 @@ export component ConfigurationPanel inherits Rectangle {
                             checked: root.audio-muted;
                             enabled: root.audio-enabled;
                             toggled => { root.command-requested(self.checked ? "audio.mute.on" : "audio.mute.off"); }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+
+                        Text { text: "SOM FM (YM2413 / OPLL)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "Desligado"; primary: root.audio-fm-mode == "off"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:off"); } }
+                            Button { text: "Automático"; primary: root.audio-fm-mode == "auto"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:auto"); } }
+                            Button { text: "Ativado"; primary: root.audio-fm-mode == "on"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:on"); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "Ganho FM (ao vivo)"; color: #edf4fb; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: root.audio-fm-gain + "%"; color: root.audio-fm-mode == "off" ? #8197aa : #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        }
+                        Slider {
+                            minimum: 50;
+                            maximum: 200;
+                            step: 5;
+                            value: root.audio-fm-gain;
+                            enabled: root.audio-enabled && root.audio-fm-mode != "off";
+                            changed(val) => { root.command-requested("audio.fm.gain:" + round(val)); }
+                        }
+                        Text {
+                            text: root.session-active
+                                ? "Ganho FM e todos os controles DSP abaixo atuam ao vivo. Trocar Desligado ↔ Automático/Ativado exige Reset do jogo para a ROM refazer a detecção FM no boot."
+                                : "Automático: ativa FM em ROMs com suporte ($F2) em qualquer região e usa somente PSG nas demais. Ativado: força FM+PSG híbrido.";
+                            color: root.session-active ? #9fb1c2 : #8197aa;
+                            font-size: 10px;
+                            wrap: word-wrap;
                         }
                         Rectangle { height: 1px; background: #2b4054; }
 

@@ -64,6 +64,7 @@ use sun_sms_memory::{
 };
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
+pub use sun_sms_ym2413::{SmsYm2413, SmsYm2413SnapshotV1, Ym2413DigitalOutput};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80BridgeResetReceipt, Z80ChronosBridge};
 use sun_z80_core::{
@@ -392,6 +393,49 @@ pub struct SmsMachinePerformanceCounters {
 /// `0x00`/`0x80` only), PSG writes on low-byte `$40-$7F` (A7:A6 = 01), canonical VDP
 /// `$BE` R/W, and `$BF` W are admitted; `$BF` read and all other device I/O
 /// remain fail-closed/blocked. Physical identity remains `UNKNOWN`.
+/// Configurable virtual YM2413 (OPLL) software-compatibility mode.
+///
+/// This is an emulation/software-compatibility setting, independent of console
+/// region, model (SMS1/SMS2), or physical hardware identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FmDeviceMode {
+    /// Disable the virtual YM2413 completely; `$F0-$F2` produce no FM effect.
+    #[default]
+    Off,
+    /// Expose the virtual YM2413 across any region so software that implements
+    /// the YM2413 protocol (`$F0`/`$F1`/`$F2`) can detect and use it dynamically,
+    /// while non-FM software continues using PSG only.
+    Auto,
+    /// Explicitly force the virtual YM2413 active (for hacks, homebrew, or
+    /// unknown ROMs without requiring hash registration).
+    On,
+}
+
+/// Dynamic observation of YM2413 I/O port activity (`$F0`, `$F1`, `$F2`).
+///
+/// A single isolated port write is intentionally NOT treated as definitive
+/// evidence that a ROM requires FM (`fm_usage_confirmed()` requires either a
+/// real register address+data pair or a `$F2` detection/enable sequence).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FmUsageObservation {
+    pub address_writes: u64,
+    pub data_writes: u64,
+    pub control_writes: u64,
+    pub control_reads: u64,
+    pub fm_output_enabled_observed: bool,
+}
+
+impl FmUsageObservation {
+    /// Returns `true` only when observed port traffic demonstrates multi-step
+    /// YM2413 protocol usage rather than a single isolated port write.
+    pub const fn fm_usage_confirmed(&self) -> bool {
+        (self.address_writes >= 1 && self.data_writes >= 1)
+            || (self.control_reads >= 1
+                && self.control_writes >= 1
+                && self.fm_output_enabled_observed)
+    }
+}
+
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -399,6 +443,10 @@ pub struct SmsMachine {
     memory: SmsMemory,
     vdp: SmsVdp,
     psg: SmsPsg,
+    ym2413: Option<SmsYm2413>,
+    fm_mode: FmDeviceMode,
+    fm_audio_control: u8,
+    fm_usage: FmUsageObservation,
     controller_port_3f: u8,
     export_th_readback: bool,
     controller_input: SmsControllerInput,
@@ -475,6 +523,10 @@ impl SmsMachine {
             memory,
             vdp,
             psg,
+            ym2413: None,
+            fm_mode: FmDeviceMode::Off,
+            fm_audio_control: 0,
+            fm_usage: FmUsageObservation::default(),
             // SMS1_NTSC_JAPAN software-profile all-input default; not a universal physical reset claim.
             controller_port_3f: 0xFF,
             export_th_readback: false,
@@ -495,6 +547,68 @@ impl SmsMachine {
             profile_recorder: ProfileRecorder::default(),
             deep_prefix_state: 0,
             is_sms1_software_compat,
+        }
+    }
+
+    /// Configure the virtual YM2413 (OPLL) FM device mode (`Off`, `Auto`, `On`).
+    ///
+    /// Availability is governed by software compatibility and emulation policy,
+    /// independent of console region (NTSC-J, NTSC Export, PAL, PAL-M) or model
+    /// (SMS1/SMS2), and never implies physical hardware verification.
+    pub fn set_fm_mode(&mut self, mode: FmDeviceMode) {
+        self.fm_mode = mode;
+        match mode {
+            FmDeviceMode::Off => {
+                self.ym2413 = None;
+                self.fm_audio_control = 0;
+            }
+            FmDeviceMode::Auto | FmDeviceMode::On => {
+                if self.ym2413.is_none() {
+                    self.ym2413 = Some(SmsYm2413::new());
+                    self.fm_audio_control = 0;
+                }
+            }
+        }
+    }
+
+    pub const fn fm_mode(&self) -> FmDeviceMode {
+        self.fm_mode
+    }
+
+    pub const fn fm_usage_observation(&self) -> FmUsageObservation {
+        self.fm_usage
+    }
+
+    /// Enable or disable the optional YM2413 (OPLL) FM Sound Unit.
+    ///
+    /// Enabling attaches a freshly reset YM2413 core (`FmDeviceMode::Auto`) and
+    /// routes `$F0`/`$F1`/`$F2` to it; disabling detaches it (`FmDeviceMode::Off`).
+    pub fn set_ym2413_enabled(&mut self, enabled: bool) {
+        self.set_fm_mode(if enabled {
+            FmDeviceMode::Auto
+        } else {
+            FmDeviceMode::Off
+        });
+    }
+
+    pub const fn ym2413_enabled(&self) -> bool {
+        self.ym2413.is_some()
+    }
+
+    pub const fn ym2413(&self) -> Option<&SmsYm2413> {
+        self.ym2413.as_ref()
+    }
+
+    pub const fn fm_audio_control(&self) -> u8 {
+        self.fm_audio_control
+    }
+
+    #[inline]
+    fn decode_io_read(&self, port_address: u16) -> Option<SmsIoReadTarget> {
+        if self.ym2413.is_some() && (port_address as u8) == 0xF2 {
+            Some(SmsIoReadTarget::FmAudioControl)
+        } else {
+            decode_sms_io_read(port_address)
         }
     }
 
@@ -560,7 +674,7 @@ impl SmsMachine {
                 None
             }
             Z80Action::IoRead(pins) if pins.wait_sample => {
-                let decoded = decode_sms_io_read(pins.port_address)?;
+                let decoded = self.decode_io_read(pins.port_address)?;
                 let (operation_name, port_value, port_mask, effect_disposition, drive_disposition) =
                     match decoded {
                         SmsIoReadTarget::VdpData => (
@@ -604,6 +718,13 @@ impl SmsMachine {
                             "sms1.controller.port-b-read",
                             0x00C1,
                             0x00C1,
+                            IoReadEffectDisposition::NoStateMutation,
+                            IoReadDriveDisposition::FullByteDriven,
+                        ),
+                        SmsIoReadTarget::FmAudioControl => (
+                            "sms1.fm.audio-control-read",
+                            0x00F2,
+                            0x00FF,
                             IoReadEffectDisposition::NoStateMutation,
                             IoReadDriveDisposition::FullByteDriven,
                         ),
@@ -1564,10 +1685,33 @@ impl SmsMachine {
                                     .saturating_add(u64::from(cycle_tstates));
                             }
                             if CAPTURE_PSG
-                                && let (Some(_), Some(out), Some(at)) =
+                                && let (Some(sample_delta), Some(out), Some(at)) =
                                     (capture_sample_clock, capture_output, pre_capture_time)
                             {
-                                staged_sample = Some(SmsPsgCaptureSample { at, output: out });
+                                let fm_output = if let Some(ym) = self.ym2413.as_mut() {
+                                    if advance_psg_clock {
+                                        let delta = sample_delta.min(u128::from(cycle_tstates));
+                                        ym.advance_input_clocks(delta);
+                                        let sampled = ym.current_output().mixed_sum;
+                                        let rem = u128::from(cycle_tstates).saturating_sub(delta);
+                                        if rem > 0 {
+                                            ym.advance_input_clocks(rem);
+                                        }
+                                        Some(sampled)
+                                    } else {
+                                        Some(ym.current_output().mixed_sum)
+                                    }
+                                } else {
+                                    None
+                                };
+                                staged_sample = Some(SmsPsgCaptureSample {
+                                    at,
+                                    output: out,
+                                    fm_output,
+                                    fm_audio_control: self.fm_audio_control,
+                                });
+                            } else if advance_psg_clock && let Some(ym) = self.ym2413.as_mut() {
+                                ym.advance_input_clocks(u128::from(cycle_tstates));
                             }
                             if let Some(sample) = staged_sample {
                                 let output = psg_capture.as_deref_mut().expect(
@@ -1662,7 +1806,10 @@ impl SmsMachine {
                     let mut staged_capture = [SmsPsgCaptureSample {
                         at: MachineTime::ZERO,
                         output: staged_outputs[0],
+                        fm_output: None,
+                        fm_audio_control: 0,
                     }; 2];
+                    let mut ym_after_batch = self.ym2413;
                     let mut sample_count = 0_usize;
                     let mut capture_capacity_ok = true;
 
@@ -1692,6 +1839,7 @@ impl SmsMachine {
                                         let first_sample_clock = u128::from(
                                             INPUT_CLOCK_DIVIDER.saturating_sub(phase_before),
                                         );
+                                        let mut ym_advanced_in_batch = 0u128;
                                         for (index, (sample, output)) in staged_capture
                                             .iter_mut()
                                             .zip(staged_outputs.iter().copied())
@@ -1709,13 +1857,34 @@ impl SmsMachine {
                                                         )?,
                                                 )
                                                 .ok_or(SmsMachineError::PsgClockUnresolved)?;
+                                            let fm_output =
+                                                if let Some(ym) = ym_after_batch.as_mut() {
+                                                    let delta = clock_index
+                                                        .saturating_sub(ym_advanced_in_batch);
+                                                    if delta > 0 {
+                                                        ym.advance_input_clocks(delta);
+                                                        ym_advanced_in_batch += delta;
+                                                    }
+                                                    Some(ym.current_output().mixed_sum)
+                                                } else {
+                                                    None
+                                                };
                                             *sample = SmsPsgCaptureSample {
                                                 at: self
                                                     .bridge
                                                     .edge_time_after_tstates(clock_index)
                                                     .map_err(SmsMachineError::Bridge)?,
                                                 output,
+                                                fm_output,
+                                                fm_audio_control: self.fm_audio_control,
                                             };
+                                        }
+                                        if let Some(ym) = ym_after_batch.as_mut() {
+                                            let rem = u128::from(batch_tstates)
+                                                .saturating_sub(ym_advanced_in_batch);
+                                            if rem > 0 {
+                                                ym.advance_input_clocks(rem);
+                                            }
                                         }
                                     }
                                 }
@@ -1771,6 +1940,11 @@ impl SmsMachine {
                             .map_err(SmsMachineError::Bridge)?;
                         if advance_psg_clock {
                             self.psg = psg_after_batch;
+                            if CAPTURE_PSG {
+                                self.ym2413 = ym_after_batch;
+                            } else if let Some(ym) = self.ym2413.as_mut() {
+                                ym.advance_input_clocks(u128::from(batch_tstates));
+                            }
                             self.performance_counters.psg_input_clocks_advanced = self
                                 .performance_counters
                                 .psg_input_clocks_advanced
@@ -1844,6 +2018,8 @@ impl SmsMachine {
                 output[*capture_written] = SmsPsgCaptureSample {
                     at: self.current_time(),
                     output: self.psg.digital_output(),
+                    fm_output: self.ym2413.map(|ym| ym.current_output().mixed_sum),
+                    fm_audio_control: self.fm_audio_control,
                 };
                 *capture_written += 1;
             }
@@ -2272,7 +2448,7 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
                 }
-                let Some(decoded) = decode_sms_io_read(pins.port_address) else {
+                let Some(decoded) = self.decode_io_read(pins.port_address) else {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                     });
@@ -2347,6 +2523,13 @@ impl SmsMachine {
                                 "sms1.controller.port-b-read",
                                 0x00C1,
                                 0x00C1,
+                                IoReadEffectDisposition::NoStateMutation,
+                                IoReadDriveDisposition::FullByteDriven,
+                            ),
+                            SmsIoReadTarget::FmAudioControl => (
+                                "sms1.fm.audio-control-read",
+                                0x00F2,
+                                0x00FF,
                                 IoReadEffectDisposition::NoStateMutation,
                                 IoReadDriveDisposition::FullByteDriven,
                             ),
@@ -2786,7 +2969,7 @@ impl SmsMachine {
             && pins.phase == sun_z80_core::IoCyclePhase::T3
             && pins.data_sample
         {
-            let sample = match decode_sms_io_read(pins.port_address) {
+            let sample = match self.decode_io_read(pins.port_address) {
                 Some(SmsIoReadTarget::VdpData) => {
                     let (profile, bridge, vdp) =
                         (&mut self.profile_recorder, &mut self.bridge, &mut self.vdp);
@@ -2864,6 +3047,15 @@ impl SmsMachine {
                     self.refresh_vdp_interrupt_line();
                     sample
                 }
+                Some(SmsIoReadTarget::FmAudioControl) => {
+                    let value = self.fm_audio_control & 0x0F;
+                    self.fm_usage.control_reads = self.fm_usage.control_reads.saturating_add(1);
+                    self.profile_recorder
+                        .measure_work(ProfileMetric::BusIo, 1, || {
+                            self.bridge.sample_read(grant, value)
+                        })
+                        .map_err(SmsMachineError::Bridge)?
+                }
                 Some(SmsIoReadTarget::VdpHCounter) | None => {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
@@ -2880,12 +3072,24 @@ impl SmsMachine {
         if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
-            let (profile, bridge, vdp, memory, controller_port_3f) = (
+            let (
+                profile,
+                bridge,
+                vdp,
+                memory,
+                controller_port_3f,
+                ym2413,
+                fm_audio_control,
+                fm_usage,
+            ) = (
                 &mut self.profile_recorder,
                 &mut self.bridge,
                 &mut self.vdp,
                 &mut self.memory,
                 &mut self.controller_port_3f,
+                &mut self.ym2413,
+                &mut self.fm_audio_control,
+                &mut self.fm_usage,
             );
             let receipt = match target {
                 SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => profile
@@ -2973,6 +3177,65 @@ impl SmsMachine {
                             BusBoundary::IoWriteOperationCompletion,
                             effect_id,
                             || Ok::<(), Infallible>(()),
+                        )
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
+                SmsIoWriteTarget::FmYm2413Address => profile
+                    .measure_work(ProfileMetric::BusIo, 1, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                if let Some(ym) = ym2413.as_mut() {
+                                    ym.write_address(data);
+                                    fm_usage.address_writes =
+                                        fm_usage.address_writes.saturating_add(1);
+                                }
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
+                SmsIoWriteTarget::FmYm2413Data => profile
+                    .measure_work(ProfileMetric::BusIo, 1, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                if let Some(ym) = ym2413.as_mut() {
+                                    ym.write_data(data);
+                                    fm_usage.data_writes = fm_usage.data_writes.saturating_add(1);
+                                }
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
+                SmsIoWriteTarget::FmAudioControl => profile
+                    .measure_work(ProfileMetric::BusIo, 1, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                *fm_audio_control = data & 0x0F;
+                                fm_usage.control_writes = fm_usage.control_writes.saturating_add(1);
+                                if data & 0x01 != 0 {
+                                    fm_usage.fm_output_enabled_observed = true;
+                                }
+                                Ok::<(), Infallible>(())
+                            },
                         )
                     })
                     .map_err(|error| match error {
@@ -3107,6 +3370,9 @@ impl SmsMachine {
             0 => Ok(()),
             1 if advance_psg_clock => {
                 self.psg = candidate;
+                if let Some(ym) = self.ym2413.as_mut() {
+                    ym.advance_input_clocks(1);
+                }
                 self.performance_counters.chronos_clock_cycles_advanced = self
                     .performance_counters
                     .chronos_clock_cycles_advanced
@@ -3217,6 +3483,9 @@ impl SmsMachine {
                             | "sms1.controller.port-control-write"
                             | "sms1.io.high-port-write-no-effect"
                             | "sms1.fm.port-write-no-effect-without-ym2413"
+                            | "sms1.fm.ym2413-address-write"
+                            | "sms1.fm.ym2413-data-write"
+                            | "sms1.fm.audio-control-write"
                     )
             }
         }
@@ -3226,7 +3495,16 @@ impl SmsMachine {
         // The exact N02 physical fixture remains available to hardware-backed
         // contexts. The admitted software profile uses the broader documented
         // PSG write window, including bytes that overlap that fixture's values.
-        if self.is_sms1_software_compatibility_context() && (port_address as u8) & 0xC0 == 0x40 {
+        let low = port_address as u8;
+        if self.ym2413.is_some() {
+            match low {
+                0xF0 => return Some(SmsIoWriteTarget::FmYm2413Address),
+                0xF1 => return Some(SmsIoWriteTarget::FmYm2413Data),
+                0xF2 => return Some(SmsIoWriteTarget::FmAudioControl),
+                _ => {}
+            }
+        }
+        if self.is_sms1_software_compatibility_context() && low & 0xC0 == 0x40 {
             Some(SmsIoWriteTarget::PsgSoftwareCompatibility)
         } else {
             decode_sms_io_write(port_address, data)
@@ -3271,6 +3549,9 @@ impl SmsMachine {
             SmsIoWriteTarget::PsgSoftwareCompatibility
             | SmsIoWriteTarget::HighPortWriteNoEffect
             | SmsIoWriteTarget::FmPortNoEffectWithoutYm2413
+            | SmsIoWriteTarget::FmYm2413Address
+            | SmsIoWriteTarget::FmYm2413Data
+            | SmsIoWriteTarget::FmAudioControl
             | SmsIoWriteTarget::ControllerPortControl => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             }
@@ -3603,6 +3884,19 @@ pub struct SmsCpuRunReport {
 pub struct SmsPsgCaptureSample {
     pub at: MachineTime,
     pub output: PsgDigitalOutput,
+    pub fm_output: Option<i32>,
+    pub fm_audio_control: u8,
+}
+
+impl SmsPsgCaptureSample {
+    pub const fn psg_only(at: MachineTime, output: PsgDigitalOutput) -> Self {
+        Self {
+            at,
+            output,
+            fm_output: None,
+            fm_audio_control: 0,
+        }
+    }
 }
 
 /// Result of a bounded run that also captures committed digital PSG ticks.
@@ -8420,10 +8714,7 @@ mod tests {
             channel_logic_levels: [false; 4],
             attenuation: [0; 4],
         };
-        let placeholder = SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
-            output: empty_output,
-        };
+        let placeholder = SmsPsgCaptureSample::psg_only(MachineTime::ZERO, empty_output);
         let mut whole = machine();
         let mut partitioned = machine();
         let mut whole_samples = [placeholder; 1];

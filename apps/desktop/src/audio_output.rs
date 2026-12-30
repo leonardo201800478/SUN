@@ -11,8 +11,8 @@ pub use sun_sms_audio_host::{
     WasapiOutput, WasapiPcmSink, WriteReport,
 };
 pub use sun_sms_audio_session::{
-    PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport, SmsAudioCounters, SmsAudioSession,
-    SmsAudioSessionConfig, SmsAudioSessionError, SmsAudioSessionFrameError,
+    FmDeviceMode, PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport, SmsAudioCounters,
+    SmsAudioSession, SmsAudioSessionConfig, SmsAudioSessionError, SmsAudioSessionFrameError,
     SmsAudioSessionFrameOutcome, SmsAudioSessionReport,
 };
 use sun_sms_runtime::{
@@ -27,6 +27,10 @@ use sun_sms_runtime::{
 pub struct AudioDspSettings {
     pub volume_percent: u8,
     pub muted: bool,
+    /// YM2413 (OPLL) FM Sound Unit mode: `"off"`, `"auto"`, or `"on"`.
+    pub fm_mode: String,
+    /// Relative FM mix gain percentage (50..=200; 100 = 1.0x).
+    pub fm_gain_percent: u16,
     /// `"ares_v148"`, `"sn76489_2db_unipolar"`, or `"sn76489_2db_bipolar"`.
     pub transfer_curve: String,
     /// Individual host-side channel enable flags: [Tone0, Tone1, Tone2, Noise].
@@ -45,6 +49,8 @@ impl Default for AudioDspSettings {
         Self {
             volume_percent: 85,
             muted: false,
+            fm_mode: "auto".to_owned(),
+            fm_gain_percent: 100,
             transfer_curve: "ares_v148".to_owned(),
             channel_enabled: [true; 4],
             high_pass_enabled: true,
@@ -185,8 +191,16 @@ pub fn create_sms1_session_with_audio_policy(
         capture_capacity: CAPTURE_CAPACITY,
         pcm_capacity: PCM_CAPACITY,
     };
-    SmsAudioSession::new(runtime, DesktopPcmSink::Wasapi(sink), config)
-        .map_err(|error| error.to_string())
+    let mut session = SmsAudioSession::new(runtime, DesktopPcmSink::Wasapi(sink), config)
+        .map_err(|error| error.to_string())?;
+    let mode = match dsp.fm_mode.as_str() {
+        "off" => FmDeviceMode::Off,
+        "on" => FmDeviceMode::On,
+        _ => FmDeviceMode::Auto,
+    };
+    session.set_fm_mode(mode);
+    let _ = session.set_fm_gain(f32::from(dsp.fm_gain_percent.clamp(50, 200)) / 100.0);
+    Ok(session)
 }
 
 /// Construct the SMS1 software-modeled PSG session with the negotiated endpoint rate.

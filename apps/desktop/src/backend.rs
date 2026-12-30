@@ -980,6 +980,13 @@ fn apply_audio_dsp_to_session<S: PcmSink>(
 ) {
     let _ = session.set_master_volume(f32::from(dsp.volume_percent.min(100)) / 100.0);
     session.set_muted(dsp.muted);
+    let fm_mode = match dsp.fm_mode.as_str() {
+        "off" => crate::audio_output::FmDeviceMode::Off,
+        "on" => crate::audio_output::FmDeviceMode::On,
+        _ => crate::audio_output::FmDeviceMode::Auto,
+    };
+    session.set_fm_mode(fm_mode);
+    let _ = session.set_fm_gain(f32::from(dsp.fm_gain_percent.clamp(50, 200)) / 100.0);
     session.set_transfer(dsp.build_transfer());
     if let Some(output_rate) = session.output_rate() {
         let sample_rate_hz = u32::try_from(output_rate.numerator()).unwrap_or(48_000);

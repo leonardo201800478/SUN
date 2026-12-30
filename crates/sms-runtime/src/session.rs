@@ -1380,13 +1380,13 @@ mod tests {
         initial_save[0x0001] = 0x77;
         runtime.load_cartridge_sram(&initial_save).unwrap();
 
-        let mut scratch = [sun_sms_machine::SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
-            output: sun_sms_psg::PsgDigitalOutput {
+        let mut scratch = [sun_sms_machine::SmsPsgCaptureSample::psg_only(
+            MachineTime::ZERO,
+            sun_sms_psg::PsgDigitalOutput {
                 channel_logic_levels: [false; 4],
                 attenuation: [15; 4],
             },
-        }; 64];
+        ); 64];
         let mut captured = Vec::new();
         let outcome = runtime
             .run_software_modeled_frame_with_psg_capture_and_software_wait(
@@ -1422,13 +1422,13 @@ mod tests {
         assert_eq!(runtime.cartridge_sram_size(), None);
         assert_eq!(runtime.cartridge_sram(), None);
 
-        let mut scratch = [sun_sms_machine::SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
-            output: sun_sms_psg::PsgDigitalOutput {
+        let mut scratch = [sun_sms_machine::SmsPsgCaptureSample::psg_only(
+            MachineTime::ZERO,
+            sun_sms_psg::PsgDigitalOutput {
                 channel_logic_levels: [false; 4],
                 attenuation: [15; 4],
             },
-        }; 64];
+        ); 64];
         let mut captured = Vec::new();
         let outcome = runtime
             .run_software_modeled_frame_with_psg_capture_and_software_wait(
@@ -1489,13 +1489,13 @@ mod tests {
             let mut runtime =
                 SmsRuntime::from_media_for_profile(media, profile, 0x5052_0001 + idx as u64)
                     .unwrap();
-            let mut scratch = [sun_sms_machine::SmsPsgCaptureSample {
-                at: MachineTime::ZERO,
-                output: sun_sms_psg::PsgDigitalOutput {
+            let mut scratch = [sun_sms_machine::SmsPsgCaptureSample::psg_only(
+                MachineTime::ZERO,
+                sun_sms_psg::PsgDigitalOutput {
                     channel_logic_levels: [false; 4],
                     attenuation: [15; 4],
                 },
-            }; 64];
+            ); 64];
             let mut captured = Vec::new();
             let outcome = runtime
                 .run_software_modeled_frame_with_psg_capture_and_software_wait(

@@ -39,9 +39,12 @@ pub use sun_sms_machine::{
     SmsMachineContextAuthority, SmsMachinePerformanceCounters, SmsSoftwareProfile,
     SmsVdpRasterCursor,
 };
+pub use sun_sms_machine::{
+    FmDeviceMode, FmUsageObservation, SmsPsgCaptureRunError, SmsPsgCaptureRunReport,
+    SmsPsgCaptureSample,
+};
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
 use sun_sms_machine::{SmsMachineError, SmsVdpBoundaryRunError, SmsVdpLineBoundary};
-pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
 pub use sun_sms_memory::{CartridgeError, CartridgeSramSize};
 pub use sun_sms_vdp::SpriteLimitMode;
@@ -330,6 +333,34 @@ impl SmsRuntime {
             output,
             wait_sample_provider,
         )
+    }
+
+    /// Configure the virtual YM2413 (OPLL) FM device mode (`Off`, `Auto`, `On`).
+    pub fn set_fm_mode(&mut self, mode: FmDeviceMode) {
+        self.machine.set_fm_mode(mode);
+    }
+
+    pub const fn fm_mode(&self) -> FmDeviceMode {
+        self.machine.fm_mode()
+    }
+
+    pub const fn fm_usage_observation(&self) -> FmUsageObservation {
+        self.machine.fm_usage_observation()
+    }
+
+    /// Enable or disable the optional Japanese YM2413 (OPLL) FM Sound Unit.
+    pub fn set_ym2413_enabled(&mut self, enabled: bool) {
+        self.machine.set_ym2413_enabled(enabled);
+    }
+
+    /// Return whether the optional YM2413 FM Sound Unit is attached.
+    pub const fn ym2413_enabled(&self) -> bool {
+        self.machine.ym2413_enabled()
+    }
+
+    /// Return the current `$F2` FM audio routing register value.
+    pub const fn fm_audio_control(&self) -> u8 {
+        self.machine.fm_audio_control()
     }
 
     /// Current caller-supplied raster position, if configured.
@@ -936,13 +967,13 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::from_ticks(15));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 15);
 
-        let mut captured = [SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
-            output: PsgDigitalOutput {
+        let mut captured = [SmsPsgCaptureSample::psg_only(
+            MachineTime::ZERO,
+            PsgDigitalOutput {
                 channel_logic_levels: [false; 4],
                 attenuation: [0; 4],
             },
-        }];
+        )];
         let resumed = runtime
             .run_sms_until_with_psg_capture(
                 AdvanceConstraints::new(MachineTime::from_ticks(16)),
@@ -990,13 +1021,13 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::from_ticks(31));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 15);
 
-        let mut second_capture = [SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
-            output: PsgDigitalOutput {
+        let mut second_capture = [SmsPsgCaptureSample::psg_only(
+            MachineTime::ZERO,
+            PsgDigitalOutput {
                 channel_logic_levels: [false; 4],
                 attenuation: [0; 4],
             },
-        }];
+        )];
         let resumed_again = runtime
             .run_sms_until_with_psg_capture(
                 AdvanceConstraints::new(MachineTime::from_ticks(32)),
@@ -1038,13 +1069,13 @@ mod tests {
             SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
                 .unwrap();
         let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
-        let mut captured = [SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
-            output: PsgDigitalOutput {
+        let mut captured = [SmsPsgCaptureSample::psg_only(
+            MachineTime::ZERO,
+            PsgDigitalOutput {
                 channel_logic_levels: [false; 4],
                 attenuation: [0; 4],
             },
-        }];
+        )];
         let constraints =
             AdvanceConstraints::new(MachineTime::from_ticks(20)).with_deadline(OwnedDeadline {
                 identity: TemporalIdentity {
@@ -1096,13 +1127,13 @@ mod tests {
                 .unwrap();
         let mut whole = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
         let mut split = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
-        let empty = SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
-            output: PsgDigitalOutput {
+        let empty = SmsPsgCaptureSample::psg_only(
+            MachineTime::ZERO,
+            PsgDigitalOutput {
                 channel_logic_levels: [false; 4],
                 attenuation: [0; 4],
             },
-        };
+        );
         let mut whole_samples = [empty; 4];
         let mut split_samples = [empty; 4];
 
