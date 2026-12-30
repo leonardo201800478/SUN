@@ -1,3 +1,14 @@
+## Checkpoint operacional — 30/12/2026 (F2 DD/FD half-register direct dispatch — validação pendente)
+
+- Base confirmada: `main` SHA `48a51db4ee8cc7e27c0a3b04a774584943a2c3b1`; branch `feat/z80-indexed-half-register-direct-dispatch-01` criada a partir dessa base.
+- Nova unidade: `execute/index.rs` passa a possuir o dispatch CPU-local de transferências entre registradores de 8 bits com substituição IXH/IXL ou IYH/IYL, ALU A,r com operandos indexados e INC/DEC de metade de IX/IY.
+- O caminho normal chama o executor depois do M1 T4 SAMPLE. O módulo valida prefixo DD/FD, opcode amostrado, fase, PC e identidades transacionais; aplica efeitos CPU-local e publica a fronteira prefixada.
+- As operações indexadas com memória, deslocamento, WAIT, SAMPLE/COMMIT, PUSH/POP, EX (SP), IX/IY, LD IX/IY,nn, ADD IX/IY,rr e temporização permanecem no caminho tipado existente. Nenhum timing, transação ou fase física foi alterado.
+- Testes novos cobrem IX e IY, transferências, ALU, INC/DEC e rejeição atômica de contexto inválido. A validação local e CI deste HEAD ainda estão PENDING; esta unidade não fecha F2.
+- HEAD candidato inicial após implementação: `785a72066bdef8efe4f45a673f116a93defadf11`.
+
+---
+
 ## Checkpoint operacional — 29/12/2026 (PR #2218 integrada; BASE direct executor em implementação)
 
 - `main` confirmado após PR #2218: `dbc73d9d94cbdc762a8aa2037ff090617740d133`; PR #2218 MERGED por squash a partir do HEAD validado `4df59886caa77227675d6760962f47c11c7a482a`.
