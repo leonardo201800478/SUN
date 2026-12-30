@@ -220,7 +220,7 @@ However, Charles MacDonald's 2012 SMS Power response explicitly maps both `A7:A6
 
 The TI SN76489AN's discrete `CE/WE/READY` handshake and approximately 32-clock load interval are not imported into the Sega integrated PSG. Game Gear documentation's “immediately latched/no wait” statement is a separate profile comparison, not SMS1 proof.
 
-The exact physical SMS1 internal write-acceptance edge, pulse width and setup/hold remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). R4/N02 accepted a bounded completed-I/O-write operation for the 12T Tone-0 volume-latch/DATA sequence only. PR #1788/#1789 now implement the Z80 OUT (C),r subset and replay the six-write N02 instruction subsequence in a `cfg(test)` machine path. This selects a software-visible compatibility event, not a physical edge. The production registry and general PSG writes remain blocked; new hardware measurements are not required for the test-only path.
+The exact physical SMS1 internal write-acceptance edge, pulse width and setup/hold remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). R4/N02 accepted a bounded completed-I/O-write operation for the 12T Tone-0 volume-latch/DATA sequence only. PR #1788/#1789 now implement the Z80 OUT (C),r subset and replay the six-write N02 instruction subsequence in a `cfg(test)` machine path. This selects a software-visible compatibility event, not a physical edge. At this historical N02 baseline, the physical registry and general PSG writes were blocked. The later `SMS1_NTSC_JAPAN` software-compatibility registry admits the bounded PSG `$40-$7F` write window; physical edge/phase remains UNKNOWN.
 
 
 ## Atualização — auditoria de fontes pinadas (16/12/2026)
