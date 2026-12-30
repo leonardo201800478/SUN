@@ -1,7 +1,7 @@
 # Índice e governança da documentação SUN V2
 
-**Atualizado em:** 30/12/2026  
-**Workspace ativo:** raiz do repositório  
+**Atualizado em:** 30/12/2026
+**Workspace ativo:** raiz do repositório
 **Legado:** `legacy/v1/` — somente histórico/referência; não é documentação normativa da V2.
 
 ## 1. Ordem de autoridade
