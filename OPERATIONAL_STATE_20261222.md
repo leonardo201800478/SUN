@@ -1,3 +1,7 @@
+> **SNAPSHOT HISTÓRICO — 20261222.** Este arquivo registra o estado da main no corte indicado. Foi supersedido pelo [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md); preservar os registros e SHAs abaixo como evidência histórica, não como status atual.
+
+---
+
 > **Registro P0.1 Z80 — 22/12/2026 (PR #1987):** fixture de workload sintético SMS-like (`crates/z80-core/tests/workload_fixture.rs`) e matriz de cobertura (`docs/sms/Z80_COVERAGE_MATRIX_20261222.md`) integrados. HEAD validado `4ea7378ce6451dfaed6557aa7e5ad7fca1b26f09`; resultado observado: workload de 59 instruções concluídas; sonda base **212 Implemented / 44 UnsupportedOpcode / 0 OtherError** e ED **7 / 249 / 0** (somente `OUT (C),r`). Nenhum código de produção alterado; CB/DD/FD/HALT seguem falha explícita. Isso não mede cobertura de jogos reais nem aprova semântica/timing SMS. Auditoria atualizada em `docs/architecture/AUDIT_Z80_PSG_VDP_20261222.md` §1. Nenhum gate promovido; `BlockUnresolved`/UNKNOWNs preservados.
 >
 > **Reconciliação pós-#1983 — auditoria SUN V2 de 22/12/2026:** o bloco de continuidade abaixo cita `51e81b7e4597d9051d7f79f4486dade27c59b086` como HEAD da main, mas o commit posterior `de0a94ace0adb89992556eac99528e441ac26a54` ("docs: reconcile current mainline and open PR audit", PR #1983) já está na main auditada. Permanecem abertas somente as PRs #1981 (Desktop) e #1982 (benchmark VDP isolado), ambas Draft/hold sem autorização de merge. Esta reconciliação não promove gate nem altera contratos; ver `docs/architecture/AUDIT_SUN_V2_20261222.md`.
