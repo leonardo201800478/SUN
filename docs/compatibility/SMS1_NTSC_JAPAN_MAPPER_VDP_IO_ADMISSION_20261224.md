@@ -1,3 +1,7 @@
+> **Risco de isolamento de perfil — 30/12/2026:** o registry descrito neste contrato é SMS1_NTSC_JAPAN-specific, porém SmsRuntimeSession/SmsSoftwareProfile atualmente hardcodeiam os identificadores de contexto SMS1 para todos os perfis. Até corrigir esse binding e adicionar testes negativos, não afirmar que SMS2/Export/Brazil/PAL ficam bloqueados deste registry. A identidade física permanece separada e UNKNOWN. Detalhes: [SMS profile context/clock audit](../architecture/SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md).
+
+---
+
 # SMS1 NTSC Japan — software-modeled mapper, VDP I/O, and RAM-control admission
 
 Status: owner-authorized software-compatibility contract for SUN V2 PR 2 and the bounded RAM-control extension.
