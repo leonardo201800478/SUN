@@ -842,22 +842,22 @@ mod tests {
     #[test]
     fn base_return_dispatch_preserves_existing_stack_read_and_conditional_paths() {
         for (opcode, flags, taken) in [
-            (0xC0, 0x00, false),
-            (0xC0, 0x40, true),
-            (0xC8, 0x40, false),
-            (0xC8, 0x00, true),
-            (0xD0, 0x00, false),
-            (0xD0, 0x01, true),
-            (0xD8, 0x01, false),
-            (0xD8, 0x00, true),
-            (0xE0, 0x00, false),
-            (0xE0, 0x04, true),
-            (0xE8, 0x04, false),
-            (0xE8, 0x00, true),
-            (0xF0, 0x00, false),
-            (0xF0, 0x80, true),
-            (0xF8, 0x80, false),
-            (0xF8, 0x00, true),
+            (0xC0, 0x00, true),
+            (0xC0, 0x40, false),
+            (0xC8, 0x40, true),
+            (0xC8, 0x00, false),
+            (0xD0, 0x00, true),
+            (0xD0, 0x01, false),
+            (0xD8, 0x01, true),
+            (0xD8, 0x00, false),
+            (0xE0, 0x00, true),
+            (0xE0, 0x04, false),
+            (0xE8, 0x04, true),
+            (0xE8, 0x00, false),
+            (0xF0, 0x00, true),
+            (0xF0, 0x80, false),
+            (0xF8, 0x80, true),
+            (0xF8, 0x00, false),
         ] {
             let mut cpu = cpu_with_registers(
                 Z80Registers {
