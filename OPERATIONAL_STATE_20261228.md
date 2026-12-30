@@ -1,3 +1,7 @@
+> **SNAPSHOT HISTÓRICO — 29/12/2026.** O conteúdo abaixo registra o fechamento F1 e decisões vigentes naquele corte. Foi supersedido pelas integrações #2240, #2243 e #2244 e pelo checkpoint documental de 30/12. Use [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md) para o estado consolidado; não interpretar os estados PENDING antigos como atuais.
+
+---
+
 ## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
 
 - Main após PR #2223: `fba4e0168314bc166c3906cbb8aa64c28692a502`; PR #2223 integrada por squash.
