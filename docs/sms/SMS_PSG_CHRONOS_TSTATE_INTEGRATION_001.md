@@ -51,7 +51,7 @@ The implementation uses the existing `SmsPsg::advance_input_clocks(1)` contract.
 ## Explicit limitations
 
 - VDP remains device-local and does not advance under CHRONOS.
-- No production PSG I/O decoder or write authorization is added; BUS-A07 registries and production `IoRead`/`IoWrite` remain blocked.
+- This increment did not add the later SMS1 software-compatibility PSG write registry; at this increment's baseline, general production I/O remained blocked. The current software-profile admission is documented in `PSG_SMS1_WRITE_ACCEPTANCE_001.md` and `SMS_IO_DECODE_EVIDENCE.md`. The physical-hardware registry remains empty.
 - The PSG core still exposes digital logic/attenuation state only; no samples, PCM, resampling, mixing or analog response are produced.
 - Tone-2-derived noise remains blocked by the default policy.
 - This is a partial CPU/PSG temporal integration slice. It does not close G3, G1 or any later gate, and does not demonstrate compatibility with Kenseiden or other commercial software.
