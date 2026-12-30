@@ -1133,12 +1133,22 @@ fn run_sms_worker_loop_with_sram<S, R>(
                 {
                     let ahead = enhancements.run_ahead_frames.min(3);
                     let mut speculative = None;
-                    for _ in 0..ahead {
-                        match session.run_speculative_frame_without_audio() {
-                            Ok(Some(spec_frame)) => speculative = Some(spec_frame),
-                            _ => {
+                    for step_idx in 0..ahead {
+                        if step_idx + 1 < ahead {
+                            if !matches!(
+                                session.run_speculative_frame_skip_video_without_audio(),
+                                Ok(true)
+                            ) {
                                 speculative = None;
                                 break;
+                            }
+                        } else {
+                            match session.run_speculative_frame_without_audio() {
+                                Ok(Some(spec_frame)) => speculative = Some(spec_frame),
+                                _ => {
+                                    speculative = None;
+                                    break;
+                                }
                             }
                         }
                     }

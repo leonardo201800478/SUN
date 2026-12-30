@@ -1931,6 +1931,61 @@ impl Z80ChronosBridge {
         Ok(Ok(true))
     }
 
+    /// Execute a complete uninterrupted 4-T-state infallible IoWrite as a
+    /// single CHRONOS interval when no boundary, obligation, or active WAIT
+    /// intervenes.
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_execute_uninterrupted_io_write_infallible<E, F, W>(
+        &mut self,
+        transaction_id: u64,
+        port_address: u16,
+        data: u8,
+        effect_id: u64,
+        commit_plan: sun_bus_core::CommitPlan,
+        wait_source: WaitSource,
+        constraints: AdvanceConstraints,
+        preflight: F,
+        apply_effect: W,
+    ) -> Result<Result<bool, E>, BridgeError>
+    where
+        F: FnOnce(u128) -> Result<(), E>,
+        W: FnOnce(),
+    {
+        if wait_source == WaitSource::AutomaticTw {
+            return Ok(Ok(false));
+        }
+        match self.try_commit_uninterrupted_m_cycle_clock(4, constraints, preflight)? {
+            Ok(Some(())) => {}
+            Ok(None) => return Ok(Ok(false)),
+            Err(err) => return Ok(Err(err)),
+        }
+        let (wait_obs_t2, wait_obs_tw, receipt) =
+            match self.adapter.record_completed_io_write_infallible(
+                transaction_id,
+                port_address,
+                data,
+                effect_id,
+                commit_plan,
+                wait_source,
+                apply_effect,
+            ) {
+                Ok(triple) => triple,
+                Err(error) => {
+                    self.faulted = true;
+                    return Err(BridgeError::Adapter(error));
+                }
+            };
+        if let Err(error) =
+            self.cpu
+                .complete_uninterrupted_io_write(wait_obs_t2, wait_obs_tw, receipt)
+        {
+            self.faulted = true;
+            return Err(BridgeError::Z80(error));
+        }
+        Ok(Ok(true))
+    }
+
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, BridgeError> {
         self.ensure_operational()?;
         if self.pending_grant.is_some()

@@ -1101,6 +1101,14 @@ where
         Ok(())
     }
 
+    /// Advance one intermediate speculative Run-Ahead frame without audio or RGB8 composition.
+    pub fn run_speculative_frame_skip_video_without_audio(
+        &mut self,
+    ) -> Result<bool, SmsRuntimeSoftwareFrameError> {
+        self.runtime
+            .run_speculative_frame_skip_video_without_audio()
+    }
+
     /// Execute one speculative frame with `AudioProcessingMode::Disabled` (ADR-0014)
     /// for Run-Ahead latency reduction. Callers must snapshot before and restore after.
     pub fn run_speculative_frame_without_audio(
