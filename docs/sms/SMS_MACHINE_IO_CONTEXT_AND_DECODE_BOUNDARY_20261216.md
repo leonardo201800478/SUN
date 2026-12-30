@@ -1,3 +1,7 @@
+> **ARTEFATO DE PROPOSTA HISTÓRICA — 16/12/2026.** A proposta de contexto ativo e decode I/O foi implementada parcialmente em contratos/código posteriores. O perfil SMS1 de software possui registry próprio e operações I/O delimitadas; o registry de hardware físico permanece vazio. Não usar este documento como declaração de que “não há código/decoder/autorização” na main atual. Consulte `crates/device-contracts/src/lib.rs`, `crates/sms-machine/src/io_decode.rs` e [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md).
+
+---
+
 # SMS — contexto ativo de máquina e fronteira de decode I/O
 
 **Data:** 2026-12-16
