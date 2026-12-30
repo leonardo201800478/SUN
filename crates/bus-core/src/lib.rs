@@ -1975,6 +1975,193 @@ impl PendingBusTransaction {
         }
     }
 
+    /// Construct a completed uninterrupted M1 opcode-fetch transaction directly
+    /// without intermediate state transitions. Produces the exact same tokens
+    /// and snapshot as `new -> begin -> record_wait_sample(false) -> sample -> complete`.
+    #[inline]
+    pub fn completed_uninterrupted_opcode_fetch(
+        key: TransactionKey,
+        address: u16,
+        wait_source: WaitSource,
+        opcode: u8,
+    ) -> Result<(WaitObservation, BusSample, BusTransactionSnapshot), TransactionError> {
+        if wait_source == WaitSource::AutomaticTw {
+            return Err(TransactionError::InvalidWaitSource);
+        }
+        let descriptor = TransactionDescriptor::opcode_fetch(key, address)?;
+        let wait_obs = WaitObservation {
+            key,
+            sample_id: 0,
+            source: wait_source,
+            boundary: WaitBoundary::T2Falling,
+            asserted: false,
+        };
+        let value = u64::from(opcode);
+        let sample = BusSample {
+            key,
+            marker_id: 0,
+            boundary: BusBoundary::M1OpcodeT3,
+            value,
+        };
+        let snapshot = BusTransactionSnapshot {
+            descriptor,
+            state: TransactionState::Completed,
+            wait: WaitState {
+                sample_count: 1,
+                last_sample: Some(WaitSampleRecord {
+                    sample_id: 0,
+                    source: wait_source,
+                    boundary: WaitBoundary::T2Falling,
+                    asserted: false,
+                }),
+                asserted: false,
+                t2_wait_asserted: false,
+                external_wait_pending: false,
+                automatic_tw_count: 0,
+            },
+            samples: [
+                Some(SampleRecord {
+                    marker_id: 0,
+                    boundary: BusBoundary::M1OpcodeT3,
+                    value,
+                }),
+                None,
+                None,
+                None,
+            ],
+            commits: [None; MAX_MARKERS],
+            failure_code: None,
+            last_failure_code: None,
+            ambiguous_effect: None,
+        };
+        Ok((wait_obs, sample, snapshot))
+    }
+
+    /// Construct a completed uninterrupted MemoryRead transaction directly.
+    #[inline]
+    pub fn completed_uninterrupted_memory_read(
+        key: TransactionKey,
+        address: u16,
+        wait_source: WaitSource,
+        value: u8,
+    ) -> Result<(WaitObservation, BusSample, BusTransactionSnapshot), TransactionError> {
+        if wait_source == WaitSource::AutomaticTw {
+            return Err(TransactionError::InvalidWaitSource);
+        }
+        let descriptor = TransactionDescriptor::memory_read(key, address)?;
+        let wait_obs = WaitObservation {
+            key,
+            sample_id: 0,
+            source: wait_source,
+            boundary: WaitBoundary::T2Falling,
+            asserted: false,
+        };
+        let value_u64 = u64::from(value);
+        let sample = BusSample {
+            key,
+            marker_id: 0,
+            boundary: BusBoundary::MemoryReadT3,
+            value: value_u64,
+        };
+        let snapshot = BusTransactionSnapshot {
+            descriptor,
+            state: TransactionState::Completed,
+            wait: WaitState {
+                sample_count: 1,
+                last_sample: Some(WaitSampleRecord {
+                    sample_id: 0,
+                    source: wait_source,
+                    boundary: WaitBoundary::T2Falling,
+                    asserted: false,
+                }),
+                asserted: false,
+                t2_wait_asserted: false,
+                external_wait_pending: false,
+                automatic_tw_count: 0,
+            },
+            samples: [
+                Some(SampleRecord {
+                    marker_id: 0,
+                    boundary: BusBoundary::MemoryReadT3,
+                    value: value_u64,
+                }),
+                None,
+                None,
+                None,
+            ],
+            commits: [None; MAX_MARKERS],
+            failure_code: None,
+            last_failure_code: None,
+            ambiguous_effect: None,
+        };
+        Ok((wait_obs, sample, snapshot))
+    }
+
+    /// Construct a completed uninterrupted infallible MemoryWrite transaction directly.
+    #[inline]
+    pub fn completed_uninterrupted_memory_write_infallible<F>(
+        key: TransactionKey,
+        address: u16,
+        data: u8,
+        effect_id: u64,
+        wait_source: WaitSource,
+        apply_effect: F,
+    ) -> Result<(WaitObservation, CommitReceipt, BusTransactionSnapshot), TransactionError>
+    where
+        F: FnOnce(),
+    {
+        if wait_source == WaitSource::AutomaticTw {
+            return Err(TransactionError::InvalidWaitSource);
+        }
+        let descriptor = TransactionDescriptor::memory_write(key, address, data)?;
+        apply_effect();
+        let wait_obs = WaitObservation {
+            key,
+            sample_id: 0,
+            source: wait_source,
+            boundary: WaitBoundary::T2Falling,
+            asserted: false,
+        };
+        let receipt = CommitReceipt {
+            key,
+            marker_id: 0,
+            boundary: BusBoundary::MemoryWriteWrDeassert,
+            effect_id,
+        };
+        let snapshot = BusTransactionSnapshot {
+            descriptor,
+            state: TransactionState::Completed,
+            wait: WaitState {
+                sample_count: 1,
+                last_sample: Some(WaitSampleRecord {
+                    sample_id: 0,
+                    source: wait_source,
+                    boundary: WaitBoundary::T2Falling,
+                    asserted: false,
+                }),
+                asserted: false,
+                t2_wait_asserted: false,
+                external_wait_pending: false,
+                automatic_tw_count: 0,
+            },
+            samples: [None; MAX_MARKERS],
+            commits: [
+                Some(CommitRecord {
+                    marker_id: 0,
+                    boundary: BusBoundary::MemoryWriteWrDeassert,
+                    effect_id,
+                }),
+                None,
+                None,
+                None,
+            ],
+            failure_code: None,
+            last_failure_code: None,
+            ambiguous_effect: None,
+        };
+        Ok((wait_obs, receipt, snapshot))
+    }
+
     pub fn restore(snapshot: BusTransactionSnapshot) -> Result<Self, TransactionError> {
         if !snapshot_is_valid(&snapshot) {
             return Err(TransactionError::SnapshotIncompatible);

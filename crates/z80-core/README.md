@@ -17,9 +17,9 @@ O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede T-state
 
 | Espaço | Implemented | Parcial / ausente |
 |---|---:|---|
-| BASE | 253 | 2 partial-prefix (DD, FD); 1 expected unsupported (ED) |
+| BASE | 254 | 2 partial-prefix (DD, FD) |
 | CB | 256 | — |
-| ED | 78 | 178 undefined/reserved fail-closed |
+| ED | 256 | — (78 documentados/aliases + 178 reservados executados como NOP de 8 T-states) |
 | DD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) |
 | FD | 253 | 3 partial-prefix (repeated DD/FD and ignored ED) |
 | DDCB | 256 | 256 workload probes PASS |

@@ -1123,14 +1123,10 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         "EX (SP),HL deve concluir a microsequência de 19 T-states"
     );
 
-    // ED implementados: a lista positiva é fechada e o complemento deve ser
-    // exatamente o conjunto reservado/undefined que falha com UnsupportedOpcode.
-    assert_eq!(ed_implemented, ED_IMPLEMENTED_OPCODES.to_vec());
-    let expected_ed_unsupported: Vec<u8> = (0..=u8::MAX)
-        .filter(|opcode| !ED_IMPLEMENTED_OPCODES.contains(opcode))
-        .collect();
-    assert_eq!(expected_ed_unsupported.len(), 178);
-    assert_eq!(ed_unsupported, expected_ed_unsupported);
+    // ED implementados: todos os 256 encodings concluem (78 documentados/aliases
+    // + 178 reservados executados como NOP de 8 T-states).
+    assert_eq!(ed_implemented.len(), 256);
+    assert!(ed_unsupported.is_empty());
     assert!(
         ed_other.is_empty(),
         "nenhum byte ED pode terminar como PrefixPending ou OtherError: {ed_other:?}"
@@ -1208,8 +1204,8 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         );
     }
     assert!(
-        unsupported.contains(&0xED) || other.contains(&0xED),
-        "opcode 0xed isolado deve permanecer explicitamente não implementado"
+        implemented.contains(&0xED),
+        "opcode 0xed seguido de 0x00 agora conclui como NOP reservado de 8 T-states"
     );
     // DI/EI (0xF3/0xFB): ambos completam em um único M1; EI preserva
     // o inhibit até a fronteira da instrução seguinte.
@@ -1219,8 +1215,8 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} deve ser Implemented"
         );
     }
-    assert_eq!(implemented.len(), 253);
-    assert_eq!(unsupported, vec![0xED]);
+    assert_eq!(implemented.len(), 254);
+    assert!(unsupported.is_empty());
     assert_eq!(prefix_pending, vec![0xDD, 0xFD]);
     assert!(other.is_empty(), "base other deve ser vazio: {other:02X?}");
 
@@ -1362,55 +1358,57 @@ fn cb_rmw_hl_all_24_encodings_commit_results_to_memory() {
 }
 
 #[test]
-fn ed_reserved_opcodes_fail_closed_without_device_side_effects() {
-    let expected_unsupported: Vec<u8> = (0..=u8::MAX)
+fn ed_reserved_opcodes_execute_as_8t_nop_without_device_side_effects() {
+    let reserved_ed: Vec<u8> = (0..=u8::MAX)
         .filter(|opcode| !ED_IMPLEMENTED_OPCODES.contains(opcode))
         .collect();
-    assert_eq!(expected_unsupported.len(), 178);
+    assert_eq!(reserved_ed.len(), 178);
 
-    for opcode in expected_unsupported {
+    for opcode in reserved_ed {
         let mut bus = FixtureBus::default();
         bus.load(0x8000, &[0xED, opcode, 0x00, 0x00]);
         let original_ram = bus.ram.clone();
-        let mut cpu = new_cpu(Z80Registers {
+        let initial_regs = Z80Registers {
             pc: 0x8000,
             sp: 0xDFF0,
             hl: 0x9000,
             bc: 0x00BF,
+            de: 0x1234,
+            a: 0x5A,
             ..Z80Registers::default()
-        });
+        };
+        let mut cpu = new_cpu(initial_regs);
+        let initial_flags = cpu.architectural_state().f;
 
         let result = run_one_instruction(&mut cpu, &mut bus);
-        assert!(
-            matches!(
-                result,
-                Err(Z80Error::UnsupportedOpcode {
-                    opcode: actual,
-                    address: 0x8001
-                }) if actual == opcode
-            ),
-            "ED {opcode:02X} must fault as UnsupportedOpcode at its second M1 byte; got {result:?}"
+        assert_eq!(
+            result,
+            Ok(opcode),
+            "ED {opcode:02X} must execute as an 8T NOP; got {result:?}"
         );
 
-        // The two M1 fetches complete (8T); no operand, memory-write or I/O
-        // transaction is admitted for an undefined ED encoding.
+        // Two M1 fetches complete (8T); no operand, memory-write, register,
+        // flag, or I/O side effect occurs for a reserved ED encoding.
         assert_eq!(cpu.registers().pc, 0x8002, "ED {opcode:02X}");
         assert_eq!(cpu.registers().r & 0x7F, 2, "ED {opcode:02X}");
+        assert_eq!(cpu.registers().a, initial_regs.a, "ED {opcode:02X}");
+        assert_eq!(cpu.registers().bc, initial_regs.bc, "ED {opcode:02X}");
+        assert_eq!(cpu.registers().de, initial_regs.de, "ED {opcode:02X}");
+        assert_eq!(cpu.registers().hl, initial_regs.hl, "ED {opcode:02X}");
+        assert_eq!(cpu.registers().sp, initial_regs.sp, "ED {opcode:02X}");
+        assert_eq!(
+            cpu.architectural_state().f,
+            initial_flags,
+            "ED {opcode:02X}"
+        );
         assert_eq!(bus.tstates, 8, "ED {opcode:02X}");
         assert_eq!(bus.ram, original_ram, "ED {opcode:02X}");
         assert!(bus.io_writes.is_empty(), "ED {opcode:02X}");
-        assert!(bus.executed.is_empty(), "ED {opcode:02X}");
 
-        assert!(
-            matches!(
-                cpu.next_action(),
-                Err(Z80Error::UnsupportedOpcode {
-                    opcode: actual,
-                    address: 0x8001
-                }) if actual == opcode
-            ),
-            "ED {opcode:02X} fault must remain latched"
-        );
+        // Subsequent instructions must continue cleanly without latching a fault.
+        assert_eq!(run_one_instruction(&mut cpu, &mut bus), Ok(0x00));
+        assert_eq!(cpu.registers().pc, 0x8003, "ED {opcode:02X}");
+        assert_eq!(bus.tstates, 12, "ED {opcode:02X}");
     }
 }
 

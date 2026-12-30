@@ -3777,19 +3777,52 @@ impl Z80 {
         Ok(())
     }
 
-    pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+    /// Complete an uninterrupted 4-T-state M1 fetch (T1 -> T2[no WAIT] -> T3[opcode] -> T4)
+    /// directly without intermediate enum round-trips.
+    #[inline]
+    pub fn complete_uninterrupted_m1(
+        &mut self,
+        wait_observation: WaitObservation,
+        opcode_sample: BusSample,
+    ) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
         };
+        if m1.phase != M1Phase::T1 || m1.opcode.is_some() {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        let expected_key = self.transaction_key(m1.transaction_id);
+        validate_wait_observation(expected_key, wait_observation, false)?;
+        if wait_observation.asserted() {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        if opcode_sample.key() != expected_key {
+            return Err(Z80Error::WrongTransactionKey {
+                expected: expected_key,
+                received: opcode_sample.key(),
+            });
+        }
+        if opcode_sample.marker_id() != 0
+            || opcode_sample.boundary() != BusBoundary::M1OpcodeT3
+            || opcode_sample.value() > u8::MAX as u64
+        {
+            return Err(Z80Error::InvalidBusSample);
+        }
+        m1.opcode = Some(opcode_sample.value() as u8);
+        m1.phase = M1Phase::T4;
+        self.complete_m1_t4(m1, Z80TStateInput::default(), true)
+    }
 
-        match m1.phase {
-            M1Phase::T1 => {
+    pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        match &mut self.execution {
+            Execution::M1(m1) if m1.phase == M1Phase::T1 => {
                 if input != Z80TStateInput::default() {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 m1.phase = M1Phase::T2;
+                Ok(())
             }
-            M1Phase::T2 | M1Phase::Wait => {
+            Execution::M1(m1) if matches!(m1.phase, M1Phase::T2 | M1Phase::Wait) => {
                 if input.opcode_sample.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
@@ -3801,11 +3834,12 @@ impl Z80 {
                 let observation = input
                     .wait_observation
                     .ok_or(Z80Error::MissingWaitObservation)?;
-                validate_wait_observation(
-                    self.transaction_key(m1.transaction_id),
-                    observation,
-                    m1.phase == M1Phase::Wait,
-                )?;
+                let expected_key = TransactionKey {
+                    owner: self.owner,
+                    id: m1.transaction_id,
+                    generation: self.generation,
+                };
+                validate_wait_observation(expected_key, observation, m1.phase == M1Phase::Wait)?;
                 let wait_asserted = observation.asserted();
                 if m1.phase == M1Phase::T2 {
                     m1.phase = if wait_asserted {
@@ -3813,13 +3847,12 @@ impl Z80 {
                     } else {
                         M1Phase::T3
                     };
-                } else {
-                    if !wait_asserted {
-                        m1.phase = M1Phase::T3;
-                    }
+                } else if !wait_asserted {
+                    m1.phase = M1Phase::T3;
                 }
+                Ok(())
             }
-            M1Phase::T3 => {
+            Execution::M1(m1) if m1.phase == M1Phase::T3 => {
                 if input.wait_observation.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
@@ -3829,7 +3862,11 @@ impl Z80 {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 let sample = input.opcode_sample.ok_or(Z80Error::MissingOpcodeSample)?;
-                let expected_key = self.transaction_key(m1.transaction_id);
+                let expected_key = TransactionKey {
+                    owner: self.owner,
+                    id: m1.transaction_id,
+                    generation: self.generation,
+                };
                 if sample.key() != expected_key {
                     return Err(Z80Error::WrongTransactionKey {
                         expected: expected_key,
@@ -3847,14 +3884,14 @@ impl Z80 {
                 }
                 m1.opcode = Some(sample.value() as u8);
                 m1.phase = M1Phase::T4;
+                Ok(())
             }
-            M1Phase::T4 => {
-                return self.complete_m1_t4(m1, input, true);
+            Execution::M1(m1) => {
+                let m1_copy = *m1;
+                self.complete_m1_t4(m1_copy, input, true)
             }
+            _ => Err(Z80Error::NoInstructionActive),
         }
-
-        self.execution = Execution::M1(m1);
-        Ok(())
     }
 
     /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
@@ -4604,16 +4641,14 @@ impl Z80 {
                 });
                 return Ok(());
             }
+            // Undefined/reserved ED opcodes execute as 8 T-state NOPs on Z80
+            // hardware (4T for the ED prefix M1 + 4T for the sub-opcode M1;
+            // PC advances by 2, R increments by 2, no registers/flags/memory/I/O
+            // are altered).
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
-            self.execution = Execution::Fault {
-                opcode,
-                address: m1.address,
-            };
-            return Err(Z80Error::UnsupportedOpcode {
-                opcode,
-                address: m1.address,
-            });
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
         }
 
         if opcode == 0xE3 {
@@ -5070,6 +5105,59 @@ impl Z80 {
                             | MemoryReadPurpose::IndexedCbEffective { .. }
                     )
         )
+    }
+
+    /// Complete an uninterrupted 3-T-state MemoryRead (T1 -> T2[no WAIT] -> T3[sample])
+    /// directly without intermediate enum round-trips.
+    #[inline]
+    pub fn complete_uninterrupted_memory_read(
+        &mut self,
+        wait_observation: WaitObservation,
+        memory_sample: BusSample,
+    ) -> Result<(), Z80Error> {
+        let Execution::MemoryRead(read) = &mut self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+        if read.phase != MemoryReadPhase::T1 {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        let expected_key = TransactionKey {
+            owner: self.owner,
+            id: read.transaction_id,
+            generation: self.generation,
+        };
+        validate_wait_observation(expected_key, wait_observation, false)?;
+        if wait_observation.asserted() {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        if let MemoryReadPurpose::DjnzDisplacement {
+            instruction_address,
+            original_b,
+            decremented_b,
+            previous_flags,
+            m1_transaction_id,
+            refresh_after_m1,
+        } = read.purpose
+        {
+            if self.registers.pc != instruction_address.wrapping_add(1)
+                || self.registers.read_register8(Z80Register8::B) != original_b
+                || decremented_b != original_b.wrapping_sub(1)
+                || self.architectural_state.f != previous_flags
+                || self.registers.r != refresh_after_m1
+                || m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            self.registers
+                .write_register8(Z80Register8::B, decremented_b);
+            self.registers.pc = self.registers.pc.wrapping_add(1);
+        }
+        read.phase = MemoryReadPhase::T3;
+        self.complete_memory_read_tstate(Z80TStateInput {
+            memory_sample: Some(memory_sample),
+            ..Z80TStateInput::default()
+        })
     }
 
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
@@ -7606,6 +7694,36 @@ impl Z80 {
 
     /// Complete a memory-write T-state; the device effect must already have been
     /// committed by the bus ledger at the WR deactivation boundary in T3.
+    /// Complete an uninterrupted 3-T-state MemoryWrite (T1 -> T2[no WAIT] -> T3[commit])
+    /// directly without intermediate enum round-trips.
+    #[inline]
+    pub fn complete_uninterrupted_memory_write(
+        &mut self,
+        wait_observation: WaitObservation,
+        memory_commit: CommitReceipt,
+    ) -> Result<(), Z80Error> {
+        let Execution::MemoryWrite(write) = &mut self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+        if write.phase != MemoryWritePhase::T1 {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        let expected_key = TransactionKey {
+            owner: self.owner,
+            id: write.transaction_id,
+            generation: self.generation,
+        };
+        validate_wait_observation(expected_key, wait_observation, false)?;
+        if wait_observation.asserted() {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        write.phase = MemoryWritePhase::T3;
+        self.complete_memory_write_tstate(Z80TStateInput {
+            memory_commit: Some(memory_commit),
+            ..Z80TStateInput::default()
+        })
+    }
+
     pub fn complete_memory_write_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::MemoryWrite(mut write) = self.execution else {
             return Err(Z80Error::NoInstructionActive);

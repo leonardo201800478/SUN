@@ -1827,21 +1827,7 @@ impl Z80ChronosBridge {
                 return Err(BridgeError::Adapter(error));
             }
         };
-        let t2 = Z80TStateInput {
-            wait_observation: Some(wait_obs),
-            ..Z80TStateInput::default()
-        };
-        let t3 = Z80TStateInput {
-            opcode_sample: Some(sample),
-            ..Z80TStateInput::default()
-        };
-        if let Err(error) = self
-            .cpu
-            .complete_m1_tstate(Z80TStateInput::default())
-            .and_then(|()| self.cpu.complete_m1_tstate(t2))
-            .and_then(|()| self.cpu.complete_m1_tstate(t3))
-            .and_then(|()| self.cpu.complete_m1_tstate(Z80TStateInput::default()))
-        {
+        if let Err(error) = self.cpu.complete_uninterrupted_m1(wait_obs, sample) {
             self.faulted = true;
             return Err(BridgeError::Z80(error));
         }
@@ -1883,19 +1869,9 @@ impl Z80ChronosBridge {
                 return Err(BridgeError::Adapter(error));
             }
         };
-        let t2 = Z80TStateInput {
-            wait_observation: Some(wait_obs),
-            ..Z80TStateInput::default()
-        };
-        let t3 = Z80TStateInput {
-            memory_sample: Some(sample),
-            ..Z80TStateInput::default()
-        };
         if let Err(error) = self
             .cpu
-            .complete_memory_read_tstate(Z80TStateInput::default())
-            .and_then(|()| self.cpu.complete_memory_read_tstate(t2))
-            .and_then(|()| self.cpu.complete_memory_read_tstate(t3))
+            .complete_uninterrupted_memory_read(wait_obs, sample)
         {
             self.faulted = true;
             return Err(BridgeError::Z80(error));
@@ -1945,19 +1921,9 @@ impl Z80ChronosBridge {
                 return Err(BridgeError::Adapter(error));
             }
         };
-        let t2 = Z80TStateInput {
-            wait_observation: Some(wait_obs),
-            ..Z80TStateInput::default()
-        };
-        let t3 = Z80TStateInput {
-            memory_commit: Some(receipt),
-            ..Z80TStateInput::default()
-        };
         if let Err(error) = self
             .cpu
-            .complete_memory_write_tstate(Z80TStateInput::default())
-            .and_then(|()| self.cpu.complete_memory_write_tstate(t2))
-            .and_then(|()| self.cpu.complete_memory_write_tstate(t3))
+            .complete_uninterrupted_memory_write(wait_obs, receipt)
         {
             self.faulted = true;
             return Err(BridgeError::Z80(error));

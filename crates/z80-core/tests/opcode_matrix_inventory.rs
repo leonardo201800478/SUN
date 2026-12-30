@@ -39,17 +39,19 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
 
         let space = columns[0];
         let opcode = columns[1];
-        if space == "ED" && columns[11] == "undefined" {
+        if space == "ED"
+            && columns[14] == "ed_reserved_opcodes_execute_as_8t_nop_without_device_side_effects"
+        {
             assert_eq!(
-                columns[14],
-                "ed_reserved_opcodes_fail_closed_without_device_side_effects",
-                "reserved ED row {} must point to the fail-closed regression",
+                columns[11],
+                "implemented",
+                "reserved ED row {} must be marked implemented as 8T NOP",
                 line_number + 1
             );
             assert_eq!(
                 columns[15],
-                "EXPECTED_UNSUPPORTED",
-                "reserved ED row {} must be explicitly expected unsupported",
+                "PASS",
+                "reserved ED row {} must be marked PASS",
                 line_number + 1
             );
         }
@@ -136,26 +138,20 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     }
 
     assert_eq!(implemented.get("CB"), Some(&256));
-    assert_eq!(implemented.get("ED"), Some(&78));
+    assert_eq!(implemented.get("ED"), Some(&256));
 
-    let ed_undefined = OPCODE_MATRIX
+    let ed_reserved_nop = OPCODE_MATRIX
         .lines()
         .skip(1)
         .filter(|line| {
             let columns: Vec<_> = line.split('\t').collect();
-            columns[0] == "ED" && columns[11] == "undefined"
+            columns[0] == "ED"
+                && columns[14]
+                    == "ed_reserved_opcodes_execute_as_8t_nop_without_device_side_effects"
+                && columns[15] == "PASS"
         })
         .count();
-    let ed_expected_unsupported = OPCODE_MATRIX
-        .lines()
-        .skip(1)
-        .filter(|line| {
-            let columns: Vec<_> = line.split('\t').collect();
-            columns[0] == "ED" && columns[15] == "EXPECTED_UNSUPPORTED"
-        })
-        .count();
-    assert_eq!(ed_undefined, 178);
-    assert_eq!(ed_expected_unsupported, 178);
+    assert_eq!(ed_reserved_nop, 178);
     assert_eq!(implemented.get("DD"), Some(&253));
     assert_eq!(implemented.get("FD"), Some(&253));
     assert_eq!(implemented.get("DDCB"), Some(&256));
@@ -250,12 +246,12 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
 
     for opcode in ["0x00", "0x3F", "0x77", "0x7F", "0x80", "0xFF"] {
         let row = matrix_row("ED", opcode);
-        assert_eq!(row[11], "undefined", "ED {opcode}");
+        assert_eq!(row[11], "implemented", "ED {opcode}");
         assert_eq!(
-            row[14], "ed_reserved_opcodes_fail_closed_without_device_side_effects",
+            row[14], "ed_reserved_opcodes_execute_as_8t_nop_without_device_side_effects",
             "ED {opcode}"
         );
-        assert_eq!(row[15], "EXPECTED_UNSUPPORTED", "ED {opcode}");
+        assert_eq!(row[15], "PASS", "ED {opcode}");
     }
 
     let in_b_c = matrix_row("ED", "0x40");

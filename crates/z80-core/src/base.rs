@@ -218,12 +218,14 @@ pub(crate) fn dispatch_relative_branch(opcode: u8, flags: u8) -> Option<Relative
 ///
 /// The sequencer still owns the real memory cycle, transaction identity,
 /// WAIT/SAMPLE/COMMIT, PC/R updates and instruction boundary.
+#[cfg(test)]
 pub(crate) enum IndirectAccumulatorTransfer {
     LoadA { address: u16 },
     StoreA { address: u16, data: u8 },
 }
 
 /// Decode and prepare LD A,(BC)/(DE) and LD (BC)/(DE),A after opcode SAMPLE.
+#[cfg(test)]
 pub(crate) fn dispatch_indirect_accumulator_transfer(
     opcode: u8,
     registers: &Z80Registers,
