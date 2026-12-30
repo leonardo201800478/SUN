@@ -396,7 +396,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 fn scripted_input(frame: u64) -> SmsControllerInput {
     // Pulse each direction for one software frame after the title-start event.
     match frame {
-        // Button 1 advances the 2048-SMS startup sequence to its title screen.
+        // Button 1 advances startup to the title screen; START is the separate console Pause/NMI input.
         90 => SmsControllerInput {
             player1_button_1: true,
             ..SmsControllerInput::default()
