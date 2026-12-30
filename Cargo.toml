@@ -23,6 +23,7 @@ members = [
     "crates/host-wasapi",
     "crates/host-wgpu",
     "crates/host-sdl3",
+    "crates/retroachievements",
     "crates/sms-audio-host",
     "crates/sms-audio-session",
     "crates/sms-presenter",

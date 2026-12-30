@@ -4142,6 +4142,7 @@ dependencies = [
  "sun-audio-policy",
  "sun-host-sdl3",
  "sun-performance",
+ "sun-retroachievements",
  "sun-sms-audio-host",
  "sun-sms-audio-session",
  "sun-sms-firmware",
@@ -4183,6 +4184,13 @@ version = "0.1.0"
 [[package]]
 name = "sun-performance"
 version = "0.1.0"
+
+[[package]]
+name = "sun-retroachievements"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "sun-sms-audio-dsp"

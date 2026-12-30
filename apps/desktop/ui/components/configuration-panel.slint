@@ -1,4 +1,12 @@
-import { Button, CheckBox, ComboBox, ScrollView, Slider } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, LineEdit, ScrollView, Slider } from "std-widgets.slint";
+
+export struct RaAchievementRow {
+    title: string,
+    description: string,
+    points: int,
+    unlocked: bool,
+    hardcore: bool,
+}
 
 export component ConfigurationPanel inherits Rectangle {
     in property <string> aspect-ratio: "4:3";
@@ -81,8 +89,29 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> keyboard-right: "→";
     in property <string> keyboard-button-1: "Z";
     in property <string> keyboard-button-2: "X";
+    // Enhancements (Save State, Fast Forward, Rewind, Run-Ahead)
+    in property <int> save-state-slot: 0;
+    in property <string> fast-forward-key: "L";
+    in property <int> fast-forward-speed: 2;
+    in property <bool> rewind-enabled: false;
+    in property <int> rewind-seconds: 4;
+    in property <string> rewind-key: "K";
+    in property <int> run-ahead-frames: 0;
+    // RetroAchievements
+    in property <bool> ra-enabled: true;
+    in property <bool> ra-hardcore: false;
+    in property <bool> ra-hud-notifications: true;
+    in property <bool> ra-logged-in: false;
+    in property <string> ra-username: "";
+    in property <string> ra-status-text: "Desconectado";
+    in property <string> ra-game-title: "";
+    in property <string> ra-game-summary: "Nenhum jogo carregado";
+    in property <[RaAchievementRow]> ra-achievements: [];
+    private property <string> ra-login-user-input: "";
+    private property <string> ra-login-pass-input: "";
     callback command-requested(string);
     callback keyboard-mapping-changed(string, string);
+    callback ra-login-requested(string, string);
     in-out property <string> active-section: "video";
 
     background: #101a26;
@@ -112,13 +141,19 @@ export component ConfigurationPanel inherits Rectangle {
         }
 
         HorizontalLayout {
-            spacing: 5px;
+            spacing: 4px;
             Button { text: "Sistema"; horizontal-stretch: 1; primary: root.active-section == "system"; clicked => { root.active-section = "system"; } }
             Button { text: "Vídeo"; horizontal-stretch: 1; primary: root.active-section == "video"; clicked => { root.active-section = "video"; } }
             Button { text: "Áudio"; horizontal-stretch: 1; primary: root.active-section == "audio"; clicked => { root.active-section = "audio"; } }
             Button { text: "Controles"; horizontal-stretch: 1; primary: root.active-section == "controls"; clicked => { root.active-section = "controls"; } }
+        }
+
+        HorizontalLayout {
+            spacing: 4px;
             Button { text: "BIOS"; horizontal-stretch: 1; primary: root.active-section == "firmware"; clicked => { root.active-section = "firmware"; } }
             Button { text: "Diretórios"; horizontal-stretch: 1; primary: root.active-section == "directories"; clicked => { root.active-section = "directories"; } }
+            Button { text: "Recursos"; horizontal-stretch: 1; primary: root.active-section == "enhancements"; clicked => { root.active-section = "enhancements"; } }
+            Button { text: "Conquistas"; horizontal-stretch: 1; primary: root.active-section == "retroachievements"; clicked => { root.active-section = "retroachievements"; } }
         }
 
         ScrollView {
@@ -704,6 +739,272 @@ export component ConfigurationPanel inherits Rectangle {
                         Text { text: root.firmware-status; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
                         Text { text: "Identificação e seleção não significam boot validado. O firmware será revalidado por tamanho e SHA-256 antes de qualquer composição de sessão. Nenhuma operação de arquivo ocorre no CHRONOS."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
                         if !root.firmware-controls-enabled: Text { text: "Pare a sessão atual antes de alterar firmware, região ou modo de boot. O Reset reutiliza a seleção validada no início da sessão."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            if root.active-section == "enhancements": VerticalLayout {
+                width: 100%;
+                spacing: 8px;
+
+                if root.ra-hardcore: Rectangle {
+                    background: #332015;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: #f2ad5c;
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 4px;
+                        Text { text: "MODO HARDCORE ATIVO (RETROACHIEVEMENTS)"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
+                        Text { text: "Carregar Save State, Avanço Rápido e Rebobinar estão bloqueados para preservar a integridade das conquistas Hardcore."; color: #f3d5b5; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "SAVE STATE (10 SLOTS · F5 / F7)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Button { text: "0"; primary: root.save-state-slot == 0; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:0"); } }
+                            Button { text: "1"; primary: root.save-state-slot == 1; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:1"); } }
+                            Button { text: "2"; primary: root.save-state-slot == 2; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:2"); } }
+                            Button { text: "3"; primary: root.save-state-slot == 3; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:3"); } }
+                            Button { text: "4"; primary: root.save-state-slot == 4; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:4"); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Button { text: "5"; primary: root.save-state-slot == 5; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:5"); } }
+                            Button { text: "6"; primary: root.save-state-slot == 6; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:6"); } }
+                            Button { text: "7"; primary: root.save-state-slot == 7; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:7"); } }
+                            Button { text: "8"; primary: root.save-state-slot == 8; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:8"); } }
+                            Button { text: "9"; primary: root.save-state-slot == 9; horizontal-stretch: 1; clicked => { root.command-requested("savestate.slot:9"); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Button {
+                                text: "Salvar Slot " + root.save-state-slot + " (F5)";
+                                enabled: root.session-active;
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("savestate.save"); }
+                            }
+                            Button {
+                                text: "Carregar Slot " + root.save-state-slot + " (F7)";
+                                enabled: root.session-active && !root.ra-hardcore;
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("savestate.load"); }
+                            }
+                        }
+                        Text { text: "Pasta configurada: " + (root.save-state-directory == "" ? "Padrão do SUN (Diretórios)" : root.save-state-directory); color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "AVANÇO RÁPIDO (FAST FORWARD)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: "Segure a tecla escolhida para acelerar (somente pacing do host; CHRONOS preservado)."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "Tecla:"; color: #edf4fb; font-size: 11px; vertical-alignment: center; }
+                            ComboBox {
+                                horizontal-stretch: 1;
+                                enabled: !root.ra-hardcore;
+                                model: root.keyboard-key-options;
+                                current-value: root.fast-forward-key;
+                                selected(value) => { root.command-requested("enhancements.ff.key:" + value); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "2×"; primary: root.fast-forward-speed == 2; enabled: !root.ra-hardcore; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.ff.speed:2"); } }
+                            Button { text: "4×"; primary: root.fast-forward-speed == 4; enabled: !root.ra-hardcore; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.ff.speed:4"); } }
+                            Button { text: "Máximo"; primary: root.fast-forward-speed == 0; enabled: !root.ra-hardcore; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.ff.speed:0"); } }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "REBOBINAR (REWIND · 3 A 5 SEGUNDOS)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        CheckBox {
+                            text: "Ativar buffer otimizado de Rebobinar (~1,9 MB RAM)";
+                            checked: root.rewind-enabled && !root.ra-hardcore;
+                            enabled: !root.ra-hardcore;
+                            toggled => { root.command-requested(self.checked ? "enhancements.rewind.on" : "enhancements.rewind.off"); }
+                        }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "3 seg"; primary: root.rewind-seconds == 3; enabled: !root.ra-hardcore && root.rewind-enabled; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.rewind.seconds:3"); } }
+                            Button { text: "4 seg"; primary: root.rewind-seconds == 4; enabled: !root.ra-hardcore && root.rewind-enabled; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.rewind.seconds:4"); } }
+                            Button { text: "5 seg"; primary: root.rewind-seconds == 5; enabled: !root.ra-hardcore && root.rewind-enabled; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.rewind.seconds:5"); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "Tecla:"; color: #edf4fb; font-size: 11px; vertical-alignment: center; }
+                            ComboBox {
+                                horizontal-stretch: 1;
+                                enabled: !root.ra-hardcore && root.rewind-enabled;
+                                model: root.keyboard-key-options;
+                                current-value: root.rewind-key;
+                                selected(value) => { root.command-requested("enhancements.rewind.key:" + value); }
+                            }
+                        }
+                        Text { text: "Captura 1 snapshot determinístico a cada 4 quadros (15/s) em anel pré-alocado, minimizando CPU e RAM."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "RUN-AHEAD (REDUÇÃO DE LATÊNCIA)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Button { text: "Off"; primary: root.run-ahead-frames == 0; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.runahead:0"); } }
+                            Button { text: "1q"; primary: root.run-ahead-frames == 1; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.runahead:1"); } }
+                            Button { text: "2q"; primary: root.run-ahead-frames == 2; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.runahead:2"); } }
+                            Button { text: "3q"; primary: root.run-ahead-frames == 3; horizontal-stretch: 1; clicked => { root.command-requested("enhancements.runahead:3"); } }
+                        }
+                        Text { text: "Executa 1 a 3 quadros especulativos sem áudio (ADR-0014) e restaura o snapshot canônico antes do próximo frame. Zero áudio duplicado."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            if root.active-section == "retroachievements": VerticalLayout {
+                width: 100%;
+                spacing: 8px;
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "RETROACHIEVEMENTS · CONTA"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: root.ra-status-text; color: root.ra-logged-in ? #72d7a7 : #e6b66e; font-size: 11px; font-weight: 700; wrap: word-wrap; }
+
+                        if !root.ra-logged-in: VerticalLayout {
+                            spacing: 6px;
+                            Text { text: "Usuário"; color: #9fb1c2; font-size: 10px; }
+                            LineEdit {
+                                placeholder-text: "Seu usuário RetroAchievements";
+                                text <=> root.ra-login-user-input;
+                            }
+                            Text { text: "Senha"; color: #9fb1c2; font-size: 10px; }
+                            LineEdit {
+                                placeholder-text: "Sua senha";
+                                input-type: password;
+                                text <=> root.ra-login-pass-input;
+                                accepted => {
+                                    root.ra-login-requested(root.ra-login-user-input, root.ra-login-pass-input);
+                                    root.ra-login-pass-input = "";
+                                }
+                            }
+                            Button {
+                                text: "Entrar no RetroAchievements";
+                                primary: true;
+                                clicked => {
+                                    root.ra-login-requested(root.ra-login-user-input, root.ra-login-pass-input);
+                                    root.ra-login-pass-input = "";
+                                }
+                            }
+                            Text { text: "Segurança: a senha nunca é gravada em disco. Apenas o token de sessão é criptografado com Windows DPAPI (vinculado à sua conta do Windows)."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        }
+
+                        if root.ra-logged-in: HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "Conectado como " + root.ra-username; color: #edf4fb; font-size: 11px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
+                            Button {
+                                text: "Sair";
+                                clicked => { root.command-requested("ra.logout"); }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "OPÇÕES RETROACHIEVEMENTS"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        CheckBox {
+                            text: "Ativar RetroAchievements";
+                            checked: root.ra-enabled;
+                            toggled => { root.command-requested(self.checked ? "ra.enabled.on" : "ra.enabled.off"); }
+                        }
+                        CheckBox {
+                            text: "Modo Hardcore (bloqueia Save State Load, Avanço Rápido e Rebobinar)";
+                            checked: root.ra-hardcore;
+                            enabled: root.ra-enabled;
+                            toggled => { root.command-requested(self.checked ? "ra.hardcore.on" : "ra.hardcore.off"); }
+                        }
+                        CheckBox {
+                            text: "Exibir HUD no centro inferior da tela";
+                            checked: root.ra-hud-notifications;
+                            enabled: root.ra-enabled;
+                            toggled => { root.command-requested(self.checked ? "ra.hud.on" : "ra.hud.off"); }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+                        Text { text: "CONQUISTAS DO JOGO"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        if root.ra-game-title != "": Text { text: root.ra-game-title; color: #f2ad5c; font-size: 12px; font-weight: 700; wrap: word-wrap; }
+                        Text { text: root.ra-game-summary; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        for ach in root.ra-achievements: Rectangle {
+                            background: ach.unlocked ? #183028 : #101b27;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: ach.unlocked ? #3c8c69 : #233446;
+                            VerticalLayout {
+                                padding: 8px;
+                                spacing: 2px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text {
+                                        text: (ach.unlocked ? "✓ " : "○ ") + ach.title;
+                                        color: ach.unlocked ? #72d7a7 : #edf4fb;
+                                        font-size: 11px;
+                                        font-weight: 700;
+                                        horizontal-stretch: 1;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: ach.points + " pts";
+                                        color: ach.unlocked ? #f2ad5c : #8da7bd;
+                                        font-size: 10px;
+                                        font-weight: 700;
+                                    }
+                                }
+                                Text {
+                                    text: ach.description;
+                                    color: #9fb1c2;
+                                    font-size: 10px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -1137,6 +1137,11 @@ impl SmsMemory {
         self.bios.as_ref()
     }
 
+    /// Read-only view of the 8 KiB SMS System RAM (`$C000-$DFFF`).
+    pub const fn system_ram(&self) -> &[u8; SYSTEM_RAM_BYTES] {
+        &self.system_ram
+    }
+
     pub const fn slot_arbitration(&self) -> SlotArbitration {
         self.slot_arbitration
     }

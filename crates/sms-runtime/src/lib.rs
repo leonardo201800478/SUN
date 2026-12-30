@@ -363,6 +363,11 @@ impl SmsRuntime {
         self.machine.fm_audio_control()
     }
 
+    /// Read-only view of the 8 KiB SMS System RAM (`$C000-$DFFF`).
+    pub const fn system_ram(&self) -> &[u8; 8192] {
+        self.machine.memory().system_ram()
+    }
+
     /// Current caller-supplied raster position, if configured.
     pub const fn raster_cursor(&self) -> Option<SmsVdpRasterCursor> {
         self.machine.vdp_raster_cursor()

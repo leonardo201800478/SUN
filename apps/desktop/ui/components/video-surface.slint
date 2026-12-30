@@ -8,6 +8,9 @@ export component VideoSurface inherits Rectangle {
     in property <bool> show-fps: true;
     in property <string> fps-text: "";
     in property <string> hud-notice: "";
+    in property <string> ra-hud-title: "";
+    in property <string> ra-hud-detail: "";
+    in property <bool> ra-hud-is-achievement: false;
 
     private property <length> source-width: root.crop-left-column ? 248px : 256px;
     private property <length> source-height: root.has-frame && root.frame-image.height > 0 ? root.frame-image.height * 1px : 192px;
@@ -106,6 +109,43 @@ export component VideoSurface inherits Rectangle {
             vertical-alignment: center;
             width: 100%;
             height: 100%;
+        }
+    }
+
+    if root.ra-hud-title != "": Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 12px;
+        width: min(root.width - 24px, max(ra-title-label.preferred-width, ra-detail-label.preferred-width) + 28px);
+        height: root.ra-hud-detail == "" ? 28px : 44px;
+        border-radius: 7px;
+        background: #080f18e6;
+        border-width: 1px;
+        border-color: root.ra-hud-is-achievement ? #f2ad5c : #3b6ea5;
+        VerticalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            alignment: center;
+            spacing: 2px;
+            ra-title-label := Text {
+                text: root.ra-hud-title;
+                color: root.ra-hud-is-achievement ? #f2ad5c : #78d7bd;
+                font-size: 11px;
+                font-weight: 800;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            ra-detail-label := Text {
+                text: root.ra-hud-detail;
+                visible: root.ra-hud-detail != "";
+                height: root.ra-hud-detail == "" ? 0px : self.preferred-height;
+                color: #dbe7f3;
+                font-size: 10px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
         }
     }
 }

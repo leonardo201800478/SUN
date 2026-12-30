@@ -53,6 +53,19 @@ pub enum CommandId {
     SetGamepadDeadzone { player: u8, percent: u8 },
     ResetGamepadMapping(u8),
     RescanGamepads,
+    SaveStateSlot(u8),
+    SaveStateSave,
+    SaveStateLoad,
+    SetFastForwardSpeed(u8),
+    SetFastForwardKey(String),
+    SetRewindEnabled(bool),
+    SetRewindSeconds(u8),
+    SetRewindKey(String),
+    SetRunAheadFrames(u8),
+    SetRaEnabled(bool),
+    SetRaHardcore(bool),
+    SetRaHudNotifications(bool),
+    RaLogout,
 }
 
 impl CommandId {
@@ -210,6 +223,40 @@ impl CommandId {
         if let Some(path) = value.strip_prefix("media.open-recent:") {
             return (!path.is_empty()).then(|| Self::OpenRecent(path.to_owned()));
         }
+        if let Some(slot) = value.strip_prefix("savestate.slot:") {
+            return slot
+                .parse::<u8>()
+                .ok()
+                .filter(|v| *v <= 9)
+                .map(Self::SaveStateSlot);
+        }
+        if let Some(speed) = value.strip_prefix("enhancements.ff.speed:") {
+            return speed
+                .parse::<u8>()
+                .ok()
+                .filter(|v| matches!(v, 0 | 2 | 4))
+                .map(Self::SetFastForwardSpeed);
+        }
+        if let Some(key) = value.strip_prefix("enhancements.ff.key:") {
+            return (!key.is_empty()).then(|| Self::SetFastForwardKey(key.to_owned()));
+        }
+        if let Some(sec) = value.strip_prefix("enhancements.rewind.seconds:") {
+            return sec
+                .parse::<u8>()
+                .ok()
+                .filter(|v| (3..=5).contains(v))
+                .map(Self::SetRewindSeconds);
+        }
+        if let Some(key) = value.strip_prefix("enhancements.rewind.key:") {
+            return (!key.is_empty()).then(|| Self::SetRewindKey(key.to_owned()));
+        }
+        if let Some(frames) = value.strip_prefix("enhancements.runahead:") {
+            return frames
+                .parse::<u8>()
+                .ok()
+                .filter(|v| *v <= 3)
+                .map(Self::SetRunAheadFrames);
+        }
 
         Some(match value {
             "media.open" => Self::OpenMedia,
@@ -285,6 +332,17 @@ impl CommandId {
             "audio.softclip.off" => Self::SetAudioSoftClipEnabled(false),
             "controls.capture.cancel" => Self::CancelGamepadCapture,
             "controls.rescan" => Self::RescanGamepads,
+            "savestate.save" => Self::SaveStateSave,
+            "savestate.load" => Self::SaveStateLoad,
+            "enhancements.rewind.on" => Self::SetRewindEnabled(true),
+            "enhancements.rewind.off" => Self::SetRewindEnabled(false),
+            "ra.enabled.on" => Self::SetRaEnabled(true),
+            "ra.enabled.off" => Self::SetRaEnabled(false),
+            "ra.hardcore.on" => Self::SetRaHardcore(true),
+            "ra.hardcore.off" => Self::SetRaHardcore(false),
+            "ra.hud.on" => Self::SetRaHudNotifications(true),
+            "ra.hud.off" => Self::SetRaHudNotifications(false),
+            "ra.logout" => Self::RaLogout,
             _ => return None,
         })
     }

@@ -21,8 +21,9 @@ pub use sun_sms_runtime::{
     SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsMachinePerformanceCounters,
     SmsPendingIoOperation, SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime,
     SmsRuntimeCompletedFrame, SmsRuntimeFrame, SmsRuntimePerformanceCounters,
-    SmsRuntimeSoftwareFrameCaptureError, SmsRuntimeSoftwareFrameCaptureOutcome,
-    SmsRuntimeSoftwareFrameError, SmsRuntimeSoftwareFramePolicyOutcome, WaitSampleInput,
+    SmsRuntimeSnapshotError, SmsRuntimeSnapshotV3, SmsRuntimeSoftwareFrameCaptureError,
+    SmsRuntimeSoftwareFrameCaptureOutcome, SmsRuntimeSoftwareFrameError,
+    SmsRuntimeSoftwareFramePolicyOutcome, WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
 
@@ -1072,6 +1073,54 @@ where
 
     pub fn has_pending_bus_transaction(&self) -> bool {
         self.runtime.has_pending_bus_transaction()
+    }
+
+    /// Read-only view of the 8 KiB SMS System RAM (`$C000-$DFFF`).
+    pub const fn system_ram(&self) -> &[u8; 8192] {
+        self.runtime.system_ram()
+    }
+
+    /// Capture a complete deterministic runtime snapshot (for Save State, Rewind, or Run-Ahead).
+    pub fn snapshot(&self) -> Result<SmsRuntimeSnapshotV3, SmsRuntimeSnapshotError> {
+        self.runtime.snapshot()
+    }
+
+    /// Restore a deterministic runtime snapshot and clear transient staged audio/frame buffers.
+    pub fn restore_snapshot(
+        &mut self,
+        snapshot: &SmsRuntimeSnapshotV3,
+    ) -> Result<(), SmsRuntimeSnapshotError> {
+        self.runtime.restore_snapshot(snapshot)?;
+        self.pending_samples = 0;
+        self.frame_capture.clear();
+        self.frame_audio_offset = 0;
+        self.pending_frame = None;
+        self.frame_capture_counted = false;
+        self.frame_vertical_scroll_latch = None;
+        self.last_capture_ticks = None;
+        Ok(())
+    }
+
+    /// Execute one speculative frame with `AudioProcessingMode::Disabled` (ADR-0014)
+    /// for Run-Ahead latency reduction. Callers must snapshot before and restore after.
+    pub fn run_speculative_frame_without_audio(
+        &mut self,
+    ) -> Result<Option<SmsRuntimeCompletedFrame>, SmsRuntimeSoftwareFrameError> {
+        let scroll = self
+            .runtime
+            .machine()
+            .vdp()
+            .register(9)
+            .expect("SMS VDP register 9 is part of the fixed register file");
+        match self
+            .runtime
+            .run_software_modeled_frame_with_audio_policy_and_software_wait(
+                scroll,
+                sun_audio_policy::AudioProcessingMode::Disabled,
+            )? {
+            SmsRuntimeSoftwareFramePolicyOutcome::FrameComplete { frame } => Ok(Some(frame)),
+            SmsRuntimeSoftwareFramePolicyOutcome::StoppedBeforeBoundary { .. } => Ok(None),
+        }
     }
 
     pub const fn runtime_performance_counters(&self) -> SmsRuntimePerformanceCounters {
