@@ -45,18 +45,8 @@ pub fn effective_directory(configured: &str) -> PathBuf {
     if !configured.trim().is_empty() {
         return PathBuf::from(configured);
     }
-    if let Some(app_data) = std::env::var_os("APPDATA") {
-        return PathBuf::from(app_data).join("SUN Emulator V2").join("Saves");
-    }
-    if let Some(local_data) = std::env::var_os("LOCALAPPDATA") {
-        return PathBuf::from(local_data).join("SUN Emulator V2").join("Saves");
-    }
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join(".local")
-        .join("share")
-        .join("sun-emulator-v2")
+    crate::preferences::default_data_root()
+        .unwrap_or_else(|| std::env::temp_dir().join("sun-emulator-v2"))
         .join("Saves")
 }
 
