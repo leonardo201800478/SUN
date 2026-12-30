@@ -4,7 +4,7 @@
 //! The machine owner may latch collision/overflow through the VDP's existing
 //! status-signal methods at its chosen scanline boundary.
 
-use super::{VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
+use super::{SMS1_PLANAR_ROW_LUT, VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
 use crate::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
 
 const SAT_BASE_MASK: u8 = 0x7E;
@@ -231,29 +231,50 @@ impl SmsVdp {
 
         // Earlier SAT entries have visual priority. Collision is still
         // detected for later opaque pixels even when they lose that priority.
+        let r6 = self.registers[6];
+        let pattern_base = if r6 & 0x04 != 0 { 0x2000u16 } else { 0u16 };
+        // R6 bits 1/0 mask sprite pattern address bits 12/11 on SMS1.
+        let address_mask = (0x27FFu16 | (u16::from(r6 & 0x03) << 11)) & VRAM_ADDRESS_MASK;
+
         for sprite in selected.iter().take(usize::from(output.sprites_on_line)) {
-            let sprite_width = 8i16;
-            let source_x_scale = 1u8;
+            let start_px = if sprite.x < 0 {
+                (-sprite.x) as usize
+            } else {
+                0
+            };
+            if start_px >= 8 || sprite.x >= 256 {
+                continue;
+            }
+            let end_px = (256 - sprite.x).min(8) as usize;
+
             let source_row = sprite.source_row;
             let tile = if tall {
-                u16::from(sprite.pattern & 0xFE) + u16::from(source_row / 8)
+                u16::from(sprite.pattern & 0xFE) + u16::from(source_row >> 3)
             } else {
                 u16::from(sprite.pattern)
             };
             let pattern_row = source_row & 0x07;
+            let raw_base = pattern_base | (tile << 5) | (u16::from(pattern_row) << 2);
+            let p0 = self.vram[(raw_base & address_mask) as usize];
+            let p1 = self.vram[((raw_base | 1) & address_mask) as usize];
+            let p2 = self.vram[((raw_base | 2) & address_mask) as usize];
+            let p3 = self.vram[((raw_base | 3) & address_mask) as usize];
+            if (p0 | p1 | p2 | p3) == 0 {
+                continue;
+            }
 
-            for output_x in 0..sprite_width {
-                let destination_x = sprite.x + output_x;
-                if !(0..256).contains(&destination_x) {
-                    continue;
-                }
-                let pattern_x = (output_x as u8) / source_x_scale;
-                let color = self.sprite_pixel_color(tile, pattern_row, pattern_x);
+            let row_colors = (SMS1_PLANAR_ROW_LUT[0][usize::from(p0)]
+                | SMS1_PLANAR_ROW_LUT[1][usize::from(p1)]
+                | SMS1_PLANAR_ROW_LUT[2][usize::from(p2)]
+                | SMS1_PLANAR_ROW_LUT[3][usize::from(p3)])
+            .to_le_bytes();
+
+            let base_x = (sprite.x + start_px as i16) as usize;
+            for (offset, &color) in row_colors[start_px..end_px].iter().enumerate() {
                 if color == 0 {
                     continue;
                 }
-
-                let destination = destination_x as usize;
+                let destination = base_x + offset;
                 if output.opaque[destination] {
                     output.collision = true;
                 } else {
@@ -294,14 +315,198 @@ impl SmsVdp {
         latched_vertical_scroll: u8,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<VdpComposedScanline, VdpRenderError> {
-        let background =
-            self.render_background_scanline(scanline, display_height, latched_vertical_scroll)?;
-        let sprites =
-            self.render_sprites_scanline_with_limit(scanline, display_height, sprite_limit_mode)?;
-        let mut composed = compose_mode4_scanline(&background, &sprites);
+        if display_height != DisplayHeight::Lines192 {
+            return Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::UnsupportedDisplayHeight,
+            ));
+        }
+        if scanline >= display_height.lines() {
+            return Err(VdpRenderError::InvalidScanline {
+                scanline,
+                display_height,
+            });
+        }
 
-        if self.registers[0] & 0x20 != 0 {
-            let backdrop_index = SPRITE_PALETTE_BASE + (self.registers[7] & 0x0F);
+        let r0 = self.registers[0];
+        let r1 = self.registers[1];
+        match mode4_selection(self.part_number, r0, r1) {
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) if r0 & 0x02 != 0 => {}
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                ));
+            }
+            VdpMode4Selection::Mode4(_) => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::UnsupportedDisplayHeight,
+                ));
+            }
+            VdpMode4Selection::NotMode4 => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Mode4NotEnabled,
+                ));
+            }
+            VdpMode4Selection::InvalidTextMode => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::InvalidModeCombination,
+                ));
+            }
+        }
+
+        let backdrop_index = SPRITE_PALETTE_BASE + (self.registers[7] & 0x0F);
+        if r1 & 0x40 == 0 {
+            return Ok(VdpComposedScanline {
+                palette_indices: [backdrop_index; 256],
+                backdrop: [true; 256],
+                sprite_indices: [NO_SPRITE; 256],
+                sprite_collision: false,
+                sprite_overflow: false,
+                sprite_overflow_index: None,
+                sprites_on_line: 0,
+            });
+        }
+
+        let tall = r1 & 0x02 != 0;
+        let zoomed = r1 & 0x01 != 0;
+        let sprite_height = if tall { 16i16 } else { 8i16 };
+        let display_sprite_height = sprite_height * if zoomed { 2 } else { 1 };
+
+        let sat_base = u16::from(self.registers[5] & SAT_BASE_MASK) << 7;
+        let xy_table_offset = if self.registers[5] & 0x01 != 0 {
+            SAT_XY_TABLE_OFFSET
+        } else {
+            0
+        };
+
+        let mut selected = [SelectedSprite::EMPTY; SPRITE_TABLE_CAPACITY];
+        let mut sprites_on_line = 0u8;
+        let mut sprite_overflow = false;
+        let mut sprite_overflow_index = None;
+        for sprite_index in 0..64u8 {
+            let y_address = (sat_base + u16::from(sprite_index)) & VRAM_ADDRESS_MASK;
+            let y = self.vram[y_address as usize];
+            if y == SPRITE_TERMINATOR {
+                break;
+            }
+            let sprite_top = if y > SPRITE_TERMINATOR {
+                i16::from(y) + 1 - 256
+            } else {
+                i16::from(y) + 1
+            };
+            let line_offset = (scanline as i16) - sprite_top;
+            if !(0..display_sprite_height).contains(&line_offset) {
+                continue;
+            }
+            if sprites_on_line >= SPRITE_LIMIT_PER_LINE {
+                sprite_overflow = true;
+                sprite_overflow_index.get_or_insert(sprite_index);
+                if sprite_limit_mode == SpriteLimitMode::HardwareLimit {
+                    break;
+                }
+            }
+            let xy_address =
+                (sat_base + xy_table_offset + u16::from(sprite_index) * 2) & VRAM_ADDRESS_MASK;
+            let x = i16::from(self.vram[xy_address as usize]) - if r0 & 0x08 != 0 { 8 } else { 0 };
+            let pattern_address = (xy_address + 1) & VRAM_ADDRESS_MASK;
+            let pattern = self.vram[pattern_address as usize];
+            let source_row = if zoomed {
+                (line_offset / 2) as u8
+            } else {
+                line_offset as u8
+            };
+            selected[usize::from(sprites_on_line)] = SelectedSprite {
+                index: sprite_index,
+                x,
+                pattern,
+                source_row,
+            };
+            sprites_on_line += 1;
+        }
+
+        if zoomed && sprites_on_line > 0 {
+            return Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::Sms1HorizontalSpriteZoomSelectionUnresolved,
+            ));
+        }
+
+        let mut composed = VdpComposedScanline {
+            palette_indices: [0; 256],
+            backdrop: [false; 256],
+            sprite_indices: [NO_SPRITE; 256],
+            sprite_collision: false,
+            sprite_overflow,
+            sprite_overflow_index,
+            sprites_on_line,
+        };
+        let mut bg_priority = [false; 256];
+        self.render_background_into_buffers(
+            scanline,
+            latched_vertical_scroll,
+            &mut composed.palette_indices,
+            &mut bg_priority,
+        );
+
+        if sprites_on_line > 0 {
+            let mut sprite_opaque = [false; 256];
+            let r6 = self.registers[6];
+            let pattern_base = if r6 & 0x04 != 0 { 0x2000u16 } else { 0u16 };
+            let address_mask = (0x27FFu16 | (u16::from(r6 & 0x03) << 11)) & VRAM_ADDRESS_MASK;
+
+            for sprite in selected.iter().take(usize::from(sprites_on_line)) {
+                let start_px = if sprite.x < 0 {
+                    (-sprite.x) as usize
+                } else {
+                    0
+                };
+                if start_px >= 8 || sprite.x >= 256 {
+                    continue;
+                }
+                let end_px = (256 - sprite.x).min(8) as usize;
+
+                let source_row = sprite.source_row;
+                let tile = if tall {
+                    u16::from(sprite.pattern & 0xFE) + u16::from(source_row >> 3)
+                } else {
+                    u16::from(sprite.pattern)
+                };
+                let pattern_row = source_row & 0x07;
+                let raw_base = pattern_base | (tile << 5) | (u16::from(pattern_row) << 2);
+                let p0 = self.vram[(raw_base & address_mask) as usize];
+                let p1 = self.vram[((raw_base | 1) & address_mask) as usize];
+                let p2 = self.vram[((raw_base | 2) & address_mask) as usize];
+                let p3 = self.vram[((raw_base | 3) & address_mask) as usize];
+                if (p0 | p1 | p2 | p3) == 0 {
+                    continue;
+                }
+
+                let row_colors = (SMS1_PLANAR_ROW_LUT[0][usize::from(p0)]
+                    | SMS1_PLANAR_ROW_LUT[1][usize::from(p1)]
+                    | SMS1_PLANAR_ROW_LUT[2][usize::from(p2)]
+                    | SMS1_PLANAR_ROW_LUT[3][usize::from(p3)])
+                .to_le_bytes();
+
+                let base_x = (sprite.x + start_px as i16) as usize;
+                for (offset, &color) in row_colors[start_px..end_px].iter().enumerate() {
+                    if color == 0 {
+                        continue;
+                    }
+                    let destination = base_x + offset;
+                    if sprite_opaque[destination] {
+                        composed.sprite_collision = true;
+                    } else {
+                        sprite_opaque[destination] = true;
+                        let bg_hides_sprite = bg_priority[destination]
+                            && (composed.palette_indices[destination] & 0x0F) != 0;
+                        if !bg_hides_sprite {
+                            composed.palette_indices[destination] = SPRITE_PALETTE_BASE + color;
+                            composed.sprite_indices[destination] = sprite.index;
+                        }
+                    }
+                }
+            }
+        }
+
+        if r0 & 0x20 != 0 {
             for x in 0..8 {
                 composed.palette_indices[x] = backdrop_index;
                 composed.backdrop[x] = true;
@@ -310,23 +515,6 @@ impl SmsVdp {
         }
 
         Ok(composed)
-    }
-
-    fn sprite_pixel_color(&self, tile: u16, row: u8, x: u8) -> u8 {
-        let r6 = self.registers[6];
-        let pattern_base = if r6 & 0x04 != 0 { 0x2000 } else { 0 };
-        // R6 bits 1/0 mask sprite pattern address bits 12/11 on SMS1.
-        let address_mask = 0x27FF | (u16::from(r6 & 0x03) << 11);
-        let mut color = 0u8;
-
-        for plane in 0..4u8 {
-            let raw_address = pattern_base | (tile << 5) | (u16::from(row) << 2) | u16::from(plane);
-            let address = raw_address & address_mask & VRAM_ADDRESS_MASK;
-            let bit = (self.vram[address as usize] >> (7 - x)) & 0x01;
-            color |= bit << plane;
-        }
-
-        color
     }
 }
 
@@ -817,5 +1005,93 @@ mod tests {
         assert!(composed.sprite_collision);
         assert!(composed.sprite_overflow);
         assert_eq!(composed.sprites_on_line, 8);
+    }
+
+    #[test]
+    fn fused_mode4_scanline_matches_separate_background_sprite_composition_bit_for_bit() {
+        let mut state = initial_state();
+        // Deterministic pseudo-random VRAM covering name table, tiles, and SAT.
+        let mut seed = 0x9E37_79B9_u32;
+        for byte in &mut state.vram {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            *byte = (seed >> 24) as u8;
+        }
+        // Populate 12 overlapping sprites across scanlines 0..32 (including offscreen edges).
+        for idx in 0..12u8 {
+            let x = match idx {
+                0 => 0,
+                1 => 252,
+                _ => (idx * 17) % 240,
+            };
+            set_sprite(&mut state, usize::from(idx), 0xFF, x, idx * 2);
+        }
+        state.vram[0x3F00 + 12] = 0xD0;
+        let mut vdp = SmsVdp::new(state).unwrap();
+        let write_reg = |vdp: &mut SmsVdp, reg: u8, val: u8| {
+            vdp.write_control_port(val);
+            vdp.write_control_port(0x80 | reg);
+        };
+        write_reg(&mut vdp, 7, 0x0A);
+
+        for r0 in [0x06u8, 0x26, 0x46, 0x86, 0xE6, 0xEE] {
+            write_reg(&mut vdp, 0, r0);
+            for r1 in [0x00u8, 0x40, 0x42] {
+                write_reg(&mut vdp, 1, r1);
+                for r2 in [0xFEu8, 0xFF] {
+                    write_reg(&mut vdp, 2, r2);
+                    for r8 in [0u8, 1, 3, 7, 13, 255] {
+                        write_reg(&mut vdp, 8, r8);
+                        for r9 in [0u8, 5, 191, 223] {
+                            write_reg(&mut vdp, 9, r9);
+
+                            for scanline in [0u16, 7, 15, 16, 191] {
+                                for limit in [
+                                    SpriteLimitMode::HardwareLimit,
+                                    SpriteLimitMode::UnlockedCompatibility,
+                                ] {
+                                    let fused = vdp
+                                        .render_mode4_scanline_with_sprite_limit(
+                                            scanline,
+                                            DisplayHeight::Lines192,
+                                            r9,
+                                            limit,
+                                        )
+                                        .unwrap();
+
+                                    let bg = vdp
+                                        .render_background_scanline(
+                                            scanline,
+                                            DisplayHeight::Lines192,
+                                            r9,
+                                        )
+                                        .unwrap();
+                                    let sp = vdp
+                                        .render_sprites_scanline_with_limit(
+                                            scanline,
+                                            DisplayHeight::Lines192,
+                                            limit,
+                                        )
+                                        .unwrap();
+                                    let mut reference = compose_mode4_scanline(&bg, &sp);
+                                    if r0 & 0x20 != 0 && r1 & 0x40 != 0 {
+                                        let backdrop_index = 16 + (0x0A & 0x0F);
+                                        for x in 0..8 {
+                                            reference.palette_indices[x] = backdrop_index;
+                                            reference.backdrop[x] = true;
+                                            reference.sprite_indices[x] = u8::MAX;
+                                        }
+                                    }
+
+                                    assert_eq!(
+                                        fused, reference,
+                                        "mismatch at r0={r0:#04x} r1={r1:#04x} r2={r2:#04x} r8={r8} r9={r9} line={scanline} limit={limit:?}"
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
