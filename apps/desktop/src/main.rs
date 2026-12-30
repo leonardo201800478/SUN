@@ -277,14 +277,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(path) = FileDialog::new().set_title(title).pick_folder() {
                     let directory = path.to_string_lossy().into_owned();
                     if command_preferences.borrow_mut().set_directory(&key, directory.clone()) {
-                        let _ = match key.as_str() {
-                            "roms" => { window.set_roms_directory(directory.into()); Ok(()) },
-                            "save_states" => { window.set_save_state_directory(directory.into()); Ok(()) },
-                            "sram" => { window.set_sram_directory(directory.into()); Ok(()) },
-                            "controls" => { window.set_controls_directory(directory.into()); Ok(()) },
-                            "shaders" => { window.set_shaders_directory(directory.into()); Ok(()) },
-                            _ => Ok(()),
-                        };
+                        match key.as_str() {
+                            "roms" => window.set_roms_directory(directory.into()),
+                            "save_states" => window.set_save_state_directory(directory.into()),
+                            "sram" => window.set_sram_directory(directory.into()),
+                            "controls" => window.set_controls_directory(directory.into()),
+                            "shaders" => window.set_shaders_directory(directory.into()),
+                            _ => {}
+                        }
                         if let Err(error) = command_preferences.borrow().save() {
                             window.set_status_text(format!("Diretório selecionado, mas não foi possível salvar: {error}").into());
                         } else {
