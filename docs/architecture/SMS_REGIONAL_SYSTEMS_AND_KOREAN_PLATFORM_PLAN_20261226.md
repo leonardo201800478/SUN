@@ -185,4 +185,4 @@ A implementação será dividida em PRs pequenas e sequenciais depois da PR #213
 - apps/desktop/src/firmware_manager.rs
 - apps/desktop/src/preferences.rs
 
-**Conclusão:** escopo definido para implementação após o fechamento do Z80. Este documento não declara SMS2, PAL-M, Samsung boot ou exclusividade Korea como implementados.
+**Conclusão atualizada — 30/12/2026:** os perfis SMS1/SMS2, caminhos VDP estendidos e opções regionais de software foram parcialmente integrados pelas PRs #2243/#2244. Isso não conclui o Samsung Gam*Boy II, firmware Samsung, exclusividade Korea, clock físico PAL-M ou identidade física. Os itens remanescentes continuam sujeitos a contratos e evidência próprios.
