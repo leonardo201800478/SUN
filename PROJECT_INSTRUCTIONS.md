@@ -14,6 +14,10 @@
 
 ---
 
+## Arquivo de checkpoints históricos
+
+As seções operacionais datadas abaixo são registros imutáveis de estados anteriores, SHAs e validações. Não substituem as instruções permanentes nem o checkpoint corrente OPERATIONAL_STATE_20261230.md.
+
 ## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
 
 - Main após PR #2223: `fba4e0168314bc166c3906cbb8aa64c28692a502`; PR #2223 integrada por squash.
