@@ -30,7 +30,7 @@ A documentação registra exceções à associação usual entre Master System M
 | Sprites por linha | Até 8 em Mode 4 | Até 8 em Mode 4 | FACT documental comum |
 | Tamanho de sprite | 8×8 e 8×16 | 8×8 e 8×16 | FACT documental comum |
 | Zoom vertical | Duplicação vertical | Duplicação vertical | FACT documental |
-| Zoom horizontal | UNKNOWN/BLOCKED: fontes discordam sobre quais entradas SAT recebem zoom horizontal | Modelo 315-5246 implementa a regra documental de zoom por sprite | 315-5124 continua UNKNOWN/BLOCKED; manter testes e evidência por part number antes de ampliar afirmações |
+| Zoom horizontal | UNKNOWN/BLOCKED: fontes discordam sobre quais entradas SAT recebem zoom horizontal | A documentação 315-5246 descreve zoom para todos os oito sprites; o renderer V2 ainda retorna BlockUnresolved quando zoom encontra sprite na linha | 315-5124 UNKNOWN/BLOCKED; 315-5246 documentado, mas não implementado no renderer; manter bloqueio até implementação/teste por part number |
 | Terminador Y=$D0 | Regra especial no modo 192 linhas | Em 224/240 linhas, Y=$D0 não tem significado especial | FACT documental; teste SUN por altura pendente |
 | Flags de overflow/colisão | Implementação SMS1 existente, sem timing de hardware validado | UNKNOWN | Não generalizar estado/status para 315-5246 |
 | Control/data ports e read buffer | Implementação atual SMS1 | Diferença por part number não demonstrada | UNKNOWN para diferença; manter contrato atual somente no 315-5124 |
