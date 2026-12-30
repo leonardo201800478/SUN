@@ -67,8 +67,11 @@ impl CommandId {
             };
         }
         if let Some(key) = value.strip_prefix("directory.reset:") {
-            return matches!(key, "roms" | "bios" | "save_states" | "sram" | "controls" | "shaders")
-                .then(|| Self::ResetDirectory(key.to_owned()));
+            return matches!(
+                key,
+                "roms" | "bios" | "save_states" | "sram" | "controls" | "shaders"
+            )
+            .then(|| Self::ResetDirectory(key.to_owned()));
         }
         if let Some(region) = value.strip_prefix("firmware.region:") {
             let key = match region {
@@ -294,9 +297,18 @@ mod tests {
     #[test]
     fn command_ids_are_stable_and_unknown_commands_fail_closed() {
         assert_eq!(CommandId::parse("media.open"), Some(CommandId::OpenMedia));
-        assert_eq!(CommandId::parse("directory.choose:roms"), Some(CommandId::ChooseDirectory("roms".to_owned())));
-        assert_eq!(CommandId::parse("directory.choose:bios"), Some(CommandId::ChooseFirmwareDirectory));
-        assert_eq!(CommandId::parse("directory.reset:sram"), Some(CommandId::ResetDirectory("sram".to_owned())));
+        assert_eq!(
+            CommandId::parse("directory.choose:roms"),
+            Some(CommandId::ChooseDirectory("roms".to_owned()))
+        );
+        assert_eq!(
+            CommandId::parse("directory.choose:bios"),
+            Some(CommandId::ChooseFirmwareDirectory)
+        );
+        assert_eq!(
+            CommandId::parse("directory.reset:sram"),
+            Some(CommandId::ResetDirectory("sram".to_owned()))
+        );
         assert_eq!(CommandId::parse("directory.choose:unknown"), None);
         assert_eq!(
             CommandId::parse("firmware.scan"),
