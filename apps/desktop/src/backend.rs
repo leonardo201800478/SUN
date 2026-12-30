@@ -495,10 +495,9 @@ fn create_session(
             SmsRuntimeBootMode::WithCatalogBios { entry, image }
         }
     };
-    let sram_size = media.as_ref().and_then(|item| {
-        (profile.id() == SMS1_NTSC_JAPAN.id())
-            .then(|| sram_store::verified_battery_sram_size(item))
-            .flatten()
+    let sram_size = media.as_ref().map(|item| {
+        sram_store::verified_battery_sram_size(item)
+            .unwrap_or(sun_sms_runtime::CartridgeSramSize::KiB8)
     });
     let sram_path = media.as_ref().and_then(|item| {
         sram_size.and_then(|_| sram_store::save_path(sram_directory, item.source()))
@@ -579,12 +578,9 @@ fn run_sms_worker(
         }
     };
     let observability = ObservabilityConfig::from_env();
-    let sram_save_path = media.as_ref().and_then(|item| {
-        (profile.id() == SMS1_NTSC_JAPAN.id())
-            .then(|| sram_store::verified_battery_sram_size(item))
-            .flatten()
-            .and_then(|_| sram_store::save_path(&sram_directory, item.source()))
-    });
+    let sram_save_path = media
+        .as_ref()
+        .and_then(|item| sram_store::save_path(&sram_directory, item.source()));
     let mut session = match create_session(
         media,
         profile,
@@ -1360,6 +1356,10 @@ fn persist_session_sram<S: PcmSink>(
     let (Some(path), Some(bytes)) = (path, session.runtime().cartridge_sram()) else {
         return;
     };
+    // Avoid creating empty `.srm` files for ROMs that never wrote to cartridge SRAM.
+    if !path.exists() && bytes.iter().all(|&b| b == 0) {
+        return;
+    }
     let destination = path.to_path_buf();
     let snapshot = bytes.to_vec();
     let result = thread::Builder::new()

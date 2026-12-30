@@ -841,17 +841,32 @@ impl SmsMachine {
 }
 
 fn compute_is_sms1_software_compatibility_context(context: &SmsMachineContext) -> bool {
-    let expected_profile = SMS1_NTSC_JAPAN.profile_identity();
-    let expected_model = SoftwareDeviceModelIdentity::new(
-        SMS1_NTSC_JAPAN.id(),
-        SMS1_NTSC_JAPAN.revision(),
-        SMS1_NTSC_JAPAN.contract_revision(),
-    );
-    expected_profile == Some(context.profile)
-        && context.device_model.contract_identity() == expected_model
-        && context.hardware.family() == "sms-physical-identity-unresolved"
-        && context.hardware.revision() == sun_device_contracts::DeviceRevision::Unknown
-        && context.sms_hardware_profile.is_none()
+    if context.hardware.family() != "sms-physical-identity-unresolved"
+        || context.hardware.revision() != sun_device_contracts::DeviceRevision::Unknown
+        || context.sms_hardware_profile.is_some()
+    {
+        return false;
+    }
+    [
+        SMS1_NTSC_JAPAN,
+        SMS1_NTSC_EXPORT,
+        SMS1_PAL_EUROPE,
+        SMS1_PAL_M_BRAZIL,
+        SMS2_NTSC_EXPORT,
+        SMS2_PAL_EUROPE,
+        SMS2_PAL_M_BRAZIL,
+    ]
+    .into_iter()
+    .any(|profile| {
+        let expected_profile = profile.profile_identity();
+        let expected_model = SoftwareDeviceModelIdentity::new(
+            profile.id(),
+            profile.revision(),
+            profile.contract_revision(),
+        );
+        expected_profile == Some(context.profile)
+            && context.device_model.contract_identity() == expected_model
+    })
 }
 
 impl SmsMachine {
