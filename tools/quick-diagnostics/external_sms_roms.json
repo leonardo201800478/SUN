@@ -63,7 +63,7 @@
       "require_psg": false,
       "focus": ["fixed 32 KiB cartridge", "Mode 4 tilemap", "controller input", "game-state updates"],
       "runtime_acceptance": false,
-      "runtime_acceptance_reason": "Exploratory only: the previous run showed that a Button 1 pulse at frame 90 advances startup to the title screen, while the title's START action is the SMS console Pause/NMI input. The probe now sends Button 1 at frame 90, console Pause at frame 180, then directional pulses at frames 210-330. Keep exploratory until a subsequent run demonstrates changing gameplay frames."
+      "runtime_acceptance_reason": "Exploratory only: Button 1 at frame 90 advances startup to the title screen. The following run sent console Pause/NMI at frame 180 but the captured frame remained unchanged, so the START mapping is not yet proven. The probe now sends Button 1 and console Pause together at frame 180, then directional pulses at frames 210-330. Keep exploratory until a subsequent run demonstrates changing gameplay frames."
     },
     {
       "id": "skyhaul-v0.0.1",
