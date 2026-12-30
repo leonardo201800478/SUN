@@ -273,6 +273,7 @@ impl SmsDesktopWorker {
         sprite_limit_mode: SpriteLimitMode,
         initial_controller_input: SmsControllerInput,
         boot_mode: SmsDesktopBootMode,
+        sram_directory: PathBuf,
         audio_policy: AudioProcessingMode,
         audio_dsp: AudioDspSettings,
     ) -> Result<Self, String> {
@@ -292,6 +293,7 @@ impl SmsDesktopWorker {
                     SmsWorkerStartupConfig {
                         initial_controller_input,
                         boot_mode,
+                        sram_directory,
                         audio_policy,
                         audio_dsp,
                     },
@@ -451,6 +453,7 @@ struct SmsWorkerStartupConfig {
     boot_mode: SmsDesktopBootMode,
     audio_policy: AudioProcessingMode,
     audio_dsp: AudioDspSettings,
+    sram_directory: PathBuf,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -467,6 +470,7 @@ fn run_sms_worker(
     let SmsWorkerStartupConfig {
         initial_controller_input,
         boot_mode,
+        sram_directory,
         audio_policy,
         audio_dsp,
     } = startup;
@@ -493,6 +497,7 @@ fn run_sms_worker(
         profile,
         sprite_limit_mode,
         &boot_mode,
+        &sram_directory,
         audio_policy,
         &audio_dsp,
     ) {
@@ -519,6 +524,7 @@ fn run_sms_worker(
     run_sms_worker_loop(
         session,
         media_path,
+        sram_directory,
         sprite_limit_mode,
         commands,
         frames,
@@ -531,6 +537,7 @@ fn run_sms_worker(
                 profile,
                 mode,
                 &boot_mode,
+                &sram_directory,
                 audio_policy,
                 &audio_dsp,
             )
@@ -556,6 +563,7 @@ fn next_deadline_miss_count(
 fn run_sms_worker_loop<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     media_path: Option<PathBuf>,
+    sram_directory: PathBuf,
     sprite_limit_mode: SpriteLimitMode,
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
@@ -1011,6 +1019,7 @@ fn reset_session(
     profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
+    sram_directory: &Path,
     audio_policy: AudioProcessingMode,
     audio_dsp: &AudioDspSettings,
 ) -> Result<(), String> {
