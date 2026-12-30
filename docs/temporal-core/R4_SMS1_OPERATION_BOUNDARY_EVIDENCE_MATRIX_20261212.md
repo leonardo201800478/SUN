@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** o gate-status “R4 IN PROGRESS / R5 BLOCKED” é o estado histórico do baseline de 12/12 e foi supersedido pelo closeout R5 aprovado. A distinção de evidência física continua válida: os registries de hardware físico permanecem vazios e os edges/drive masks continuam UNKNOWN. Posteriormente, registries separados de software-compatibility passaram a admitir operações SMS1 delimitadas (VDP, PSG, memória e controladores) no perfil SMS1_NTSC_JAPAN. Não transportar “nenhum I/O de software autorizado” para o estado atual. Consulte SMS_IO_DECODE_EVIDENCE.md e OPERATIONAL_STATE_20261230.md.
+
+---
+
 # R4-N02 — SMS1 operation/device/profile boundary evidence matrix
 
 **Date:** 2026-12-12
