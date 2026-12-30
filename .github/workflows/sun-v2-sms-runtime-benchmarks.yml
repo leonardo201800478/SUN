@@ -10,7 +10,9 @@ on:
       - "crates/device-contracts/src/**"
       - "crates/sms-machine/src/**"
       - "crates/sms-runtime/src/**"
+      - "crates/sms-runtime/examples/**"
       - "benchmarks/sms-runtime/src/**"
+      - "docs/performance/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/sun-v2-sms-runtime-benchmarks.yml"
@@ -312,20 +314,22 @@ jobs:
             $candidateMean = Get-Median -Values @($candidateRows | ForEach-Object { [double]$_.mean_ns })
             $baseTotal = Get-Median -Values @($baseRows | ForEach-Object { [double]$_.total_ns })
             $candidateTotal = Get-Median -Values @($candidateRows | ForEach-Object { [double]$_.total_ns })
+            $comparable = $metric -ne "chronos_grant_path_inclusive"
             $summary += [pscustomobject]@{
               metric = $metric
+              comparability = if ($comparable) { "COMPARABLE" } else { "BOUNDARY_CHANGED" }
               baseline_mean_ns = $baseMean
               candidate_mean_ns = $candidateMean
-              mean_delta_pct = if ($baseMean -gt 0) { 100.0 * ($candidateMean - $baseMean) / $baseMean } else { 0.0 }
+              mean_delta_pct = if ($comparable -and $baseMean -gt 0) { 100.0 * ($candidateMean - $baseMean) / $baseMean } else { "" }
               baseline_p50_ns = $baseP50
               candidate_p50_ns = $candidateP50
-              p50_delta_pct = if ($baseP50 -gt 0) { 100.0 * ($candidateP50 - $baseP50) / $baseP50 } else { 0.0 }
+              p50_delta_pct = if ($comparable -and $baseP50 -gt 0) { 100.0 * ($candidateP50 - $baseP50) / $baseP50 } else { "" }
               baseline_p95_ns = $baseP95
               candidate_p95_ns = $candidateP95
-              p95_delta_pct = if ($baseP95 -gt 0) { 100.0 * ($candidateP95 - $baseP95) / $baseP95 } else { 0.0 }
+              p95_delta_pct = if ($comparable -and $baseP95 -gt 0) { 100.0 * ($candidateP95 - $baseP95) / $baseP95 } else { "" }
               baseline_p99_ns = $baseP99
               candidate_p99_ns = $candidateP99
-              p99_delta_pct = if ($baseP99 -gt 0) { 100.0 * ($candidateP99 - $baseP99) / $baseP99 } else { 0.0 }
+              p99_delta_pct = if ($comparable -and $baseP99 -gt 0) { 100.0 * ($candidateP99 - $baseP99) / $baseP99 } else { "" }
               baseline_total_ns = $baseTotal
               candidate_total_ns = $candidateTotal
             }

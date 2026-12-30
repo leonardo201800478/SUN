@@ -8,7 +8,7 @@
 
 ### FACT — current host output path
 
-- The desktop backend currently uses **WASAPI** through `host-wasapi`; it does not use a CPAL callback.
+- The current **Windows x64** desktop output path uses **WASAPI** through `host-wasapi`; no CPAL callback is used on this path. Other platform backends are outside this finding.
 - The emulation/session side produces PCM and submits it through a non-blocking sink interface.
 - The Windows WASAPI render worker consumes a single-producer/single-consumer ring. If fewer frames are available than the device requests, it fills the remainder with silence and increments the underrun-frame counter.
 - The desktop output configuration uses a 4,096-frame queue. At 48 kHz this represents approximately 85.3 ms of queued PCM capacity. Capacity alone does not prove that the producer sustains the required rate.
