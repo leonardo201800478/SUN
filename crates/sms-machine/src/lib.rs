@@ -2976,7 +2976,7 @@ impl SmsMachine {
                     sample
                 }
                 Some(SmsIoReadTarget::FmAudioControl) => {
-                    let value = self.fm_audio_control & 0x03;
+                    let value = self.fm_audio_control & 0x0F;
                     self.profile_recorder
                         .measure_work(ProfileMetric::BusIo, 1, || {
                             self.bridge.sample_read(grant, value)
@@ -3143,7 +3143,7 @@ impl SmsMachine {
                             BusBoundary::IoWriteOperationCompletion,
                             effect_id,
                             || {
-                                *fm_audio_control = data & 0x03;
+                                *fm_audio_control = data & 0x0F;
                                 Ok::<(), Infallible>(())
                             },
                         )

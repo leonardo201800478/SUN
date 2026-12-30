@@ -188,8 +188,23 @@ pub fn create_sms1_session_with_audio_policy(
         capture_capacity: CAPTURE_CAPACITY,
         pcm_capacity: PCM_CAPACITY,
     };
-    SmsAudioSession::new(runtime, DesktopPcmSink::Wasapi(sink), config)
-        .map_err(|error| error.to_string())
+    let mut session = SmsAudioSession::new(runtime, DesktopPcmSink::Wasapi(sink), config)
+        .map_err(|error| error.to_string())?;
+    match dsp.fm_mode.as_str() {
+        "off" => {
+            session.set_ym2413_enabled(false);
+            session.set_fm_force_output(false);
+        }
+        "on" => {
+            session.set_ym2413_enabled(true);
+            session.set_fm_force_output(true);
+        }
+        _ => {
+            session.set_ym2413_enabled(true);
+            session.set_fm_force_output(false);
+        }
+    }
+    Ok(session)
 }
 
 /// Construct the SMS1 software-modeled PSG session with the negotiated endpoint rate.
