@@ -41,6 +41,14 @@ pub enum CommandId {
     SetAudioSoftClipEnabled(bool),
     SetAudioSoftClipKnee(u32),
     ApplyAudioDspPreset(String),
+    SelectControlsPlayer(u8),
+    SetControlsSource { player: u8, source: String },
+    BeginGamepadCapture { player: u8, action: String },
+    CancelGamepadCapture,
+    SetGamepadLeftStick { player: u8, enabled: bool },
+    SetGamepadDeadzone { player: u8, percent: u8 },
+    ResetGamepadMapping(u8),
+    RescanGamepads,
 }
 
 impl CommandId {
@@ -108,6 +116,65 @@ impl CommandId {
         if let Some(preset) = value.strip_prefix("audio.preset:") {
             return matches!(preset, "neutral" | "console_rc" | "crisp")
                 .then(|| Self::ApplyAudioDspPreset(preset.to_owned()));
+        }
+        if let Some(player) = value.strip_prefix("controls.player:") {
+            let player = player.parse::<u8>().ok().filter(|p| matches!(p, 1 | 2))?;
+            return Some(Self::SelectControlsPlayer(player));
+        }
+        if let Some(rest) = value.strip_prefix("controls.source:") {
+            let (player_str, source) = rest.split_once(':')?;
+            let player = player_str
+                .parse::<u8>()
+                .ok()
+                .filter(|p| matches!(p, 1 | 2))?;
+            return (!source.is_empty()).then(|| Self::SetControlsSource {
+                player,
+                source: source.to_owned(),
+            });
+        }
+        if let Some(rest) = value.strip_prefix("controls.capture:") {
+            let (player_str, action) = rest.split_once(':')?;
+            let player = player_str
+                .parse::<u8>()
+                .ok()
+                .filter(|p| matches!(p, 1 | 2))?;
+            return matches!(
+                action,
+                "up" | "down" | "left" | "right" | "button1" | "button2" | "pause"
+            )
+            .then(|| Self::BeginGamepadCapture {
+                player,
+                action: action.to_owned(),
+            });
+        }
+        if let Some(rest) = value.strip_prefix("controls.stick:") {
+            let (player_str, state) = rest.split_once(':')?;
+            let player = player_str
+                .parse::<u8>()
+                .ok()
+                .filter(|p| matches!(p, 1 | 2))?;
+            let enabled = match state {
+                "on" => true,
+                "off" => false,
+                _ => return None,
+            };
+            return Some(Self::SetGamepadLeftStick { player, enabled });
+        }
+        if let Some(rest) = value.strip_prefix("controls.deadzone:") {
+            let (player_str, pct_str) = rest.split_once(':')?;
+            let player = player_str
+                .parse::<u8>()
+                .ok()
+                .filter(|p| matches!(p, 1 | 2))?;
+            let percent = pct_str
+                .parse::<u8>()
+                .ok()
+                .filter(|v| (10..=80).contains(v))?;
+            return Some(Self::SetGamepadDeadzone { player, percent });
+        }
+        if let Some(player) = value.strip_prefix("controls.reset:") {
+            let player = player.parse::<u8>().ok().filter(|p| matches!(p, 1 | 2))?;
+            return Some(Self::ResetGamepadMapping(player));
         }
         if let Some(path) = value.strip_prefix("media.open-recent:") {
             return (!path.is_empty()).then(|| Self::OpenRecent(path.to_owned()));
@@ -185,6 +252,8 @@ impl CommandId {
             "audio.lpf.off" => Self::SetAudioLowPassEnabled(false),
             "audio.softclip.on" => Self::SetAudioSoftClipEnabled(true),
             "audio.softclip.off" => Self::SetAudioSoftClipEnabled(false),
+            "controls.capture.cancel" => Self::CancelGamepadCapture,
+            "controls.rescan" => Self::RescanGamepads,
             _ => return None,
         })
     }

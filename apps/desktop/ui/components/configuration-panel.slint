@@ -28,6 +28,27 @@ export component ConfigurationPanel inherits Rectangle {
     in property <bool> audio-soft-clip-enabled: false;
     in property <int> audio-soft-clip-knee: 100;
     in property <string> input-status: "";
+    in property <string> controls-sdl-status: "SDL3 HIDAPI inicializando…";
+    in property <int> controls-active-player: 1;
+    in property <[string]> controls-source-options: ["Automático", "Teclado", "Desativado"];
+    in property <string> controls-selected-source: "Automático";
+    in property <string> controls-active-profile: "Padrão";
+    in property <string> controls-capture-action: "";
+    in property <string> gamepad-up: "D-Pad ↑";
+    in property <string> gamepad-down: "D-Pad ↓";
+    in property <string> gamepad-left: "D-Pad ←";
+    in property <string> gamepad-right: "D-Pad →";
+    in property <string> gamepad-button-1: "Sul (A / ✕ / B)";
+    in property <string> gamepad-button-2: "Leste (B / ○ / C)";
+    in property <string> gamepad-pause: "Start / Options";
+    in property <bool> gamepad-use-left-stick: true;
+    in property <int> gamepad-deadzone: 30;
+    in property <bool> pad-live-up: false;
+    in property <bool> pad-live-down: false;
+    in property <bool> pad-live-left: false;
+    in property <bool> pad-live-right: false;
+    in property <bool> pad-live-b1: false;
+    in property <bool> pad-live-b2: false;
     in property <string> rom-path: "";
     in property <bool> crop-left-column: false;
     in property <bool> sprite-limit-enabled: true;
@@ -313,36 +334,214 @@ export component ConfigurationPanel inherits Rectangle {
                     border-radius: 8px;
                     VerticalLayout {
                         padding: 12px;
-                        spacing: 7px;
-                        Text { text: "MAPEAMENTO · JOGADOR 1"; color: #8da7bd; font-size: 10px; font-weight: 800; }
-                        Text { text: "Escolha uma tecla exclusiva para cada direção e botão."; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "CONTROLES SMS · SDL3"; color: #8da7bd; font-size: 10px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; }
+                            Button { text: "Atualizar"; clicked => { root.command-requested("controls.rescan"); } }
+                        }
+                        Text { text: root.controls-sdl-status; color: #78d7bd; font-size: 11px; font-weight: 700; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button {
+                                text: "Jogador 1 (Porta A)";
+                                primary: root.controls-active-player == 1;
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("controls.player:1"); }
+                            }
+                            Button {
+                                text: "Jogador 2 (Porta B)";
+                                primary: root.controls-active-player == 2;
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("controls.player:2"); }
+                            }
+                        }
+                        Text { text: "Dispositivo de entrada (Jogador " + root.controls-active-player + ")"; color: #9fb1c2; font-size: 11px; }
+                        ComboBox {
+                            width: 100%;
+                            model: root.controls-source-options;
+                            current-value: root.controls-selected-source;
+                            selected(value) => { root.command-requested("controls.source:" + root.controls-active-player + ":" + value); }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+
+                        Text { text: "TESTE AO VIVO (CONTROLE SMS)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Rectangle {
+                                horizontal-stretch: 1; height: 24px; border-radius: 5px;
+                                background: root.pad-live-up ? #2d7a64 : #101a26;
+                                border-width: 1px; border-color: root.pad-live-up ? #72d7a7 : #2b4054;
+                                Text { text: "↑"; color: root.pad-live-up ? #ffffff : #8da7bd; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1; height: 24px; border-radius: 5px;
+                                background: root.pad-live-down ? #2d7a64 : #101a26;
+                                border-width: 1px; border-color: root.pad-live-down ? #72d7a7 : #2b4054;
+                                Text { text: "↓"; color: root.pad-live-down ? #ffffff : #8da7bd; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1; height: 24px; border-radius: 5px;
+                                background: root.pad-live-left ? #2d7a64 : #101a26;
+                                border-width: 1px; border-color: root.pad-live-left ? #72d7a7 : #2b4054;
+                                Text { text: "←"; color: root.pad-live-left ? #ffffff : #8da7bd; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1; height: 24px; border-radius: 5px;
+                                background: root.pad-live-right ? #2d7a64 : #101a26;
+                                border-width: 1px; border-color: root.pad-live-right ? #72d7a7 : #2b4054;
+                                Text { text: "→"; color: root.pad-live-right ? #ffffff : #8da7bd; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1; height: 24px; border-radius: 5px;
+                                background: root.pad-live-b1 ? #b86c25 : #101a26;
+                                border-width: 1px; border-color: root.pad-live-b1 ? #f2ad5c : #2b4054;
+                                Text { text: "B1"; color: root.pad-live-b1 ? #ffffff : #8da7bd; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1; height: 24px; border-radius: 5px;
+                                background: root.pad-live-b2 ? #b86c25 : #101a26;
+                                border-width: 1px; border-color: root.pad-live-b2 ? #f2ad5c : #2b4054;
+                                Text { text: "B2"; color: root.pad-live-b2 ? #ffffff : #8da7bd; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "PERFIL · " + root.controls-active-profile; color: #8da7bd; font-size: 10px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                            if root.controls-capture-action != "": Button {
+                                text: "Cancelar";
+                                clicked => { root.command-requested("controls.capture.cancel"); }
+                            }
+                            Button {
+                                text: "Padrão";
+                                clicked => { root.command-requested("controls.reset:" + root.controls-active-player); }
+                            }
+                        }
+                        Text {
+                            text: root.controls-capture-action != ""
+                                ? "Pressione agora qualquer botão no gamepad para atribuir…"
+                                : "Clique em um botão abaixo e pressione no controle (DualSense, DS4, 8BitDo, Xbox) para remapear.";
+                            color: root.controls-capture-action != "" ? #f2ad5c : #9fb1c2;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
                         HorizontalLayout {
                             Text { text: "Cima"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
-                            ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-up; selected(value) => { root.keyboard-mapping-changed("up", value); } }
+                            Button {
+                                width: 155px;
+                                primary: root.controls-capture-action == "up";
+                                text: root.controls-capture-action == "up" ? "Aguardando…" : root.gamepad-up;
+                                clicked => { root.command-requested("controls.capture:" + root.controls-active-player + ":up"); }
+                            }
                         }
                         HorizontalLayout {
                             Text { text: "Baixo"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
-                            ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-down; selected(value) => { root.keyboard-mapping-changed("down", value); } }
+                            Button {
+                                width: 155px;
+                                primary: root.controls-capture-action == "down";
+                                text: root.controls-capture-action == "down" ? "Aguardando…" : root.gamepad-down;
+                                clicked => { root.command-requested("controls.capture:" + root.controls-active-player + ":down"); }
+                            }
                         }
                         HorizontalLayout {
                             Text { text: "Esquerda"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
-                            ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-left; selected(value) => { root.keyboard-mapping-changed("left", value); } }
+                            Button {
+                                width: 155px;
+                                primary: root.controls-capture-action == "left";
+                                text: root.controls-capture-action == "left" ? "Aguardando…" : root.gamepad-left;
+                                clicked => { root.command-requested("controls.capture:" + root.controls-active-player + ":left"); }
+                            }
                         }
                         HorizontalLayout {
                             Text { text: "Direita"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
-                            ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-right; selected(value) => { root.keyboard-mapping-changed("right", value); } }
+                            Button {
+                                width: 155px;
+                                primary: root.controls-capture-action == "right";
+                                text: root.controls-capture-action == "right" ? "Aguardando…" : root.gamepad-right;
+                                clicked => { root.command-requested("controls.capture:" + root.controls-active-player + ":right"); }
+                            }
                         }
                         HorizontalLayout {
                             Text { text: "Botão 1"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
-                            ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-button-1; selected(value) => { root.keyboard-mapping-changed("button1", value); } }
+                            Button {
+                                width: 155px;
+                                primary: root.controls-capture-action == "button1";
+                                text: root.controls-capture-action == "button1" ? "Aguardando…" : root.gamepad-button-1;
+                                clicked => { root.command-requested("controls.capture:" + root.controls-active-player + ":button1"); }
+                            }
                         }
                         HorizontalLayout {
                             Text { text: "Botão 2"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
-                            ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-button-2; selected(value) => { root.keyboard-mapping-changed("button2", value); } }
+                            Button {
+                                width: 155px;
+                                primary: root.controls-capture-action == "button2";
+                                text: root.controls-capture-action == "button2" ? "Aguardando…" : root.gamepad-button-2;
+                                clicked => { root.command-requested("controls.capture:" + root.controls-active-player + ":button2"); }
+                            }
                         }
+                        HorizontalLayout {
+                            Text { text: "PAUSE (NMI)"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                            Button {
+                                width: 155px;
+                                primary: root.controls-capture-action == "pause";
+                                text: root.controls-capture-action == "pause" ? "Aguardando…" : root.gamepad-pause;
+                                clicked => { root.command-requested("controls.capture:" + root.controls-active-player + ":pause"); }
+                            }
+                        }
+                        CheckBox {
+                            text: "Usar analógico esquerdo como direcional";
+                            checked: root.gamepad-use-left-stick;
+                            toggled => { root.command-requested("controls.stick:" + root.controls-active-player + ":" + (self.checked ? "on" : "off")); }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "Zona morta (Deadzone)"; color: #9fb1c2; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: root.gamepad-deadzone + "%"; color: #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        }
+                        Slider {
+                            minimum: 10;
+                            maximum: 80;
+                            step: 5;
+                            value: root.gamepad-deadzone;
+                            enabled: root.gamepad-use-left-stick;
+                            changed(val) => { root.command-requested("controls.deadzone:" + root.controls-active-player + ":" + round(val)); }
+                        }
+
+                        if root.controls-active-player == 1: VerticalLayout {
+                            spacing: 7px;
+                            Rectangle { height: 1px; background: #2b4054; }
+                            Text { text: "TECLADO · JOGADOR 1 (OR LÓGICO)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                            HorizontalLayout {
+                                Text { text: "Cima"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-up; selected(value) => { root.keyboard-mapping-changed("up", value); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Baixo"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-down; selected(value) => { root.keyboard-mapping-changed("down", value); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Esquerda"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-left; selected(value) => { root.keyboard-mapping-changed("left", value); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Direita"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-right; selected(value) => { root.keyboard-mapping-changed("right", value); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Botão 1"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-button-1; selected(value) => { root.keyboard-mapping-changed("button1", value); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "Botão 2"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-button-2; selected(value) => { root.keyboard-mapping-changed("button2", value); } }
+                            }
+                        }
+
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: root.input-status; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
-                        Text { text: "O botão dedicado da interface e Ctrl+Espaço simulam o PAUSE físico do console e geram NMI; não pausam o emulador. Gamepad físico ainda não integrado."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Cada periférico (DualSense, DS4, 8BitDo M30, Ultimate 2C, etc.) salva seu próprio mapeamento separadamente. Em Automático, o controle com maior prioridade no Windows assume o comando. Conectar/desconectar pausa o jogo automaticamente."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }
