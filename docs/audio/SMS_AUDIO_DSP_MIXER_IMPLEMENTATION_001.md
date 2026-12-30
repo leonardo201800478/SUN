@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026 (PR #2244 integrada):** o cabeçalho “first implementation slice; source calibration and resampling remain blocked” é histórico e não descreve mais a integração atual. O caminho PSG digital capture → DSP/resampling → sessão de áudio → host WASAPI está integrado no desktop, com controles host-side de transferência, canais, filtros, soft clip, volume e mute. O DSP permanece downstream dos snapshots PSG confirmados por CHRONOS. Calibração analógica por placa, equivalência PCM com referência externa e YM2413/PSG+FM continuam fora do suporte integrado. Para a composição atual, consulte [SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md](../sms/SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md) e [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # SUN V2 — SMS audio DSP mixer implementation 001
 
 **Status:** first implementation slice; source calibration and resampling remain blocked
