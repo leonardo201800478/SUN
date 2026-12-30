@@ -1,3 +1,7 @@
+> **Atualização de pré-condições — 30/12/2026 (sem alterar a decisão):** desde a baseline desta ADR, a PR #2223 integrou a fatia executável F1 Z80/CHRONOS/SMS; PR #2243 integrou perfis SMS1/SMS2, caminhos VDP estendidos e mappers admitidos; PR #2244 integrou a sessão de áudio PSG-only, DSP/resampling e saída WASAPI. Portanto, a ausência total de runtime/PSG capture descrita no contexto original deixou de ser o bloqueio para pesquisa e implementação isolada do core YM2413 V2: o core independente pode ser desenvolvido e refinado sem inventar timing. A integração de FM no runtime continua condicionada a contrato explícito de clock/timestamp do YM2413 por perfil, decode/admission das portas FM, causalidade CHRONOS, composição PSG/FM, snapshot/replay e validação de áudio/performance. O perfil SMS1 atual modela PSG advancement sob CHRONOS como software-compatibility contract; isso não prova relação física de clock/phase para YM2413. A PR #2134 permanece Draft e não integrada. O VDP atual possui renderização scanline e caminhos SMS2 224/240, mas não deve ser descrito como raster híbrido completo nem como timing físico validado.
+
+---
+
 # ADR — SMS VDP preservation and independent YM2413 V2 implementation
 
 - **Status:** OWNER-DIRECTED DECISION — recorded for repository review; this ADR does not claim implementation or measured performance.

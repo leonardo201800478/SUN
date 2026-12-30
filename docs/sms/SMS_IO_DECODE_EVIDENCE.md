@@ -1,7 +1,15 @@
+> **Risco adicional identificado — 30/12/2026:** embora os registros de software-compatibility sejam selecionados como SMS1_NTSC_JAPAN, a construção atual de sessão/contexto usa `sms1-ntsc-japan` como ProfileIdentity e DeviceModelIdentity para todos os SmsSoftwareProfile. Portanto, o isolamento efetivo dos registros SMS1 contra sessões SMS2/Export/Brazil/PAL não está provado e pode haver autorização cruzada. Não interpretar a lista abaixo como prova de bloqueio dos perfis não-SMS1 até a correção do contexto. Detalhes em [SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md](../architecture/SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md).
+
+---
+
+> **Atualização de estado — 30/12/2026:** o status original “sem decoder SMS I/O de produção ou integração de escrita VDP” é supersedido para o perfil de compatibilidade de software `SMS1_NTSC_JAPAN`. O código atual mantém vazios os registries de hardware físico (`PRODUCTION_REGISTRY` e `PRODUCTION_READ_REGISTRY`), mas possui registries separados de software-compatibility. No perfil admitido, estão integrados: writes PSG low-byte `$40-$7F`, writes VDP `$BE/$BF`, memory-control/controller-control e FM `$F0-$F2` sem YM2413 como no-effect; reads VDP data/status, VCounter e controllers. HCounter read continua bloqueado. Isso é contrato de software, não autorização elétrica/física. Consulte [SMS1 mapper/VDP I/O admission](../compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md) e [estado operacional](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # SMS-IO-001 — I/O decode evidence ledger
 
 **Date:** 2026-12-03
-**Status:** RESEARCH IN PROGRESS — no production SMS I/O decoder or VDP write integration authorized
+**Status:** HISTORICAL EVIDENCE LEDGER — software-compatibility I/O paths integrated for `SMS1_NTSC_JAPAN`; physical-hardware registry remains empty. See 30/12/2026 update above.
 **Related issue:** [#1506](https://github.com/leonardo201800478/SUN/issues/1506)
 **Baseline main:** `f838fa322042b6b6f85f25ce68f5cc94cdd29cbf`
 
@@ -216,7 +224,7 @@ However, Charles MacDonald's 2012 SMS Power response explicitly maps both `A7:A6
 
 The TI SN76489AN's discrete `CE/WE/READY` handshake and approximately 32-clock load interval are not imported into the Sega integrated PSG. Game Gear documentation's “immediately latched/no wait” statement is a separate profile comparison, not SMS1 proof.
 
-The exact physical SMS1 internal write-acceptance edge, pulse width and setup/hold remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). R4/N02 accepted a bounded completed-I/O-write operation for the 12T Tone-0 volume-latch/DATA sequence only. PR #1788/#1789 now implement the Z80 OUT (C),r subset and replay the six-write N02 instruction subsequence in a `cfg(test)` machine path. This selects a software-visible compatibility event, not a physical edge. The production registry and general PSG writes remain blocked; new hardware measurements are not required for the test-only path.
+The exact physical SMS1 internal write-acceptance edge, pulse width and setup/hold remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). R4/N02 accepted a bounded completed-I/O-write operation for the 12T Tone-0 volume-latch/DATA sequence only. PR #1788/#1789 now implement the Z80 OUT (C),r subset and replay the six-write N02 instruction subsequence in a `cfg(test)` machine path. This selects a software-visible compatibility event, not a physical edge. At this historical N02 baseline, the physical registry and general PSG writes were blocked. The later `SMS1_NTSC_JAPAN` software-compatibility registry admits the bounded PSG `$40-$7F` write window; physical edge/phase remains UNKNOWN.
 
 
 ## Atualização — auditoria de fontes pinadas (16/12/2026)
@@ -292,17 +300,18 @@ The canonical functions above are grounded in Sega's *Software Reference Manual 
 | FM `$F0-$F2` overlap | **UNKNOWN / profile-dependent** |
 | Per-bit bus ownership, drive masks and bus hold/resolution | **UNKNOWN** |
 | Physical VDP/PSG acceptance edge, pulse width and setup/hold | **UNKNOWN** |
-| Production decoder and production I/O registry | **BLOCKED**; production `IoRead`/`IoWrite` remain `BlockUnresolved` |
+| Physical-hardware decoder/registry | **BLOCKED / EMPTY**; all nine identity dimensions remain required |
+| SMS1 software-compatibility decoder/registry | **PARTIALLY INTEGRATED**; bounded PSG, VDP, memory/control and controller operations are admitted only by exact software-profile contracts |
 
 The pinned source audit dated 2026-12-16 is the bounded software differential record: Gearsystem 3.9.27, ares v148 and Mesen2 2.1.1. The five VDP fixtures passed 30/30 expected software-visible results across ares/Mesen2 (three cold starts per reference); the PSG Tone-0 volume-latch/DATA sequence passed 12/12 in Gearsystem and Mesen2 and 6/12 in ares, with the ares DATA-continuation divergence explained by its pinned generic writer. These results are OBSERVATION for those exact scenarios, not a vote on silicon timing or a complete I/O oracle. Do not repeat those differentials without a new discriminating scenario.
 
 ### 14.5 Required disposition for implementation
 
-1. Keep the candidate mirror table as a research/compatibility model only; do not create a general production decoder from it.
-2. Keep production `IoRead` and `IoWrite` as `BlockUnresolved`; the BUS-A07 production registry remains empty.
+1. Keep the candidate mirror table as a research/compatibility model only; do not create a general physical-hardware decoder from it.
+2. Keep physical-hardware `IoRead`/`IoWrite` fail-closed; the physical BUS-A07 registry remains empty. The separate `SMS1_NTSC_JAPAN` software-compatibility registry authorizes only the bounded operations listed in the 30/12 update.
 3. The R4/N02 `CompletedIoWriteOperation` acceptance boundary applies only to the five named VDP fixtures and the exact PSG Tone-0 volume-latch/DATA 12T sequence. It is not a physical latch edge and must not be generalized to other ports, registers, profiles or reads.
-4. Keep VDP data/status reads blocked until destructive read effects, status flag combinations and electrical per-bit drive/resolution are specified.
+4. Keep physical-hardware VDP data/status reads blocked while electrical per-bit drive/resolution is unspecified. The separate SMS1 software-compatibility profile admits VDP data/status reads with the documented destructive state effects; do not treat its software byte semantics as proof of electrical bus drive.
 5. Do not infer a VDP slot, T-state, T3, `/WR` edge, clock phase, setup/hold or sub-T-state from emulator implementation differences or the manual's 16/29T access interval.
-6. Do not enable FM, controller, PSG-general or VDP-general production I/O in this documentation increment.
+6. This historical documentation increment did not enable FM, controller, PSG-general or VDP-general I/O. Later software-compatibility registries admit the bounded PSG, VDP and controller operations listed above; FM `$F0-$F2` remains a no-effect path when no YM2413 is attached, not an integrated FM device.
 
 **Issue #1506 remains OPEN.** This update closes the evidence-ledger consolidation for the current software-visible port map, not the remaining hardware/profile questions or the production integration gate.

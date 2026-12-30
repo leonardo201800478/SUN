@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** a decisão de manter o registry físico fail-closed continua válida, mas o status “não emitir tokens de produção nem habilitar I/O” é histórico e deve ser lido como ausência de autorização de hardware físico. O código atual possui registry separado de software-compatibility para operações delimitadas de SMS1_NTSC_JAPAN, incluindo PSG/VDP e controladores. O modelo de autoridade/owner/generation permanece; a admissão é seletiva por operação e perfil. Consulte SMS_IO_DECODE_EVIDENCE.md.
+
+---
+
 # BUS-A07 — auditoria da ligação entre autorização I/O e contexto SMS ativo
 
 **Data:** 2026-12-16
@@ -108,4 +112,4 @@ Depois dessa ADR, implementar somente a emissão/consumo de capability para o PS
 
 ## 8. Gates
 
-R5 aprovado. G0 PASS. G1 DEFERRED até runtime SMS executável. G2 PARTIAL/OPEN. G3 em andamento, sem runtime SMS executável. G4–G7 NOT RUN. SG-1000 permanece posterior à estabilização SMS.
+R5 aprovado. G0 PASS. G1 DEFERRED e G3 sem runtime SMS executável eram estados do baseline de 16/12; o runtime SMS executável e a composição limitada foram integrados posteriormente. Isso não fecha automaticamente G1/G3 nem os gates de hardware físico; reavaliar apenas com evidência atual e contratos próprios. G2 permanece sujeito às limitações de autorização e G4–G7 não são promovidos por esta nota. SG-1000 permanece posterior à estabilização SMS.

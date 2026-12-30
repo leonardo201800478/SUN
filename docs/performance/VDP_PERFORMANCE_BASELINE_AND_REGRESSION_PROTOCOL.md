@@ -1,3 +1,7 @@
+> **BASELINE HISTÓRICA / PROTOCOLO — 30/12/2026.** As medições antigas deste documento são específicas do renderer/workload e SHA indicados. PR #2243 adicionou caminhos VDP SMS2/224/240 e mudanças de apresentação; comparar desempenho atual exige o mesmo workload e part number, com build/configuração controlados. Não converter VDP-only FPS em FPS de gameplay nem inferir ganhos de runtime completo.
+
+---
+
 # SUN V2 — SMS1 VDP performance baseline and regression protocol
 
 **Status:** experimental static-renderer performance evidence. This document does not certify VDP completeness or authorize gate promotion.

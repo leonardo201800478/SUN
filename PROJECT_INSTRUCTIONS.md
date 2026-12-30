@@ -4,8 +4,8 @@
 
 **Índice e hierarquia documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
 
-- **Main de referência:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244).
-- **Integração de plataforma SMS:** PR #2243 MERGED — seleção de perfil SMS1/SMS2 e região, boot por BIOS/BIOS-only, mappers admitidos e caminhos de vídeo 192/224/240 linhas; verifique os limites de cada perfil nos contratos de hardware.
+- **Baseline de código do estado abaixo:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244); a PR documental #2245 foi integrada por squash em `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`, sem código de produção.
+- **Integração de plataforma SMS:** PR #2243 MERGED — opções de perfil SMS1/SMS2/região, boot por BIOS/BIOS-only, mappers e caminhos VDP 192/224/240. Auditoria de 30/12 encontrou contexto/modelo SMS1 hardcoded para todos os perfis; isolamento de I/O SMS2/regional e clock por perfil não estão validados. Zoom horizontal permanece bloqueado.
 - **Áudio/DSP:** PR #2244 MERGED — otimizações do caminho PSG/DSP e controles de DSP na GUI. O processamento permanece downstream dos snapshots PSG confirmados por CHRONOS; não altera o tempo virtual.
 - **Compatibilidade de software:** PR #2240 MERGED — probe de gameplay 2048-SMS aceito em CI e correções de compatibilidade SMS1. Isso não equivale a compatibilidade ampla de catálogo.
 - **Z80:** F1 é uma fatia executável limitada concluída, não cobertura integral das sete spaces nem conclusão de E7/gameplay geral. F2 e cobertura ampliada permanecem trabalho separado.
@@ -13,6 +13,10 @@
 - **Evidência:** distinguir FACT, OBSERVATION, HYPOTHESIS/INFERENCE e UNKNOWN. Checkpoints antigos abaixo são histórico e não substituem o estado canônico acima.
 
 ---
+
+## Arquivo de checkpoints históricos
+
+As seções operacionais datadas abaixo são registros imutáveis de estados anteriores, SHAs e validações. Não substituem as instruções permanentes nem o checkpoint corrente OPERATIONAL_STATE_20261230.md.
 
 ## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
 

@@ -1,3 +1,7 @@
+> **ARQUIVO DE SPRINT — histórico de recuperação de paridade (28/12/2026).** O status “IN PROGRESS” e a base V2 indicados abaixo são snapshots da época, não o estado corrente. Integrações posteriores #2240, #2243 e #2244 alteraram o estado de SMS1, SMS2, mappers, VDP e áudio. Não transportar as lacunas históricas para a main sem revalidar. V1 continua somente referência comportamental, nunca arquitetura importável/compilável. Estado atual: [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # SUN V2 — Sprint de recuperação por paridade comportamental com V1
 
 **ID:** SUN-V1-PARITY-01

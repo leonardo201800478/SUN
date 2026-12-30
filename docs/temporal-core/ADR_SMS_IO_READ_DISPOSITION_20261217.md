@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026 (escopo da ADR preservado):** esta ADR define a estrutura de autorização de IoRead, não o estado completo de integração posterior. O registry físico permanece vazio; um registry separado de software-compatibility admite reads delimitadas de VDP data/status, VCounter e controllers para SMS1_NTSC_JAPAN. HCounter read e operações/perfis sem contrato continuam bloqueados. Semântica de byte de software não é prova de drive elétrico por bit.
+
+---
+
 # ADR — SMS I/O read authorization and disposition
 
 **Status:** ACCEPTED FOR IMPLEMENTATION — no production read is authorized

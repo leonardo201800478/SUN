@@ -1,6 +1,12 @@
+> **Atualização de estado — 30/12/2026 (main pós-PR #2244; checkpoint documental: `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`).** Este plano não deve mais ser lido como “implementação funcional PENDING” em bloco nem como sequência condicionada à PR #2138. A PR #2243 integrou perfis de software SMS1/SMS2, caminhos VDP de 192/224/240 linhas, opções de vídeo, BIOS scan/BIOS-only e suporte de mappers; a PR #2244 integrou a composição de áudio PSG/DSP no desktop. Isso é suporte de software V2 nos limites dos contratos, não prova de identidade física universal. O Samsung Gam*Boy II como plataforma independente, a admissão exclusiva de software Korea e o boot do firmware interno Samsung continuam pendentes. PAL-M é representado nos perfis de software atuais com `VdpRegion::Ntsc` para a geometria/caminho VDP de 60 Hz; isso não constitui modelo físico PAL-M nem medição de clock PAL-M. Consulte [estado operacional](../../OPERATIONAL_STATE_20261230.md), [matriz de capacidades VDP](SMS_VDP_PART_NUMBER_CAPABILITY_MATRIX.md) e contratos por perfil.
+
+**Status atual:** opções de SMS1/SMS2/região e caminhos VDP integrados parcialmente; Samsung/Korea e identidade física completa permanecem não admitidos. A auditoria de 30/12 encontrou identidade de contexto SMS1 hardcoded para todos os perfis no runtime; isolamento de I/O e clock por perfil não estão validados. Consulte SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md.
+
+---
+
 # SUN V2 — SMS1/SMS2 regionais e plataforma Samsung Gam*Boy II
 
-**Status:** escopo aprovado pelo responsável; implementação funcional PENDING.
+**Status original (26/12):** escopo aprovado; status de implementação superseded pela atualização de 30/12 acima.
 **Data:** 2026-12-26.
 **Dependência:** concluir e integrar integralmente o Z80 pela PR #2138 antes de abrir a próxima PR de produção.
 **Natureza:** contrato de escopo e plano; não promove suporte de hardware, clocks, BIOS, boot, I/O ou gameplay.
@@ -123,6 +129,21 @@ Separar os conceitos:
 
 Perfil de software preenche somente campos de compatibilidade autorizados; nunca prova identidade física de nove campos.
 
+## 7.1 Estado de implementação revisado — 30/12/2026
+
+| Frente | Estado observado na main | Limite que permanece |
+|---|---|---|
+| Perfis de software SMS1/SMS2 | INTEGRADO | Perfis de software não substituem identidade física de nove campos. |
+| VDP 315-5124/315-5246 | INTEGRADO para seleção Mode 4 e renderização scanline; 224/240 disponíveis conforme part number/região | Não declarar todos os efeitos de sprite/flags/timing como validados; zoom horizontal SMS1 continua bloqueado. |
+| Regiões NTSC/PAL/PAL-M | OPÇÕES DE SOFTWARE INTEGRADAS | PAL-M é perfil regional de software com caminho VDP de 60 Hz modelado por `VdpRegion::Ntsc`; não é uma identidade física/clock PAL-M medida. |
+| Mappers Sega/Codemasters/Korean e extensões admitidas | SUPORTE DE SOFTWARE INTEGRADO | A seleção e autorização de cada mapper continuam sujeitas ao contrato e aos testes de cada perfil. |
+| Firmware scan e BIOS-only boot | INTEGRADO NO DESKTOP | Não equivale a boot físico universal nem a admissão de todos os firmwares/perfis. Samsung built-in game continua sem mapping/boot resolvido. |
+| Samsung Gam*Boy II como sistema independente | NÃO INTEGRADO | Firmware interno e identidade de plataforma permanecem sem contrato de boot aceito. |
+| Exclusividade de software Korea no Samsung | NÃO DEMONSTRADA / NÃO INTEGRADA | Não assumir que a existência de um Korean mapper equivale a uma plataforma Samsung ou política de admissão Korea. |
+| GUI para seleção de console/região e apresentação | PARCIALMENTE INTEGRADO | As opções desktop não concedem autoridade temporal nem provam suporte físico. |
+
+A sequência abaixo é o plano original de 26/12 e deve ser interpretada como histórico de planejamento. A dependência “PR #2138” foi superada pelo fechamento limitado de F1 Z80 (#2223) e pelas integrações posteriores #2243/#2244; não é um gate atual para os itens já integrados.
+
 ## 7. Etapas de implementação após conclusão do Z80
 
 | Etapa | Entrega | Testes discriminantes |
@@ -164,4 +185,4 @@ A implementação será dividida em PRs pequenas e sequenciais depois da PR #213
 - apps/desktop/src/firmware_manager.rs
 - apps/desktop/src/preferences.rs
 
-**Conclusão:** escopo definido para implementação após o fechamento do Z80. Este documento não declara SMS2, PAL-M, Samsung boot ou exclusividade Korea como implementados.
+**Conclusão atualizada — 30/12/2026:** os perfis SMS1/SMS2, caminhos VDP estendidos e opções regionais de software foram parcialmente integrados pelas PRs #2243/#2244. Isso não conclui o Samsung Gam*Boy II, firmware Samsung, exclusividade Korea, clock físico PAL-M ou identidade física. Os itens remanescentes continuam sujeitos a contratos e evidência próprios.

@@ -1,6 +1,6 @@
 # SMS PSG / CHRONOS T-state integration 001
 
-**Status:** IMPLEMENTED ON PR BRANCH — partial CPU/PSG runtime path; not a complete SMS runtime or gameplay acceptance.
+**Status:** IMPLEMENTED / MERGED — CHRONOS-owned PSG clock advancement and bounded timestamped capture; profile-specific PSG writes are admitted under `SMS1_NTSC_JAPAN` by the separate software-compatibility registry. Not complete hardware fidelity or universal gameplay acceptance.
 
 ## Scope
 
@@ -11,7 +11,7 @@ This increment adds an explicit machine execution path that advances the existin
 - The existing `step_tstate`, `step_read_only_tstate`, and `run_cpu_until` remain CPU-only diagnostic paths and do not advance the PSG.
 - The PSG's initial registers, counters and divider phase remain explicit constructor inputs. No power-on state or phase is inferred.
 
-The increment does not add VDP clocking, Z80 production I/O, PCM generation, a mixer, frame publication, mapper behavior, interrupt delivery, machine-wide snapshots or gameplay support.
+At the original increment baseline, this path did not add VDP clocking, production I/O, PCM generation, a mixer, frame publication, mapper behavior, interrupt delivery, machine-wide snapshots or gameplay support. Subsequent PRs integrated bounded software-profile I/O, memory/mapper paths, audio session/DSP/WASAPI and composite snapshots; these later capabilities are not implied by the original scope statement.
 
 ## Clock contract and evidence
 
@@ -30,8 +30,8 @@ This is a digital clock-count relationship only. It does not select an absolute 
 5. If CHRONOS reaches the next Z80 clock edge but withholds the CPU grant because an endpoint obligation remains, the PSG consumes that elapsed shared clock while the CPU continuation remains pending.
 6. On the integrated SMS path, once CHRONOS commits the local edge, the candidate PSG digital state is committed against that elapsed cycle before later bus/CPU continuation processing. CPU-only diagnostic paths deliberately do not advance the PSG. This is a software state-accounting boundary only; it does not define physical sub-T-state ordering between the PSG and bus effects. If a terminal bridge error occurs after the edge was committed, the integrated path still keeps the PSG aligned before propagating the error.
 7. The machine checks that the actual clock-domain cycle delta exactly matches the read-only preview; a mismatch is terminal and cannot silently drop or duplicate a PSG clock.
-8. A production I/O action still returns its existing `BlockUnresolved` result before a grant. Therefore the blocked T-state does not clock the PSG; earlier completed T-states remain committed.
-9. The existing `cfg(test)` PSG I/O fixture is also blocked by the integrated driver with `BlockUnresolved(PsgWriteOrderingUnresolved)` because the write-versus-PSG-clock ordering is UNKNOWN. The legacy CPU-only test path remains available for the bounded N02 fixture.
+8. This statement describes the earlier N02-only integration baseline and is superseded for the admitted `SMS1_NTSC_JAPAN` software-compatibility path: PSG writes on low-byte `$40-$7F` now have a separate registry-backed authorization and complete through the operation-local CHRONOS/bridge boundary. Unadmitted I/O remains `BlockUnresolved`; physical edge timing is still UNKNOWN.
+9. At this increment's historical baseline, the existing `cfg(test)` PSG I/O fixture was blocked by the integrated driver with `BlockUnresolved(PsgWriteOrderingUnresolved)` because write-versus-PSG-clock ordering had not been admitted. The later `SMS1_NTSC_JAPAN` software-compatibility registry admits the bounded `$40-$7F` write window at the completed-I/O-operation boundary; physical PSG latch/clock edge remains UNKNOWN.
 10. WAIT-extended T-states clock the PSG only when those T-states actually complete. Missing or invalid WAIT observations continue to block before a grant.
 
 The implementation uses the existing `SmsPsg::advance_input_clocks(1)` contract. It does not duplicate the /16 divider, use host time/sample rate, or introduce another clock domain.
@@ -46,12 +46,12 @@ The implementation uses the existing `SmsPsg::advance_input_clocks(1)` contract.
 - A CHRONOS horizon that withholds a grant does not advance the PSG.
 - Releasing an already-reached endpoint completes its pending CPU T-state without consuming a second PSG clock at the same timestamp.
 - Existing CPU-only diagnostic drivers retain their previous behavior.
-- Existing production I/O remains fail-closed.
+- At this increment's historical baseline, production I/O remained fail-closed; later software-profile-specific PSG/VDP I/O admissions are documented separately.
 
 ## Explicit limitations
 
 - VDP remains device-local and does not advance under CHRONOS.
-- No production PSG I/O decoder or write authorization is added; BUS-A07 registries and production `IoRead`/`IoWrite` remain blocked.
+- This increment did not add the later SMS1 software-compatibility PSG write registry; at this increment's baseline, general production I/O remained blocked. The current software-profile admission is documented in `PSG_SMS1_WRITE_ACCEPTANCE_001.md` and `SMS_IO_DECODE_EVIDENCE.md`. The physical-hardware registry remains empty.
 - The PSG core still exposes digital logic/attenuation state only; no samples, PCM, resampling, mixing or analog response are produced.
 - Tone-2-derived noise remains blocked by the default policy.
 - This is a partial CPU/PSG temporal integration slice. It does not close G3, G1 or any later gate, and does not demonstrate compatibility with Kenseiden or other commercial software.

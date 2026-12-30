@@ -1,3 +1,7 @@
+> **BASELINE HISTÓRICA — 29/12/2026.** Este relatório registra estabilidade/underflow/chiado observados em uma versão anterior à integração final de sessão DSP/host pela PR #2244. Os sintomas continuam úteis como hipótese de regressão, mas não descrevem automaticamente o estado atual. Reexecutar no HEAD atual com configuração de áudio, dispositivo, taxa de amostragem, buffer, workload e logs reproduzíveis antes de declarar estabilidade ou defeito atual. O pipeline PSG/DSP/WASAPI integrado não elimina a necessidade dessa medição.
+
+---
+
 # SUN V2 — SMS runtime audio stability diagnostic
 
 **Date:** 2026-12-29

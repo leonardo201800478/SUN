@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** a identidade física de uma unidade concreta permanece NÃO ADMITIDA (0/9 campos para o alvo auditado), mas a pré-condição “SUN V2 sem fatia vertical executável” está supersedida. O runtime e os caminhos de software SMS1/SMS2 já existem; o protocolo SMS VDP Test pode ser executado quando houver ROM local autorizada e captura reprodutível. Não promover um perfil de software ou uma seleção VDP a identidade física.
+
+---
+
 # HP-1 — Auditoria da identidade física SMS1
 
 **Status:** auditoria documental concluída; identidade física de unidade concreta NÃO ADMITIDA.
@@ -60,7 +64,7 @@ Arquivo auditado: crates/sms-machine/src/software_profile.rs, blob 226b4ee49af58
 
 O enum SmsConsoleModel atualmente só contém MasterSystem1; SmsMarket só contém Japan. A constante SMS1_NTSC_JAPAN seleciona mercado, vídeo e altura de exibição para compatibilidade de software.
 
-O módulo declara explicitamente que essa seleção não identifica placa, ASIC, CPU ou BIOS. A conversão profile_identity() produz identidade do perfil de software para SmsMachineContext; não cria identidade física e não autoriza I/O.
+O módulo declara explicitamente que essa seleção não identifica placa, ASIC, CPU ou BIOS. A conversão profile_identity() fornece a identidade usada para selecionar contratos de software-compatibility; não cria identidade física nem autoriza I/O físico. A implementação atual retorna sms1-ntsc-japan para todos os SmsSoftwareProfile, e SmsRuntimeSession também hardcodeia o DeviceModelIdentity SMS1; esse gap de isolamento está registrado em SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md.
 
 **Não adicionar SMS2, TecToy ou PAL-M a esse enum como se isso identificasse automaticamente hardware.** A extensão de perfis de software e a introdução de identidades físicas devem ser mudanças separadas, cada uma com seus contratos e evidências.
 

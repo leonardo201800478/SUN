@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** a matriz de identidade física continua em construção, mas a linha de compatibilidade de software SMS1/SMS2 já foi integrada pelas PRs #2240/#2243. Perfis comerciais, região e part number de VDP são selecionáveis no software V2; isso não preenche os nove campos de identidade física nem aprova uma unidade concreta. A auditoria de 30/12 identificou que a sessão/runtime hardcodeia identidade SMS1 para todos os perfis, logo isolamento de I/O SMS2/regional e clock por perfil não estão validados. A tabela HP-2 deve ser lida como gate de evidência diferencial restante, não como ausência total de suporte SMS2.
+
+---
+
 # SUN V2 — Hardware Profile & Revision Matrix
 
 **Status:** arquitetura adotada pelo responsável do projeto em 2026-12-23; matriz inicial em construção.
@@ -60,7 +64,7 @@ O contrato atual `SmsHardwareProfileIdentity` é deliberadamente SMS-específico
 | Alvo | Evidência atual | Estado SUN V2 | Decisão |
 |---|---|---|---|
 | 315-5124 VDP family (often called SMS1 VDP) | SMS Power documents this part number in original SMS/Mark III and notes exceptions to the usual commercial-model mapping; known VDP differences are recorded in HP-2 | SUN V2 baseline implementation targets 315-5124; physical unit not admitted | Keep as VDP baseline; never infer from shell/model name |
-| 315-5246 VDP family (often called SMS2 VDP) | SMS Power documents extra-height Mode 4 and sprite-zoom differences; commercial-model mapping has exceptions; HP-2 lists discriminants and unknowns | Not implemented/validated as a SUN V2 profile | Do not inherit 315-5124 behavior or infer chip from console name |
+| 315-5246 VDP family (often called SMS2 VDP) | SMS Power documents extra-height Mode 4 and sprite-zoom differences; commercial-model mapping has exceptions; HP-2 lists discriminants and unknowns | Software profile and Mode 4 224/240 scanline paths integrated by PR #2243; differential sprite/flag coverage remains partial; physical unit not admitted | Do not inherit 315-5124 behavior or infer chip from console name |
 | Mark III | Há distinções de firmware/BIOS-less documentadas no fluxo de boot; identidade física por revisão ainda requer perfil específico | Perfil físico completo não registrado | Tratar como variante de hardware própria, sem inferir equivalência universal |
 | TecToy SMS / SMS II / SMS III | Nomes comerciais brasileiros não identificam de forma inequívoca placa, ASIC, encoder ou clocks | PAL-M e perfis específicos de placa continuam UNKNOWN onde não há evidência aceita | Exigir board part/revision e fontes próprias; não mapear pelo nome comercial |
 | SMS regional PAL/NTSC/PAL-M | VDP representa NTSC e PAL em funções delimitadas; PAL-M não está representado no contrato VDP atual | Cobertura regional parcial | Não inferir PAL-M como PAL ou NTSC |
@@ -150,7 +154,7 @@ Para cada candidato de revisão:
 |---|---|---|
 | HP-0 | ADR e vocabulário de identidade | Decisão arquitetural registrada |
 | HP-1 | Inventário SMS1 atual, sem mudança funcional | Auditoria documental concluída em SMS1_HARDWARE_IDENTITY_AUDIT.md; identidade física concreta permanece incompleta (0/9 campos admitidos no candidato MK-2000 documentado) |
-| HP-2 | Matriz 315-5246 vs 315-5124 e testes discriminantes | Planos [diferencial](SMS2_VDP_DIFFERENTIAL_PLAN.md) e [auditoria da implementação](SMS_VDP_REVISION_IMPLEMENTATION_AUDIT.md) criados; execução física e SUN V2 NOT RUN/BLOCKED |
+| HP-2 | Matriz 315-5246 vs 315-5124 e testes discriminantes | Perfis e renderização de alturas estendidas integrados; máscaras legadas, sprite zoom e parte da validação diferencial/external ROM permanecem NOT RUN/BLOCKED; identidade física segue não admitida |
 | HP-3 | Identidades de placa/mercado SMS, incluindo candidatos TecToy | Campos UNKNOWN preservados |
 | HP-4 | Implementar somente diferenças SMS demonstradas | SMS continua sendo prioridade |
 | HP-5 | Pesquisa Model 1/2 Mega Drive e revisões VA | Não implementar máquina antes de SMS estável |

@@ -1,3 +1,7 @@
+> **ARQUIVO DE SPRINT — histórico de execução.** Este documento reúne checkpoints de branches/HEADs de 28–30/12 e vários estados “PENDING” que foram superados. A PR #2223 fechou F1 limitada com composição real SMS/CHRONOS/Bus; F2 permanece trabalho distinto. Não usar os checkpoints de branch abaixo como status atual da main. Consulte [estado operacional](../../OPERATIONAL_STATE_20261230.md) e [rastreamento Z80](../z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md).
+
+---
+
 ## Checkpoint operacional — 30/12/2026 (F2 DD/FD half-register direct dispatch — validação pendente)
 
 - Base confirmada: `main` SHA `48a51db4ee8cc7e27c0a3b04a774584943a2c3b1`; branch `feat/z80-indexed-half-register-direct-dispatch-01` criada a partir dessa base.

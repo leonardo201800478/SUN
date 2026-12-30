@@ -1,3 +1,7 @@
+> **Risco de isolamento de perfil — 30/12/2026:** esta API recebe SmsSoftwareProfile e usa seus campos de VDP/region, mas o contexto ProfileIdentity/DeviceModelIdentity é hardcoded para SMS1_NTSC_JAPAN na construção de sessão. A clock ratio também usa SMS1_NTSC_TICKS_PER_TSTATE para todos os perfis. Não declarar isolamento de I/O por SMS2/região nem clock regional validado até a auditoria [SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md](../architecture/SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md) ser resolvida.
+
+---
+
 # SMS Runtime Session Composition 001
 
 Status: implemented API; not a BIOS boot path or gameplay admission.

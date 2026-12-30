@@ -1,3 +1,7 @@
+> **Atualização de pré-condições — 30/12/2026:** a fatia vertical executável SMS e os caminhos VDP SMS1/SMS2 já existem; portanto, a antiga condição “BLOCKED porque não há runtime executável após R5” está supersedida. O protocolo continua válido, mas a execução do corpus SMS VDP Test v1.31 permanece **NOT RUN** e depende de uma ROM local autorizada, identificação do perfil/part number e captura reprodutível. Não afirmar resultados de teste externo até registrar SHA da ROM, SHA do emulador, configuração e artefatos. R5 não é mais o bloqueio; a evidência específica do teste continua ausente.
+
+---
+
 # SUN V2 — protocolo de reprodução dos testes SMS VDP
 
 **Status:** protocolo documental; execução SUN-V2 **NOT RUN / BLOCKED** até existir uma fatia vertical SMS executável após R5.

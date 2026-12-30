@@ -1,3 +1,11 @@
+> **Precisão de escopo — 30/12/2026:** a sessão PSG/DSP/WASAPI está integrada e o perfil `SMS1_NTSC_JAPAN` admite writes PSG na janela `$40-$7F` por software-compatibility registry. Não generalizar essa admissão a outras identidades/perfis nem inferir edge física; a existência do pipeline não certifica compatibilidade de todo o catálogo. YM2413 V2 e composição híbrida PSG+FM seguem não integrados; calibração de ganho e modelo analógico por placa continuam pendentes.
+
+---
+
+> **Atualização de estado — 30/12/2026 (PR #2244 integrada):** este documento permanece contrato de pesquisa/calibração e não deve ser usado como descrição da implementação atual do desktop. O caminho PSG-only de captura digital, DSP/resampling, sessão e WASAPI está integrado, e os controles DSP foram expostos na GUI. Não há YM2413 V2 integrado nem pipeline híbrido PSG+FM. Os requisitos de calibração de ganho/placa, medição de saída analógica e equivalência de PCM permanecem pendentes; não selecionar ganhos arbitrários. A fonte operacional atual é [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md); a composição executável está em [SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md](../sms/SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md).
+
+---
+
 # SMS1 audio mixer — gain staging and acceptance contract
 
 **Date:** 2026-12-03
@@ -301,8 +309,9 @@ not change the evidence requirements or select hardware gains.
   current suite contains 26 unit tests. The device-local core still does not
   own PCM or host output.
 - **FACT:** `sun-sms-machine`/`sun-sms-runtime` expose bounded, committed
-  digital PSG capture with CHRONOS timestamps. Production PSG port `$7F`
-  write acceptance remains blocked by `PsgWriteOrderingUnresolved`.
+  digital PSG capture with CHRONOS timestamps. PSG writes on low-byte `$40-$7F`
+  are admitted only by the separate `SMS1_NTSC_JAPAN` software-compatibility
+  registry; the physical-hardware registry remains empty.
 - **FACT:** `sun-sms-audio-dsp` provides explicit digital transfer, rational
   FIR resampling, optional analog conditioning and linear source mixing.
   These are caller-configured software stages, not a measured board response.

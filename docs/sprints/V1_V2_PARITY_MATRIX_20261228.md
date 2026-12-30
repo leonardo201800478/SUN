@@ -1,3 +1,7 @@
+> **MATRIZ HISTÓRICA — não representa o estado atual.** Esta matriz foi levantada sobre main SHA `74c2f96c29eb504459d53e7acfcc5cf1b54b4f38` em 28/12. PRs #2240, #2243 e #2244 integraram mudanças posteriores em compatibilidade SMS1, VDP/regiões/mappers/SMS2 e áudio host/DSP. As classificações abaixo devem ser reavaliadas antes de orientar trabalho atual. Não copiar arquitetura de `legacy/v1/`; consultar [estado operacional](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # Matriz inicial de paridade comportamental V1 → V2
 
 **Sprint:** SUN-V1-PARITY-01

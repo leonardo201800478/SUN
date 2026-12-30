@@ -1,7 +1,11 @@
+> **Atualização de estado — 30/12/2026:** o perfil de software `SMS1_NTSC_JAPAN` agora admite writes PSG na janela low-byte `$40-$7F` por registry separado de software-compatibility e commit no boundary de operação I/O concluída. A antiga frase “production I/O remains blocked” descreve o baseline N02/test-only anterior e não o caminho de compatibilidade atual. Isso não identifica o edge físico interno do SN76489, não preenche o registry de hardware físico e não generaliza a outros perfis. A fase/edge elétrica permanece UNKNOWN.
+
+---
+
 # SMS1 PSG — I/O write acceptance evidence 001
 
 **Date:** 2026-12-03
-**Status:** R4/N02 volume-latch/DATA compatibility event accepted; test-only N02 machine replay integrated by PR #1789; production I/O remains blocked; silicon edge UNKNOWN
+**Status:** R4/N02 fixture contract retained; later SMS1 software-compatibility PSG write window `$40-$7F` integrated separately; physical silicon edge UNKNOWN
 **Profile:** SMS1 integrated PSG / 315-5124
 **Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [reference differential protocol](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
@@ -162,4 +166,4 @@ PR #1788 implements the Z80 ED-prefixed `OUT (C),r` register-source path. PR #17
 
 The test covers both selected low-byte aliases, payload `9F,00,9F,05,9F,0A`, expected attenuation `15,0,15,5,15,10`, 12 synthetic CPU T-states between OUT starts, one-use profile/device/owner/operation/port fixture tokens, no mutation before completed-I/O-write, exactly-once commit and receipt handoff. The synthetic 1:1 clock is only a T-state counting harness; this is not full diagnostic-ROM execution, hardware capture or gameplay.
 
-The integration is compiled only under `cfg(test)`. Production BUS-A07 registry remains empty; production `IoRead`/`IoWrite` remain `BlockUnresolved`. Physical PSG latch edge, `/WR`, setup/hold, clock ratio/phase, effect reversibility and other register classes remain UNKNOWN. No production PSG clock is advanced.
+The integration is compiled only under `cfg(test)`. The physical-hardware BUS-A07 registry remains empty. A separate software-compatibility registry now admits the documented PSG write window only for `SMS1_NTSC_JAPAN`; other physical profiles/operations remain fail-closed. Physical PSG latch edge, `/WR`, setup/hold, clock ratio/phase, effect reversibility and other register classes remain UNKNOWN. This N02 test-only increment does not advance a production PSG clock. The later CHRONOS-owned SMS runtime path advances PSG clocks and captures timestamped samples under the admitted software profile; it does not resolve the physical latch edge or board phase.

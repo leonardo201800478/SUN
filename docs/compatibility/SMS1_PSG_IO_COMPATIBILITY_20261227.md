@@ -1,7 +1,11 @@
+> **Risco de isolamento de perfil — 30/12/2026:** este contrato é definido para SMS1_NTSC_JAPAN, mas o runtime atual hardcodeia ProfileIdentity e DeviceModelIdentity SMS1 para todos os SmsSoftwareProfile. A admissão está implementada para o contexto SMS1 pretendido; o bloqueio efetivo de SMS2/Export/Brazil/PAL contra este registry não está provado. Não generalizar a autorização nem declarar isolamento até corrigir e testar o contexto. Ver [auditoria de identidade/clock](../architecture/SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md).
+
+---
+
 # SMS1 NTSC Japan — PSG output I/O compatibility admission
 
 - **Status:** owner-authorized software-compatibility contract under ADR-0012.
-- **Profile:** `SMS1_NTSC_JAPAN` (`sms1-ntsc-japan`, revision 1, contract revision 2).
+- **Profile:** `SMS1_NTSC_JAPAN` (`sms1-ntsc-japan`, profile revision 1, profile contract revision 1). **PSG I/O evidence-record revision:** r2 (`SMS1-PSG-IO-20261227-r2`); this is not the `ProfileIdentity` contract version.
 - **Scope:** Z80 writes to the SMS PSG output decode window, routed to the existing SN76489 model.
 - **Classification:** `OBSERVATION` / software-compatibility contract; not physical silicon admission.
 

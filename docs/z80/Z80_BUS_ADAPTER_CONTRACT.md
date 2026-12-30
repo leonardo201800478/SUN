@@ -1,6 +1,6 @@
 # SUN V2 — contrato do adaptador de barramento Z80/CHRONOS
 
-**Status atualizado (27/12/2026):** bridge/adapter e contratos de transação/WAIT integrados; snapshot bridge-owned integrado e consumido por `SmsMachineSnapshotV1` na PR #2153 MERGED. Produção I/O permanece fail-closed onde não há autorização; snapshot global do coordinator/replay externo permanece fora do escopo.
+**Status atualizado (30/12/2026):** bridge/adapter, transações/WAIT e snapshot bridge-owned integrados; `SmsMachineSnapshotV1` foi integrado pela PR #2152. A PR #2223 fechou a fatia F1 limitada de execução direta. I/O é admitido seletivamente por registries de software-compatibility; o registry de hardware físico permanece vazio. Snapshot global do coordinator/replay externo continua fora do escopo.
 **Base normativa:** R1 temporal contracts, §§7.3–7.6, 8, 11, 12.1, 16.7 e 16.8; Zilog Z80 CPU User Manual UM008011-0816, pp. 8–12.
 **Relação:** complementa `Z80_CHRONOS_INTEGRATION_CONTRACT.md` e a fatia executável M1/LD A,n/LD (HL),A.
 
@@ -188,7 +188,7 @@ A CI pós-merge #46561137759 no merge SHA `df79727ae3b55ad375567b198df72c950d3e1
 
 ## Addendum Z80-IO-001 — I/O transaction descriptors
 
-The adapter admits `IoRead` and `IoWrite` actions. IoRead has the first-slice sample boundary `IoReadT3Inference`; IoWrite requires an opaque `IoCommitAuthorization` in its `CommitPlan`, with marker 0 and `IoWriteOperationCompletion`. The token binds exact profile/device/operation/port/evidence/owner claims and is retained in the transaction descriptor, retry identity, terminal ledger and snapshots. The bridge checks the owner and port before advancing virtual time. The operation-local `CpuBridgeCompletion` rendezvous is not a physical T3 or WR edge. The production registry remains empty, so production SMS writes remain blocked.
+The adapter admits `IoRead` and `IoWrite` actions. IoRead has the first-slice sample boundary `IoReadT3Inference`; IoWrite requires an opaque `IoCommitAuthorization` in its `CommitPlan`, with marker 0 and `IoWriteOperationCompletion`. The token binds exact profile/device/operation/port/evidence/owner claims and is retained in the transaction descriptor, retry identity, terminal ledger and snapshots. The bridge checks the owner and port before advancing virtual time. The operation-local `CpuBridgeCompletion` rendezvous is not a physical T3 or WR edge. The physical-hardware registry remains empty. A separate software-compatibility registry admits bounded SMS1_NTSC_JAPAN PSG/VDP/memory/control operations; this is not physical hardware admission and does not generalize to other profiles.
 
 Every I/O M-cycle records one mandatory automatic TW separately from external WAIT. The T2 sample and automatic-TW sample are distinct; the automatic TW satisfies a T2 wait request if WAIT is released by the automatic-TW sample. WAIT still asserted at that sample requests an external TW, repeated until release. Sample/commit is rejected until the mandatory TW and its WAIT sample are recorded.
 

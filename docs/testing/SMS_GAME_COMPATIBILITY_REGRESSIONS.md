@@ -1,3 +1,7 @@
+> **Atualização de pré-condição — 30/12/2026:** o runtime SMS V2 e a composição Z80/CHRONOS/VDP existem; a afirmação de que a máquina ainda não está integrada está supersedida. Esta regressão específica de Road Rash continua **NOT RUN** até executar uma ROM local autorizada e registrar o SHA/perfil/trace. A integração do probe 2048-SMS pela PR #2240 não é evidência para Road Rash nem para a semântica Pause/NMI deste teste.
+
+---
+
 # SMS-GAME-REG-001 — Road Rash title-screen regression guard
 
 **Status:** SPECIFIED / BLOCKED FOR EXECUTION — machine SMS V2 is not integrated.

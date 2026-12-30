@@ -1,3 +1,7 @@
+> **Atualização de pré-condição — 30/12/2026:** a máquina SMS executável e os caminhos de boot por perfil/BIOS existem na main; portanto, a ausência de runtime não é mais bloqueio. Este protocolo/diagnóstico específico permanece NOT RUN como evidência de ROM, salvo resultados explícitos no corpo. A existência de geradores de ROM sintética e probes aceitos em CI não equivale a gameplay de ROM comercial. Registrar ROM local autorizada, SHA, perfil, mapper, runtime SHA e artefatos antes de declarar PASS.
+
+---
+
 # First SMS ROM execution fixture
 
 **Status:** executable diagnostic fixture through the composed SMS runtime; not a commercial-game boot or hardware-reset claim.

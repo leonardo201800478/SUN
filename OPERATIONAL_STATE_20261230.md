@@ -3,20 +3,34 @@
 **Data:** 30/12/2026
 **Branch de referência:** `main`
 **SHA de referência:** `08183570a31a9e1313272566b73561b952dc3096`
-**Escopo:** estado observado no repositório até o commit acima. Este documento substitui os resumos operacionais anteriores como ponto de entrada; não reescreve nem invalida evidências históricas.
+**Escopo:** estado de código observado até o commit acima. A PR documental #2245 foi integrada por squash em `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0` sem alterar código de produção. Este documento substitui os resumos operacionais anteriores como ponto de entrada; não reescreve nem invalida evidências históricas.
 
 ## 1. Resumo executivo
 
 | Frente | Estado | Evidência / limite |
 |---|---|---|
-| SMS1/SMS2 e regiões | INTEGRADO | PR #2243 integrou opções de vídeo, boot por firmware/BIOS, perfis SMS1/SMS2, NTSC/PAL/PAL-M e caminhos de 192/224/240 linhas. |
+| SMS1/SMS2 e regiões | SELEÇÃO/PATHS INTEGRADOS; ISOLAMENTO DE CONTEXTO NÃO VALIDADO | PR #2243 integrou opções de vídeo, boot por firmware/BIOS, seleção SMS1/SMS2 e caminhos VDP 192/224/240. Porém `SmsSoftwareProfile::profile_identity()` e `SmsRuntimeSession` hardcodeiam o contexto/modelo `sms1-ntsc-japan` para todos os perfis; não declarar isolamento de I/O SMS2/Export/Brazil/PAL até corrigir e testar. |
 | Mappers | INTEGRADO COM LIMITES | PR #2243 inclui Sega Standard, Codemasters, Sega Extended e mappers coreanos; a admissão efetiva depende do contrato de cada mapper/perfil. Não inferir suporte universal. |
-| PSG | INTEGRADO | O PSG permanece no caminho CHRONOS/runtime. PR #2244 otimizou caminhos de avanço/captura; preservar equivalência e determinismo como critérios de validação. |
-| Áudio host/DSP | INTEGRADO | PR #2222 estabeleceu a política global; PR #2244 adicionou configurações de curva, canais, filtros e soft clip na GUI/host. São controles downstream e não autoridade temporal. |
+| VDP | INTEGRADO COM LIMITES | VDP 315-5246 e renderização scanline 224/240 integrados; zoom horizontal permanece BlockUnresolved (SMS1 UNKNOWN; SMS2 documentado, mas ainda não implementado no renderer). H/V live, raster IRQ e timing físico seguem fora do contrato. |
+| PSG | CORE/SESSION INTEGRADOS; ADMISSÃO POR PERFIL COM GAP | Avanço/captura timestamped sob CHRONOS e writes low-byte `$40-$7F` têm contrato de software-compatibility SMS1. Como o contexto de runtime hardcodeia a identidade SMS1 para todos os perfis, o isolamento efetivo desse registry ainda precisa de correção/teste. O registry de hardware físico permanece vazio. PR #2244 integrou sessão DSP/WASAPI. |
+| I/O SMS | PARCIALMENTE INTEGRADO; ISOLAMENTO DE PERFIL COM RISCO | Os registries se declaram SMS1-specific, mas `SmsSoftwareProfile::profile_identity()` e `SmsRuntimeSession` constroem contexto/modelo SMS1 para todos os perfis. Não afirmar que SMS2/Export/Brazil/PAL ficam bloqueados no registry SMS1 até correção. Registry físico permanece vazio. |
+| Áudio host/DSP | INTEGRADO | PR #2222 estabeleceu a política global; PR #2244 integrou sessão PSG-only, DSP/resampling, worker WASAPI e controles de curva, canais, filtros e soft clip na GUI/host. Isso não altera autoridade temporal nem prova saída física em todos os ambientes. |
 | Z80 F1 | FATIA LIMITADA CONCLUÍDA | PR #2223 fechou a primeira fatia de execução direta integrada. Não significa cobertura integral das sete spaces, E7 completo ou compatibilidade geral. |
 | Z80 F2 / cobertura ampliada | EM ANDAMENTO / NÃO FECHADA | Não declarar cobertura integral nem executar suites bloqueadas sem fechamento dos pré-requisitos correspondentes. |
 | YM2413/FM | NÃO INTEGRADO | PR #2134 permanece Draft; o crate isolado não está integrado ao runtime/CHRONOS/I/O/mixer. |
 | Gameplay | EVIDÊNCIA LIMITADA | PR #2240 integrou probe permissivo 2048-SMS. Um probe não estabelece compatibilidade geral de jogos. |
+
+## 1.1 Achado de alto risco — identidade e clock dos perfis
+
+**FACT:** `SmsSoftwareProfile::profile_identity()` retorna `sms1-ntsc-japan` para qualquer perfil. `SmsRuntimeSession::new` também constrói `DeviceModelIdentity("sms1-ntsc-japan", ...)` incondicionalmente e usa `SMS1_NTSC_TICKS_PER_TSTATE` para todos os perfis.
+
+**FACT:** `compute_is_sms1_software_compatibility_context` valida os identificadores SMS1 armazenados no contexto. Assim, os perfis SMS2/Export/Brazil/PAL podem satisfazer a mesma identidade de contexto que o registry SMS1 verifica.
+
+**INFERENCE:** existe risco de autorização cruzada: perfis apresentados como SMS2 ou outras regiões podem herdar operações do registry SMS1. Não afirmar isolamento de I/O por perfil até corrigir a identidade do contexto e adicionar testes negativos para cada perfil não admitido.
+
+**UNKNOWN:** a razão de clock comum pode ou não ser válida entre NTSC/PAL/PAL-M; não há campo de clock por perfil. Exigir evidência/contrato para afirmar equivalência, sem inventar frequência ou ratio.
+
+Auditoria detalhada: [SMS software-profile context and clock audit](docs/architecture/SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md).
 
 ## 2. Integrações recentes confirmadas
 
@@ -28,7 +42,7 @@
 ### PR #2243 — vídeo, BIOS, regiões e SMS2
 - MERGED; merge SHA `61c81a19ce7cb9c4182ed22756c20667a15d7773`.
 - Integra trabalho das PRs #2241 e #2242.
-- Inclui opções de apresentação de vídeo, persistência de scan de BIOS e boot BIOS-only, seleção de perfis SMS1/SMS2, NTSC/PAL/PAL-M, mappers e caminhos VDP de 224/240 linhas.
+- Inclui opções de apresentação de vídeo, persistência de scan de BIOS e boot BIOS-only, seleção de perfis SMS1/SMS2, NTSC/PAL/PAL-M, mappers e caminhos VDP de 224/240 linhas. A seleção de UI/perfil não fecha o achado de identidade de contexto descrito na seção 1.1.
 - A validação local de gameplay declarada na descrição da PR é OBSERVATION do responsável; não substitui os gates automatizados nem prova compatibilidade ampla.
 
 ### PR #2244 — PSG/DSP e GUI

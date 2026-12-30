@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026 (decisão preservada):** a ADR continua sendo a autoridade sobre propriedade/identidade de autorização, não uma autorização universal de I/O. A afirmação histórica de que production IoRead/IoWrite permanecem BlockUnresolved deve ser interpretada como ausência de entradas no registry de hardware físico. A implementação posterior adicionou um registry separado de software-compatibility para operações SMS1_NTSC_JAPAN delimitadas. Não altera a decisão nem promove evidência de software a identidade física.
+
+---
+
 # ADR BUS-A07 — autoridade de admissão I/O vinculada ao contexto SMS ativo
 
 **Status:** ACCEPTED BY OWNER — implementation remains gated

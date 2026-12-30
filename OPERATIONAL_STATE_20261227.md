@@ -1,3 +1,7 @@
+> **SNAPSHOT HISTÓRICO — 28/12/2026.** Este documento contém estados anteriores à conclusão da F1 (#2223) e às integrações SMS posteriores. Preservado para proveniência; não usar como estado corrente. Consulte [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md).
+
+---
+
 # SUN V2 — Operational State — 28/12/2026
 
 ## ATUALIZAÇÃO OPERACIONAL — 28/12/2026 (PREVALECE SOBRE OS REGISTROS ABAIXO)

@@ -1,6 +1,10 @@
+> **Atualização de estado — 30/12/2026:** a composição `SmsMachineSnapshotV1` foi integrada pela PR #2152; os estados “candidate / validation pending / merge pending” abaixo são obsoletos. O snapshot continua process-local/in-memory e não representa formato persistente nem snapshot global do coordinator CHRONOS. Os contratos de snapshot dos dispositivos evoluíram independentemente; consultar código e schemas atuais antes de assumir que a versão VDP/PSG listada no texto histórico é atual.
+
+---
+
 # SMS Machine Snapshot v1
 
-**Status:** IMPLEMENTED — candidate on `feat/sms-machine-composite-snapshot-v1-20261227`; VALIDATED: PENDING; MERGED: PENDING.
+**Status:** IMPLEMENTED / MERGED — PR #2152; process-local in-memory machine snapshot. Not a persistent save-state or global CHRONOS snapshot.
 **Base:** `371e07648a7888c4db63013f4f315a9b6adb33a4` (PR #2152 merge).
 **Scope:** process-local, in-memory composition of machine-owned state. This is not a disk format or a claim that the complete SMS runtime/replay is finished.
 

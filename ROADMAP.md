@@ -4,8 +4,8 @@
 
 **Índice e hierarquia documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
 
-- **Main de referência:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244).
-- **Integração de plataforma SMS:** PR #2243 MERGED — seleção de perfil SMS1/SMS2 e região, boot por BIOS/BIOS-only, mappers admitidos e caminhos de vídeo 192/224/240 linhas; verifique os limites de cada perfil nos contratos de hardware.
+- **Baseline de código do estado abaixo:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244); a PR documental #2245 foi integrada por squash em `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`.
+- **Integração de plataforma SMS:** PR #2243 MERGED — opções de perfil SMS1/SMS2/região, boot por BIOS/BIOS-only, mappers e caminhos VDP 192/224/240. Auditoria de 30/12 encontrou contexto/modelo SMS1 hardcoded para todos os perfis; isolamento de I/O SMS2/regional e clock por perfil não estão validados. Zoom horizontal permanece bloqueado.
 - **Áudio/DSP:** PR #2244 MERGED — otimizações do caminho PSG/DSP e controles de DSP na GUI. O processamento permanece downstream dos snapshots PSG confirmados por CHRONOS; não altera o tempo virtual.
 - **Compatibilidade de software:** PR #2240 MERGED — probe de gameplay 2048-SMS aceito em CI e correções de compatibilidade SMS1. Isso não equivale a compatibilidade ampla de catálogo.
 - **Z80:** F1 é uma fatia executável limitada concluída, não cobertura integral das sete spaces nem conclusão de E7/gameplay geral. F2 e cobertura ampliada permanecem trabalho separado.
@@ -13,6 +13,20 @@
 - **Evidência:** distinguir FACT, OBSERVATION, HYPOTHESIS/INFERENCE e UNKNOWN. Checkpoints antigos abaixo são histórico e não substituem o estado canônico acima.
 
 ---
+
+# Prioridades vigentes após as integrações de 30/12/2026
+
+1. **Isolamento de perfil e clock:** corrigir o hardcode de ProfileIdentity/DeviceModelIdentity SMS1 em todos os perfis; provar que SMS2/Export/Brazil/PAL não herdam o registry SMS1. Definir evidência para a razão CHRONOS por perfil antes de afirmar clock regional correto.
+2. **Z80 F2 / E7:** concluir cobertura ampliada e fechar os critérios de E7 antes de liberar E8, ZEXDOC ou ZEXALL. F1 está concluída somente na fatia delimitada pela PR #2223.
+3. **YM2413 V2:** desenvolver o core independente no workspace, com vetores e benchmarks determinísticos. A integração no runtime exige contrato por perfil para clock/timestamp, portas, causalidade CHRONOS, composição PSG/FM, snapshot/replay e validação de saída. PR #2134 não é integração funcional.
+4. **SMS gameplay:** executar e registrar testes representativos com ROMs locais autorizadas, perfis e mappers explícitos. O probe 2048-SMS é evidência pontual, não compatibilidade geral; Kenseiden e Road Rash precisam de reexecução no estado atual.
+5. **VDP:** manter 315-5124/315-5246 separados; concluir diferenciais de máscaras/flags/sprites. Zoom horizontal permanece bloqueado (SMS1 UNKNOWN; SMS2 documentado, ainda não implementado no renderer). H/V live, raster IRQ e mid-scanline timing exigem contrato/evidência próprios.
+6. **Performance:** medir workloads reais e perfis de gargalo no SHA atual. Não usar NOP/probes sintéticos como FPS de gameplay; otimizar somente gargalos medidos.
+7. **Estabilização do SMS:** consolidar BIOS/mapper/GUI/áudio, determinismo e replay antes de ampliar para SG-1000.
+
+## Arquivo de checkpoints históricos
+
+Os checkpoints datados abaixo preservam decisões, SHAs, resultados e planos das sprints anteriores. Foram mantidos por proveniência, mas não são tarefas abertas nem estado atual. Em caso de divergência, prevalecem as prioridades acima, OPERATIONAL_STATE_20261230.md, ADRs e contratos normativos.
 
 ## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
 

@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** o runtime SMS executável e os harnesses integrados de benchmark existem; portanto, “integrated SMS benchmark BLOCKED” por ausência de runtime está supersedida. O limite de 8,00 ms continua um requisito de aceitação, mas não há evidência de gameplay representativo que certifique sua conformidade. Benchmarks sintéticos e resultados de microbench não são PASS para o orçamento de frame completo. Consulte os relatórios vinculados ao SHA atual e registre workload, configuração e ambiente antes de declarar cumprimento.
+
+---
+
 # SMS V2 — frame performance budget and benchmark availability
 
 **ID:** SMS-PERF-BUDGET-001

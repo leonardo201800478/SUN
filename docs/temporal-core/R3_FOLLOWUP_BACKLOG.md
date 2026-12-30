@@ -1,3 +1,7 @@
+> **ARQUIVO HISTÓRICO — 30/12/2026.** Este backlog foi criado para o fechamento de R3 em novembro de 2026. O estado R4/R5 e os gates de CHRONOS foram posteriormente encerrados/aceitos conforme os closeouts normativos. Não usar os status de abertura deste backlog como estado atual; preservar apenas como proveniência de findings e follow-ups. Consulte ADRs, closeouts e OPERATIONAL_STATE_20261230.md.
+
+---
+
 # CHRONOS R3 — Backlog de fechamento pós-PR #1284
 
 **Baseline integrada:** PR #1284, squash merge `98cd9e258ae463e32397a119d4d4e6a007346c22`

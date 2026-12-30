@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** este documento descreve a decisão de portar a classificação V1 observada e o estado de execução existente em 28/12. Integrações posteriores, especialmente PR #2243, ampliaram os caminhos de mapper no runtime. As frases “Codemasters/Sega Extended detectados e rejeitados” e “execução ainda ausente” não devem ser usadas como status atual sem confrontar os contratos/código correntes. A matriz de admissão por perfil e os testes atuais prevalecem; esta nota não autoriza inferir mapper físico a partir de ROM.
+
+---
+
 # SMS1 — Classificação de mapper V1 → V2
 
 **Data:** 28/12/2026

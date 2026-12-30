@@ -1,3 +1,7 @@
+> **BASELINE HISTÓRICA DE MICROBENCH — 30/12/2026.** Os números abaixo pertencem ao SHA, toolchain, workload e ambiente indicados no relatório. PRs posteriores otimizaram PSG/DSP/resampling; não reutilizar essas métricas como desempenho atual sem rerun. Microbench PSG não representa custo do runtime completo nem FPS de gameplay.
+
+---
+
 # SMS1 PSG — device-local Release microbenchmark 001
 
 **Status:** PASS — reproducible device-local benchmark completed

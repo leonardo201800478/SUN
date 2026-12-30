@@ -1,11 +1,15 @@
+> **Atualização de estado — 30/12/2026:** a sessão de áudio PSG, DSP/resampling e saída WASAPI foram integradas no desktop pela PR #2244. O perfil `SMS1_NTSC_JAPAN` admite writes PSG na janela low-byte `$40-$7F` por registry separado de software-compatibility; isso não prova edge física nem generaliza para outros perfis. O caminho N02 e a fase de write continuam sob seus contratos específicos. O estado operacional geral está em [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # SMS1 PSG — digital-core contract and evidence ledger
 
 **Date:** 2026-12-03
-**Status:** EVIDENCE LEDGER — device-local digital PSG core and bounded test-only N02 machine path implemented; production machine/I/O integration remains blocked
+**Status:** EVIDENCE LEDGER — digital PSG core, CHRONOS T-state advancement/capture and SMS1 software-compatibility PSG write path integrated; physical I/O admission and hardware timing remain UNKNOWN.
 **Related issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 **Capture protocols:** [write acceptance](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Tone-2 noise phase](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
 
-> **Atualização vigente — 16/12/2026:** R5 foi aprovado/publicado pela PR #1711. R4/N02 concluiu a differential do volume-latch/DATA 12T (Gearsystem 12/12, Mesen2 12/12, ares 6/12). PR #1788 implementou `ED OUT (C),r`; PR #1789 integrou em `cfg(test)` a sequência N02 de seis writes, ambos os aliases e tokens fixture de uso único. `CpuBridgeCompletion` é apenas rendezvous interno. Edge física, clock ratio e fase continuam UNKNOWN. O resolver de produção BUS-A07 continua ausente; registry vazio e nenhuma escrita PSG de produção habilitada.
+> **Atualização vigente — 16/12/2026:** R5 foi aprovado/publicado pela PR #1711. R4/N02 concluiu a differential do volume-latch/DATA 12T (Gearsystem 12/12, Mesen2 12/12, ares 6/12). PR #1788 implementou `ED OUT (C),r`; PR #1789 integrou em `cfg(test)` a sequência N02 de seis writes, ambos os aliases e tokens fixture de uso único. `CpuBridgeCompletion` é apenas rendezvous interno. Edge física, clock ratio e fase continuam UNKNOWN. O registry de hardware físico BUS-A07 permanece vazio; há um registry separado de software-compatibility que admite writes PSG `$40-$7F` somente no perfil `SMS1_NTSC_JAPAN`. Isso não preenche identidade física nem libera outros perfis.
 **Scope:** SMS1 integrated PSG in the Sega 315-5124 VDP. SMS2/315-5246, SG-1000 discrete PSG and PAL-M board clocks are not implicitly covered.
 
 ## 1. Purpose and evidence policy

@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** o runtime já possui composição SMS executável, seleção de mídia/perfil e caminhos de boot por software compatível, além de integração VDP/PSG e apresentação de áudio host. As afirmações abaixo sobre “not yet a complete runtime” continuam válidas somente para as capacidades que o documento enumera como ausentes (por exemplo, contratos temporais/IRQ, gameplay geral, replay global e outras operações ainda fail-closed); não significam ausência de runtime executável. Consulte [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # sun-sms-runtime
 
 Headless, coarse-grained runtime shell for the SUN V2 SMS vertical slice.

@@ -1,3 +1,7 @@
+> **SNAPSHOT HISTÓRICO — 20261225.** Este arquivo registra o estado da main no corte indicado. Foi supersedido pelo [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md); preservar os registros e SHAs abaixo como evidência histórica, não como status atual.
+
+---
+
 # SUN V2 — estado operacional (26/12/2026)
 
 ## Checkpoint vigente — primeiro marco Z80 integrado

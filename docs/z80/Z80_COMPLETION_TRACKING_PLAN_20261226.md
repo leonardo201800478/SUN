@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** o snapshot original deste plano está baseado em `ae779ea8...` e não representa a main atual. A PR #2223 fechou a fatia F1 limitada de execução direta com composição real SMS/CHRONOS/Bus, memória, retomada e equivalência de partição. F1 não significa cobertura integral dos sete espaços, E7 universal, gameplay nem conformance ZEXDOC/ZEXALL. F2/cobertura ampliada permanece separada e não deve ser marcada como concluída a partir dos números históricos abaixo. O SHA corrente do checkpoint documental é `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`; consulte [estado operacional](../../OPERATIONAL_STATE_20261230.md). As contagens e referências de PR deste arquivo permanecem vinculadas ao baseline explicitado no corpo até serem revalidadas no HEAD corrente.
+
+---
+
 # Z80 V2 — estado consolidado e gates remanescentes
 
 **Atualizado:** 28/12/2026

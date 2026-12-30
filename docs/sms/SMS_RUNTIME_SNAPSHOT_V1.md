@@ -1,6 +1,10 @@
+> **Atualização de estado — 30/12/2026:** a composição `SmsRuntimeSnapshotV1` foi integrada pela PR #2152; os estados “candidate / validation pending / merge pending” abaixo são obsoletos. O snapshot permanece process-local/in-memory e não é formato de save-state persistente, rewind ou replay completo. O estado global do coordinator CHRONOS e filas/eventos externos continuam fora do escopo.
+
+---
+
 # SMS Runtime Snapshot v1
 
-**Status:** IMPLEMENTED — candidate on `feat/sms-machine-composite-snapshot-v1-20261227`; VALIDATED: PENDING; MERGED: PENDING.
+**Status:** IMPLEMENTED / MERGED — PR #2152; process-local in-memory runtime snapshot. Not a persistent save-state or complete replay artifact.
 **Depends on:** `SmsMachineSnapshotV1` and `SmsMemorySnapshot` v1.
 **Scope:** process-local in-memory runtime composition, not persistent save-state storage.
 

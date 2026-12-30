@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** a integração de runtime SMS e de PSG advancement sob CHRONOS avançou desde o baseline deste crosswalk. Isso não fecha a relação física de clock/phase por revisão/mercado nem autoriza clocks de YM2413 ou periféricos sem contrato. As conclusões de fontes e UNKNOWNs permanecem como evidência; status operacional atual em OPERATIONAL_STATE_20261230.md.
+
+---
+
 # SMS-TIME-001 — VDP H/V counter and IRQ source crosswalk
 
 - **Audit date:** 21/12/2026

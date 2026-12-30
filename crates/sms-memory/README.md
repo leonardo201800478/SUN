@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** este README descreve o primeiro slice de memória SMS1 e contém limites que foram estreitados por PRs posteriores. A main agora integra mapper Sega Standard e caminhos adicionais de mapper/perfil via PR #2243, além de admissão de mapper-register writes e RAM-control sob contratos específicos. A tabela/descrição abaixo é a documentação do slice original; para estado atual, consulte [SMS-MEM-002](../../docs/sms/SMS_MEM_002_ADMISSION_MATRIX_20261222.md), [admission contract](../../docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md) e [operational state](../../OPERATIONAL_STATE_20261230.md). Não inferir suporte universal de mapper ou SRAM.
+
+---
+
 # SUN V2 — SMS memory slice
 
 This crate provides the first SMS1 memory/cartridge implementation slice.

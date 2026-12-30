@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** este design descreve a fundação neutra BUS-A07 e o registry físico vazio. A frase “NÃO AUTORIZA OPERAÇÕES SMS” refere-se à ausência de registros de hardware físico nesta base; não descreve os registries separados de software-compatibility integrados posteriormente para SMS1_NTSC_JAPAN. As operações de software admitidas permanecem estritamente delimitadas e não provam edge elétrica. Veja SMS_IO_DECODE_EVIDENCE.md.
+
+---
+
 # BUS-A07 — autorização tipada de COMMIT para I/O de dispositivos SMS
 
 **Data:** 2026-12-16
