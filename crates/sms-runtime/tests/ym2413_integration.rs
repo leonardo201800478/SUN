@@ -119,6 +119,8 @@ fn z80_detects_ym2413_via_f2_readback_and_plays_fm_note_through_chronos() {
 
     assert_eq!(runtime.machine().bridge().cpu().registers().bc >> 8, 0x03);
     assert_eq!(runtime.fm_audio_control(), 0x03);
+    assert_eq!(runtime.fm_usage_observation().control_writes, 1);
+    assert_eq!(runtime.fm_usage_observation().control_reads, 1);
     assert!(runtime.fm_usage_observation().fm_usage_confirmed());
     assert!(report.samples_written >= 400);
 
