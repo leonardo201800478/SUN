@@ -1794,7 +1794,16 @@ impl SmsMemory {
             };
 
         let mapper_register_written = cartridge_window_mapper_written
-            || if address >= SEGA_MAPPER_REGISTER_START {
+            || if address >= SEGA_MAPPER_REGISTER_START
+                || (address >= SYSTEM_RAM_START
+                    && self.memory_control.cartridge_slot_selected()
+                    && self.cartridge.as_ref().is_some_and(|cart| {
+                        matches!(
+                            cart.mapper_kind(),
+                            MapperKind::KoreanMultiCart(v) if v.handles_high_register(address)
+                        )
+                    }))
+            {
                 if self.memory_control.cartridge_slot_selected() {
                     self.cartridge
                         .as_mut()

@@ -822,12 +822,10 @@ impl SmsMachine {
         let Some(cartridge) = self.memory.cartridge_opt() else {
             return false;
         };
-        if (cartridge.mapper_kind() == sun_sms_memory::MapperKind::Janggun
-            && matches!(address, 0xFFFE | 0xFFFF))
-            || matches!(
+        if (0xFFFC..=0xFFFF).contains(&address)
+            && !matches!(
                 cartridge.mapper_kind(),
-                sun_sms_memory::MapperKind::KoreanMultiCart(variant)
-                    if variant.handles_high_register(address)
+                sun_sms_memory::MapperKind::Linear | sun_sms_memory::MapperKind::Sega
             )
         {
             return true;
