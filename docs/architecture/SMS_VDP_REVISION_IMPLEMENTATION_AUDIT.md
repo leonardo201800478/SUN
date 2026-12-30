@@ -1,3 +1,7 @@
+> **SUPERSEDED como retrato do estado atual — 30/12/2026.** Esta auditoria descreve uma base anterior à integração do SMS2. A PR #2243 integrou suporte de software para VDP 315-5246, seleção Mode 4 e caminhos de renderização de 224/240 linhas, mantendo restrições regionais e limites de perfil. A antiga afirmação de que a PR #2014 estava pendente e de que o construtor não aceitava 315-5246 não é atual. Para o estado corrente, use [SMS VDP part-number capability matrix](SMS_VDP_PART_NUMBER_CAPABILITY_MATRIX.md) e [SMS2 differential plan](SMS2_VDP_DIFFERENTIAL_PLAN.md). Esta auditoria permanece evidência histórica da lacuna que existia na base indicada abaixo; não apaga nem reescreve essa observação.
+
+---
+
 # HP-2 — Auditoria de implementação do SMS VDP para revisões
 
 **Status:** inspeção estática concluída; sem alteração funcional.
