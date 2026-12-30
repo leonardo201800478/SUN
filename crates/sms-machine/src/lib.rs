@@ -677,10 +677,7 @@ impl SmsMachine {
         };
         match cartridge.sega_control() {
             Some(control) => {
-                // Bit 7 (ROM write enable on writable development hardware) remains fail-closed.
-                if control & 0x80 != 0 {
-                    return false;
-                }
+                // Retail mask-ROM cartridges are immutable regardless of $FFFC bit 7.
                 // Slot 2 ($8000-$BFFF) with bit 3 set routes to the cartridge SRAM authorization path.
                 !(address >= 0x8000 && control & 0x08 != 0)
             }
@@ -9266,7 +9263,7 @@ mod tests {
     }
 
     #[test]
-    fn rom_write_enable_latch_does_not_authorize_rom_window_writes() {
+    fn rom_write_enable_latch_keeps_rom_immutable_on_rom_window_write() {
         let mut machine = software_mapper_machine_with_mapper_control(
             &[0x77], // LD (HL),A
             Z80Registers {
@@ -9276,26 +9273,7 @@ mod tests {
             },
             0x80,
         );
-        machine.begin_instruction().unwrap();
-        for _ in 0..4 {
-            assert!(matches!(
-                fixture_step_supported(&mut machine),
-                MachineStepOutcome::TStateCompleted { .. }
-            ));
-        }
-
-        let before_time = machine.current_time();
-        let before_cpu = machine.bridge().cpu().snapshot();
-        let before_adapter = machine.bridge().adapter().snapshot();
-        assert_eq!(
-            fixture_step_supported(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
-            }
-        );
-        assert_eq!(machine.current_time(), before_time);
-        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
-        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+        assert_eq!(run_fixture_instruction(&mut machine), 0x77);
         assert_eq!(machine.memory().cartridge().sega_control(), Some(0x80));
         assert_eq!(machine.memory().read(0x0400), BusRead::Driven(0));
         assert_eq!(machine.last_mapper_write_receipt(), None);
