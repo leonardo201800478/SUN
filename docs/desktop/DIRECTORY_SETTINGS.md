@@ -11,17 +11,19 @@ A guia **Diretórios** centraliza os caminhos selecionados pelo usuário e persi
 | ROMs | `roms_directory` | Usado como diretório inicial do seletor de ROM |
 | BIOS/firmware | `firmware_directory` | Integrado ao gerenciador e scanner de firmware SMS existentes |
 | Save States | `save_state_directory` | Configuração persistida; serviço de arquivos de snapshot ainda não conectado |
-| Saves (SRAM) | `sram_directory` | Configuração persistida; persistência de SRAM ainda não conectada |
+| Saves (SRAM) | `sram_directory` | Persistência automática de SRAM verificada; caminho padrão em dados do usuário |
 | Mapeamento de controles | `controls_directory` | Configuração persistida; perfis continuam armazenados nas preferências até integração própria |
 | Shaders | `shaders_directory` | Configuração persistida; pipeline de shaders ainda não conectado |
 
 ## Comportamento
 
-- O seletor nativo do sistema operacional escolhe um diretório existente.
-- As preferências são salvas em `preferences.ini`, mantendo compatibilidade com arquivos antigos: chaves ausentes recebem valor vazio.
+- O SUN mantém seus dados graváveis fora da pasta de instalação. No Windows, a raiz padrão é `%APPDATA%/SUN Emulator V2`; no Linux, as configurações seguem `XDG_CONFIG_HOME` (ou `~/.config`) e os dados persistentes usam `~/.local/share/sun-emulator-v2`.
+- Na primeira execução, o desktop cria automaticamente as pastas padrão necessárias sob a raiz de dados do usuário. Não depende de uma pasta `apps` nem de permissões de escrita na instalação.
+- As preferências são salvas em `preferences.ini`, mantendo compatibilidade com arquivos antigos. Caminhos vazios significam **usar o diretório padrão**, não desativar o recurso.
+- O seletor nativo permite escolher outro diretório. Essa opção serve para quem deseja mover bibliotecas ou saves para outro disco, pasta sincronizada em nuvem ou armazenamento externo; o padrão continua sendo gerenciado pelo SUN.
 - **Padrão** limpa a preferência. Para ROMs, isso devolve ao seletor nativo o diretório inicial padrão; para BIOS, também invalida o cache de scan e limpa as entradas exibidas.
 - O caminho de ROM configurado é usado apenas como diretório inicial do diálogo de abertura. O carregamento continua passando pelo fluxo normal de validação de mídia.
-- SRAM: o runtime recebe capacidade apenas para fingerprints SHA-1 verificados. O arquivo é nomeado pelo stem da ROM (`Phantasy Star.sms` → `Phantasy Star.srm`) dentro do diretório configurado; sem diretório configurado, usa `%APPDATA%/SUN/saves` no Windows. O conteúdo é validado pelo tamanho esperado e salvo no stop/reset do worker. Não há I/O no caminho temporal da emulação.
+- SRAM: o runtime recebe capacidade apenas para fingerprints SHA-1 verificados. O arquivo é nomeado pelo stem da ROM (`Phantasy Star.sms` → `Phantasy Star.srm`) dentro do diretório configurado; sem diretório personalizado, usa `%APPDATA%/SUN Emulator V2/Saves` no Windows. O conteúdo é validado pelo tamanho esperado e salvo no stop/reset do worker. Não há I/O no caminho temporal da emulação.
 - Save States, perfis de controles e shaders continuam apenas configuráveis; seus serviços de leitura/gravação ainda não estão conectados.
 
 ## Limites arquiteturais
