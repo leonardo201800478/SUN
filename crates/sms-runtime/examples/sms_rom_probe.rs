@@ -118,7 +118,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut total_psg_samples = 0_usize;
     let mut total_psg_active_samples = 0_usize;
     let mut strict_success = false;
-    let is_2048_sms = rom_path
+    let is_2048_sms = std::path::Path::new(&rom_path)
         .file_name()
         .and_then(|name| name.to_str())
         .is_some_and(|name| name.eq_ignore_ascii_case("2048.sms"));
