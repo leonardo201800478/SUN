@@ -1,4 +1,4 @@
-> **Atualização de estado — 30/12/2026 (PR #2244):** o caminho host de áudio PSG-only foi integrado ao desktop: sessão, DSP/resampling e worker WASAPI, com controles DSP na GUI. A escrita de produção PSG `$7F` permanece bloqueada por `PsgWriteOrderingUnresolved`; o pipeline host não prova áudio de gameplay de ROM comercial. A reprodução física e o teste de loopback continuam dependentes de validação local. YM2413 e mistura PSG+FM não estão integrados.
+> **Atualização de estado — 30/12/2026 (PR #2244):** o caminho host de áudio PSG-only foi integrado ao desktop: sessão, DSP/resampling e worker WASAPI, com controles DSP na GUI. O perfil `SMS1_NTSC_JAPAN` admite writes PSG na janela low-byte `$40-$7F` por registry separado de software-compatibility; o registry físico continua vazio. O pipeline host não certifica compatibilidade de todo o catálogo nem timing elétrico. A reprodução física e o teste de loopback continuam dependentes de validação local. YM2413 e mistura PSG+FM não estão integrados.
 
 ---
 
