@@ -8,7 +8,7 @@ use std::{
     io::{self, Write},
     path::{Path, PathBuf},
 };
-use sun_sms_memory::CartridgeSramSize;
+use sun_sms_runtime::CartridgeSramSize;
 use sun_sms_runtime::SmsRuntimeMedia;
 
 /// Exact SHA-1 identities with verified Sega Standard mapper, battery-backed 8 KiB SRAM.
