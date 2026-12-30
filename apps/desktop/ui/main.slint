@@ -23,6 +23,27 @@ export component MainWindow inherits Window {
     in-out property <string> diagnostic-operation: "";
     in-out property <string> diagnostic-chronos: "";
     in-out property <string> input-status: "Teclado aguardando entrada";
+    in-out property <string> controls-sdl-status: "SDL3 HIDAPI inicializando…";
+    in-out property <int> controls-active-player: 1;
+    in-out property <[string]> controls-source-options: ["Automático", "Teclado", "Desativado"];
+    in-out property <string> controls-selected-source: "Automático";
+    in-out property <string> controls-active-profile: "Padrão";
+    in-out property <string> controls-capture-action: "";
+    in-out property <string> gamepad-up: "D-Pad ↑";
+    in-out property <string> gamepad-down: "D-Pad ↓";
+    in-out property <string> gamepad-left: "D-Pad ←";
+    in-out property <string> gamepad-right: "D-Pad →";
+    in-out property <string> gamepad-button-1: "Sul (A / ✕ / B)";
+    in-out property <string> gamepad-button-2: "Leste (B / ○ / C)";
+    in-out property <string> gamepad-pause: "Start / Options";
+    in-out property <bool> gamepad-use-left-stick: true;
+    in-out property <int> gamepad-deadzone: 30;
+    in-out property <bool> pad-live-up: false;
+    in-out property <bool> pad-live-down: false;
+    in-out property <bool> pad-live-left: false;
+    in-out property <bool> pad-live-right: false;
+    in-out property <bool> pad-live-b1: false;
+    in-out property <bool> pad-live-b2: false;
     in-out property <string> input-key-up: "↑";
     in-out property <string> input-key-down: "↓";
     in-out property <string> input-key-left: "←";
@@ -41,6 +62,7 @@ export component MainWindow inherits Window {
     in-out property <string> pixel-filter: "nearest";
     in-out property <bool> show-fps: true;
     in-out property <string> fps-text: "";
+    in-out property <string> hud-notice: "";
     in-out property <bool> audio-enabled: true;
     in-out property <int> audio-volume: 85;
     in-out property <bool> audio-muted: false;
@@ -203,6 +225,7 @@ export component MainWindow inherits Window {
                         pixel-filter: root.pixel-filter;
                         show-fps: root.show-fps;
                         fps-text: root.fps-text;
+                        hud-notice: root.hud-notice;
                     }
                 }
 
@@ -248,6 +271,27 @@ export component MainWindow inherits Window {
                     diagnostic-operation: root.diagnostic-operation;
                     diagnostic-chronos: root.diagnostic-chronos;
                     input-status: root.input-status;
+                    controls-sdl-status: root.controls-sdl-status;
+                    controls-active-player: root.controls-active-player;
+                    controls-source-options: root.controls-source-options;
+                    controls-selected-source: root.controls-selected-source;
+                    controls-active-profile: root.controls-active-profile;
+                    controls-capture-action: root.controls-capture-action;
+                    gamepad-up: root.gamepad-up;
+                    gamepad-down: root.gamepad-down;
+                    gamepad-left: root.gamepad-left;
+                    gamepad-right: root.gamepad-right;
+                    gamepad-button-1: root.gamepad-button-1;
+                    gamepad-button-2: root.gamepad-button-2;
+                    gamepad-pause: root.gamepad-pause;
+                    gamepad-use-left-stick: root.gamepad-use-left-stick;
+                    gamepad-deadzone: root.gamepad-deadzone;
+                    pad-live-up: root.pad-live-up;
+                    pad-live-down: root.pad-live-down;
+                    pad-live-left: root.pad-live-left;
+                    pad-live-right: root.pad-live-right;
+                    pad-live-b1: root.pad-live-b1;
+                    pad-live-b2: root.pad-live-b2;
                     keyboard-key-options: root.keyboard-key-options;
                     keyboard-up: root.input-key-up;
                     keyboard-down: root.input-key-down;

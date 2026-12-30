@@ -1,5 +1,7 @@
 use crate::audio_output::AudioDspSettings;
+use crate::input::GamepadMapping;
 use std::{collections::BTreeMap, env, fs, io, path::PathBuf};
+use sun_host_sdl3::GamepadButton;
 use sun_sms_firmware::{SmsFirmwareId, SmsFirmwareScanEntry, SmsFirmwareScanStatus};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +43,14 @@ pub struct Preferences {
     pub keyboard_right: String,
     pub keyboard_button_1: String,
     pub keyboard_button_2: String,
+    /// Per-player input source selection: "Automático", "Teclado", "Desativado", or gamepad label.
+    pub player1_input_source: String,
+    pub player2_input_source: String,
+    /// Per-player SDL3 gamepad fallback mappings for standard SMS controllers.
+    pub player1_gamepad: GamepadMapping,
+    pub player2_gamepad: GamepadMapping,
+    /// Separate persisted mappings per distinct physical peripheral (`profile_key` -> mapping).
+    pub gamepad_profiles: BTreeMap<String, GamepadMapping>,
 }
 
 /// Keyboard labels accepted by the preferences parser and exposed by the GUI selectors.
@@ -81,6 +91,11 @@ impl Default for Preferences {
             keyboard_right: "→".to_owned(),
             keyboard_button_1: "Z".to_owned(),
             keyboard_button_2: "X".to_owned(),
+            player1_input_source: "Automático".to_owned(),
+            player2_input_source: "Automático".to_owned(),
+            player1_gamepad: GamepadMapping::default(),
+            player2_gamepad: GamepadMapping::default(),
+            gamepad_profiles: BTreeMap::new(),
         }
     }
 }
@@ -199,6 +214,23 @@ impl Preferences {
                     "button_2" => preferences.keyboard_button_2 = value.to_owned(),
                     _ => {}
                 }
+            } else if key == "player1_input_source" && !value.trim().is_empty() {
+                preferences.player1_input_source = value.to_owned();
+            } else if key == "player2_input_source" && !value.trim().is_empty() {
+                preferences.player2_input_source = value.to_owned();
+            } else if let Some(field) = key.strip_prefix("player1_gamepad_") {
+                parse_gamepad_mapping_field(&mut preferences.player1_gamepad, field, value);
+            } else if let Some(field) = key.strip_prefix("player2_gamepad_") {
+                parse_gamepad_mapping_field(&mut preferences.player2_gamepad, field, value);
+            } else if let Some(rest) = key.strip_prefix("gamepad_profile.")
+                && let Some((profile_key, field)) = rest.rsplit_once('.')
+                && !profile_key.is_empty()
+            {
+                let entry = preferences
+                    .gamepad_profiles
+                    .entry(profile_key.to_owned())
+                    .or_default();
+                parse_gamepad_mapping_field(entry, field, value);
             }
         }
         if !preferences.keyboard_bindings_valid() {
@@ -255,7 +287,37 @@ impl Preferences {
                 contents.push_str(&format!("firmware_selection_{key}={value}\n"));
             }
         }
+        contents.push_str(&format!(
+            "player1_input_source={}\nplayer2_input_source={}\n",
+            self.player1_input_source, self.player2_input_source
+        ));
+        write_gamepad_mapping_fields(&mut contents, "player1_gamepad", &self.player1_gamepad);
+        write_gamepad_mapping_fields(&mut contents, "player2_gamepad", &self.player2_gamepad);
+        for (profile_key, mapping) in &self.gamepad_profiles {
+            write_gamepad_profile_fields(&mut contents, profile_key, mapping);
+        }
         fs::write(path, contents)
+    }
+
+    /// Return the persisted mapping for a specific physical peripheral, or default if new.
+    pub fn gamepad_mapping_for_profile(&self, profile_key: &str) -> GamepadMapping {
+        self.gamepad_profiles
+            .get(profile_key)
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Return a mutable mapping for a specific physical peripheral, inserting default if new.
+    pub fn gamepad_mapping_for_profile_mut(&mut self, profile_key: &str) -> &mut GamepadMapping {
+        self.gamepad_profiles
+            .entry(profile_key.to_owned())
+            .or_default()
+    }
+
+    /// Reset a specific peripheral's mapping back to defaults.
+    pub fn reset_gamepad_profile(&mut self, profile_key: &str) {
+        self.gamepad_profiles
+            .insert(profile_key.to_owned(), GamepadMapping::default());
     }
 
     /// Snapshot the current persisted host audio DSP preferences.
@@ -470,6 +532,57 @@ pub fn clear_firmware_scan_cache() {
     if let Some(path) = firmware_scan_cache_path() {
         let _ = fs::remove_file(path);
     }
+}
+
+fn parse_gamepad_mapping_field(mapping: &mut GamepadMapping, field: &str, value: &str) {
+    match field {
+        "up" | "down" | "left" | "right" | "button1" | "button2" | "pause" => {
+            if let Some(button) = GamepadButton::from_key(value) {
+                mapping.set_action(field, button);
+            }
+        }
+        "use_left_stick" if matches!(value, "true" | "false") => {
+            mapping.use_left_stick = value == "true";
+        }
+        "deadzone" => {
+            if let Ok(pct) = value.parse::<u8>()
+                && (10..=80).contains(&pct)
+            {
+                mapping.deadzone_percent = pct;
+            }
+        }
+        _ => {}
+    }
+}
+
+fn write_gamepad_mapping_fields(out: &mut String, prefix: &str, mapping: &GamepadMapping) {
+    out.push_str(&format!(
+        "{prefix}_up={}\n{prefix}_down={}\n{prefix}_left={}\n{prefix}_right={}\n{prefix}_button1={}\n{prefix}_button2={}\n{prefix}_pause={}\n{prefix}_use_left_stick={}\n{prefix}_deadzone={}\n",
+        mapping.up.key(),
+        mapping.down.key(),
+        mapping.left.key(),
+        mapping.right.key(),
+        mapping.button_1.key(),
+        mapping.button_2.key(),
+        mapping.console_pause.key(),
+        mapping.use_left_stick,
+        mapping.deadzone_percent,
+    ));
+}
+
+fn write_gamepad_profile_fields(out: &mut String, profile_key: &str, mapping: &GamepadMapping) {
+    out.push_str(&format!(
+        "gamepad_profile.{profile_key}.up={}\ngamepad_profile.{profile_key}.down={}\ngamepad_profile.{profile_key}.left={}\ngamepad_profile.{profile_key}.right={}\ngamepad_profile.{profile_key}.button1={}\ngamepad_profile.{profile_key}.button2={}\ngamepad_profile.{profile_key}.pause={}\ngamepad_profile.{profile_key}.use_left_stick={}\ngamepad_profile.{profile_key}.deadzone={}\n",
+        mapping.up.key(),
+        mapping.down.key(),
+        mapping.left.key(),
+        mapping.right.key(),
+        mapping.button_1.key(),
+        mapping.button_2.key(),
+        mapping.console_pause.key(),
+        mapping.use_left_stick,
+        mapping.deadzone_percent,
+    ));
 }
 
 fn serialize_firmware_scan_cache(directory: &str, entries: &[SmsFirmwareScanEntry]) -> String {

@@ -7,6 +7,7 @@ export component VideoSurface inherits Rectangle {
     in property <string> pixel-filter: "nearest";
     in property <bool> show-fps: true;
     in property <string> fps-text: "";
+    in property <string> hud-notice: "";
 
     private property <length> source-width: root.crop-left-column ? 248px : 256px;
     private property <length> source-height: root.has-frame && root.frame-image.height > 0 ? root.frame-image.height * 1px : 192px;
@@ -62,6 +63,28 @@ export component VideoSurface inherits Rectangle {
             Text { text: "Nenhum quadro foi publicado pelo runtime SMS."; color: #8ea2b5; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
             Rectangle { height: 1px; width: 80%; background: #263646; }
             Text { text: "Proporção: " + root.aspect-ratio + (root.integer-scale ? " · Escala inteira" : "") + " · Filtro: " + root.pixel-filter; color: #71869a; font-size: 10px; horizontal-alignment: center; }
+        }
+    }
+
+    if root.hud-notice != "": Rectangle {
+        x: 10px;
+        y: 10px;
+        width: min(root.width - 110px, notice-label.preferred-width + 16px);
+        height: 22px;
+        border-radius: 5px;
+        background: #080f18cc;
+        border-width: 1px;
+        border-color: #2f465c;
+        notice-label := Text {
+            text: root.hud-notice;
+            color: #f2ad5c;
+            font-size: 11px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            width: 100%;
+            height: 100%;
         }
     }
 
