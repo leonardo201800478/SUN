@@ -1,4 +1,4 @@
-> **Atualização de estado — 30/12/2026:** a sessão de áudio PSG, DSP/resampling e saída WASAPI foram integradas no desktop pela PR #2244. O limite de escrita PSG em produção `$7F` permanece bloqueado por `PsgWriteOrderingUnresolved`; portanto, a integração host não prova que software de jogo possa programar o PSG no runtime. O caminho N02 e a fase de write continuam sob seus contratos específicos. O estado operacional geral está em [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md).
+> **Atualização de estado — 30/12/2026:** a sessão de áudio PSG, DSP/resampling e saída WASAPI foram integradas no desktop pela PR #2244. O perfil `SMS1_NTSC_JAPAN` admite writes PSG na janela low-byte `$40-$7F` por registry separado de software-compatibility; isso não prova edge física nem generaliza para outros perfis. O caminho N02 e a fase de write continuam sob seus contratos específicos. O estado operacional geral está em [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md).
 
 ---
 
