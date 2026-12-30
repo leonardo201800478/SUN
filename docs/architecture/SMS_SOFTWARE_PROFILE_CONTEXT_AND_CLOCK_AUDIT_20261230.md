@@ -45,6 +45,12 @@ File: `crates/device-contracts/src/lib.rs`
 
 The separate software-compatibility I/O registry selectors are explicitly bound to `SMS1_COMPATIBILITY_PROFILE` and `SMS1_COMPATIBILITY_MODEL`. The physical nine-field registry remains separate and empty.
 
+### FACT — profile contract version versus evidence-record revision
+
+- The runtime software profile and `SMS1_COMPATIBILITY_PROFILE` use profile contract version 1.
+- The PSG I/O evidence record carries source revision `SMS1-PSG-IO-20261227-r2`.
+- The PSG compatibility document's previous header called this “profile contract revision 2”; it has been clarified to “evidence-record revision r2” so it does not imply that the runtime `ProfileIdentity` contract version is 2.
+
 ## 3. Inference and risk
 
 **INFERENCE — cross-profile authorization risk:** a session selected as SMS2 or another market/region may satisfy the SMS1 software-compatibility context predicate because its context identity is hardcoded to SMS1. That can make SMS1-only I/O records resolvable in a context that the UI/profile layer presents as another profile.
