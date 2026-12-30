@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026 (PR #2244):** a sessão de áudio desktop, DSP/resampling e worker WASAPI estão conectados para o caminho de captura PSG já disponível. Não confundir essa integração de entrega com aceitação de escritas de produção na porta PSG `$7F`: a autorização/ordenação de write permanece `PsgWriteOrderingUnresolved` no contrato atual. Assim, não se declara que jogos comerciais conseguem programar o PSG e produzir gameplay PCM de ponta a ponta. Use [SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md](SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md) para o pipeline host e [PSG_SMS1_001.md](PSG_SMS1_001.md) para os limites de write admission.
+
+---
+
 # SMS1 PSG — digital state core 001
 
 **Status:** deterministic device-local digital core with caller-owned per-tick digital output snapshots; partial CHRONOS T-state advancement and bounded capture are implemented in `sun-sms-machine`; production PSG I/O remains blocked, while PCM/DSP and WASAPI adapter crates exist without gameplay/desktop connection
