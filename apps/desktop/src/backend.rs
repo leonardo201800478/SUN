@@ -269,6 +269,7 @@ impl SmsDesktopWorker {
     /// Start a session with an explicit firmware-backed or compatibility-bypass boot path.
     /// When `media` is `None`, a catalog firmware must be selected; the BIOS boots
     /// directly and launches any built-in game stored in BIOS memory.
+    #[allow(clippy::too_many_arguments)]
     pub fn start_with_boot_mode(
         media: Option<SmsRuntimeMedia>,
         profile: SmsSoftwareProfile,
