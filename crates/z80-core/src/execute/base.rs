@@ -348,8 +348,9 @@ mod tests {
     use super::dispatch_m1_t4;
     use crate::{
         Execution, InternalTStatePhase, M1Phase, M1Prefix, M1Purpose, M1State, MemoryReadPhase,
-        MemoryReadPurpose, MemoryWritePhase, MemoryWritePurpose, Z80, Z80ArchitecturalState,
-        Z80Error, Z80Registers,
+        MemoryReadPurpose, MemoryReadState, MemoryWritePhase, MemoryWritePurpose,
+        RetCcNotTakenState, RetCcTakenPreReadState, Z80, Z80ArchitecturalState, Z80Error,
+        Z80Registers,
     };
 
     fn sampled_base_m1(opcode: u8) -> M1State {
