@@ -21,7 +21,8 @@ A guia **Diretórios** centraliza os caminhos selecionados pelo usuário e persi
 - As preferências são salvas em `preferences.ini`, mantendo compatibilidade com arquivos antigos: chaves ausentes recebem valor vazio.
 - **Padrão** limpa a preferência. Para ROMs, isso devolve ao seletor nativo o diretório inicial padrão; para BIOS, também invalida o cache de scan e limpa as entradas exibidas.
 - O caminho de ROM configurado é usado apenas como diretório inicial do diálogo de abertura. O carregamento continua passando pelo fluxo normal de validação de mídia.
-- Os caminhos de Save States, SRAM, controles e shaders são somente configuração até que os respectivos serviços sejam integrados. Não há criação automática de arquivos, gravação ou leitura nesses destinos nesta etapa.
+- SRAM: o runtime recebe capacidade apenas para fingerprints SHA-1 verificados. O arquivo é nomeado pelo stem da ROM (`Phantasy Star.sms` → `Phantasy Star.srm`) dentro do diretório configurado; sem diretório configurado, usa `%APPDATA%/SUN/saves` no Windows. O conteúdo é validado pelo tamanho esperado e salvo no stop/reset do worker. Não há I/O no caminho temporal da emulação.
+- Save States, perfis de controles e shaders continuam apenas configuráveis; seus serviços de leitura/gravação ainda não estão conectados.
 
 ## Limites arquiteturais
 
@@ -30,3 +31,11 @@ A GUI e o host desktop gerenciam seleção e persistência de caminhos. Serviço
 ## Validação
 
 Os testes de preferências cobrem defaults, parsing das seis chaves, leitura por chave estável, atualização e rejeição de chave desconhecida. O CI da PR deve validar Slint, Rust, Clippy, testes e build do workspace.
+
+## SRAM de cartucho
+
+O desktop reconhece somente identidades verificadas de SRAM Sega Standard com bateria, usando SHA-1 exato. As variantes comerciais verificadas de Phantasy Star (EUA/Europa, Brasil e Japão) e outros títulos auditados recebem 8 KiB. Variantes evidence-only, hacks não catalogados, RAM volátil e ROMs desconhecidas não recebem SRAM persistente automaticamente.
+
+Os arquivos usam o nome-base do arquivo de ROM e a extensão .srm, por exemplo Phantasy Star.sms gera Phantasy Star.srm. O conteúdo bruto deve ter exatamente a capacidade declarada; arquivos com tamanho incompatível geram erro e não são zerados/substituídos silenciosamente. A gravação ocorre em arquivo temporário no mesmo diretório e depois é renomeada. O worker salva em Stop e Reset; encerramento abrupto do processo ainda pode perder alterações posteriores ao último save.
+
+A capacidade de SRAM é fornecida ao runtime a partir da identidade verificada. O mapper, o barramento e CHRONOS não executam operações de filesystem.
