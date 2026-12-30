@@ -125,7 +125,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: \${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install pinned Rust toolchain
@@ -139,8 +139,8 @@ jobs:
       - name: Prepare exact baseline worktree
         shell: pwsh
         env:
-          BASE_SHA: \${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: \${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           $actual = (git rev-parse HEAD).Trim()
           if ($actual -ne $env:HEAD_SHA) { throw "Candidate checkout mismatch: expected $env:HEAD_SHA, got $actual." }
@@ -159,7 +159,7 @@ jobs:
       - name: Build exact baseline and candidate benchmark executables
         shell: pwsh
         env:
-          BASE_SHA: \${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP "sun-runtime-baseline"
           $targetDir = Join-Path $env:GITHUB_WORKSPACE "target\runtime-ab-shared"
@@ -183,8 +183,8 @@ jobs:
       - name: Run three interleaved baseline/candidate benchmark pairs
         shell: pwsh
         env:
-          BASE_SHA: \${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: \${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP "sun-runtime-baseline"
           $baseExe = Join-Path $env:GITHUB_WORKSPACE "sms-runtime-bench-base.exe"
@@ -322,7 +322,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sun-v2-sms-runtime-mainline-ab-\${{ github.event.pull_request.head.sha }}
+          name: sun-v2-sms-runtime-mainline-ab-${{ github.event.pull_request.head.sha }}
           path: |
             sms-runtime-mainline-ab-environment.txt
             sms-runtime-mainline-ab-*.csv
