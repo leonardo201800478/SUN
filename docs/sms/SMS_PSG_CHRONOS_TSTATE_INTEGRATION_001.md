@@ -1,6 +1,6 @@
 # SMS PSG / CHRONOS T-state integration 001
 
-**Status:** IMPLEMENTED / MERGED — CHRONOS-owned PSG clock advancement and bounded timestamped capture; production profile-specific PSG writes are separately admitted under `SMS1_NTSC_JAPAN`. Not complete hardware fidelity or universal gameplay acceptance.
+**Status:** IMPLEMENTED / MERGED — CHRONOS-owned PSG clock advancement and bounded timestamped capture; profile-specific PSG writes are admitted under `SMS1_NTSC_JAPAN` by the separate software-compatibility registry. Not complete hardware fidelity or universal gameplay acceptance.
 
 ## Scope
 
