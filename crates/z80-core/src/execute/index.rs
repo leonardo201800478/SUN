@@ -102,8 +102,8 @@ pub(crate) fn dispatch_half_register_m1_t4(
 mod tests {
     use super::dispatch_half_register_m1_t4;
     use crate::{
-        Execution, M1Phase, M1Prefix, M1Purpose, M1State, Z80, Z80ArchitecturalState,
-        Z80Error, Z80Registers,
+        Execution, M1Phase, M1Prefix, M1Purpose, M1State, Z80, Z80ArchitecturalState, Z80Error,
+        Z80Registers,
     };
 
     fn sampled_index_m1(prefix: M1Prefix, opcode: u8) -> M1State {
@@ -120,9 +120,13 @@ mod tests {
         }
     }
 
-    fn cpu() -> Z80 {
+    fn make_cpu() -> Z80 {
         let mut cpu = Z80::new_with_identity_and_architectural_state(
-            Z80Registers { pc: 0x4001, a: 0x20, ..Z80Registers::default() },
+            Z80Registers {
+                pc: 0x4001,
+                a: 0x20,
+                ..Z80Registers::default()
+            },
             Z80ArchitecturalState::synthetic_zeroed(),
             7,
             3,
@@ -134,7 +138,7 @@ mod tests {
     #[test]
     fn indexed_half_register_transfer_is_dispatched_for_ix_and_iy() {
         for prefix in [M1Prefix::IndexIx, M1Prefix::IndexIy] {
-            let mut cpu = cpu();
+            let mut cpu = make_cpu();
             if prefix == M1Prefix::IndexIx {
                 cpu.architectural_state.ix = 0x1234;
             } else {
