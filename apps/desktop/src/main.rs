@@ -7,6 +7,7 @@ mod firmware_manager;
 mod input;
 mod media;
 mod preferences;
+mod sram_store;
 mod telemetry;
 pub mod video_presenter;
 
@@ -684,6 +685,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 sprite_mode,
                                 initial_controller_input,
                                 boot_mode,
+                                sram_store::effective_directory(&command_preferences.borrow().sram_directory),
                                 if command_preferences.borrow().audio_enabled {
                                     sun_audio_policy::AudioProcessingMode::Enabled
                                 } else {
