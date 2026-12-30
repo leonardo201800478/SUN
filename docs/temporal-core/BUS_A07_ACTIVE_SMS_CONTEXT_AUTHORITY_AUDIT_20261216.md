@@ -112,4 +112,4 @@ Depois dessa ADR, implementar somente a emissão/consumo de capability para o PS
 
 ## 8. Gates
 
-R5 aprovado. G0 PASS. G1 DEFERRED até runtime SMS executável. G2 PARTIAL/OPEN. G3 em andamento, sem runtime SMS executável. G4–G7 NOT RUN. SG-1000 permanece posterior à estabilização SMS.
+R5 aprovado. G0 PASS. G1 DEFERRED e G3 sem runtime SMS executável eram estados do baseline de 16/12; o runtime SMS executável e a composição limitada foram integrados posteriormente. Isso não fecha automaticamente G1/G3 nem os gates de hardware físico; reavaliar apenas com evidência atual e contratos próprios. G2 permanece sujeito às limitações de autorização e G4–G7 não são promovidos por esta nota. SG-1000 permanece posterior à estabilização SMS.
