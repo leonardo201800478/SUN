@@ -483,19 +483,6 @@ impl Preferences {
         self.keyboard_button_2 = "X".to_owned();
     }
 
-    /// Read one managed directory by its stable UI/command key.
-    pub fn directory(&self, key: &str) -> Option<&str> {
-        match key {
-            "roms" => Some(&self.roms_directory),
-            "bios" => Some(&self.firmware_directory),
-            "save_states" => Some(&self.save_state_directory),
-            "sram" => Some(&self.sram_directory),
-            "controls" => Some(&self.controls_directory),
-            "shaders" => Some(&self.shaders_directory),
-            _ => None,
-        }
-    }
-
     /// Update one managed directory. Empty values restore the application default.
     pub fn set_directory(&mut self, key: &str, path: String) -> bool {
         let target = match key {
