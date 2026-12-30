@@ -1,3 +1,7 @@
+> **BASELINE HISTÓRICA — 24/12/2026.** Este relatório continua válido apenas para o workload sintético, build, ferramenta e SHAs indicados no próprio documento. Não representa desempenho da main atual nem execução de jogo comercial. Resultados posteriores de benchmarks também devem ser classificados por workload e SHA; não comparar diretamente métricas sintéticas distintas nem converter FPS sintético em compatibilidade/gameplay.
+
+---
+
 # SMS Runtime Integrated Benchmark — 2026-12-24
 
 **Status:** reproducible synthetic benchmark baseline; measurement only. This report does not approve G6 or `SMS_PERF_BUDGET_001`.
