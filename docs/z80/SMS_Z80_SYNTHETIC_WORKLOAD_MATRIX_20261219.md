@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** o runtime SMS V2 executável e harnesses sintéticos estão presentes; a antiga ausência de runtime não é mais o status atual. Os workloads sintéticos e métricas deste documento continuam válidos somente para os SHAs/configurações indicados e não provam gameplay nem desempenho de jogos comerciais. F1 Z80 está fechada em escopo limitado pela PR #2223; cobertura ampla/F2 permanece separada.
+
+---
+
 > **Estado:** artefato histórico de workload sintético (19/12/2026). Para cobertura atual e status de implementação, use `Z80_OPCODE_MATRIX_20261225.tsv`; as referências de progresso por fatia foram consolidadas em `Z80_COMPLETION_TRACKING_PLAN_20261226.md`.
 
 # SUN V2 — SMS Z80 deterministic synthetic workload and coverage matrix
