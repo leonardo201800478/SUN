@@ -168,3 +168,31 @@ The first candidate experiment (HEAD `b6167823c398deaa15a5522307bcdab7533215ad`)
 **18 ms observation:** the local approximately 18 ms report remains an **OBSERVATION**, not reproduced. The candidate CHRONOS inclusive span totals approximately 34.13 ms across 101 synthetic frames (about 0.338 ms per synthetic frame). This does not refute a full-game measurement: the benchmark uses only four T-states per scanline and is not representative of the full SMS frame workload.
 
 The SMS1 VDP-specific mainline A/B job remained **SKIPPED** in this workflow and is not counted as PASS. No 60 FPS or physical hardware-timing claim is made from these synthetic measurements.
+
+## Addendum — latest exact-SHA runtime A/B rerun (2026-12-30)
+
+- **Candidate SHA:** `945768b3c96da58f8d8672933084a9ca7079a96e`
+- **Baseline SHA:** `0c8b7926366281d657e5f5a3fc31730f59097c12`
+- **Workflow:** `52669349212` — PASS
+- **Host:** Windows x64, AMD EPYC 9V45 96-Core Processor
+- **Toolchain:** rustc 1.100.1
+- **Method:** three interleaved baseline/candidate pairs; 101 measured samples per stage; identical candidate harness on both revisions, with only the VDP display-enable fixture normalized to the baseline renderer's polarity.
+
+| Metric | Baseline mean (ns) | Candidate mean (ns) | Mean delta |
+|---|---:|---:|---:|
+| Z80 completion | 86 | 81 | -5.81% |
+| Bus memory endpoint | 43 | 43 | 0.00% |
+| PSG input clock | 42 | 39 | -7.14% |
+| VDP scanline render | 1,333 | 1,256 | -5.78% |
+| Machine runtime slice | 394,541 | 406,832 | +3.12% |
+| PSG capture run | 392,051 | 409,180 | +4.37% |
+| Audio DSP | 1,716 | 1,674 | -2.45% |
+| VDP frame path | 777,011 | 734,538 | -5.47% |
+| Presenter pack | 29,723 | 30,271 | +1.84% |
+| Integrated machine frame | 751,680 | 750,079 | -0.21% |
+
+`chronos_grant_path_inclusive` is **BOUNDARY_CHANGED** and its percentage delta is intentionally suppressed because the candidate span includes the PSG preflight callback while the baseline span does not. Its reported means (150 ns baseline, 142 ns candidate) are not comparable.
+
+The integrated machine-frame mean is effectively neutral (-0.21%). The VDP scanline and frame-path stages improve in this synthetic workload, while the machine runtime slice and PSG capture stage move slightly upward. These results do not establish a gameplay throughput gain, 60 FPS in real software, stable audio, or physical hardware timing. They do establish that reverting descriptor compaction returned the bus-memory endpoint to neutral while retaining a small measured improvement in the integrated frame path.
+
+The local approximately 18 ms CHRONOS observation remains unreproduced and must not be inferred from these per-grant synthetic measurements.
