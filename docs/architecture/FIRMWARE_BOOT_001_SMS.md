@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026 (PR #2243):** o desktop agora integra seleção/scan de firmware, preferências de console/região e o caminho BIOS-only descrito na PR #2243. Isso não fecha automaticamente o contrato normativo de boot físico desta especificação: aceitação de identidade física, mapeamento/visibilidade por perfil, reset elétrico, handoff e execução de firmware interno continuam sujeitos às evidências e gates próprios. Diferenciar o caminho de compatibilidade por software `SMS1_NTSC_JAPAN` de boot de fidelidade física. Consulte [BOOT_PROFILE_001_SMS.md](BOOT_PROFILE_001_SMS.md) e [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # FIRMWARE-001 / BOOT-001 — SMS firmware-first boot contract
 
 **Status:** decision accepted; immutable firmware image identity/validation foundation is implemented in PR #1941; firmware-first machine boot integration remains pending
