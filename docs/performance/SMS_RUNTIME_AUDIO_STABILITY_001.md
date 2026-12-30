@@ -1,7 +1,7 @@
 # SUN V2 — SMS runtime audio stability diagnostic
 
-**Date:** 2026-12-29  
-**Status:** source audit and hypotheses; no audio correction is claimed  
+**Date:** 2026-12-29
+**Status:** source audit and hypotheses; no audio correction is claimed
 **Scope:** PSG digital capture, PCM conversion, WASAPI output queue and host consumption
 
 ## 1. Evidence classification
