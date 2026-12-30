@@ -82,7 +82,7 @@ A FACT about the Z80 bus does not automatically become a FACT about the receivin
 - **Device acceptance / irreversibility:** **UNKNOWN** at the RAM-chip latch boundary in the evidence set inspected. The Sega schematic shows WE/CE/control connectivity but not the RAM's internal acceptance timing. Do not equate the external WR envelope with a proven irreversible RAM edge.
 - **Cancellation:** before the first supported destination effect, subject to A(E). After the destination effect may have occurred but its edge is unresolved, do not speculate that cancellation is safe.
 - **Effects already applied:** RAM byte may have changed; old/new value and exact destination must be represented if a supported transaction is resumed.
-- **Snapshot/replay:** preserve the RAM image or affected byte, pending transaction and effect ledger at one consistent cut. No full SMS machine snapshot is currently proven.
+- **Snapshot/replay:** preserve the RAM image or affected byte, pending transaction and effect ledger at one consistent cut. At this 12/12 baseline no full SMS machine snapshot was proven. PR #2152 later integrated a process-local SmsMachineSnapshotV1; a global CHRONOS coordinator/event-source snapshot remains outside that contract.
 - **Evidence:** Zilog UM008011-0816; Sega PAL VA1 schematic sheet 13.
 - **Limit:** no RAM datasheet/timing trace tied to every supported SMS1 board was established here.
 
