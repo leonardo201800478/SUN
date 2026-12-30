@@ -17,13 +17,13 @@ A guia **Diretórios** centraliza os caminhos selecionados pelo usuário e persi
 
 ## Comportamento
 
-- O SUN mantém seus dados graváveis fora da pasta de instalação. No Windows, a raiz padrão é `%APPDATA%/SUN Emulator V2`; no Linux, as configurações seguem `XDG_CONFIG_HOME` (ou `~/.config`) e os dados persistentes usam `~/.local/share/sun-emulator-v2`.
+- O SUN mantém seus dados graváveis fora da pasta de instalação. No Windows, a raiz de dados padrão é `%APPDATA%/SUN Emulator V2` (com fallback para `%LOCALAPPDATA%`); no Linux, os dados usam `$XDG_DATA_HOME/sun-emulator-v2` ou `~/.local/share/sun-emulator-v2`, enquanto `preferences.ini` e o cache de firmware permanecem na raiz de configuração (`XDG_CONFIG_HOME` ou `~/.config`).
 - Na primeira execução, o desktop cria automaticamente as pastas padrão necessárias sob a raiz de dados do usuário. Não depende de uma pasta `apps` nem de permissões de escrita na instalação.
 - As preferências são salvas em `preferences.ini`, mantendo compatibilidade com arquivos antigos. Caminhos vazios significam **usar o diretório padrão**, não desativar o recurso.
 - O seletor nativo permite escolher outro diretório. Essa opção serve para quem deseja mover bibliotecas ou saves para outro disco, pasta sincronizada em nuvem ou armazenamento externo; o padrão continua sendo gerenciado pelo SUN.
 - **Padrão** limpa a preferência. Para ROMs, isso devolve ao seletor nativo o diretório inicial padrão; para BIOS, também invalida o cache de scan e limpa as entradas exibidas.
 - O caminho de ROM configurado é usado apenas como diretório inicial do diálogo de abertura. O carregamento continua passando pelo fluxo normal de validação de mídia.
-- SRAM: o runtime recebe capacidade apenas para fingerprints SHA-1 verificados. O arquivo é nomeado pelo stem da ROM (`Phantasy Star.sms` → `Phantasy Star.srm`) dentro do diretório configurado; sem diretório personalizado, usa `%APPDATA%/SUN Emulator V2/Saves` no Windows. O conteúdo é validado pelo tamanho esperado e salvo no stop/reset do worker. Não há I/O no caminho temporal da emulação.
+- SRAM: o runtime recebe capacidade apenas para fingerprints SHA-1 verificados. O arquivo é nomeado pelo stem da ROM (`Phantasy Star.sms` → `Phantasy Star.srm`) dentro do diretório configurado; sem diretório personalizado, usa a pasta `Saves` sob a raiz de dados padrão do sistema operacional. O conteúdo é validado pelo tamanho esperado e salvo no stop/reset do worker. Não há I/O no caminho temporal da emulação.
 - Save States, perfis de controles e shaders continuam apenas configuráveis; seus serviços de leitura/gravação ainda não estão conectados.
 
 ## Limites arquiteturais
