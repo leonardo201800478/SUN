@@ -735,6 +735,35 @@ impl Z80ChronosBridge {
         io_read_authorization: Option<IoReadAuthorization>,
         interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
     ) -> Result<GrantDecision, BridgeError> {
+        match self.grant_next_tstate_with_device_authorizations_and_preflight(
+            constraints,
+            io_write_commit_plan,
+            io_read_authorization,
+            interrupt_ack_authorization,
+            |_| Ok::<(), core::convert::Infallible>(()),
+        )? {
+            Ok(decision) => Ok(decision),
+            Err(never) => match never {},
+        }
+    }
+
+    /// Single-pass variant of `grant_next_tstate_with_device_authorizations`.
+    ///
+    /// Runs `preflight(elapsed_cycles)` once after planning and previewing the
+    /// exact local clock edge, strictly before committing virtual time or
+    /// admitting a bus transaction. If `preflight` returns `Err`, no time, CPU
+    /// or adapter state is mutated.
+    pub fn grant_next_tstate_with_device_authorizations_and_preflight<E, F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        io_write_commit_plan: Option<CommitPlan>,
+        io_read_authorization: Option<IoReadAuthorization>,
+        interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
+        preflight: F,
+    ) -> Result<Result<GrantDecision, E>, BridgeError>
+    where
+        F: FnOnce(u128) -> Result<(), E>,
+    {
         self.ensure_operational()?;
         if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
@@ -786,7 +815,7 @@ impl Z80ChronosBridge {
                 adapter_owner,
                 adapter_generation,
             )? {
-                return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
+                return Ok(Ok(GrantDecision::BlockedIoWriteBoundary { port_address }));
             }
             if let Some(port_address) = blocked_io_read_authorization(
                 action,
@@ -794,7 +823,9 @@ impl Z80ChronosBridge {
                 adapter_owner,
                 adapter_generation,
             )? {
-                return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
+                return Ok(Ok(GrantDecision::BlockedIoReadAuthorization {
+                    port_address,
+                }));
             }
             if blocked_interrupt_ack_authorization(
                 action,
@@ -802,13 +833,18 @@ impl Z80ChronosBridge {
                 adapter_owner,
                 adapter_generation,
             )? {
-                return Ok(GrantDecision::BlockedInterruptAcknowledgeAuthorization {
-                    transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
-                });
+                return Ok(Ok(
+                    GrantDecision::BlockedInterruptAcknowledgeAuthorization {
+                        transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
+                    },
+                ));
             }
 
             let plan =
                 plan_advance(current, current, constraints).map_err(|_| BridgeError::Plan)?;
+            if let Err(err) = preflight(0) {
+                return Ok(Err(err));
+            }
             if has_endpoint_obligation(plan) {
                 let reason = stop_reason_for_plan(plan).ok_or(BridgeError::Outcome)?;
                 if validate_outcome(
@@ -824,7 +860,10 @@ impl Z80ChronosBridge {
                     self.faulted = true;
                     return Err(BridgeError::Outcome);
                 }
-                return Ok(GrantDecision::StoppedAtEndpoint { at: current, plan });
+                return Ok(Ok(GrantDecision::StoppedAtEndpoint {
+                    at: current,
+                    plan,
+                }));
             }
 
             let id = self.next_grant_id;
@@ -859,7 +898,7 @@ impl Z80ChronosBridge {
             self.pending_endpoint = None;
             self.pending_plan = Some(plan);
             self.pending_grant = Some(grant);
-            return Ok(GrantDecision::Granted(grant));
+            return Ok(Ok(GrantDecision::Granted(grant)));
         }
 
         let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
@@ -867,7 +906,9 @@ impl Z80ChronosBridge {
             return Err(BridgeError::InstructionBoundaryPending);
         }
         if let Z80Action::InterruptAcknowledgeComplete { transaction_id, .. } = action {
-            return Ok(GrantDecision::BlockedInterruptServicePending { transaction_id });
+            return Ok(Ok(GrantDecision::BlockedInterruptServicePending {
+                transaction_id,
+            }));
         }
         let (adapter_owner, adapter_generation) = self.adapter.identity();
         if let Some(port_address) = blocked_io_write_boundary(
@@ -876,7 +917,7 @@ impl Z80ChronosBridge {
             adapter_owner,
             adapter_generation,
         )? {
-            return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
+            return Ok(Ok(GrantDecision::BlockedIoWriteBoundary { port_address }));
         }
         if let Some(port_address) = blocked_io_read_authorization(
             action,
@@ -884,7 +925,9 @@ impl Z80ChronosBridge {
             adapter_owner,
             adapter_generation,
         )? {
-            return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
+            return Ok(Ok(GrantDecision::BlockedIoReadAuthorization {
+                port_address,
+            }));
         }
         if blocked_interrupt_ack_authorization(
             action,
@@ -892,9 +935,11 @@ impl Z80ChronosBridge {
             adapter_owner,
             adapter_generation,
         )? {
-            return Ok(GrantDecision::BlockedInterruptAcknowledgeAuthorization {
-                transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
-            });
+            return Ok(Ok(
+                GrantDecision::BlockedInterruptAcknowledgeAuthorization {
+                    transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
+                },
+            ));
         }
 
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
@@ -913,6 +958,9 @@ impl Z80ChronosBridge {
                     expected: 0,
                     actual: cycles,
                 });
+            }
+            if let Err(err) = preflight(0) {
+                return Ok(Err(err));
             }
             self.clock
                 .commit_advance(preview)
@@ -937,12 +985,12 @@ impl Z80ChronosBridge {
                     .limiting_sources()
                     .contains(LimitSource::RequestedTarget)
             {
-                return Ok(GrantDecision::StoppedAtHorizon { at: plan.limit() });
+                return Ok(Ok(GrantDecision::StoppedAtHorizon { at: plan.limit() }));
             }
-            return Ok(GrantDecision::StoppedAtBoundary {
+            return Ok(Ok(GrantDecision::StoppedAtBoundary {
                 at: plan.limit(),
                 plan,
-            });
+            }));
         }
 
         if has_endpoint_obligation(plan) {
@@ -956,6 +1004,9 @@ impl Z80ChronosBridge {
                     expected: 1,
                     actual: cycles,
                 });
+            }
+            if let Err(err) = preflight(1) {
+                return Ok(Err(err));
             }
             self.clock
                 .commit_advance(preview)
@@ -978,7 +1029,7 @@ impl Z80ChronosBridge {
                 io_read_authorization,
                 interrupt_ack_authorization,
             });
-            return Ok(GrantDecision::StoppedAtEndpoint { at: target, plan });
+            return Ok(Ok(GrantDecision::StoppedAtEndpoint { at: target, plan }));
         }
 
         let id = self.next_grant_id;
@@ -993,6 +1044,9 @@ impl Z80ChronosBridge {
                 expected: 1,
                 actual: cycles,
             });
+        }
+        if let Err(err) = preflight(1) {
+            return Ok(Err(err));
         }
         self.clock
             .commit_advance(preview)
@@ -1026,7 +1080,7 @@ impl Z80ChronosBridge {
         };
         self.pending_plan = Some(plan);
         self.pending_grant = Some(grant);
-        Ok(GrantDecision::Granted(grant))
+        Ok(Ok(GrantDecision::Granted(grant)))
     }
 
     /// Record WAIT at the falling edge identified by the current Z80 action.

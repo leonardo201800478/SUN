@@ -1433,8 +1433,14 @@ impl SmsMachine {
                 None
             };
 
-            let step_result =
-                self.step_tstate_internal(constraints, wait_input, true, true, advance_psg_clock);
+            let step_result = self.step_tstate_internal(
+                Some(action),
+                constraints,
+                wait_input,
+                true,
+                true,
+                advance_psg_clock,
+            );
             if CAPTURE_PSG
                 && let Some(phase_before) = psg_phase_before
                 && phase_before == INPUT_CLOCK_DIVIDER - 1
@@ -1536,7 +1542,7 @@ impl SmsMachine {
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        self.step_tstate_internal(constraints, wait_input, true, true, false)
+        self.step_tstate_internal(None, constraints, wait_input, true, true, false)
     }
 
     /// Execute one T-state of the currently integrated SMS CPU/PSG path.
@@ -1550,7 +1556,7 @@ impl SmsMachine {
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        self.step_tstate_internal(constraints, wait_input, true, true, true)
+        self.step_tstate_internal(None, constraints, wait_input, true, true, true)
     }
 
     /// Read-only diagnostic variant; it neither commits RAM writes nor advances PSG.
@@ -1559,7 +1565,7 @@ impl SmsMachine {
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        self.step_tstate_internal(constraints, wait_input, false, false, false)
+        self.step_tstate_internal(None, constraints, wait_input, false, false, false)
     }
 
     /// Execute the remainder of one already-started instruction through CHRONOS.
@@ -1652,17 +1658,21 @@ impl SmsMachine {
 
     fn step_tstate_internal(
         &mut self,
+        pre_fetched_action: Option<Z80Action>,
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
         allow_system_ram_write: bool,
         _allow_io_write: bool,
         advance_psg_clock: bool,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        let action = self
-            .bridge
-            .cpu()
-            .next_action()
-            .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+        let action = match pre_fetched_action {
+            Some(action) => action,
+            None => self
+                .bridge
+                .cpu()
+                .next_action()
+                .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?,
+        };
 
         if let Z80Action::InstructionBoundary { opcode } = action {
             if wait_input.is_some() {
@@ -2126,37 +2136,8 @@ impl SmsMachine {
         };
 
         let z80_cycles_before = self.bridge.clock().total_cycles();
-        let expected_clock_cycles = self
-            .profile_recorder
-            .measure_work(ProfileMetric::Chronos, 1, || {
-                self.bridge.preview_next_tstate_clock_cycles(constraints)
-            })
-            .map_err(SmsMachineError::Bridge)?;
-        if expected_clock_cycles > 1 {
-            return Err(SmsMachineError::PsgClockAdvanceMismatch(
-                expected_clock_cycles,
-            ));
-        }
-        let psg_advance_cycles = if advance_psg_clock {
-            expected_clock_cycles
-        } else {
-            0
-        };
-        let psg_after_tstate = match psg_advance_cycles {
-            0 => self.psg,
-            1 => match self.prepare_psg_clock_candidate() {
-                Ok(candidate) => candidate,
-                Err(SmsMachineError::PsgClockUnresolved) => {
-                    return Ok(MachineStepOutcome::BlockUnresolved {
-                        reason: MachineStepBlockReason::PsgClockUnresolved,
-                    });
-                }
-                Err(error) => return Err(error),
-            },
-            unexpected => return Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
-        };
-
-        let mut psg_after_tstate = psg_after_tstate;
+        let mut expected_clock_cycles = 0_u128;
+        let mut psg_after_tstate = self.psg;
         let mut psg_write_committed = false;
         let mut io_write_committed = false;
 
@@ -2177,16 +2158,58 @@ impl SmsMachine {
             }
             _ => None,
         };
-        let grant_decision_result =
-            self.profile_recorder
-                .measure_work(ProfileMetric::Chronos, 1, || {
-                    self.bridge.grant_next_tstate_with_device_authorizations(
-                        constraints,
-                        io_write_commit_plan,
-                        io_read_authorization,
-                        interrupt_ack_authorization,
-                    )
-                });
+        let grant_decision_result = {
+            let (profile, bridge, psg) =
+                (&mut self.profile_recorder, &mut self.bridge, &self.psg);
+            let mut psg_profile_ns: Option<u64> = None;
+            let profiling = profile.is_enabled();
+            let preflight_res = profile.measure_work(ProfileMetric::Chronos, 1, || {
+                bridge.grant_next_tstate_with_device_authorizations_and_preflight(
+                    constraints,
+                    io_write_commit_plan,
+                    io_read_authorization,
+                    interrupt_ack_authorization,
+                    |cycles| {
+                        expected_clock_cycles = cycles;
+                        if cycles > 1 {
+                            return Err(SmsMachineError::PsgClockAdvanceMismatch(cycles));
+                        }
+                        if advance_psg_clock && cycles == 1 {
+                            let mut candidate = *psg;
+                            let started = profiling.then(std::time::Instant::now);
+                            let advance = candidate.advance_input_clocks(1);
+                            if let Some(started) = started {
+                                psg_profile_ns = Some(
+                                    started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64,
+                                );
+                            }
+                            match advance {
+                                Ok(_) => psg_after_tstate = candidate,
+                                Err(
+                                    sun_sms_psg::PsgError::Tone2NoiseClockBlocked
+                                    | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
+                                ) => return Err(SmsMachineError::PsgClockUnresolved),
+                                Err(error) => return Err(SmsMachineError::PsgClock(error)),
+                            }
+                        }
+                        Ok(())
+                    },
+                )
+            });
+            if let Some(elapsed_ns) = psg_profile_ns {
+                profile.record_work(ProfileMetric::Psg, elapsed_ns, 1);
+            }
+            match preflight_res {
+                Ok(Ok(decision)) => Ok(decision),
+                Ok(Err(SmsMachineError::PsgClockUnresolved)) => {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::PsgClockUnresolved,
+                    });
+                }
+                Ok(Err(error)) => return Err(error),
+                Err(error) => Err(error),
+            }
+        };
 
         let grant_decision = match grant_decision_result {
             Ok(decision) => decision,
@@ -3701,7 +3724,7 @@ mod tests {
         let mut machine = synthetic_machine_with(vec![0], 0, Z80Registers::default());
         let mut vdp_state = machine.vdp().snapshot();
         vdp_state.registers[0] = 0x06;
-        vdp_state.registers[1] = 0x00;
+        vdp_state.registers[1] = 0x40;
         vdp_state.registers[2] = 0xFF;
         vdp_state.registers[3] = 0xFF;
         vdp_state.registers[4] = 0x07;

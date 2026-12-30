@@ -226,16 +226,51 @@ fn interrupt_ack_authorization_valid(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CompactCommitPlan {
+    marker_id: u8,
+    boundary: BusBoundary,
+    evidence: EvidenceClass,
+}
+
+impl CompactCommitPlan {
+    const fn from_plan(plan: CommitPlan) -> Self {
+        Self {
+            marker_id: plan.marker_id,
+            boundary: plan.boundary,
+            evidence: plan.evidence,
+        }
+    }
+
+    const fn into_plan(self, authorization: Option<IoCommitAuthorization>) -> CommitPlan {
+        CommitPlan {
+            marker_id: self.marker_id,
+            boundary: self.boundary,
+            evidence: self.evidence,
+            authorization,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DescriptorAuthorization {
+    None,
+    IoWrite(IoCommitAuthorization),
+    IoRead(IoReadAuthorization),
+    InterruptAck {
+        authorization: InterruptAcknowledgeAuthorization,
+        mode: u8,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TransactionDescriptor {
     key: TransactionKey,
     operation: BusOperation,
     address: u16,
     write_data: Option<u8>,
-    io_read_authorization: Option<IoReadAuthorization>,
-    interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
-    interrupt_ack_mode: Option<u8>,
+    authorization: DescriptorAuthorization,
     sample_plans: [Option<SamplePlan>; MAX_MARKERS],
-    commit_plans: [Option<CommitPlan>; MAX_MARKERS],
+    commit_plans: [Option<CompactCommitPlan>; MAX_MARKERS],
     sample_count: u8,
     commit_count: u8,
     cancellable_after_sample: bool,
@@ -377,17 +412,37 @@ impl TransactionDescriptor {
             {
                 return Err(TransactionError::InvalidDescriptor);
             }
-            commits[index] = Some(plan);
+            commits[index] = Some(CompactCommitPlan::from_plan(plan));
         }
+
+        let authorization = match (
+            operation,
+            io_read_authorization,
+            interrupt_ack_authorization,
+            interrupt_ack_mode,
+        ) {
+            (BusOperation::IoWrite, _, _, _) => {
+                match commit_plans[0].authorization {
+                    Some(auth) => DescriptorAuthorization::IoWrite(auth),
+                    None => return Err(TransactionError::InvalidDescriptor),
+                }
+            }
+            (BusOperation::IoRead, Some(auth), _, _) => DescriptorAuthorization::IoRead(auth),
+            (BusOperation::InterruptAcknowledge, _, Some(auth), Some(mode)) => {
+                DescriptorAuthorization::InterruptAck {
+                    authorization: auth,
+                    mode,
+                }
+            }
+            _ => DescriptorAuthorization::None,
+        };
 
         Ok(Self {
             key,
             operation,
             address,
             write_data,
-            io_read_authorization,
-            interrupt_ack_authorization,
-            interrupt_ack_mode,
+            authorization,
             sample_plans: samples,
             commit_plans: commits,
             sample_count: sample_plans.len() as u8,
@@ -619,11 +674,17 @@ impl TransactionDescriptor {
     }
 
     pub const fn interrupt_ack_authorization(&self) -> Option<InterruptAcknowledgeAuthorization> {
-        self.interrupt_ack_authorization
+        match self.authorization {
+            DescriptorAuthorization::InterruptAck { authorization, .. } => Some(authorization),
+            _ => None,
+        }
     }
 
     pub const fn io_read_authorization(&self) -> Option<IoReadAuthorization> {
-        self.io_read_authorization
+        match self.authorization {
+            DescriptorAuthorization::IoRead(authorization) => Some(authorization),
+            _ => None,
+        }
     }
 
     /// Validate an operation-local I/O read capability without constructing a
@@ -643,7 +704,10 @@ impl TransactionDescriptor {
     }
 
     pub const fn interrupt_ack_mode(&self) -> Option<u8> {
-        self.interrupt_ack_mode
+        match self.authorization {
+            DescriptorAuthorization::InterruptAck { mode, .. } => Some(mode),
+            _ => None,
+        }
     }
 
     pub const fn sample_count(&self) -> u8 {
@@ -665,11 +729,17 @@ impl TransactionDescriptor {
     }
 
     fn commit_plan(&self, marker_id: u8) -> Option<(usize, CommitPlan)> {
+        let io_write_auth = match self.authorization {
+            DescriptorAuthorization::IoWrite(auth) => Some(auth),
+            _ => None,
+        };
         self.commit_plans
             .iter()
             .enumerate()
             .find_map(|(index, plan)| match plan {
-                Some(plan) if plan.marker_id == marker_id => Some((index, *plan)),
+                Some(plan) if plan.marker_id == marker_id => {
+                    Some((index, plan.into_plan(io_write_auth)))
+                }
                 _ => None,
             })
     }
@@ -683,6 +753,13 @@ impl TransactionDescriptor {
             BusOperation::MemoryWrite | BusOperation::IoWrite
         );
         if write_operation != self.write_data.is_some() {
+            return false;
+        }
+        let io_write_auth = match self.authorization {
+            DescriptorAuthorization::IoWrite(auth) => Some(auth),
+            _ => None,
+        };
+        if (self.operation == BusOperation::IoWrite) != io_write_auth.is_some() {
             return false;
         }
         for index in 0..MAX_MARKERS {
@@ -704,9 +781,10 @@ impl TransactionDescriptor {
             }
 
             if index < self.commit_count as usize {
-                let Some(plan) = self.commit_plans[index] else {
+                let Some(compact) = self.commit_plans[index] else {
                     return false;
                 };
+                let plan = compact.into_plan(io_write_auth);
                 if !boundary_evidence_valid(plan.boundary, plan.evidence)
                     || self.commit_plans[..index]
                         .iter()
@@ -733,7 +811,7 @@ impl TransactionDescriptor {
 
         match self.operation {
             BusOperation::IoRead => {
-                let Some(authorization) = self.io_read_authorization else {
+                let DescriptorAuthorization::IoRead(authorization) = self.authorization else {
                     return false;
                 };
                 io_read_authorization_valid(self.key, self.address, authorization)
@@ -746,16 +824,24 @@ impl TransactionDescriptor {
                     })
             }
             BusOperation::IoWrite => {
+                let DescriptorAuthorization::IoWrite(auth) = self.authorization else {
+                    return false;
+                };
                 self.sample_count == 0
                     && self.commit_count == 1
-                    && self.commit_plans[..self.commit_count as usize]
-                        .iter()
-                        .flatten()
-                        .all(|plan| io_commit_plan_valid(self.key, self.address, *plan))
+                    && self.commit_plans[0].is_some_and(|compact| {
+                        io_commit_plan_valid(
+                            self.key,
+                            self.address,
+                            compact.into_plan(Some(auth)),
+                        )
+                    })
             }
             BusOperation::InterruptAcknowledge => {
-                let (Some(authorization), Some(mode)) =
-                    (self.interrupt_ack_authorization, self.interrupt_ack_mode)
+                let DescriptorAuthorization::InterruptAck {
+                    authorization,
+                    mode,
+                } = self.authorization
                 else {
                     return false;
                 };
@@ -769,7 +855,7 @@ impl TransactionDescriptor {
                                 && plan.evidence == EvidenceClass::Inference
                         }))
             }
-            _ => self.interrupt_ack_authorization.is_none() && self.interrupt_ack_mode.is_none(),
+            _ => matches!(self.authorization, DescriptorAuthorization::None),
         }
     }
 }
@@ -1283,7 +1369,7 @@ impl PendingBusTransaction {
         if self.descriptor.operation == BusOperation::IoRead
             && (!self
                 .descriptor
-                .io_read_authorization
+                .io_read_authorization()
                 .is_some_and(|authorization| {
                     authorization.effect_disposition() == IoReadEffectDisposition::NoStateMutation
                 })
@@ -1468,7 +1554,7 @@ impl PendingBusTransaction {
             || (self.descriptor.operation == BusOperation::IoRead
                 && !self
                     .descriptor
-                    .io_read_authorization
+                    .io_read_authorization()
                     .is_some_and(|authorization| {
                         matches!(
                             authorization.effect_disposition(),

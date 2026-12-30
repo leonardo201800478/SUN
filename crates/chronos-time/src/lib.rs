@@ -290,12 +290,34 @@ impl ClockDomain {
     }
 
     /// Exact common-time coordinate of a future local edge; never rounds to a tick.
+    #[inline]
     pub fn edge_time_after(&self, index: u128) -> Result<RationalInstant, ClockError> {
         if index == 0 {
             return Err(ClockError::ZeroEdgeIndex);
         }
         let n = u128::from(self.ratio.numerator);
         let d = u128::from(self.ratio.denominator);
+        if n == 1 {
+            let whole_offset = if index == 1 {
+                // Invariant: self.state.phase < d.
+                d - self.state.phase
+            } else {
+                index
+                    .checked_mul(d)
+                    .and_then(|v| v.checked_sub(self.state.phase))
+                    .ok_or(ClockError::ArithmeticOverflow)?
+            };
+            let whole = self
+                .state
+                .time
+                .checked_add(whole_offset)
+                .ok_or(ClockError::ArithmeticOverflow)?;
+            return Ok(RationalInstant {
+                whole,
+                numerator: 0,
+                denominator: 1,
+            });
+        }
         let q = index / n;
         let r = index % n;
         let scaled = r.checked_mul(d).ok_or(ClockError::ArithmeticOverflow)?;
@@ -334,6 +356,7 @@ impl ClockDomain {
 }
 
 /// Convert elapsed common ticks into local cycles, preserving the exact remainder.
+#[inline]
 fn convert_elapsed(
     elapsed: u128,
     ratio: ClockRatio,
@@ -343,7 +366,26 @@ fn convert_elapsed(
     if phase >= den {
         return Err(ClockError::PhaseOutOfRange);
     }
+    if elapsed == 0 {
+        return Ok((0, phase));
+    }
     let num = u128::from(ratio.numerator);
+    if elapsed < den {
+        if num == 1 {
+            // phase < den <= u64::MAX and elapsed < den <= u64::MAX, so elapsed + phase cannot overflow u128.
+            let tail = elapsed + phase;
+            return if tail >= den {
+                Ok((1, tail - den))
+            } else {
+                Ok((0, tail))
+            };
+        }
+        let tail = elapsed
+            .checked_mul(num)
+            .and_then(|v| v.checked_add(phase))
+            .ok_or(ClockError::ArithmeticOverflow)?;
+        return Ok((tail / den, tail % den));
+    }
     let q = elapsed / den;
     let r = elapsed % den;
     let tail = r

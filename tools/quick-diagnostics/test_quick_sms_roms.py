@@ -21,7 +21,7 @@ class QuickSmsDiagnosticRomTests(unittest.TestCase):
         self.assertEqual(rom[0x7FF0:0x7FF8], b"TMR SEGA")
         self.assertEqual(manifest["profile"], "SMS1_NTSC_JAPAN")
         r1_values = [event["value"] for event in manifest["events"] if event.get("stage") == "vdp_r1_value"]
-        self.assertEqual(r1_values, [0x40, 0x00], "R1 bit 6 must blank during setup and unblank before frame capture")
+        self.assertEqual(r1_values, [0x00, 0x40], "R1 bit 6 must blank (0) during setup and enable display (1) before frame capture")
         name_table = next(event for event in manifest["events"] if event.get("stage") == "name_table_zero")
         self.assertEqual(name_table["count"], 32 * 28 * 2, "clear all 32x28 two-byte SMS name-table entries")
         return rom, manifest
