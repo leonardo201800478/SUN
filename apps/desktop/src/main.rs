@@ -7,6 +7,7 @@ mod firmware_manager;
 mod input;
 mod media;
 mod preferences;
+mod sram_store;
 mod telemetry;
 pub mod video_presenter;
 
@@ -34,7 +35,8 @@ use firmware_manager::{
 use input::{ControllerSnapshot, KeyboardInput, combine_sms_controller_input};
 use media::load_rom;
 use preferences::{
-    Preferences, clear_firmware_scan_cache, load_firmware_scan_cache, save_firmware_scan_cache,
+    Preferences, clear_firmware_scan_cache, ensure_default_directories, load_firmware_scan_cache,
+    save_firmware_scan_cache,
 };
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
@@ -52,6 +54,7 @@ slint::include_modules!();
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let observability_config = ObservabilityConfig::from_env();
     let operational_log = Rc::new(RefCell::new(OperationalLog::open().ok()));
+    ensure_default_directories()?;
     let preferences = Rc::new(RefCell::new(Preferences::load()));
     let graphics_backend = match select_graphics_backend() {
         Ok(selection) => selection,
@@ -128,6 +131,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_graphics_backend(graphics_backend.into());
     window.set_graphics_mode(preferences.borrow().graphics_mode.clone().into());
     window.set_firmware_directory(preferences.borrow().firmware_directory.clone().into());
+    window.set_roms_directory(preferences.borrow().roms_directory.clone().into());
+    window.set_save_state_directory(preferences.borrow().save_state_directory.clone().into());
+    window.set_sram_directory(preferences.borrow().sram_directory.clone().into());
+    window.set_controls_directory(preferences.borrow().controls_directory.clone().into());
+    window.set_shaders_directory(preferences.borrow().shaders_directory.clone().into());
     window.set_firmware_region(firmware_region_label(&preferences.borrow().firmware_region).into());
     window.set_firmware_console(
         firmware_console_label(&preferences.borrow().firmware_console).into(),
@@ -175,10 +183,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         match command {
             CommandId::OpenMedia => {
-                if let Some(path) = FileDialog::new()
+                let dialog = FileDialog::new()
                     .set_title("Selecionar imagem de cartucho SMS")
-                    .add_filter("ROM Sega Master System", &["sms", "bin"])
-                    .pick_file()
+                    .add_filter("ROM Sega Master System", &["sms", "bin"]);
+                let dialog = if command_preferences.borrow().roms_directory.trim().is_empty() {
+                    dialog
+                } else {
+                    dialog.set_directory(&command_preferences.borrow().roms_directory)
+                };
+                if let Some(path) = dialog.pick_file()
                 {
                     let stopping_worker = command_worker.borrow().as_ref().is_some_and(|worker| {
                         worker.stop();
@@ -252,6 +265,60 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     } else {
                         window.set_firmware_status("Diretório salvo. Execute o scan para identificar os arquivos.".into());
                         window.set_status_text("Diretório de firmware atualizado; nenhuma BIOS foi carregada na máquina.".into());
+                    }
+                }
+            }
+            CommandId::ChooseDirectory(key) => {
+                let title = match key.as_str() {
+                    "roms" => "Selecionar diretório de ROMs",
+                    "save_states" => "Selecionar diretório de Save States",
+                    "sram" => "Selecionar diretório de saves SRAM",
+                    "controls" => "Selecionar diretório de mapeamento de controles",
+                    "shaders" => "Selecionar diretório de shaders",
+                    _ => return,
+                };
+                if let Some(path) = FileDialog::new().set_title(title).pick_folder() {
+                    let directory = path.to_string_lossy().into_owned();
+                    if command_preferences.borrow_mut().set_directory(&key, directory.clone()) {
+                        match key.as_str() {
+                            "roms" => window.set_roms_directory(directory.into()),
+                            "save_states" => window.set_save_state_directory(directory.into()),
+                            "sram" => window.set_sram_directory(directory.into()),
+                            "controls" => window.set_controls_directory(directory.into()),
+                            "shaders" => window.set_shaders_directory(directory.into()),
+                            _ => {}
+                        }
+                        if let Err(error) = command_preferences.borrow().save() {
+                            window.set_status_text(format!("Diretório selecionado, mas não foi possível salvar: {error}").into());
+                        } else {
+                            window.set_status_text(format!("Diretório de {title} atualizado e salvo.").into());
+                        }
+                    }
+                }
+            }
+            CommandId::ResetDirectory(key) => {
+                if command_preferences.borrow_mut().set_directory(&key, String::new()) {
+                    match key.as_str() {
+                        "roms" => window.set_roms_directory("".into()),
+                        "bios" => {
+                            command_firmware_generation.fetch_add(1, Ordering::Relaxed);
+                            if let Ok(mut entries) = command_firmware_entries.lock() { entries.clear(); }
+                            clear_firmware_scan_cache();
+                            set_firmware_option_model(&window, Vec::new(), None);
+                            window.set_firmware_directory("".into());
+                            window.set_firmware_status("Diretório de firmware não configurado.".into());
+                            window.set_can_start(can_start_from_state(&window, &command_preferences.borrow(), &command_firmware_entries));
+                        }
+                        "save_states" => window.set_save_state_directory("".into()),
+                        "sram" => window.set_sram_directory("".into()),
+                        "controls" => window.set_controls_directory("".into()),
+                        "shaders" => window.set_shaders_directory("".into()),
+                        _ => {}
+                    }
+                    if let Err(error) = command_preferences.borrow().save() {
+                        window.set_status_text(format!("Não foi possível restaurar o diretório padrão: {error}").into());
+                    } else {
+                        window.set_status_text(format!("Diretório {key} restaurado ao padrão do sistema.").into());
                     }
                 }
             }
@@ -620,6 +687,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 sprite_mode,
                                 initial_controller_input,
                                 boot_mode,
+                                sram_store::effective_directory(&command_preferences.borrow().sram_directory),
                                 if command_preferences.borrow().audio_enabled {
                                     sun_audio_policy::AudioProcessingMode::Enabled
                                 } else {

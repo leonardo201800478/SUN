@@ -30,6 +30,16 @@ pub struct Preferences {
     pub audio_soft_clip_knee_hundredths: u32,
     /// User-selected directory scanned explicitly by the host firmware manager.
     pub firmware_directory: String,
+    /// User-selected ROM library directory; empty keeps the native dialog default.
+    pub roms_directory: String,
+    /// User-selected persistent save-state directory (reserved for the snapshot file service).
+    pub save_state_directory: String,
+    /// User-selected cartridge SRAM directory (reserved for battery-backed persistence).
+    pub sram_directory: String,
+    /// User-selected controller profile directory (reserved for external profile storage).
+    pub controls_directory: String,
+    /// User-selected shader directory (reserved for the graphics pipeline).
+    pub shaders_directory: String,
     /// Software region used to filter firmware choices; this is not video timing.
     pub firmware_region: String,
     /// SMS hardware variant used to filter firmware choices.
@@ -85,6 +95,11 @@ impl Default for Preferences {
             audio_soft_clip_enabled: false,
             audio_soft_clip_knee_hundredths: 100,
             firmware_directory: String::new(),
+            roms_directory: String::new(),
+            save_state_directory: String::new(),
+            sram_directory: String::new(),
+            controls_directory: String::new(),
+            shaders_directory: String::new(),
             firmware_region: "japan".to_owned(),
             firmware_console: "sms1".to_owned(),
             firmware_boot_mode: "selected_firmware".to_owned(),
@@ -196,6 +211,16 @@ impl Preferences {
                 }
             } else if key == "firmware_directory" {
                 preferences.firmware_directory = value.to_owned();
+            } else if key == "roms_directory" {
+                preferences.roms_directory = value.to_owned();
+            } else if key == "save_state_directory" {
+                preferences.save_state_directory = value.to_owned();
+            } else if key == "sram_directory" {
+                preferences.sram_directory = value.to_owned();
+            } else if key == "controls_directory" {
+                preferences.controls_directory = value.to_owned();
+            } else if key == "shaders_directory" {
+                preferences.shaders_directory = value.to_owned();
             } else if key == "firmware_region"
                 && matches!(
                     value,
@@ -261,7 +286,7 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nroms_directory={}\nsave_state_directory={}\nsram_directory={}\ncontrols_directory={}\nshaders_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
@@ -286,6 +311,11 @@ impl Preferences {
             self.audio_soft_clip_enabled,
             self.audio_soft_clip_knee_hundredths,
             self.firmware_directory,
+            self.roms_directory,
+            self.save_state_directory,
+            self.sram_directory,
+            self.controls_directory,
+            self.shaders_directory,
             self.firmware_region,
             self.firmware_console,
             self.firmware_boot_mode,
@@ -453,6 +483,21 @@ impl Preferences {
         self.keyboard_button_2 = "X".to_owned();
     }
 
+    /// Update one managed directory. Empty values restore the application default.
+    pub fn set_directory(&mut self, key: &str, path: String) -> bool {
+        let target = match key {
+            "roms" => &mut self.roms_directory,
+            "bios" => &mut self.firmware_directory,
+            "save_states" => &mut self.save_state_directory,
+            "sram" => &mut self.sram_directory,
+            "controls" => &mut self.controls_directory,
+            "shaders" => &mut self.shaders_directory,
+            _ => return false,
+        };
+        *target = path;
+        true
+    }
+
     /// Return the persisted firmware descriptor ID for one model/region pair.
     pub fn selected_firmware(&self, console: &str, region: &str) -> Option<&str> {
         self.firmware_selections
@@ -508,6 +553,43 @@ fn settings_path() -> Option<PathBuf> {
             .join("sun-emulator-v2")
             .join("preferences.ini")
     })
+}
+
+/// Resolve the platform-specific root for writable SUN user data.
+pub(crate) fn default_data_root() -> Option<PathBuf> {
+    if let Some(app_data) = env::var_os("APPDATA") {
+        return Some(PathBuf::from(app_data).join("SUN Emulator V2"));
+    }
+    if let Some(local_data) = env::var_os("LOCALAPPDATA") {
+        return Some(PathBuf::from(local_data).join("SUN Emulator V2"));
+    }
+    if let Some(data_home) = env::var_os("XDG_DATA_HOME") {
+        return Some(PathBuf::from(data_home).join("sun-emulator-v2"));
+    }
+    env::var_os("HOME").map(|home| {
+        PathBuf::from(home)
+            .join(".local")
+            .join("share")
+            .join("sun-emulator-v2")
+    })
+}
+
+/// Create the default host-side directory tree under the OS user data root.
+pub fn ensure_default_directories() -> io::Result<()> {
+    let Some(root) = default_data_root() else {
+        return Ok(());
+    };
+    for name in [
+        "ROMs",
+        "BIOS",
+        "Save States",
+        "Saves",
+        "Controls",
+        "Shaders",
+    ] {
+        fs::create_dir_all(root.join(name))?;
+    }
+    Ok(())
 }
 
 fn firmware_scan_cache_path() -> Option<PathBuf> {
@@ -753,12 +835,38 @@ mod tests {
         assert_eq!(preferences.firmware_boot_mode, "selected_firmware");
         assert_eq!(preferences.firmware_console, "sms1");
         assert!(preferences.firmware_directory.is_empty());
+        assert!(preferences.roms_directory.is_empty());
+        assert!(preferences.save_state_directory.is_empty());
+        assert!(preferences.sram_directory.is_empty());
+        assert!(preferences.controls_directory.is_empty());
+        assert!(preferences.shaders_directory.is_empty());
         assert_eq!(preferences.keyboard_up, "↑");
         assert_eq!(preferences.keyboard_down, "↓");
         assert_eq!(preferences.keyboard_left, "←");
         assert_eq!(preferences.keyboard_right, "→");
         assert_eq!(preferences.keyboard_button_1, "Z");
         assert_eq!(preferences.keyboard_button_2, "X");
+    }
+
+    #[test]
+    fn directory_preferences_parse_and_update_by_stable_key() {
+        let mut preferences = Preferences::parse(concat!(
+            "roms_directory=D:\\ROMs\n",
+            "save_state_directory=D:\\States\n",
+            "sram_directory=D:\\Saves\n",
+            "controls_directory=D:\\Controls\n",
+            "shaders_directory=D:\\Shaders\n",
+            "firmware_directory=D:\\BIOS\n",
+        ));
+        assert_eq!(preferences.roms_directory, r"D:\ROMs");
+        assert_eq!(preferences.firmware_directory, r"D:\BIOS");
+        assert_eq!(preferences.save_state_directory, r"D:\States");
+        assert_eq!(preferences.sram_directory, r"D:\Saves");
+        assert_eq!(preferences.controls_directory, r"D:\Controls");
+        assert_eq!(preferences.shaders_directory, r"D:\Shaders");
+        assert!(preferences.set_directory("sram", String::new()));
+        assert!(preferences.sram_directory.is_empty());
+        assert!(!preferences.set_directory("unknown", "ignored".to_owned()));
     }
 
     #[test]

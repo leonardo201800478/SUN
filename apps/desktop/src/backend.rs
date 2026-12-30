@@ -1,5 +1,5 @@
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -14,6 +14,7 @@ use crate::audio_output::{
     SmsAudioSession, SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome,
     create_sms1_session_with_audio_policy,
 };
+use crate::sram_store;
 use crate::telemetry::ObservabilityConfig;
 use sun_audio_policy::AudioProcessingMode;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
@@ -267,12 +268,14 @@ impl SmsDesktopWorker {
     /// Start a session with an explicit firmware-backed or compatibility-bypass boot path.
     /// When `media` is `None`, a catalog firmware must be selected; the BIOS boots
     /// directly and launches any built-in game stored in BIOS memory.
+    #[allow(clippy::too_many_arguments)]
     pub fn start_with_boot_mode(
         media: Option<SmsRuntimeMedia>,
         profile: SmsSoftwareProfile,
         sprite_limit_mode: SpriteLimitMode,
         initial_controller_input: SmsControllerInput,
         boot_mode: SmsDesktopBootMode,
+        sram_directory: PathBuf,
         audio_policy: AudioProcessingMode,
         audio_dsp: AudioDspSettings,
     ) -> Result<Self, String> {
@@ -292,6 +295,7 @@ impl SmsDesktopWorker {
                     SmsWorkerStartupConfig {
                         initial_controller_input,
                         boot_mode,
+                        sram_directory,
                         audio_policy,
                         audio_dsp,
                     },
@@ -403,6 +407,7 @@ fn create_session(
     profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
+    sram_directory: &Path,
     audio_policy: AudioProcessingMode,
     audio_dsp: &AudioDspSettings,
 ) -> Result<DesktopAudioSession, String> {
@@ -426,13 +431,33 @@ fn create_session(
             SmsRuntimeBootMode::WithCatalogBios { entry, image }
         }
     };
-    let mut runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode(
+    let sram_size = media.as_ref().and_then(|item| {
+        (profile.id() == SMS1_NTSC_JAPAN.id())
+            .then(|| sram_store::verified_battery_sram_size(item))
+            .flatten()
+    });
+    let sram_path = media.as_ref().and_then(|item| {
+        sram_size.and_then(|_| sram_store::save_path(sram_directory, item.source()))
+    });
+    let initial_sram = match (sram_path.as_deref(), sram_size) {
+        (Some(path), Some(size)) => sram_store::load(path, size.bytes()).map_err(|error| {
+            format!("Não foi possível validar SRAM {}: {error}", path.display())
+        })?,
+        _ => None,
+    };
+    let mut runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode_and_sram(
         media,
         profile,
         owner,
         runtime_boot_mode,
+        sram_size,
     )
     .map_err(|error| format!("Composição do runtime SMS recusada: {error}"))?;
+    if let Some(contents) = initial_sram {
+        runtime
+            .load_cartridge_sram(&contents)
+            .map_err(|error| format!("SRAM existente incompatível com o perfil da ROM: {error}"))?;
+    }
     runtime.set_sprite_limit_mode(sprite_limit_mode);
     create_sms1_session_with_audio_policy(
         runtime,
@@ -451,6 +476,7 @@ struct SmsWorkerStartupConfig {
     boot_mode: SmsDesktopBootMode,
     audio_policy: AudioProcessingMode,
     audio_dsp: AudioDspSettings,
+    sram_directory: PathBuf,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -467,6 +493,7 @@ fn run_sms_worker(
     let SmsWorkerStartupConfig {
         initial_controller_input,
         boot_mode,
+        sram_directory,
         audio_policy,
         audio_dsp,
     } = startup;
@@ -488,11 +515,18 @@ fn run_sms_worker(
         }
     };
     let observability = ObservabilityConfig::from_env();
+    let sram_save_path = media.as_ref().and_then(|item| {
+        (profile.id() == SMS1_NTSC_JAPAN.id())
+            .then(|| sram_store::verified_battery_sram_size(item))
+            .flatten()
+            .and_then(|_| sram_store::save_path(&sram_directory, item.source()))
+    });
     let mut session = match create_session(
         media,
         profile,
         sprite_limit_mode,
         &boot_mode,
+        &sram_directory,
         audio_policy,
         &audio_dsp,
     ) {
@@ -516,9 +550,10 @@ fn run_sms_worker(
         observability.mode_label(),
         observability.interval.as_millis(),
     )));
-    run_sms_worker_loop(
+    run_sms_worker_loop_with_sram(
         session,
         media_path,
+        sram_save_path,
         sprite_limit_mode,
         commands,
         frames,
@@ -531,6 +566,7 @@ fn run_sms_worker(
                 profile,
                 mode,
                 &boot_mode,
+                &sram_directory,
                 audio_policy,
                 &audio_dsp,
             )
@@ -553,9 +589,10 @@ fn next_deadline_miss_count(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_sms_worker_loop<S, R>(
+fn run_sms_worker_loop_with_sram<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     media_path: Option<PathBuf>,
+    sram_save_path: Option<PathBuf>,
     sprite_limit_mode: SpriteLimitMode,
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
@@ -662,6 +699,7 @@ fn run_sms_worker_loop<S, R>(
                 }
                 Ok(WorkerCommand::SetSpriteLimitMode(mode)) => sprite_limit_mode = mode,
                 Ok(WorkerCommand::Stop) | Err(_) => {
+                    persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
                     stop_worker_session(&mut session, &statuses);
                     break;
                 }
@@ -696,6 +734,7 @@ fn run_sms_worker_loop<S, R>(
                 continue;
             }
             Ok(WorkerCommand::Reset) => {
+                persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
                 match on_reset(&mut session, media_path.as_deref(), sprite_limit_mode) {
                     Ok(()) => {
                         session.set_profile_mode(observability.mode);
@@ -739,6 +778,7 @@ fn run_sms_worker_loop<S, R>(
                 continue;
             }
             Ok(WorkerCommand::Stop) | Err(TryRecvError::Disconnected) => {
+                persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
                 stop_worker_session(&mut session, &statuses);
                 break;
             }
@@ -959,6 +999,43 @@ fn pace_until_deadline(deadline: Instant) {
     }
 }
 
+fn persist_session_sram<S: PcmSink>(
+    session: &SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
+    path: Option<&Path>,
+    statuses: &Sender<WorkerStatus>,
+) {
+    let (Some(path), Some(bytes)) = (path, session.runtime().cartridge_sram()) else {
+        return;
+    };
+    let destination = path.to_path_buf();
+    let snapshot = bytes.to_vec();
+    let result = thread::Builder::new()
+        .name("sun-sram-persistence".to_owned())
+        .spawn(move || sram_store::save_atomic(&destination, &snapshot))
+        .map_err(|error| error.to_string())
+        .and_then(|worker| {
+            worker
+                .join()
+                .map_err(|_| "SRAM persistence thread panicked".to_owned())?
+                .map_err(|error| error.to_string())
+        });
+    match result {
+        Ok(()) => {
+            let _ = statuses.send(WorkerStatus::Info(format!(
+                "SRAM salva: {} ({} bytes)",
+                path.display(),
+                bytes.len()
+            )));
+        }
+        Err(error) => {
+            let _ = statuses.send(WorkerStatus::Info(format!(
+                "Falha ao persistir SRAM em {}: {error}",
+                path.display()
+            )));
+        }
+    }
+}
+
 fn stop_worker_session<S: PcmSink>(
     session: &mut SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     statuses: &Sender<WorkerStatus>,
@@ -1005,12 +1082,14 @@ fn apply_audio_dsp_to_session<S: PcmSink>(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn reset_session(
     session: &mut DesktopAudioSession,
     media_path: Option<&std::path::Path>,
     profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
+    sram_directory: &Path,
     audio_policy: AudioProcessingMode,
     audio_dsp: &AudioDspSettings,
 ) -> Result<(), String> {
@@ -1028,6 +1107,7 @@ fn reset_session(
         profile,
         sprite_limit_mode,
         boot_mode,
+        sram_directory,
         audio_policy,
         audio_dsp,
     )?;
@@ -1051,7 +1131,7 @@ mod tests {
     #[test]
     fn selected_firmware_is_revalidated_before_runtime_or_audio_host_creation() {
         use super::{SmsDesktopBootMode, create_session};
-        use std::path::PathBuf;
+        use std::path::{Path, PathBuf};
         use sun_sms_firmware::SmsFirmwareId;
         use sun_sms_runtime::{SMS1_NTSC_JAPAN, SmsRuntimeMedia, SpriteLimitMode};
 
@@ -1066,6 +1146,7 @@ mod tests {
             SMS1_NTSC_JAPAN,
             SpriteLimitMode::HardwareLimit,
             &boot_mode,
+            Path::new("test-saves"),
             sun_audio_policy::AudioProcessingMode::Enabled,
             &crate::audio_output::AudioDspSettings::default(),
         ) {
@@ -1213,7 +1294,7 @@ mod tests {
 
     #[test]
     fn worker_applies_controller_input_while_paused_without_advancing_chronos() {
-        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop_with_sram};
         use std::sync::mpsc;
         use sun_sms_runtime::SmsControllerInput;
 
@@ -1238,9 +1319,10 @@ mod tests {
 
         let handle = std::thread::spawn(move || {
             let mut reset_count = 0_u8;
-            run_sms_worker_loop(
+            run_sms_worker_loop_with_sram(
                 session,
                 Some(std::path::PathBuf::from("worker-input.sms")),
+                None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1281,7 +1363,7 @@ mod tests {
 
     #[test]
     fn worker_applies_controller_input_from_running_command_queue() {
-        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop_with_sram};
         use std::sync::mpsc;
         use sun_sms_runtime::SmsControllerInput;
 
@@ -1304,9 +1386,10 @@ mod tests {
         cmd_tx.send(WorkerCommand::Stop).unwrap();
 
         let handle = std::thread::spawn(move || {
-            run_sms_worker_loop(
+            run_sms_worker_loop_with_sram(
                 session,
                 Some(std::path::PathBuf::from("worker-input-running.sms")),
+                None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1332,7 +1415,7 @@ mod tests {
     #[test]
     fn worker_loop_passes_wait_observation_and_completes_unconfigured_frame_or_reports_real_block()
     {
-        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop_with_sram};
         use std::sync::mpsc;
 
         // 1) Valid ROM (JR -2) with zeroed VDP registers must complete Frame 0 as Unconfigured,
@@ -1345,9 +1428,10 @@ mod tests {
         let (status_tx, status_rx) = mpsc::channel();
         cmd_tx.send(WorkerCommand::StepFrame).unwrap();
         let handle = std::thread::spawn(move || {
-            run_sms_worker_loop(
+            run_sms_worker_loop_with_sram(
                 session,
                 Some(std::path::PathBuf::from("worker-test.sms")),
+                None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
@@ -1387,9 +1471,10 @@ mod tests {
         let (frame_tx, _frame_rx) = mpsc::sync_channel(1);
         let (status_tx, status_rx) = mpsc::channel();
         let handle = std::thread::spawn(move || {
-            run_sms_worker_loop(
+            run_sms_worker_loop_with_sram(
                 hcounter_session,
                 Some(std::path::PathBuf::from("worker-hcounter.sms")),
+                None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
                 frame_tx,
