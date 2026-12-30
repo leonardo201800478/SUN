@@ -3234,10 +3234,6 @@ impl SmsMachine {
                                 if data & 0x01 != 0 {
                                     fm_usage.fm_output_enabled_observed = true;
                                 }
-                                fm_usage.control_writes = fm_usage.control_writes.saturating_add(1);
-                                if data & 0x01 != 0 {
-                                    fm_usage.fm_output_enabled_observed = true;
-                                }
                                 Ok::<(), Infallible>(())
                             },
                         )
