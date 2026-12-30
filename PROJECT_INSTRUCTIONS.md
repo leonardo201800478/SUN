@@ -4,7 +4,7 @@
 
 **Índice e hierarquia documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
 
-- **Main de referência:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244).
+- **Baseline de código do estado abaixo:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244); a PR documental #2245 foi integrada por squash em `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`, sem código de produção.
 - **Integração de plataforma SMS:** PR #2243 MERGED — seleção de perfil SMS1/SMS2 e região, boot por BIOS/BIOS-only, mappers admitidos e caminhos de vídeo 192/224/240 linhas; verifique os limites de cada perfil nos contratos de hardware.
 - **Áudio/DSP:** PR #2244 MERGED — otimizações do caminho PSG/DSP e controles de DSP na GUI. O processamento permanece downstream dos snapshots PSG confirmados por CHRONOS; não altera o tempo virtual.
 - **Compatibilidade de software:** PR #2240 MERGED — probe de gameplay 2048-SMS aceito em CI e correções de compatibilidade SMS1. Isso não equivale a compatibilidade ampla de catálogo.
