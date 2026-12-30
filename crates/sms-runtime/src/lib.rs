@@ -2359,7 +2359,8 @@ impl SmsRuntime {
                             }
                             Err(VdpRenderError::BlockUnresolved(
                                 VdpRenderBlockReason::Mode4NotEnabled
-                                | VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                                | VdpRenderBlockReason::Mode4M3ClearUnresolved
+                                | VdpRenderBlockReason::InvalidModeCombination,
                             )) => {
                                 self.performance_counters.unconfigured_scanlines = self
                                     .performance_counters
@@ -2657,7 +2658,8 @@ impl SmsRuntime {
                             }
                             Err(VdpRenderError::BlockUnresolved(
                                 VdpRenderBlockReason::Mode4NotEnabled
-                                | VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                                | VdpRenderBlockReason::Mode4M3ClearUnresolved
+                                | VdpRenderBlockReason::InvalidModeCombination,
                             )) => {
                                 self.performance_counters.unconfigured_scanlines = self
                                     .performance_counters

@@ -449,7 +449,8 @@ impl SmsRuntime {
             noise_clock_model: sun_sms_psg::NoiseClockModel::SmsPowerCounterObservation,
             tone_counter_write_policy: sun_sms_psg::ToneCounterWritePolicy::PreserveCurrentCounter,
             noise_divider_write_policy: sun_sms_psg::NoiseDividerWritePolicy::PreserveCurrentPhase,
-            tone2_noise_clock_policy: sun_sms_psg::Tone2NoiseClockPolicy::BlockUnresolved,
+            tone2_noise_clock_policy:
+                sun_sms_psg::Tone2NoiseClockPolicy::SmsCompatibilityClampToOne,
         })
         .map_err(SmsRuntimeSessionError::Psg)?;
         let mut machine = SmsMachine::new_with_architectural_state(
