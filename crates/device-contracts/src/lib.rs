@@ -671,6 +671,16 @@ struct AuthorizationRecord {
     rendezvous: IoCommitRendezvous,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct AuthorizationClaims {
+    selector: IoCommitAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    basis: IoAuthorizationBasis,
+    boundary: CompatibilityBoundary,
+    rendezvous: IoCommitRendezvous,
+    runtime: IoCommitRuntimeIdentity,
+}
+
 /// Opaque proof of one exact, registry-resolved I/O commit authorization.
 ///
 /// Its private representation prevents external crates from manufacturing a
@@ -687,99 +697,97 @@ struct AuthorizationRecord {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IoCommitAuthorization {
-    record: &'static AuthorizationRecord,
-    basis: IoAuthorizationBasis,
-    runtime: IoCommitRuntimeIdentity,
+    claims: AuthorizationClaims,
 }
 
 impl IoCommitAuthorization {
     pub const fn basis(self) -> IoAuthorizationBasis {
-        self.basis
+        self.claims.basis
     }
 
     pub const fn profile(self) -> ProfileIdentity {
-        self.record.selector.profile
+        self.claims.selector.profile
     }
 
     pub const fn device(self) -> DeviceIdentity {
-        self.record.selector.device
+        self.claims.selector.device
     }
 
     pub const fn operation(self) -> IoOperationId {
-        self.record.selector.operation
+        self.claims.selector.operation
     }
 
     pub const fn port(self) -> PortMatch {
-        self.record.selector.port
+        self.claims.selector.port
     }
 
     pub const fn direction(self) -> IoDirection {
-        self.record.selector.direction
+        self.claims.selector.direction
     }
 
     pub const fn evidence_class(self) -> EvidenceClass {
-        self.record.evidence.class
+        self.claims.evidence.class
     }
 
     pub const fn evidence_review_disposition(self) -> EvidenceReviewDisposition {
-        self.record.evidence.review
+        self.claims.evidence.review
     }
 
     pub const fn evidence_digest(self) -> [u8; 32] {
-        self.record.evidence.digest
+        self.claims.evidence.digest
     }
 
     pub const fn evidence_source_locator(self) -> &'static str {
-        self.record.evidence.source_locator
+        self.claims.evidence.source_locator
     }
 
     pub const fn evidence_source_revision(self) -> &'static str {
-        self.record.evidence.source_revision
+        self.claims.evidence.source_revision
     }
     pub const fn observation_scenario(self) -> Option<&'static str> {
-        self.record.evidence.observation_scenario
+        self.claims.evidence.observation_scenario
     }
     pub const fn compatibility_boundary(self) -> CompatibilityBoundary {
-        self.record.boundary
+        self.claims.boundary
     }
 
     pub const fn rendezvous(self) -> IoCommitRendezvous {
-        self.record.rendezvous
+        self.claims.rendezvous
     }
 
     pub const fn owner_id(self) -> u64 {
-        self.runtime.owner_id()
+        self.claims.runtime.owner_id()
     }
 
     pub const fn generation(self) -> u64 {
-        self.runtime.generation()
+        self.claims.runtime.generation()
     }
 
     pub const fn software_model(self) -> SoftwareDeviceModelIdentity {
-        self.record.selector.software_model
+        self.claims.selector.software_model
     }
 
     /// Structured physical identity carried by this exact authorization.
     pub const fn sms_hardware_profile(self) -> Option<SmsHardwareProfileIdentity> {
-        self.record.selector.sms_hardware_profile
+        self.claims.selector.sms_hardware_profile
     }
 
     /// Operation-local physical identity requirements carried by this authorization.
     pub const fn hardware_requirements(self) -> Option<HardwareIdentityRequirements> {
-        self.record.selector.hardware_requirements
+        self.claims.selector.hardware_requirements
     }
 
     /// Check selector dimensions available to a bus transaction. The machine
     /// owner must separately compare the exact active profile and device.
     pub const fn authorizes_port_write(self, port_address: u16) -> bool {
-        matches!(self.record.selector.direction, IoDirection::Write)
-            && self.record.selector.port.matches(port_address)
+        matches!(self.claims.selector.direction, IoDirection::Write)
+            && self.claims.selector.port.matches(port_address)
             && matches!(
-                self.record.boundary,
+                self.claims.boundary,
                 CompatibilityBoundary::CompletedIoWriteOperation
             )
             && matches!(
-                self.record.rendezvous,
+                self.claims.rendezvous,
                 IoCommitRendezvous::CpuBridgeCompletion
             )
     }
@@ -969,6 +977,14 @@ struct IoReadAuthorizationRecord {
     evidence: EvidenceIdentity,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct IoReadAuthorizationClaims {
+    selector: IoReadAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    basis: IoAuthorizationBasis,
+    runtime: IoCommitRuntimeIdentity,
+}
+
 /// Opaque proof of one exact, registry-resolved I/O read authorization.
 ///
 /// Its basis distinguishes physical hardware from the separate software
@@ -987,101 +1003,99 @@ struct IoReadAuthorizationRecord {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IoReadAuthorization {
-    record: &'static IoReadAuthorizationRecord,
-    basis: IoAuthorizationBasis,
-    runtime: IoCommitRuntimeIdentity,
+    claims: IoReadAuthorizationClaims,
 }
 
 impl IoReadAuthorization {
     pub const fn basis(self) -> IoAuthorizationBasis {
-        self.basis
+        self.claims.basis
     }
 
     pub const fn profile(self) -> ProfileIdentity {
-        self.record.selector.profile
+        self.claims.selector.profile
     }
 
     pub const fn software_model(self) -> SoftwareDeviceModelIdentity {
-        self.record.selector.software_model
+        self.claims.selector.software_model
     }
 
     pub const fn device(self) -> DeviceIdentity {
-        self.record.selector.device
+        self.claims.selector.device
     }
 
     pub const fn operation(self) -> IoOperationId {
-        self.record.selector.operation
+        self.claims.selector.operation
     }
 
     pub const fn port(self) -> PortMatch {
-        self.record.selector.port
+        self.claims.selector.port
     }
 
     pub const fn sample_boundary(self) -> IoReadSampleBoundary {
-        self.record.selector.contract.sample_boundary()
+        self.claims.selector.contract.sample_boundary()
     }
 
     pub const fn effect_disposition(self) -> IoReadEffectDisposition {
-        self.record.selector.contract.effect_disposition()
+        self.claims.selector.contract.effect_disposition()
     }
 
     pub const fn drive_disposition(self) -> IoReadDriveDisposition {
-        self.record.selector.contract.drive_disposition()
+        self.claims.selector.contract.drive_disposition()
     }
 
     pub const fn evidence_class(self) -> EvidenceClass {
-        self.record.evidence.class
+        self.claims.evidence.class
     }
 
     pub const fn evidence_review_disposition(self) -> EvidenceReviewDisposition {
-        self.record.evidence.review
+        self.claims.evidence.review
     }
 
     pub const fn evidence_digest(self) -> [u8; 32] {
-        self.record.evidence.digest
+        self.claims.evidence.digest
     }
 
     pub const fn evidence_source_locator(self) -> &'static str {
-        self.record.evidence.source_locator
+        self.claims.evidence.source_locator
     }
 
     pub const fn evidence_source_revision(self) -> &'static str {
-        self.record.evidence.source_revision
+        self.claims.evidence.source_revision
     }
 
     pub const fn observation_scenario(self) -> Option<&'static str> {
-        self.record.evidence.observation_scenario
+        self.claims.evidence.observation_scenario
     }
 
     pub const fn owner_id(self) -> u64 {
-        self.runtime.owner_id()
+        self.claims.runtime.owner_id()
     }
 
     pub const fn generation(self) -> u64 {
-        self.runtime.generation()
+        self.claims.runtime.generation()
     }
 
     /// Check the exact port and the only currently representable sample
     /// boundary/drive combination that can authorize a byte read.
     pub const fn authorizes_port_read(self, port_address: u16) -> bool {
-        self.record.selector.port.matches(port_address)
+        self.claims.selector.port.matches(port_address)
             && matches!(
-                self.record.selector.contract.sample_boundary,
+                self.claims.selector.contract.sample_boundary,
                 IoReadSampleBoundary::T3Inference
             )
             && matches!(
-                self.record.selector.contract.drive_disposition,
+                self.claims.selector.contract.drive_disposition,
                 IoReadDriveDisposition::FullByteDriven
                     | IoReadDriveDisposition::SoftwareCompatibilityByte
             )
     }
 
     pub const fn sms_hardware_profile(self) -> Option<SmsHardwareProfileIdentity> {
-        self.record.selector.sms_hardware_profile
+        self.claims.selector.sms_hardware_profile
     }
 
     pub const fn hardware_requirements(self) -> Option<HardwareIdentityRequirements> {
-        self.record.selector.hardware_requirements
+        self.claims.selector.hardware_requirements
     }
 }
 
@@ -1093,6 +1107,16 @@ struct InterruptAcknowledgeAuthorizationRecord {
     effect_disposition: InterruptAcknowledgeEffectDisposition,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct InterruptAcknowledgeAuthorizationClaims {
+    selector: InterruptAcknowledgeAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    basis: IoAuthorizationBasis,
+    vector_disposition: InterruptAcknowledgeVectorDisposition,
+    effect_disposition: InterruptAcknowledgeEffectDisposition,
+    runtime: IoCommitRuntimeIdentity,
+}
+
 /// Opaque profile/device/operation authorization for one Z80 INTACK cycle.
 ///
 /// Construction is limited to the crate-owned compatibility registry. The
@@ -1100,62 +1124,60 @@ struct InterruptAcknowledgeAuthorizationRecord {
 /// vector SAMPLE separate from any device-side acknowledge COMMIT.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct InterruptAcknowledgeAuthorization {
-    record: &'static InterruptAcknowledgeAuthorizationRecord,
-    basis: IoAuthorizationBasis,
-    runtime: IoCommitRuntimeIdentity,
+    claims: InterruptAcknowledgeAuthorizationClaims,
 }
 
 impl InterruptAcknowledgeAuthorization {
     pub const fn basis(self) -> IoAuthorizationBasis {
-        self.basis
+        self.claims.basis
     }
     pub const fn profile(self) -> ProfileIdentity {
-        self.record.selector.profile
+        self.claims.selector.profile
     }
     pub const fn software_model(self) -> SoftwareDeviceModelIdentity {
-        self.record.selector.software_model
+        self.claims.selector.software_model
     }
     pub const fn device(self) -> DeviceIdentity {
-        self.record.selector.device
+        self.claims.selector.device
     }
     pub const fn operation(self) -> IoOperationId {
-        self.record.selector.operation
+        self.claims.selector.operation
     }
     pub const fn vector_disposition(self) -> InterruptAcknowledgeVectorDisposition {
-        self.record.vector_disposition
+        self.claims.vector_disposition
     }
     pub const fn effect_disposition(self) -> InterruptAcknowledgeEffectDisposition {
-        self.record.effect_disposition
+        self.claims.effect_disposition
     }
     pub const fn evidence_class(self) -> EvidenceClass {
-        self.record.evidence.class
+        self.claims.evidence.class
     }
     pub const fn evidence_review_disposition(self) -> EvidenceReviewDisposition {
-        self.record.evidence.review
+        self.claims.evidence.review
     }
     pub const fn evidence_digest(self) -> [u8; 32] {
-        self.record.evidence.digest
+        self.claims.evidence.digest
     }
     pub const fn evidence_source_locator(self) -> &'static str {
-        self.record.evidence.source_locator
+        self.claims.evidence.source_locator
     }
     pub const fn evidence_source_revision(self) -> &'static str {
-        self.record.evidence.source_revision
+        self.claims.evidence.source_revision
     }
     pub const fn owner_id(self) -> u64 {
-        self.runtime.owner_id()
+        self.claims.runtime.owner_id()
     }
     pub const fn generation(self) -> u64 {
-        self.runtime.generation()
+        self.claims.runtime.generation()
     }
     pub const fn requires_vector_sample(self) -> bool {
         matches!(
-            self.record.vector_disposition,
+            self.claims.vector_disposition,
             InterruptAcknowledgeVectorDisposition::FullByteDriven
         )
     }
     pub const fn authorizes_mode(self, mode: u8) -> bool {
-        match self.record.vector_disposition {
+        match self.claims.vector_disposition {
             InterruptAcknowledgeVectorDisposition::IgnoredByIm1 => mode == 1,
             InterruptAcknowledgeVectorDisposition::FullByteDriven => mode == 0 || mode == 2,
             InterruptAcknowledgeVectorDisposition::Unknown => false,
@@ -1592,7 +1614,14 @@ pub fn resolve_software_compatibility_io_commit_authorization(
         .iter()
         .find(|record| record.selector == selector)
         .ok_or(AuthorizationError::Blocked)?;
-    build_static_authorization(record, IoAuthorizationBasis::SoftwareCompatibility, runtime)
+    build_authorization(
+        record.selector,
+        record.evidence,
+        IoAuthorizationBasis::SoftwareCompatibility,
+        record.boundary,
+        record.rendezvous,
+        runtime,
+    )
 }
 
 pub fn resolve_io_commit_authorization(
@@ -1614,7 +1643,14 @@ pub fn resolve_io_commit_authorization(
         .iter()
         .find(|record| record.selector == selector)
         .ok_or(AuthorizationError::Blocked)?;
-    build_static_authorization(record, IoAuthorizationBasis::PhysicalHardware, runtime)
+    build_authorization(
+        record.selector,
+        record.evidence,
+        IoAuthorizationBasis::PhysicalHardware,
+        record.boundary,
+        record.rendezvous,
+        runtime,
+    )
 }
 /// Resolve a read selector only against the immutable, crate-owned production registry.
 ///
@@ -1633,7 +1669,12 @@ pub fn resolve_software_compatibility_io_read_authorization(
         .iter()
         .find(|record| record.selector == selector)
         .ok_or(AuthorizationError::Blocked)?;
-    build_static_io_read_authorization(record, IoAuthorizationBasis::SoftwareCompatibility, runtime)
+    build_io_read_authorization(
+        record.selector,
+        record.evidence,
+        IoAuthorizationBasis::SoftwareCompatibility,
+        runtime,
+    )
 }
 
 /// Resolve the exact SMS1 software-compatibility INTACK contract. The
@@ -1661,9 +1702,14 @@ pub fn resolve_software_compatibility_interrupt_acknowledge_authorization(
     }
     validate_evidence_identity(record.evidence)?;
     Ok(InterruptAcknowledgeAuthorization {
-        record,
-        basis: IoAuthorizationBasis::SoftwareCompatibility,
-        runtime,
+        claims: InterruptAcknowledgeAuthorizationClaims {
+            selector: record.selector,
+            evidence: record.evidence,
+            basis: IoAuthorizationBasis::SoftwareCompatibility,
+            vector_disposition: record.vector_disposition,
+            effect_disposition: record.effect_disposition,
+            runtime,
+        },
     })
 }
 
@@ -1686,7 +1732,12 @@ pub fn resolve_io_read_authorization(
         .iter()
         .find(|record| record.selector == selector)
         .ok_or(AuthorizationError::Blocked)?;
-    build_static_io_read_authorization(record, IoAuthorizationBasis::PhysicalHardware, runtime)
+    build_io_read_authorization(
+        record.selector,
+        record.evidence,
+        IoAuthorizationBasis::PhysicalHardware,
+        runtime,
+    )
 }
 
 fn validate_io_read_selector(
@@ -1729,26 +1780,6 @@ fn validate_io_read_selector(
     }
 }
 
-fn build_static_io_read_authorization(
-    record: &'static IoReadAuthorizationRecord,
-    basis: IoAuthorizationBasis,
-    runtime: IoCommitRuntimeIdentity,
-) -> Result<IoReadAuthorization, AuthorizationError> {
-    match basis {
-        IoAuthorizationBasis::PhysicalHardware => validate_io_read_selector(record.selector)?,
-        IoAuthorizationBasis::SoftwareCompatibility => {
-            validate_software_compatibility_io_read_selector(record.selector)?
-        }
-    }
-    validate_evidence_identity(record.evidence)?;
-    Ok(IoReadAuthorization {
-        record,
-        basis,
-        runtime,
-    })
-}
-
-#[cfg(any(test, feature = "test-fixtures"))]
 fn build_io_read_authorization(
     selector: IoReadAuthorizationSelector,
     evidence: EvidenceIdentity,
@@ -1762,11 +1793,13 @@ fn build_io_read_authorization(
         }
     }
     validate_evidence_identity(evidence)?;
-    let record = Box::leak(Box::new(IoReadAuthorizationRecord { selector, evidence }));
     Ok(IoReadAuthorization {
-        record,
-        basis,
-        runtime,
+        claims: IoReadAuthorizationClaims {
+            selector,
+            evidence,
+            basis,
+            runtime,
+        },
     })
 }
 
@@ -1866,26 +1899,6 @@ fn validate_evidence_identity(evidence: EvidenceIdentity) -> Result<(), Authoriz
     Ok(())
 }
 
-fn build_static_authorization(
-    record: &'static AuthorizationRecord,
-    basis: IoAuthorizationBasis,
-    runtime: IoCommitRuntimeIdentity,
-) -> Result<IoCommitAuthorization, AuthorizationError> {
-    match basis {
-        IoAuthorizationBasis::PhysicalHardware => validate_selector(record.selector)?,
-        IoAuthorizationBasis::SoftwareCompatibility => {
-            validate_software_compatibility_selector(record.selector)?
-        }
-    }
-    validate_evidence_identity(record.evidence)?;
-    Ok(IoCommitAuthorization {
-        record,
-        basis,
-        runtime,
-    })
-}
-
-#[cfg(any(test, feature = "test-fixtures"))]
 fn build_authorization(
     selector: IoCommitAuthorizationSelector,
     evidence: EvidenceIdentity,
@@ -1901,16 +1914,15 @@ fn build_authorization(
         }
     }
     validate_evidence_identity(evidence)?;
-    let record = Box::leak(Box::new(AuthorizationRecord {
-        selector,
-        evidence,
-        boundary,
-        rendezvous,
-    }));
     Ok(IoCommitAuthorization {
-        record,
-        basis,
-        runtime,
+        claims: AuthorizationClaims {
+            selector,
+            evidence,
+            basis,
+            boundary,
+            rendezvous,
+            runtime,
+        },
     })
 }
 
