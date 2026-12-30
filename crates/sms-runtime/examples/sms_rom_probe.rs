@@ -396,6 +396,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 fn scripted_input(frame: u64) -> SmsControllerInput {
     // Pulse each direction for one software frame after the title-start event.
     match frame {
+        // Button 1 advances the 2048-SMS startup sequence to its title screen.
+        90 => SmsControllerInput {
+            player1_button_1: true,
+            ..SmsControllerInput::default()
+        },
         210 => SmsControllerInput {
             player1_right: true,
             ..SmsControllerInput::default()
@@ -540,6 +545,7 @@ mod scripted_input_tests {
         assert!(!scripted_console_pause(179));
         assert!(scripted_console_pause(180));
         assert!(!scripted_console_pause(181));
+        assert!(scripted_input(90).player1_button_1);
         assert_eq!(scripted_input(180), SmsControllerInput::default());
         assert!(scripted_input(210).player1_right);
         assert!(scripted_input(240).player1_up);
