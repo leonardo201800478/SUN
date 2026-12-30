@@ -1271,6 +1271,10 @@ mod tests {
         assert!(report.contains("chronos_grant_path_inclusive"));
         assert!(report.contains("psg_input_clock"));
         assert!(report.contains("log2_histogram_upper_bound"));
-        assert!(report.contains("allocation_metrics_available=false"));
+        let chronos_row = report
+            .lines()
+            .find(|line| line.starts_with("chronos_grant_path_inclusive,"))
+            .expect("nested CHRONOS metric row is present");
+        assert!(chronos_row.contains(",log2_histogram_upper_bound,false,,"));
     }
 }
