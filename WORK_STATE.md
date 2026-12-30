@@ -1,3 +1,7 @@
+> **SUPERSEDED — 30/12/2026.** Este estado de trabalho foi atualizado em 27/12 e contém contagens/PRs anteriores à conclusão da F1 e às integrações SMS posteriores. Não usar como estado corrente. A fonte operacional vigente é [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md); o histórico abaixo permanece preservado.
+
+---
+
 # SUN V2 — estado de trabalho
 
 **Atualizado:** 27/12/2026
