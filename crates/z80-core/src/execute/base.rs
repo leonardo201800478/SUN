@@ -105,12 +105,27 @@ pub(crate) fn dispatch_m1_t4(
             cpu.registers.a = result;
             cpu.write_flags((cpu.architectural_state.f & 0xEC) | carry_out);
         } else if opcode == 0x08 {
-            core::mem::swap(&mut cpu.registers.a, &mut cpu.architectural_state.alternate.a);
-            core::mem::swap(&mut cpu.architectural_state.f, &mut cpu.architectural_state.alternate.f);
+            core::mem::swap(
+                &mut cpu.registers.a,
+                &mut cpu.architectural_state.alternate.a,
+            );
+            core::mem::swap(
+                &mut cpu.architectural_state.f,
+                &mut cpu.architectural_state.alternate.f,
+            );
         } else if opcode == 0xD9 {
-            core::mem::swap(&mut cpu.registers.bc, &mut cpu.architectural_state.alternate.bc);
-            core::mem::swap(&mut cpu.registers.de, &mut cpu.architectural_state.alternate.de);
-            core::mem::swap(&mut cpu.registers.hl, &mut cpu.architectural_state.alternate.hl);
+            core::mem::swap(
+                &mut cpu.registers.bc,
+                &mut cpu.architectural_state.alternate.bc,
+            );
+            core::mem::swap(
+                &mut cpu.registers.de,
+                &mut cpu.architectural_state.alternate.de,
+            );
+            core::mem::swap(
+                &mut cpu.registers.hl,
+                &mut cpu.architectural_state.alternate.hl,
+            );
         } else if opcode == 0xEB {
             core::mem::swap(&mut cpu.registers.de, &mut cpu.registers.hl);
         } else {
@@ -1191,7 +1206,10 @@ mod tests {
                 Ok(true)
             );
             assert_eq!(cpu.registers.a, expected_a, "opcode {opcode:#04X}");
-            assert_eq!(cpu.architectural_state.f, expected_flags, "opcode {opcode:#04X}");
+            assert_eq!(
+                cpu.architectural_state.f, expected_flags,
+                "opcode {opcode:#04X}"
+            );
             assert_eq!(cpu.registers.pc, 0x4001);
             assert_eq!(cpu.registers.r, 0x82);
             assert_eq!(cpu.execution, Execution::InstructionBoundary { opcode });
@@ -1199,7 +1217,10 @@ mod tests {
         }
 
         let mut ex_af = cpu_with_registers(
-            Z80Registers { a: 0x12, ..Z80Registers::default() },
+            Z80Registers {
+                a: 0x12,
+                ..Z80Registers::default()
+            },
             0x34,
         );
         ex_af.architectural_state.alternate.a = 0x56;
@@ -1208,14 +1229,25 @@ mod tests {
             dispatch_m1_t4(&mut ex_af, sampled_base_m1(0x08), 0x08, 0x4001, true),
             Ok(true)
         );
-        assert_eq!((ex_af.registers.a, ex_af.architectural_state.f), (0x56, 0x78));
         assert_eq!(
-            (ex_af.architectural_state.alternate.a, ex_af.architectural_state.alternate.f),
+            (ex_af.registers.a, ex_af.architectural_state.f),
+            (0x56, 0x78)
+        );
+        assert_eq!(
+            (
+                ex_af.architectural_state.alternate.a,
+                ex_af.architectural_state.alternate.f
+            ),
             (0x12, 0x34)
         );
 
         let mut exx = cpu_with_registers(
-            Z80Registers { bc: 0x1234, de: 0x5678, hl: 0x9ABC, ..Z80Registers::default() },
+            Z80Registers {
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+                ..Z80Registers::default()
+            },
             0,
         );
         exx.architectural_state.alternate.bc = 0xDEF0;
@@ -1239,14 +1271,21 @@ mod tests {
         );
 
         let mut ex_de_hl = cpu_with_registers(
-            Z80Registers { de: 0x1234, hl: 0x5678, ..Z80Registers::default() },
+            Z80Registers {
+                de: 0x1234,
+                hl: 0x5678,
+                ..Z80Registers::default()
+            },
             0xA5,
         );
         assert_eq!(
             dispatch_m1_t4(&mut ex_de_hl, sampled_base_m1(0xEB), 0xEB, 0x4001, true),
             Ok(true)
         );
-        assert_eq!((ex_de_hl.registers.de, ex_de_hl.registers.hl), (0x5678, 0x1234));
+        assert_eq!(
+            (ex_de_hl.registers.de, ex_de_hl.registers.hl),
+            (0x5678, 0x1234)
+        );
         assert_eq!(ex_de_hl.architectural_state.f, 0xA5);
 
         for (opcode, enabled) in [(0xF3, false), (0xFB, true)] {
