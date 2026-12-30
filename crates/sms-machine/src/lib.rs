@@ -56,8 +56,8 @@ use sun_device_contracts::{
 use sun_performance::ProfileRecorder;
 pub use sun_performance::{ProfileMetric, ProfileMode, ProfileSnapshot};
 use sun_sms_memory::{
-    BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SegaMapperWriteAuthorization,
-    SegaMapperWriteError, SegaMapperWriteReceipt, SmsMemory,
+    BusRead, CARTRIDGE_ADDRESS_END, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START,
+    SegaMapperWriteAuthorization, SegaMapperWriteError, SegaMapperWriteReceipt, SmsMemory,
 };
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
@@ -526,6 +526,9 @@ impl SmsMachine {
                         .is_none()
                         .then_some(inactive);
                 }
+                if self.is_admitted_software_rom_no_effect_write(pins.address) {
+                    return Some(inactive);
+                }
                 let cartridge_write_target = (0xFFFC..=0xFFFF).contains(&pins.address)
                     || (0x8000..=0xBFFF).contains(&pins.address)
                     || ((SYSTEM_RAM_START..=SYSTEM_RAM_MIRROR_END).contains(&pins.address)
@@ -652,6 +655,34 @@ impl SmsMachine {
                 admitted.then_some(inactive)
             }
             _ => None,
+        }
+    }
+
+    fn is_admitted_software_rom_no_effect_write(&self, address: u16) -> bool {
+        if !self.is_sms1_software_compatibility_context()
+            || self.pending_mapper_write_authorization.is_some()
+            || address > CARTRIDGE_ADDRESS_END
+        {
+            return false;
+        }
+        let memory_control = self.memory.memory_control();
+        if memory_control.expansion_enabled()
+            || !memory_control.cartridge_slot_selected()
+            || memory_control.bios_slot_selected()
+        {
+            return false;
+        }
+        let Some(cartridge) = self.memory.cartridge_opt() else {
+            return false;
+        };
+        match cartridge.sega_control() {
+            Some(control) => {
+                // Retail mask-ROM cartridges are immutable regardless of $FFFC bit 7.
+                // Slot 2 ($8000-$BFFF) with bit 3 set routes to the cartridge SRAM authorization path.
+                !(address >= 0x8000 && control & 0x08 != 0)
+            }
+            // Linear ROM cartridge: entire $0000-$BFFF window is immutable read-only ROM.
+            None => true,
         }
     }
 
@@ -1792,6 +1823,9 @@ impl SmsMachine {
                             reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                         });
                     }
+                } else if self.is_admitted_software_rom_no_effect_write(pins.address) {
+                    // Software-compatibility read-only cartridge ROM window write:
+                    // completes with one bus commit receipt and zero state mutation.
                 } else if self.is_sms1_software_compatibility_context()
                     && ((0xFFFC..=0xFFFF).contains(&pins.address)
                         || (0x8000..=0xBFFF).contains(&pins.address)
@@ -2891,7 +2925,7 @@ impl SmsMachine {
             }
             SmsIoWriteTarget::MemoryControlRamAndIoEnable => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
-                    && (pins.data ^ self.memory.memory_control().port_value()) & !0x14 == 0
+                    && (pins.data ^ self.memory.memory_control().port_value()) & !0x17 == 0
             }
         }
     }
@@ -9229,7 +9263,7 @@ mod tests {
     }
 
     #[test]
-    fn rom_write_enable_latch_does_not_authorize_rom_window_writes() {
+    fn rom_write_enable_latch_keeps_rom_immutable_on_rom_window_write() {
         let mut machine = software_mapper_machine_with_mapper_control(
             &[0x77], // LD (HL),A
             Z80Registers {
@@ -9239,26 +9273,7 @@ mod tests {
             },
             0x80,
         );
-        machine.begin_instruction().unwrap();
-        for _ in 0..4 {
-            assert!(matches!(
-                fixture_step_supported(&mut machine),
-                MachineStepOutcome::TStateCompleted { .. }
-            ));
-        }
-
-        let before_time = machine.current_time();
-        let before_cpu = machine.bridge().cpu().snapshot();
-        let before_adapter = machine.bridge().adapter().snapshot();
-        assert_eq!(
-            fixture_step_supported(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
-            }
-        );
-        assert_eq!(machine.current_time(), before_time);
-        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
-        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+        assert_eq!(run_fixture_instruction(&mut machine), 0x77);
         assert_eq!(machine.memory().cartridge().sega_control(), Some(0x80));
         assert_eq!(machine.memory().read(0x0400), BusRead::Driven(0));
         assert_eq!(machine.last_mapper_write_receipt(), None);
@@ -9730,36 +9745,127 @@ mod tests {
     }
 
     #[test]
-    fn software_port_3e_blocks_changes_to_any_other_memory_control_bit_before_advance() {
+    fn software_port_3e_allows_unused_low_bits_and_io_ram_toggles() {
+        let program = vec![
+            0x3E, 0xA8, 0xD3, 0x3E, // LD A,$A8; OUT ($3E),A — clear unused bits 1:0
+            0x3E, 0xAC, 0xD3,
+            0x3E, // LD A,$AC; OUT ($3E),A — unused bits 1:0 clear + I/O disabled
+            0xDB, 0xDC, // IN A,($DC) — I/O disabled reads as $FF
+            0x3E, 0xA8, 0xD3,
+            0x3E, // LD A,$A8; OUT ($3E),A — re-enable I/O with bits 1:0 clear
+            0xDB, 0xDC, // IN A,($DC) — controller input visible again
+        ];
         let mut machine = synthetic_machine_with_context(
-            vec![0xD3, 0x3E], // OUT ($3E),A
-            0,
-            Z80Registers {
-                a: 0xBA, // Differs from $AB in bit 4 and unsupported bit 0.
-                ..Z80Registers::default()
-            },
+            program,
+            0xAB,
+            Z80Registers::default(),
             software_compatibility_context(),
         );
-        machine.begin_instruction().unwrap();
-        for _ in 0..7 {
-            assert!(matches!(
-                fixture_step_supported(&mut machine),
-                MachineStepOutcome::TStateCompleted { .. }
-            ));
-        }
-        let before_time = machine.current_time();
-        let before_cpu = machine.bridge().cpu().snapshot();
-        let before_adapter = machine.bridge().adapter().snapshot();
+        machine.set_controller_input(SmsControllerInput {
+            player1_up: true,
+            ..SmsControllerInput::default()
+        });
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
+        assert_eq!(machine.memory().memory_control().port_value(), 0xA8);
+        assert!(machine.memory().memory_control().system_ram_enabled());
+        assert!(machine.memory().memory_control().io_enabled());
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
+        assert_eq!(machine.memory().memory_control().port_value(), 0xAC);
+        assert!(machine.memory().memory_control().system_ram_enabled());
+        assert!(!machine.memory().memory_control().io_enabled());
+        assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFF);
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
+        assert_eq!(machine.memory().memory_control().port_value(), 0xA8);
+        assert!(machine.memory().memory_control().io_enabled());
+        assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFE);
+    }
+
+    #[test]
+    fn software_cartridge_rom_window_write_is_no_op_and_preserves_state() {
+        let mut program = vec![0x00; 0x0400];
+        // LD ($0003),A ; LD ($02C2),A ; LD ($8000),A ; NOP
+        let code = [
+            0x3E, 0xFF, // LD A,$FF
+            0x32, 0x03, 0x00, // LD ($0003),A
+            0x32, 0xC2, 0x02, // LD ($02C2),A
+            0x32, 0x00, 0x80, // LD ($8000),A
+            0x00, // NOP
+        ];
+        program[..code.len()].copy_from_slice(&code);
+        let original_0003 = program[0x0003];
+        let original_02c2 = program[0x02C2];
+
+        let mut machine =
+            software_mapper_machine_with_mapper_control(&program, Z80Registers::default(), 0x00);
+        let vdp_before = machine.vdp().snapshot();
+        let psg_before = machine.psg().snapshot();
+
+        let report = machine
+            .run_sms_until_with_audio_policy_and_software_wait(
+                AdvanceConstraints::new(MachineTime::from_ticks(50)),
+                50,
+                sun_audio_policy::AudioProcessingMode::Disabled,
+            )
+            .unwrap();
+        assert_eq!(report.instructions_completed, 5);
         assert_eq!(
-            fixture_step_supported(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
-            }
+            machine.memory().read(0x0003),
+            BusRead::Driven(original_0003)
         );
-        assert_eq!(machine.current_time(), before_time);
-        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
-        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
-        assert_eq!(machine.memory().memory_control().port_value(), 0xAB);
+        assert_eq!(
+            machine.memory().read(0x02C2),
+            BusRead::Driven(original_02c2)
+        );
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x00));
+        assert_eq!(machine.last_mapper_write_receipt(), None);
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn software_port_3e_blocks_changes_to_any_other_memory_control_bit_before_advance() {
+        // Every slot-selection bit (bit 3 BIOS, bit 5 Card, bit 6 Cartridge, bit 7 Expansion)
+        // must remain fail-closed before CHRONOS advances.
+        for unsupported_value in [0xA3u8, 0x8B, 0xEB, 0x2B] {
+            let mut machine = synthetic_machine_with_context(
+                vec![0xD3, 0x3E], // OUT ($3E),A
+                0,
+                Z80Registers {
+                    a: unsupported_value,
+                    ..Z80Registers::default()
+                },
+                software_compatibility_context(),
+            );
+            machine.begin_instruction().unwrap();
+            for _ in 0..7 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
+            }
+            let before_time = machine.current_time();
+            let before_cpu = machine.bridge().cpu().snapshot();
+            let before_adapter = machine.bridge().adapter().snapshot();
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                }
+            );
+            assert_eq!(machine.current_time(), before_time);
+            assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+            assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+            assert_eq!(machine.memory().memory_control().port_value(), 0xAB);
+        }
     }
 
     #[test]
@@ -9990,7 +10096,7 @@ mod tests {
             wait_sample: true,
             commit_boundary: false,
         });
-        assert_eq!(machine.software_modeled_wait_sample(rom_write), None);
+        assert_eq!(machine.software_modeled_wait_sample(rom_write), expected);
 
         let fffc_nonzero = Z80Action::MemoryWrite(MemoryWritePins {
             transaction_id: 4,

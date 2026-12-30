@@ -25,7 +25,7 @@ use sun_sms_memory::{
 };
 use sun_sms_psg::{PsgError, SmsPsg, SmsPsgSnapshotV1};
 use sun_sms_vdp::{SmsVdp, SmsVdpInitialState, VdpError};
-use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
+use sun_z80_core::{Z80ArchitecturalState, Z80InterruptMode, Z80Registers};
 
 pub const SMS1_NTSC_TICKS_PER_TSTATE: u128 = 3;
 pub const SMS1_NTSC_TICKS_PER_PIXEL: u128 = 2;
@@ -295,6 +295,7 @@ impl SmsRuntime {
             .transpose()?;
         let mut initial_system_ram = [0; SYSTEM_RAM_BYTES];
         let mut z80_registers = Z80Registers::default();
+        let mut z80_architectural_state = Z80ArchitecturalState::default();
         let (bios, memory_control) = match boot_mode {
             SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass
             | SmsRuntimeBootMode::DirectCartridge => {
@@ -302,8 +303,10 @@ impl SmsRuntime {
                     return Err(SmsRuntimeSessionError::MissingCartridge);
                 }
                 // OBSERVATION: compatibility bypass state for SMS1 software.
-                // This is not a universal physical power-on/reset claim.
+                // Real SMS BIOS initializes SP=$DFF0, ($C000)=$AB, and IM 1 before
+                // jumping to the cartridge; this is not a physical power-on claim.
                 z80_registers.sp = 0xDFF0;
+                z80_architectural_state.interrupt_mode = Z80InterruptMode::Mode1;
                 initial_system_ram[0] = 0xAB; // $C000 mirrors the $3E latch.
                 (None, MemoryControl::from_port_value(0xAB))
             }
@@ -379,7 +382,7 @@ impl SmsRuntime {
             context,
             clock,
             z80_registers,
-            Z80ArchitecturalState::default(),
+            z80_architectural_state,
             memory,
             vdp,
             psg,
@@ -468,7 +471,7 @@ mod tests {
         CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES, VdpPartNumber,
         VdpRegion,
     };
-    use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
+    use sun_z80_core::{Z80ArchitecturalState, Z80InterruptMode, Z80Registers};
 
     fn codemasters_test_rom() -> Vec<u8> {
         let mut bytes = vec![0; 0x8000];
@@ -1225,6 +1228,28 @@ mod tests {
         assert_eq!(
             runtime.machine().memory().read(0x0100),
             BusRead::Driven(0x3C)
+        );
+    }
+
+    #[test]
+    fn compatibility_firmware_bypass_starts_in_im1_for_post_bios_games() {
+        let media = SmsRuntimeMedia::from_bytes("im1-bypass.sms", vec![0x00; 0x8000]).unwrap();
+        let runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
+            media,
+            SMS1_NTSC_JAPAN,
+            0x494D_3101,
+            SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
+        )
+        .unwrap();
+        assert_eq!(
+            runtime
+                .machine()
+                .bridge()
+                .cpu()
+                .snapshot()
+                .architectural_state
+                .interrupt_mode,
+            Z80InterruptMode::Mode1
         );
     }
 }
