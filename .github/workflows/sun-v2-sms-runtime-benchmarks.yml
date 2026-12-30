@@ -153,14 +153,16 @@ jobs:
           $candidateBenchmark = Join-Path $env:GITHUB_WORKSPACE "benchmarks/sms-runtime/src/main.rs"
           $baselineOriginalBench = (Get-FileHash $baselineBenchmark -Algorithm SHA256).Hash
           $candidateBench = (Get-FileHash $candidateBenchmark -Algorithm SHA256).Hash
-          # Use the candidate harness on both revisions, then normalize only R1.D6
-          # so the baseline renderer (where D6=0 enables display) renders the same scene.
-          Copy-Item $candidateBenchmark $baselineBenchmark -Force
+          # Keep each revision's native benchmark harness: the candidate capture sample
+          # gained FM fields and a constructor, so copying it onto the baseline would
+          # make the baseline fail to compile against its older SmsPsgCaptureSample API.
+          # Both harnesses execute the same workload; normalize only R1.D6 so the
+          # baseline renderer (where D6=0 enables display) renders the same scene.
           $baselineSource = Get-Content -Raw $baselineBenchmark
           $candidateDisplay = "registers[1] = 0x40; // R1 D6 set: display enabled."
           $baselineDisplay = "registers[1] = 0x00; // baseline renderer semantics: display enabled."
           if ([regex]::Matches($baselineSource, [regex]::Escape($candidateDisplay)).Count -ne 1) {
-            throw "Could not identify the single candidate R1.D6 fixture to normalize for the baseline."
+            throw "Could not identify the single baseline R1.D6 fixture to normalize."
           }
           $baselineSource = $baselineSource.Replace($candidateDisplay, $baselineDisplay)
           [System.IO.File]::WriteAllText($baselineBenchmark, $baselineSource, [System.Text.UTF8Encoding]::new($false))
