@@ -196,12 +196,28 @@ export component ConfigurationPanel inherits Rectangle {
                             Text { text: root.graphics-backend; color: #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
                         }
                         Text { text: "Modo salvo para a próxima inicialização"; color: #9fb1c2; font-size: 10px; }
-                        Button {
-                            text: "WGPU 30 · Vulkan obrigatório";
-                            primary: true;
-                            clicked => { root.command-requested("graphics.renderer.vulkan"); }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button {
+                                text: "Vulkan";
+                                primary: root.graphics-mode == "vulkan";
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("graphics.renderer.vulkan"); }
+                            }
+                            Button {
+                                text: "DirectX 12";
+                                primary: root.graphics-mode == "dx12";
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("graphics.renderer.dx12"); }
+                            }
+                            Button {
+                                text: "OpenGL (Legado)";
+                                primary: root.graphics-mode == "opengl";
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("graphics.renderer.opengl"); }
+                            }
                         }
-                        Text { text: "O runtime SMS exige WGPU 30/Vulkan. OpenGL não apresenta frames SMS e não é usado como fallback. Se Vulkan não inicializar, o SUN informa o erro e bloqueia a sessão."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Vulkan (WGPU 30) é o padrão recomendado para GPUs modernas. OpenGL (Legado) oferece compatibilidade para GPUs antigas sem Vulkan (ex.: Intel HD 4000). A troca é aplicada ao reiniciar o SUN."; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Proporção da superfície"; color: #edf4fb; font-size: 12px; font-weight: 600; }
                         HorizontalLayout {

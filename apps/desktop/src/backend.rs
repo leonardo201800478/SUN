@@ -277,6 +277,7 @@ enum WorkerCommand {
     SetRewindActive(bool),
     SetEnhancements(EmulationEnhancementsConfig),
     SetRaEvaluator(Option<RaRuntimeEvaluator>),
+    SetFrameWakeup(Arc<dyn Fn() + Send + Sync>),
 }
 
 /// Owns the worker's command and non-blocking frame/status receivers.
@@ -418,6 +419,11 @@ impl SmsDesktopWorker {
 
     pub fn set_ra_evaluator(&self, evaluator: Option<RaRuntimeEvaluator>) {
         let _ = self.commands.send(WorkerCommand::SetRaEvaluator(evaluator));
+    }
+
+    /// Register an event-driven UI wakeup callback invoked immediately when a frame is published.
+    pub fn set_frame_wakeup(&self, wakeup: Arc<dyn Fn() + Send + Sync>) {
+        let _ = self.commands.send(WorkerCommand::SetFrameWakeup(wakeup));
     }
 
     /// Request worker shutdown. The GUI remains non-blocking; ownership can be
@@ -686,6 +692,8 @@ fn run_sms_worker_loop_with_sram<S, R>(
     let mut rewind_buffer: VecDeque<SmsRuntimeSnapshotV3> = VecDeque::new();
     let mut ra_evaluator: Option<RaRuntimeEvaluator> = None;
     let mut ra_triggered: Vec<RaTriggeredAchievement> = Vec::with_capacity(4);
+    let mut frame_wakeup: Option<Arc<dyn Fn() + Send + Sync>> = None;
+    let mut pacing_ns_remainder: u128 = 0;
     loop {
         if paused {
             next_frame_deadline = None;
@@ -850,6 +858,9 @@ fn run_sms_worker_loop_with_sram<S, R>(
                 }
                 Ok(WorkerCommand::SetRaEvaluator(eval)) => {
                     ra_evaluator = eval;
+                }
+                Ok(WorkerCommand::SetFrameWakeup(wake)) => {
+                    frame_wakeup = Some(wake);
                 }
                 Ok(WorkerCommand::Stop) | Err(_) => {
                     persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
@@ -1026,6 +1037,10 @@ fn run_sms_worker_loop_with_sram<S, R>(
                 ra_evaluator = eval;
                 continue;
             }
+            Ok(WorkerCommand::SetFrameWakeup(wake)) => {
+                frame_wakeup = Some(wake);
+                continue;
+            }
             Ok(WorkerCommand::Stop) | Err(TryRecvError::Disconnected) => {
                 persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
                 stop_worker_session(&mut session, &statuses);
@@ -1061,7 +1076,11 @@ fn run_sms_worker_loop_with_sram<S, R>(
                             dropped_frames,
                             deadline_misses,
                         };
-                        let _ = frames.try_send(packet);
+                        if frames.try_send(packet).is_ok()
+                            && let Some(wake) = frame_wakeup.as_ref()
+                        {
+                            wake();
+                        }
                     }
                     thread::sleep(Duration::from_millis(45));
                     continue;
@@ -1183,7 +1202,11 @@ fn run_sms_worker_loop_with_sram<S, R>(
                     deadline_misses,
                 };
                 match frames.try_send(packet) {
-                    Ok(()) => {}
+                    Ok(()) => {
+                        if let Some(wake) = frame_wakeup.as_ref() {
+                            wake();
+                        }
+                    }
                     Err(TrySendError::Full(_dropped)) => {
                         dropped_frames = dropped_frames.saturating_add(1);
                     }
@@ -1282,8 +1305,10 @@ fn run_sms_worker_loop_with_sram<S, R>(
         } else {
             3_579_545_u128
         };
-        let base_host_frame_period =
-            Duration::from_nanos((elapsed_tstates * 1_000_000_000_u128 / z80_clock_hz) as u64);
+        let numerator = elapsed_tstates * 1_000_000_000_u128 + pacing_ns_remainder;
+        let whole_ns = numerator / z80_clock_hz;
+        pacing_ns_remainder = numerator % z80_clock_hz;
+        let base_host_frame_period = Duration::from_nanos(whole_ns as u64);
         let fast_forward_uncapped = fast_forward_active
             && !enhancements.ra_hardcore
             && enhancements.fast_forward_speed == 0;
