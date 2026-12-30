@@ -309,8 +309,9 @@ not change the evidence requirements or select hardware gains.
   current suite contains 26 unit tests. The device-local core still does not
   own PCM or host output.
 - **FACT:** `sun-sms-machine`/`sun-sms-runtime` expose bounded, committed
-  digital PSG capture with CHRONOS timestamps. Production PSG port `$7F`
-  write acceptance remains blocked by `PsgWriteOrderingUnresolved`.
+  digital PSG capture with CHRONOS timestamps. PSG writes on low-byte `$40-$7F`
+  are admitted only by the separate `SMS1_NTSC_JAPAN` software-compatibility
+  registry; the physical-hardware registry remains empty.
 - **FACT:** `sun-sms-audio-dsp` provides explicit digital transfer, rational
   FIR resampling, optional analog conditioning and linear source mixing.
   These are caller-configured software stages, not a measured board response.
