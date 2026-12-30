@@ -1,3 +1,7 @@
+> **SNAPSHOT HISTÓRICO — 20261226.** Este arquivo registra o estado da main no corte indicado. Foi supersedido pelo [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md); preservar os registros e SHAs abaixo como evidência histórica, não como status atual.
+
+---
+
 # SUN V2 — Operational State — 27/12/2026 (SmsMemory snapshot v1 validated; merge pending)
 
 **Current main:** `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`
