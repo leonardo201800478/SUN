@@ -549,6 +549,50 @@ impl PsgOutputTransfer {
         };
         Self::new([channel; 4])
     }
+
+    /// Unipolar exact 2 dB SN76489 attenuation curve (0.0 low, +0.25 full-scale high per channel).
+    pub fn sn76489_2db_unipolar() -> Self {
+        let mut high = [0.0_f32; 16];
+        for (destination, gain) in high.iter_mut().zip(SN76489_ATTENUATION_2DB_GAIN) {
+            *destination = 0.25 * gain;
+        }
+        let channel = PsgChannelTransfer {
+            low: [0.0; 16],
+            high,
+        };
+        Self::new([channel; 4])
+    }
+
+    /// Bipolar exact 2 dB SN76489 attenuation curve (-0.25 low, +0.25 high per channel, zero DC offset).
+    pub fn sn76489_2db_bipolar() -> Self {
+        let mut low = [0.0_f32; 16];
+        let mut high = [0.0_f32; 16];
+        for ((low_dst, high_dst), gain) in low
+            .iter_mut()
+            .zip(high.iter_mut())
+            .zip(SN76489_ATTENUATION_2DB_GAIN)
+        {
+            *low_dst = -0.25 * gain;
+            *high_dst = 0.25 * gain;
+        }
+        let channel = PsgChannelTransfer { low, high };
+        Self::new([channel; 4])
+    }
+
+    /// Returns a copy of this transfer profile with any disabled PSG channels
+    /// muted (mapped to 0.0). Purely host-side DSP; never alters PSG chip state.
+    pub fn with_channel_mask(mut self, enabled: [bool; 4]) -> Self {
+        let silent = PsgChannelTransfer {
+            low: [0.0; 16],
+            high: [0.0; 16],
+        };
+        for (channel, is_enabled) in enabled.iter().copied().enumerate() {
+            if !is_enabled {
+                self.channels[channel] = silent;
+            }
+        }
+        self
+    }
 }
 
 /// Deterministic metrics for one converted PSG source block.
@@ -618,6 +662,63 @@ pub fn adapt_psg_digital_into(
     };
     Ok(PsgAdapterReport {
         frames: output.len(),
+        peak,
+        rms,
+    })
+}
+
+/// Single-pass staged PSG adapter for private pipeline scratch storage.
+///
+/// Validates attenuation and finiteness while writing directly into `staging`.
+/// On error, the staging prefix may be partially written; callers must keep
+/// `staging` private until the enclosing pipeline commits.
+fn adapt_psg_digital_into_staged(
+    input: &[PsgDigitalFrame],
+    transfer: PsgOutputTransfer,
+    staging: &mut [f32],
+) -> Result<PsgAdapterReport, MixError> {
+    if staging.len() != input.len() {
+        return Err(MixError::OutputLengthMismatch);
+    }
+
+    let c0 = &transfer.channels[0];
+    let c1 = &transfer.channels[1];
+    let c2 = &transfer.channels[2];
+    let c3 = &transfer.channels[3];
+
+    let mut peak = 0.0_f32;
+    let mut sum_squares = 0.0_f64;
+    for (index, (destination, frame)) in staging.iter_mut().zip(input.iter()).enumerate() {
+        let a0 = frame.attenuation[0];
+        let a1 = frame.attenuation[1];
+        let a2 = frame.attenuation[2];
+        let a3 = frame.attenuation[3];
+        if (a0 | a1 | a2 | a3) > 15 {
+            for (channel, value) in frame.attenuation.iter().copied().enumerate() {
+                if value > 15 {
+                    return Err(MixError::InvalidAttenuation { channel, value });
+                }
+            }
+        }
+        let sample = c0.value(frame.channel_logic_levels[0], a0)
+            + c1.value(frame.channel_logic_levels[1], a1)
+            + c2.value(frame.channel_logic_levels[2], a2)
+            + c3.value(frame.channel_logic_levels[3], a3);
+        if !sample.is_finite() {
+            return Err(MixError::NonFiniteOutput { index });
+        }
+        *destination = sample;
+        peak = peak.max(sample.abs());
+        sum_squares += f64::from(sample) * f64::from(sample);
+    }
+
+    let rms = if staging.is_empty() {
+        0.0
+    } else {
+        (sum_squares / staging.len() as f64).sqrt() as f32
+    };
+    Ok(PsgAdapterReport {
+        frames: staging.len(),
         peak,
         rms,
     })
@@ -713,7 +814,10 @@ pub struct ResamplerReport {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RationalFirResampler<const TAPS: usize, const PHASES: usize> {
     coefficients: [[f32; TAPS]; PHASES],
-    history: [f32; TAPS],
+    /// Doubled ring buffer so `history.as_flattened()[history_pos..history_pos + history_len]`
+    /// is always a contiguous newest-to-oldest slice without per-sample `copy_within`.
+    history: [[f32; TAPS]; 2],
+    history_pos: usize,
     history_len: usize,
     /// Signed distance from the current input sample to the next output time,
     /// in units of 1 / step_den input frames.
@@ -761,7 +865,8 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
 
         Ok(Self {
             coefficients,
-            history: [0.0; TAPS],
+            history: [[0.0; TAPS]; 2],
+            history_pos: 0,
             history_len: 0,
             next_output_offset_num: 0,
             step_num,
@@ -853,6 +958,16 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
         output: &mut [f32],
         write_output: bool,
     ) -> Result<usize, ResamplerError> {
+        // Fast i64 path when rates and phase multiplication fit without overflow
+        // (covers all standard audio rates and avoids i128 software division).
+        let can_use_i64 = self.step_num <= (i64::MAX / 4) as i128
+            && self.step_den <= (i64::MAX / (PHASES.max(1) as i64).saturating_mul(4)) as i128
+            && self.next_output_offset_num.abs() <= (i64::MAX / 4) as i128;
+
+        if can_use_i64 {
+            return self.process_inner_i64(input, output, write_output);
+        }
+
         let mut output_index = 0_usize;
 
         for (input_index, sample) in input.iter().copied().enumerate() {
@@ -869,8 +984,13 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
                 self.has_input_sample = true;
             }
 
-            self.history.copy_within(0..TAPS - 1, 1);
-            self.history[0] = sample;
+            self.history_pos = if self.history_pos == 0 {
+                TAPS - 1
+            } else {
+                self.history_pos - 1
+            };
+            self.history[0][self.history_pos] = sample;
+            self.history[1][self.history_pos] = sample;
             self.history_len = self.history_len.saturating_add(1).min(TAPS);
 
             // Emit every output whose timestamp is now reachable. A negative
@@ -888,11 +1008,11 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
                     .map_err(|_| ResamplerError::ArithmeticOverflow)?
                     .min(PHASES - 1);
 
+                let flat = self.history.as_flattened();
+                let window = &flat[self.history_pos..self.history_pos + self.history_len];
+                let coeffs = &self.coefficients[phase][..self.history_len];
                 let mut value = 0.0_f32;
-                for (history_sample, coefficient) in self.history[..self.history_len]
-                    .iter()
-                    .zip(self.coefficients[phase].iter())
-                {
+                for (&history_sample, &coefficient) in window.iter().zip(coeffs.iter()) {
                     value += history_sample * coefficient;
                 }
                 if !value.is_finite() {
@@ -920,6 +1040,76 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
             }
         }
 
+        Ok(output_index)
+    }
+
+    fn process_inner_i64(
+        &mut self,
+        input: &[f32],
+        output: &mut [f32],
+        write_output: bool,
+    ) -> Result<usize, ResamplerError> {
+        let mut output_index = 0_usize;
+        let step_num = self.step_num as i64;
+        let step_den = self.step_den as i64;
+        let mut offset = self.next_output_offset_num as i64;
+        let mut pos = self.history_pos;
+        let mut len = self.history_len;
+        let mut has_input_sample = self.has_input_sample;
+        let phases_i64 = PHASES as i64;
+
+        for (input_index, sample) in input.iter().copied().enumerate() {
+            if !sample.is_finite() {
+                return Err(ResamplerError::NonFiniteInput { index: input_index });
+            }
+
+            if has_input_sample {
+                offset -= step_den;
+            } else {
+                has_input_sample = true;
+            }
+
+            pos = if pos == 0 { TAPS - 1 } else { pos - 1 };
+            self.history[0][pos] = sample;
+            self.history[1][pos] = sample;
+            if len < TAPS {
+                len += 1;
+            }
+
+            while offset <= 0 {
+                let delay = -offset;
+                let phase = ((delay * phases_i64) / step_den).min(phases_i64 - 1) as usize;
+                let flat = self.history.as_flattened();
+                let window = &flat[pos..pos + len];
+                let coeffs = &self.coefficients[phase][..len];
+                let mut value = 0.0_f32;
+                for (&history_sample, &coefficient) in window.iter().zip(coeffs.iter()) {
+                    value += history_sample * coefficient;
+                }
+                if !value.is_finite() {
+                    return Err(ResamplerError::NonFiniteOutput {
+                        index: output_index,
+                    });
+                }
+                let next_output_index = output_index + 1;
+                if write_output {
+                    if output_index >= output.len() {
+                        return Err(ResamplerError::OutputBufferTooSmall {
+                            required: next_output_index,
+                            provided: output.len(),
+                        });
+                    }
+                    output[output_index] = value;
+                }
+                output_index = next_output_index;
+                offset += step_num;
+            }
+        }
+
+        self.next_output_offset_num = i128::from(offset);
+        self.history_pos = pos;
+        self.history_len = len;
+        self.has_input_sample = has_input_sample;
         Ok(output_index)
     }
 }
@@ -1872,6 +2062,7 @@ impl std::error::Error for PsgPcmPipelineError {}
 /// error leaves temporal DSP state and caller-visible output unchanged.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PsgPcmPipeline<const TAPS: usize, const PHASES: usize> {
+    output_rate: RationalRate,
     transfer: PsgOutputTransfer,
     resampler: RationalFirResampler<TAPS, PHASES>,
     analog_stage: Option<SmsAnalogStage>,
@@ -1924,6 +2115,7 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
             .map_err(PsgPcmPipelineError::Resampler)?;
 
         Ok(Self {
+            output_rate,
             transfer,
             resampler,
             analog_stage,
@@ -1935,6 +2127,49 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
                 Vec::new()
             },
         })
+    }
+
+    /// Returns the rational output sample rate negotiated for this pipeline.
+    pub const fn output_rate(&self) -> RationalRate {
+        self.output_rate
+    }
+
+    /// Updates the host-side PSG digital-to-source transfer profile live
+    /// (curve and/or channel mask) without altering resampler phase or PSG state.
+    pub fn set_transfer(&mut self, transfer: PsgOutputTransfer) {
+        self.transfer = transfer;
+    }
+
+    /// Updates the optional post-resample RC analog conditioning stage live
+    /// without altering resampler phase or PSG state.
+    pub fn set_analog_stage(
+        &mut self,
+        analog_stage: Option<AnalogStageConfig>,
+    ) -> Result<(), PsgPcmPipelineError> {
+        let next_stage = match analog_stage {
+            Some(config) => {
+                let expected = if self.output_rate.denominator() == 1 {
+                    u32::try_from(self.output_rate.numerator()).ok()
+                } else {
+                    None
+                }
+                .ok_or(PsgPcmPipelineError::AnalogStageRequiresIntegerOutputRate)?;
+                if config.sample_rate_hz() != expected {
+                    return Err(PsgPcmPipelineError::AnalogStageSampleRateMismatch {
+                        expected,
+                        actual: config.sample_rate_hz(),
+                    });
+                }
+                if self.analog_scratch.len() < self.resampled_scratch.len() {
+                    self.analog_scratch
+                        .resize(self.resampled_scratch.len(), 0.0);
+                }
+                Some(SmsAnalogStage::new(config))
+            }
+            None => None,
+        };
+        self.analog_stage = next_stage;
+        Ok(())
     }
 
     /// Returns the maximum number of digital snapshots accepted per call.
@@ -1965,7 +2200,7 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
             });
         }
 
-        let adapter = adapt_psg_digital_into(
+        let adapter = adapt_psg_digital_into_staged(
             input,
             self.transfer,
             &mut self.source_scratch[..input.len()],

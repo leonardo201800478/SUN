@@ -10,8 +10,9 @@ use std::{
 };
 
 use crate::audio_output::{
-    DesktopPcmSink, OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters, SmsAudioSession,
-    SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome, create_sms1_session_with_audio_policy,
+    AudioDspSettings, DesktopPcmSink, OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters,
+    SmsAudioSession, SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome,
+    create_sms1_session_with_audio_policy,
 };
 use crate::telemetry::ObservabilityConfig;
 use sun_audio_policy::AudioProcessingMode;
@@ -235,6 +236,7 @@ enum WorkerCommand {
     Stop,
     SetVolume(f32),
     SetMuted(bool),
+    SetAudioDsp(AudioDspSettings),
     SetSpriteLimitMode(SpriteLimitMode),
 }
 
@@ -272,6 +274,7 @@ impl SmsDesktopWorker {
         initial_controller_input: SmsControllerInput,
         boot_mode: SmsDesktopBootMode,
         audio_policy: AudioProcessingMode,
+        audio_dsp: AudioDspSettings,
     ) -> Result<Self, String> {
         let media_path = media.as_ref().map(|item| item.source().to_path_buf());
         let (command_tx, command_rx) = mpsc::channel();
@@ -290,6 +293,7 @@ impl SmsDesktopWorker {
                         initial_controller_input,
                         boot_mode,
                         audio_policy,
+                        audio_dsp,
                     },
                     command_rx,
                     frame_tx,
@@ -338,6 +342,10 @@ impl SmsDesktopWorker {
 
     pub fn set_muted(&self, muted: bool) {
         let _ = self.commands.send(WorkerCommand::SetMuted(muted));
+    }
+
+    pub fn set_audio_dsp(&self, settings: AudioDspSettings) {
+        let _ = self.commands.send(WorkerCommand::SetAudioDsp(settings));
     }
 
     pub fn set_sprite_limit_mode(&self, mode: SpriteLimitMode) {
@@ -396,6 +404,7 @@ fn create_session(
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
     audio_policy: AudioProcessingMode,
+    audio_dsp: &AudioDspSettings,
 ) -> Result<DesktopAudioSession, String> {
     let owner = NEXT_SESSION_OWNER.fetch_add(1, Ordering::Relaxed);
     if owner == 0 {
@@ -427,11 +436,13 @@ fn create_session(
     runtime.set_sprite_limit_mode(sprite_limit_mode);
     create_sms1_session_with_audio_policy(
         runtime,
+        profile,
         OutputConfig {
             ring_capacity_frames: 4096,
             event_timeout_ms: 10,
         },
         audio_policy,
+        audio_dsp,
     )
 }
 
@@ -439,6 +450,7 @@ struct SmsWorkerStartupConfig {
     initial_controller_input: SmsControllerInput,
     boot_mode: SmsDesktopBootMode,
     audio_policy: AudioProcessingMode,
+    audio_dsp: AudioDspSettings,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -456,6 +468,7 @@ fn run_sms_worker(
         initial_controller_input,
         boot_mode,
         audio_policy,
+        audio_dsp,
     } = startup;
     let boot_label = match &boot_mode {
         SmsDesktopBootMode::SelectedFirmware { id, .. } => {
@@ -475,19 +488,25 @@ fn run_sms_worker(
         }
     };
     let observability = ObservabilityConfig::from_env();
-    let mut session =
-        match create_session(media, profile, sprite_limit_mode, &boot_mode, audio_policy) {
-            Ok(session) => session,
-            Err(error) => {
-                let _ = statuses.send(WorkerStatus::InitFailed(
-                    StructuredRuntimeDiagnostic::without_snapshot(
-                        "SessionInitError".to_owned(),
-                        format!("Falha ao inicializar sessão SMS: {error}"),
-                    ),
-                ));
-                return;
-            }
-        };
+    let mut session = match create_session(
+        media,
+        profile,
+        sprite_limit_mode,
+        &boot_mode,
+        audio_policy,
+        &audio_dsp,
+    ) {
+        Ok(session) => session,
+        Err(error) => {
+            let _ = statuses.send(WorkerStatus::InitFailed(
+                StructuredRuntimeDiagnostic::without_snapshot(
+                    "SessionInitError".to_owned(),
+                    format!("Falha ao inicializar sessão SMS: {error}"),
+                ),
+            ));
+            return;
+        }
+    };
     session.set_controller_input(initial_controller_input);
     session.set_profile_mode(observability.mode);
     let _ = statuses.send(WorkerStatus::Info(format!(
@@ -506,7 +525,15 @@ fn run_sms_worker(
         statuses,
         observability,
         move |session, path, mode| {
-            reset_session(session, path, profile, mode, &boot_mode, audio_policy)
+            reset_session(
+                session,
+                path,
+                profile,
+                mode,
+                &boot_mode,
+                audio_policy,
+                &audio_dsp,
+            )
         },
     );
 }
@@ -628,6 +655,9 @@ fn run_sms_worker_loop<S, R>(
                     let _ = session.set_master_volume(volume);
                 }
                 Ok(WorkerCommand::SetMuted(muted)) => session.set_muted(muted),
+                Ok(WorkerCommand::SetAudioDsp(dsp)) => {
+                    apply_audio_dsp_to_session(&mut session, &dsp, &statuses);
+                }
                 Ok(WorkerCommand::SetSpriteLimitMode(mode)) => sprite_limit_mode = mode,
                 Ok(WorkerCommand::Stop) | Err(_) => {
                     stop_worker_session(&mut session, &statuses);
@@ -693,6 +723,10 @@ fn run_sms_worker_loop<S, R>(
             }
             Ok(WorkerCommand::SetMuted(muted)) => {
                 session.set_muted(muted);
+                continue;
+            }
+            Ok(WorkerCommand::SetAudioDsp(dsp)) => {
+                apply_audio_dsp_to_session(&mut session, &dsp, &statuses);
                 continue;
             }
             Ok(WorkerCommand::SetSpriteLimitMode(mode)) => {
@@ -861,8 +895,17 @@ fn run_sms_worker_loop<S, R>(
             .ticks()
             .saturating_sub(frame_start_chronos_ticks);
         let elapsed_tstates = elapsed_chronos_ticks / SMS1_NTSC_TICKS_PER_TSTATE;
+        let z80_clock_hz: u128 = if session
+            .runtime()
+            .raster_cursor()
+            .is_some_and(|cursor| cursor.region().frame_lines() == 313)
+        {
+            3_546_893_u128
+        } else {
+            3_579_545_u128
+        };
         let host_frame_period =
-            Duration::from_nanos((elapsed_tstates * 1_000_000_000_u128 / 3_579_545_u128) as u64);
+            Duration::from_nanos((elapsed_tstates * 1_000_000_000_u128 / z80_clock_hz) as u64);
         if !paused && frame_elapsed < host_frame_period {
             thread::sleep(host_frame_period - frame_elapsed);
         }
@@ -890,6 +933,31 @@ fn stop_worker_session<S: PcmSink>(
     }
 }
 
+fn apply_audio_dsp_to_session<S: PcmSink>(
+    session: &mut SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
+    dsp: &AudioDspSettings,
+    statuses: &Sender<WorkerStatus>,
+) {
+    let _ = session.set_master_volume(f32::from(dsp.volume_percent.min(100)) / 100.0);
+    session.set_muted(dsp.muted);
+    session.set_transfer(dsp.build_transfer());
+    if let Some(output_rate) = session.output_rate() {
+        let sample_rate_hz = u32::try_from(output_rate.numerator()).unwrap_or(48_000);
+        match dsp.build_analog_stage(sample_rate_hz) {
+            Ok(stage) => {
+                if let Err(error) = session.set_analog_stage(stage) {
+                    let _ = statuses.send(WorkerStatus::Info(format!(
+                        "Não foi possível aplicar filtro analógico DSP: {error}"
+                    )));
+                }
+            }
+            Err(error) => {
+                let _ = statuses.send(WorkerStatus::Info(error));
+            }
+        }
+    }
+}
+
 fn reset_session(
     session: &mut DesktopAudioSession,
     media_path: Option<&std::path::Path>,
@@ -897,6 +965,7 @@ fn reset_session(
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
     audio_policy: AudioProcessingMode,
+    audio_dsp: &AudioDspSettings,
 ) -> Result<(), String> {
     session.stop().map_err(|error| {
         format!("Reset bloqueado: não foi possível encerrar a saída WASAPI anterior: {error}")
@@ -907,7 +976,14 @@ fn reset_session(
                 .map_err(|error| format!("Reset não conseguiu recarregar a mídia: {error}"))
         })
         .transpose()?;
-    *session = create_session(media, profile, sprite_limit_mode, boot_mode, audio_policy)?;
+    *session = create_session(
+        media,
+        profile,
+        sprite_limit_mode,
+        boot_mode,
+        audio_policy,
+        audio_dsp,
+    )?;
     Ok(())
 }
 
@@ -944,6 +1020,7 @@ mod tests {
             SpriteLimitMode::HardwareLimit,
             &boot_mode,
             sun_audio_policy::AudioProcessingMode::Enabled,
+            &crate::audio_output::AudioDspSettings::default(),
         ) {
             Ok(_) => panic!("missing selected firmware must fail closed"),
             Err(error) => error,

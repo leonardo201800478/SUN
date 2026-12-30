@@ -32,6 +32,15 @@ pub enum CommandId {
     SetAudioVolume(u8),
     SetAudioMuted(bool),
     SetAudioProcessingEnabled(bool),
+    SetAudioTransferCurve(String),
+    SetAudioChannelEnabled { channel: usize, enabled: bool },
+    SetAudioHighPassEnabled(bool),
+    SetAudioHighPassHz(u32),
+    SetAudioLowPassEnabled(bool),
+    SetAudioLowPassHz(u32),
+    SetAudioSoftClipEnabled(bool),
+    SetAudioSoftClipKnee(u32),
+    ApplyAudioDspPreset(String),
 }
 
 impl CommandId {
@@ -67,6 +76,38 @@ impl CommandId {
         if let Some(volume) = value.strip_prefix("audio.volume:") {
             let volume = volume.parse::<u8>().ok().filter(|value| *value <= 100)?;
             return Some(Self::SetAudioVolume(volume));
+        }
+        if let Some(curve) = value.strip_prefix("audio.transfer:") {
+            return matches!(
+                curve,
+                "ares_v148" | "sn76489_2db_unipolar" | "sn76489_2db_bipolar"
+            )
+            .then(|| Self::SetAudioTransferCurve(curve.to_owned()));
+        }
+        if let Some(hz) = value.strip_prefix("audio.hpf.hz:") {
+            let hz = hz
+                .parse::<u32>()
+                .ok()
+                .filter(|v| matches!(v, 20 | 35 | 60 | 90))?;
+            return Some(Self::SetAudioHighPassHz(hz));
+        }
+        if let Some(hz) = value.strip_prefix("audio.lpf.hz:") {
+            let hz = hz
+                .parse::<u32>()
+                .ok()
+                .filter(|v| matches!(v, 4_000 | 6_000 | 7_500 | 10_000 | 14_000))?;
+            return Some(Self::SetAudioLowPassHz(hz));
+        }
+        if let Some(knee) = value.strip_prefix("audio.softclip.knee:") {
+            let knee = knee
+                .parse::<u32>()
+                .ok()
+                .filter(|v| matches!(v, 75 | 100 | 150 | 200))?;
+            return Some(Self::SetAudioSoftClipKnee(knee));
+        }
+        if let Some(preset) = value.strip_prefix("audio.preset:") {
+            return matches!(preset, "neutral" | "console_rc" | "crisp")
+                .then(|| Self::ApplyAudioDspPreset(preset.to_owned()));
         }
         if let Some(path) = value.strip_prefix("media.open-recent:") {
             return (!path.is_empty()).then(|| Self::OpenRecent(path.to_owned()));
@@ -106,6 +147,44 @@ impl CommandId {
             "audio.mute.off" => Self::SetAudioMuted(false),
             "audio.processing.on" => Self::SetAudioProcessingEnabled(true),
             "audio.processing.off" => Self::SetAudioProcessingEnabled(false),
+            "audio.channel.0.on" => Self::SetAudioChannelEnabled {
+                channel: 0,
+                enabled: true,
+            },
+            "audio.channel.0.off" => Self::SetAudioChannelEnabled {
+                channel: 0,
+                enabled: false,
+            },
+            "audio.channel.1.on" => Self::SetAudioChannelEnabled {
+                channel: 1,
+                enabled: true,
+            },
+            "audio.channel.1.off" => Self::SetAudioChannelEnabled {
+                channel: 1,
+                enabled: false,
+            },
+            "audio.channel.2.on" => Self::SetAudioChannelEnabled {
+                channel: 2,
+                enabled: true,
+            },
+            "audio.channel.2.off" => Self::SetAudioChannelEnabled {
+                channel: 2,
+                enabled: false,
+            },
+            "audio.channel.3.on" => Self::SetAudioChannelEnabled {
+                channel: 3,
+                enabled: true,
+            },
+            "audio.channel.3.off" => Self::SetAudioChannelEnabled {
+                channel: 3,
+                enabled: false,
+            },
+            "audio.hpf.on" => Self::SetAudioHighPassEnabled(true),
+            "audio.hpf.off" => Self::SetAudioHighPassEnabled(false),
+            "audio.lpf.on" => Self::SetAudioLowPassEnabled(true),
+            "audio.lpf.off" => Self::SetAudioLowPassEnabled(false),
+            "audio.softclip.on" => Self::SetAudioSoftClipEnabled(true),
+            "audio.softclip.off" => Self::SetAudioSoftClipEnabled(false),
             _ => return None,
         })
     }

@@ -1,4 +1,4 @@
-import { Button, CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, ScrollView, Slider } from "std-widgets.slint";
 
 export component ConfigurationPanel inherits Rectangle {
     in property <string> aspect-ratio: "4:3";
@@ -14,6 +14,19 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> telemetry-text: "";
     in property <string> audio-status: "Saída de áudio não conectada";
     in property <bool> audio-enabled: true;
+    in property <int> audio-volume: 85;
+    in property <bool> audio-muted: false;
+    in property <string> audio-transfer-curve: "ares_v148";
+    in property <bool> audio-channel-0: true;
+    in property <bool> audio-channel-1: true;
+    in property <bool> audio-channel-2: true;
+    in property <bool> audio-channel-3: true;
+    in property <bool> audio-high-pass-enabled: true;
+    in property <int> audio-high-pass-hz: 35;
+    in property <bool> audio-low-pass-enabled: false;
+    in property <int> audio-low-pass-hz: 7500;
+    in property <bool> audio-soft-clip-enabled: false;
+    in property <int> audio-soft-clip-knee: 100;
     in property <string> input-status: "";
     in property <string> rom-path: "";
     in property <bool> crop-left-column: false;
@@ -181,25 +194,113 @@ export component ConfigurationPanel inherits Rectangle {
                     VerticalLayout {
                         padding: 12px;
                         spacing: 8px;
-                        Text { text: "ÁUDIO"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: "ÁUDIO & DSP (PSG SN76489)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
                         Text { text: root.audio-status; color: #78d7bd; font-size: 12px; font-weight: 700; }
                         CheckBox {
                             text: "Desativar totalmente o processamento de áudio";
                             checked: !root.audio-enabled;
                             toggled => { root.command-requested(self.checked ? "audio.processing.off" : "audio.processing.on"); }
                         }
-                        Text { text: "Desativado: sem clocks de síntese, captura, DSP, PCM ou dispositivo de áudio. CPU, CHRONOS, vídeo e barramento continuam ativos. A alteração é aplicada ao iniciar uma nova sessão."; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
-                        Text { text: "PSG (SN76489)"; color: #edf4fb; font-size: 11px; }
-                        Text { text: "FM (YM2413) · desativado no perfil SMS1"; color: #8197aa; font-size: 11px; }
-                        Text { text: root.telemetry-text; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Desativado (ADR-0014): sem clocks de síntese, captura, DSP, PCM ou dispositivo de áudio. Aplicado ao iniciar nova sessão."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: #2b4054; }
+
+                        Text { text: "SAÍDA DO HOST"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: "Volume Master"; color: #edf4fb; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: root.audio-muted ? "Mudo" : (root.audio-volume + "%"); color: root.audio-muted ? #e6b66e : #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        }
+                        Slider {
+                            minimum: 0;
+                            maximum: 100;
+                            step: 1;
+                            value: root.audio-volume;
+                            enabled: root.audio-enabled;
+                            changed(val) => { root.command-requested("audio.volume:" + round(val)); }
+                        }
+                        CheckBox {
+                            text: "Silenciar saída do host (Mute)";
+                            checked: root.audio-muted;
+                            enabled: root.audio-enabled;
+                            toggled => { root.command-requested(self.checked ? "audio.mute.on" : "audio.mute.off"); }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+
+                        Text { text: "PRESETS DSP (AO VIVO)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
                         HorizontalLayout {
                             spacing: 5px;
-                            Button { text: "Volume 70%"; clicked => { root.command-requested("audio.volume:70"); } }
-                            Button { text: "Volume 100%"; clicked => { root.command-requested("audio.volume:100"); } }
-                            Button { text: "Silenciar"; clicked => { root.command-requested("audio.mute.on"); } }
-                            Button { text: "Som"; clicked => { root.command-requested("audio.mute.off"); } }
+                            Button { text: "Digital Puro"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.preset:neutral"); } }
+                            Button { text: "Console RC"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.preset:console_rc"); } }
+                            Button { text: "Cristalino"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.preset:crisp"); } }
                         }
-                        Text { text: "A taxa de origem é a nominal do perfil SMS1; a FIR é reconstrução anti-alias do host. Estágio analógico da placa permanece desativado/UNKNOWN."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: #2b4054; }
+
+                        Text { text: "CURVA DE ATENUAÇÃO PSG"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "Ares v148"; primary: root.audio-transfer-curve == "ares_v148"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.transfer:ares_v148"); } }
+                            Button { text: "2 dB Uni"; primary: root.audio-transfer-curve == "sn76489_2db_unipolar"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.transfer:sn76489_2db_unipolar"); } }
+                            Button { text: "2 dB Bip"; primary: root.audio-transfer-curve == "sn76489_2db_bipolar"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.transfer:sn76489_2db_bipolar"); } }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+
+                        Text { text: "CANAIS PSG (MIXER HOST)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            CheckBox { text: "Tom 0"; checked: root.audio-channel-0; enabled: root.audio-enabled; toggled => { root.command-requested(self.checked ? "audio.channel.0.on" : "audio.channel.0.off"); } }
+                            CheckBox { text: "Tom 1"; checked: root.audio-channel-1; enabled: root.audio-enabled; toggled => { root.command-requested(self.checked ? "audio.channel.1.on" : "audio.channel.1.off"); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            CheckBox { text: "Tom 2"; checked: root.audio-channel-2; enabled: root.audio-enabled; toggled => { root.command-requested(self.checked ? "audio.channel.2.on" : "audio.channel.2.off"); } }
+                            CheckBox { text: "Ruído"; checked: root.audio-channel-3; enabled: root.audio-enabled; toggled => { root.command-requested(self.checked ? "audio.channel.3.on" : "audio.channel.3.off"); } }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+
+                        Text { text: "ESTÁGIO ANALÓGICO / FILTROS RC"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        CheckBox {
+                            text: "Passa-Alta / DC Blocker (" + root.audio-high-pass-hz + " Hz)";
+                            checked: root.audio-high-pass-enabled;
+                            enabled: root.audio-enabled;
+                            toggled => { root.command-requested(self.checked ? "audio.hpf.on" : "audio.hpf.off"); }
+                        }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Button { text: "20 Hz"; primary: root.audio-high-pass-hz == 20; enabled: root.audio-enabled && root.audio-high-pass-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.hpf.hz:20"); } }
+                            Button { text: "35 Hz"; primary: root.audio-high-pass-hz == 35; enabled: root.audio-enabled && root.audio-high-pass-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.hpf.hz:35"); } }
+                            Button { text: "60 Hz"; primary: root.audio-high-pass-hz == 60; enabled: root.audio-enabled && root.audio-high-pass-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.hpf.hz:60"); } }
+                            Button { text: "90 Hz"; primary: root.audio-high-pass-hz == 90; enabled: root.audio-enabled && root.audio-high-pass-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.hpf.hz:90"); } }
+                        }
+                        CheckBox {
+                            text: "Passa-Baixa RC (" + root.audio-low-pass-hz + " Hz)";
+                            checked: root.audio-low-pass-enabled;
+                            enabled: root.audio-enabled;
+                            toggled => { root.command-requested(self.checked ? "audio.lpf.on" : "audio.lpf.off"); }
+                        }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Button { text: "4k"; primary: root.audio-low-pass-hz == 4000; enabled: root.audio-enabled && root.audio-low-pass-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.lpf.hz:4000"); } }
+                            Button { text: "6k"; primary: root.audio-low-pass-hz == 6000; enabled: root.audio-enabled && root.audio-low-pass-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.lpf.hz:6000"); } }
+                            Button { text: "7.5k"; primary: root.audio-low-pass-hz == 7500; enabled: root.audio-enabled && root.audio-low-pass-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.lpf.hz:7500"); } }
+                            Button { text: "10k"; primary: root.audio-low-pass-hz == 10000; enabled: root.audio-enabled && root.audio-low-pass-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.lpf.hz:10000"); } }
+                            Button { text: "14k"; primary: root.audio-low-pass-hz == 14000; enabled: root.audio-enabled && root.audio-low-pass-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.lpf.hz:14000"); } }
+                        }
+                        CheckBox {
+                            text: "Soft Clip (saturação suave)";
+                            checked: root.audio-soft-clip-enabled;
+                            enabled: root.audio-enabled;
+                            toggled => { root.command-requested(self.checked ? "audio.softclip.on" : "audio.softclip.off"); }
+                        }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Button { text: "0.75"; primary: root.audio-soft-clip-knee == 75; enabled: root.audio-enabled && root.audio-soft-clip-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.softclip.knee:75"); } }
+                            Button { text: "1.0"; primary: root.audio-soft-clip-knee == 100; enabled: root.audio-enabled && root.audio-soft-clip-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.softclip.knee:100"); } }
+                            Button { text: "1.5"; primary: root.audio-soft-clip-knee == 150; enabled: root.audio-enabled && root.audio-soft-clip-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.softclip.knee:150"); } }
+                            Button { text: "2.0"; primary: root.audio-soft-clip-knee == 200; enabled: root.audio-enabled && root.audio-soft-clip-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.softclip.knee:200"); } }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: root.telemetry-text; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Todo condicionamento DSP (curva, canais, FIR racional, HPF/LPF e soft-clip) opera exclusivamente no host, sem alterar registradores do PSG ou o tempo virtual do CHRONOS."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }

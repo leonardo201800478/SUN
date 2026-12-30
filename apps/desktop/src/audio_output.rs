@@ -15,6 +15,86 @@ pub use sun_sms_audio_session::{
     SmsAudioSessionConfig, SmsAudioSessionError, SmsAudioSessionFrameError,
     SmsAudioSessionFrameOutcome, SmsAudioSessionReport,
 };
+use sun_sms_runtime::{
+    SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL, SmsSoftwareProfile,
+};
+
+/// Host-side PSG DSP and conditioning preferences.
+///
+/// Every parameter here operates strictly downstream of committed CHRONOS PSG
+/// snapshots; it never alters CPU/VDP/PSG timing or chip registers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioDspSettings {
+    pub volume_percent: u8,
+    pub muted: bool,
+    /// `"ares_v148"`, `"sn76489_2db_unipolar"`, or `"sn76489_2db_bipolar"`.
+    pub transfer_curve: String,
+    /// Individual host-side channel enable flags: [Tone0, Tone1, Tone2, Noise].
+    pub channel_enabled: [bool; 4],
+    pub high_pass_enabled: bool,
+    pub high_pass_hz: u32,
+    pub low_pass_enabled: bool,
+    pub low_pass_hz: u32,
+    pub soft_clip_enabled: bool,
+    /// Soft-clip knee in hundredths (e.g. 100 => 1.00).
+    pub soft_clip_knee_hundredths: u32,
+}
+
+impl Default for AudioDspSettings {
+    fn default() -> Self {
+        Self {
+            volume_percent: 85,
+            muted: false,
+            transfer_curve: "ares_v148".to_owned(),
+            channel_enabled: [true; 4],
+            high_pass_enabled: true,
+            high_pass_hz: 35,
+            low_pass_enabled: false,
+            low_pass_hz: 7_500,
+            soft_clip_enabled: false,
+            soft_clip_knee_hundredths: 100,
+        }
+    }
+}
+
+impl AudioDspSettings {
+    pub fn build_transfer(&self) -> PsgOutputTransfer {
+        let base = match self.transfer_curve.as_str() {
+            "sn76489_2db_unipolar" => PsgOutputTransfer::sn76489_2db_unipolar(),
+            "sn76489_2db_bipolar" => PsgOutputTransfer::sn76489_2db_bipolar(),
+            _ => PsgOutputTransfer::ares_v148_master_system(),
+        };
+        base.with_channel_mask(self.channel_enabled)
+    }
+
+    pub fn build_analog_stage(
+        &self,
+        sample_rate_hz: u32,
+    ) -> Result<Option<AnalogStageConfig>, String> {
+        if !self.high_pass_enabled && !self.low_pass_enabled && !self.soft_clip_enabled {
+            return Ok(None);
+        }
+        let hpf = self.high_pass_enabled.then_some(self.high_pass_hz as f32);
+        let lpf = self.low_pass_enabled.then_some(self.low_pass_hz as f32);
+        let knee = self
+            .soft_clip_enabled
+            .then_some(self.soft_clip_knee_hundredths as f32 / 100.0);
+        AnalogStageConfig::new(sample_rate_hz, hpf, lpf, knee)
+            .map(Some)
+            .map_err(|error| format!("Configuração de estágio analógico inválida: {error}"))
+    }
+}
+
+/// Nominal Z80 / PSG input clock rate in Hz for the selected SMS software profile.
+pub fn profile_z80_clock_hz(profile: SmsSoftwareProfile) -> u64 {
+    if profile == SMS1_PAL_EUROPE || profile == SMS2_PAL_EUROPE {
+        3_546_893
+    } else if profile == SMS1_PAL_M_BRAZIL || profile == SMS2_PAL_M_BRAZIL {
+        3_575_611
+    } else {
+        3_579_545
+    }
+}
 
 /// Desktop sink selection. Disabled has no endpoint, worker, queue, or PCM buffer.
 pub enum DesktopPcmSink {
@@ -68,11 +148,14 @@ impl PcmSink for DesktopPcmSink {
     }
 }
 
-/// Construct an SMS session according to the project-wide audio policy.
+/// Construct an SMS session according to the project-wide audio policy,
+/// using the selected profile's nominal PSG clock and host DSP settings.
 pub fn create_sms1_session_with_audio_policy(
     runtime: sun_sms_runtime::SmsRuntime,
+    profile: SmsSoftwareProfile,
     host_config: OutputConfig,
     audio_policy: sun_audio_policy::AudioProcessingMode,
+    dsp: &AudioDspSettings,
 ) -> Result<SmsAudioSession<DesktopPcmSink, 32, 64>, String> {
     if audio_policy.is_disabled() {
         return Ok(SmsAudioSession::new_without_audio(
@@ -83,15 +166,22 @@ pub fn create_sms1_session_with_audio_policy(
 
     const CAPTURE_CAPACITY: usize = 1024;
     const PCM_CAPACITY: usize = 4096;
-    let sink = WasapiPcmSink::new(host_config, PCM_CAPACITY).map_err(|error| error.to_string())?;
-    let source_rate = RationalRate::new(3_579_545, 16)
-        .map_err(|error| format!("Invalid SMS1 PSG source rate: {error}"))?;
-    let coefficients = software_modeled_fir_coefficients(source_rate, sink.output_rate());
+    let mut sink =
+        WasapiPcmSink::new(host_config, PCM_CAPACITY).map_err(|error| error.to_string())?;
+    let _ = sink.set_master_volume(f32::from(dsp.volume_percent.min(100)) / 100.0);
+    sink.set_muted(dsp.muted);
+    let z80_clock_hz = profile_z80_clock_hz(profile);
+    let source_rate = RationalRate::new(z80_clock_hz, 16)
+        .map_err(|error| format!("Invalid SMS PSG source rate: {error}"))?;
+    let output_rate = sink.output_rate();
+    let coefficients = software_modeled_fir_coefficients(source_rate, output_rate);
+    let sample_rate_hz = u32::try_from(output_rate.numerator()).unwrap_or(48_000);
+    let analog_stage = dsp.build_analog_stage(sample_rate_hz)?;
     let config = SmsAudioSessionConfig {
         source_rate,
         coefficients,
-        transfer: PsgOutputTransfer::ares_v148_master_system(),
-        analog_stage: None,
+        transfer: dsp.build_transfer(),
+        analog_stage,
         capture_capacity: CAPTURE_CAPACITY,
         pcm_capacity: PCM_CAPACITY,
     };
