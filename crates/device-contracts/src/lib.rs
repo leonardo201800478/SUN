@@ -1592,11 +1592,7 @@ pub fn resolve_software_compatibility_io_commit_authorization(
         .iter()
         .find(|record| record.selector == selector)
         .ok_or(AuthorizationError::Blocked)?;
-    build_static_authorization(
-        record,
-        IoAuthorizationBasis::SoftwareCompatibility,
-        runtime,
-    )
+    build_static_authorization(record, IoAuthorizationBasis::SoftwareCompatibility, runtime)
 }
 
 pub fn resolve_io_commit_authorization(
@@ -1637,11 +1633,7 @@ pub fn resolve_software_compatibility_io_read_authorization(
         .iter()
         .find(|record| record.selector == selector)
         .ok_or(AuthorizationError::Blocked)?;
-    build_static_io_read_authorization(
-        record,
-        IoAuthorizationBasis::SoftwareCompatibility,
-        runtime,
-    )
+    build_static_io_read_authorization(record, IoAuthorizationBasis::SoftwareCompatibility, runtime)
 }
 
 /// Resolve the exact SMS1 software-compatibility INTACK contract. The

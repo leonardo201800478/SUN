@@ -2159,8 +2159,7 @@ impl SmsMachine {
             _ => None,
         };
         let grant_decision_result = {
-            let (profile, bridge, psg) =
-                (&mut self.profile_recorder, &mut self.bridge, &self.psg);
+            let (profile, bridge, psg) = (&mut self.profile_recorder, &mut self.bridge, &self.psg);
             let mut psg_profile_ns: Option<u64> = None;
             let profiling = profile.is_enabled();
             let preflight_res = profile.measure_work(ProfileMetric::Chronos, 1, || {
@@ -2179,9 +2178,9 @@ impl SmsMachine {
                             let started = profiling.then(std::time::Instant::now);
                             let advance = candidate.advance_input_clocks(1);
                             if let Some(started) = started {
-                                psg_profile_ns = Some(
-                                    started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64,
-                                );
+                                psg_profile_ns =
+                                    Some(started.elapsed().as_nanos().min(u128::from(u64::MAX))
+                                        as u64);
                             }
                             match advance {
                                 Ok(_) => psg_after_tstate = candidate,

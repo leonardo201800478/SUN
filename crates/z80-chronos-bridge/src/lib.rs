@@ -860,10 +860,7 @@ impl Z80ChronosBridge {
                     self.faulted = true;
                     return Err(BridgeError::Outcome);
                 }
-                return Ok(Ok(GrantDecision::StoppedAtEndpoint {
-                    at: current,
-                    plan,
-                }));
+                return Ok(Ok(GrantDecision::StoppedAtEndpoint { at: current, plan }));
             }
 
             let id = self.next_grant_id;

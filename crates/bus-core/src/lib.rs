@@ -421,12 +421,10 @@ impl TransactionDescriptor {
             interrupt_ack_authorization,
             interrupt_ack_mode,
         ) {
-            (BusOperation::IoWrite, _, _, _) => {
-                match commit_plans[0].authorization {
-                    Some(auth) => DescriptorAuthorization::IoWrite(auth),
-                    None => return Err(TransactionError::InvalidDescriptor),
-                }
-            }
+            (BusOperation::IoWrite, _, _, _) => match commit_plans[0].authorization {
+                Some(auth) => DescriptorAuthorization::IoWrite(auth),
+                None => return Err(TransactionError::InvalidDescriptor),
+            },
             (BusOperation::IoRead, Some(auth), _, _) => DescriptorAuthorization::IoRead(auth),
             (BusOperation::InterruptAcknowledge, _, Some(auth), Some(mode)) => {
                 DescriptorAuthorization::InterruptAck {
@@ -830,11 +828,7 @@ impl TransactionDescriptor {
                 self.sample_count == 0
                     && self.commit_count == 1
                     && self.commit_plans[0].is_some_and(|compact| {
-                        io_commit_plan_valid(
-                            self.key,
-                            self.address,
-                            compact.into_plan(Some(auth)),
-                        )
+                        io_commit_plan_valid(self.key, self.address, compact.into_plan(Some(auth)))
                     })
             }
             BusOperation::InterruptAcknowledge => {

@@ -155,7 +155,11 @@ mod tests {
             );
             assert_eq!(
                 cpu.registers.bc >> 8,
-                if prefix == M1Prefix::IndexIx { 0x12 } else { 0x56 }
+                if prefix == M1Prefix::IndexIx {
+                    0x12
+                } else {
+                    0x56
+                }
             );
             assert_eq!(cpu.registers.pc, 0x4002);
             assert_eq!(cpu.registers.r, 0x82);
