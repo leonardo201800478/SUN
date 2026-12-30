@@ -568,7 +568,6 @@ fn settings_path() -> Option<PathBuf> {
     })
 }
 
-
 /// Resolve the platform-specific root for writable SUN user data.
 pub(crate) fn default_data_root() -> Option<PathBuf> {
     if let Some(app_data) = env::var_os("APPDATA") {
@@ -593,7 +592,14 @@ pub fn ensure_default_directories() -> io::Result<()> {
     let Some(root) = default_data_root() else {
         return Ok(());
     };
-    for name in ["ROMs", "BIOS", "Save States", "Saves", "Controls", "Shaders"] {
+    for name in [
+        "ROMs",
+        "BIOS",
+        "Save States",
+        "Saves",
+        "Controls",
+        "Shaders",
+    ] {
         fs::create_dir_all(root.join(name))?;
     }
     Ok(())
