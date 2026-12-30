@@ -46,18 +46,18 @@ pub fn effective_directory(configured: &str) -> PathBuf {
         return PathBuf::from(configured);
     }
     if let Some(app_data) = std::env::var_os("APPDATA") {
-        return PathBuf::from(app_data).join("SUN").join("saves");
+        return PathBuf::from(app_data).join("SUN Emulator V2").join("Saves");
     }
     if let Some(local_data) = std::env::var_os("LOCALAPPDATA") {
-        return PathBuf::from(local_data).join("SUN").join("saves");
+        return PathBuf::from(local_data).join("SUN Emulator V2").join("Saves");
     }
     std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
         .join(".local")
         .join("share")
-        .join("sun")
-        .join("saves")
+        .join("sun-emulator-v2")
+        .join("Saves")
 }
 
 /// Derive a save filename from the ROM file stem and the SRAM extension.
@@ -75,7 +75,12 @@ pub fn load(path: &Path, expected_size: usize) -> io::Result<Option<Vec<u8>>> {
         Ok(bytes) if bytes.len() == expected_size => Ok(Some(bytes)),
         Ok(bytes) => Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("SRAM {} has {} bytes; expected {}", path.display(), bytes.len(), expected_size),
+            format!(
+                "SRAM {} has {} bytes; expected {}",
+                path.display(),
+                bytes.len(),
+                expected_size
+            ),
         )),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
@@ -85,14 +90,21 @@ pub fn load(path: &Path, expected_size: usize) -> io::Result<Option<Vec<u8>>> {
 /// Atomically replace one SRAM file using a temporary file in the same directory.
 pub fn save_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let parent = path.parent().ok_or_else(|| {
-        io::Error::new(io::ErrorKind::InvalidInput, "SRAM path has no parent directory")
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "SRAM path has no parent directory",
+        )
     })?;
     fs::create_dir_all(parent)?;
     let mut temporary = path.as_os_str().to_os_string();
     temporary.push(format!(".tmp-{}", std::process::id()));
     let temporary = PathBuf::from(temporary);
     let result = (|| {
-        let mut file = OpenOptions::new().write(true).create(true).truncate(true).open(&temporary)?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&temporary)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
@@ -127,18 +139,31 @@ mod tests {
             "614b589080b732e17cc0d253e17216a72a268955",
             "e73e836c353543e9f48315410b0d72278899ff59",
         ] {
-            assert_eq!(verified_battery_sram_size_for_sha1(sha1), Some(super::CartridgeSramSize::KiB8));
+            assert_eq!(
+                verified_battery_sram_size_for_sha1(sha1),
+                Some(super::CartridgeSramSize::KiB8)
+            );
         }
         assert_eq!(verified_battery_sram_size_for_sha1("unknown"), None);
         // Evidence-only, unlicensed or volatile RAM identities are intentionally excluded.
-        assert_eq!(verified_battery_sram_size_for_sha1("52b2aa52a1c96e15869498a8e42b074705070007"), None);
-        assert_eq!(verified_battery_sram_size_for_sha1("60e2b6ec69d73dd73c1ef846634942c81800655b"), None);
+        assert_eq!(
+            verified_battery_sram_size_for_sha1("52b2aa52a1c96e15869498a8e42b074705070007"),
+            None
+        );
+        assert_eq!(
+            verified_battery_sram_size_for_sha1("60e2b6ec69d73dd73c1ef846634942c81800655b"),
+            None
+        );
     }
 
     #[test]
     fn save_path_uses_rom_stem_and_srm_extension() {
         assert_eq!(
-            save_path(Path::new("D:/Saves"), Path::new("D:/ROMs/Phantasy Star.sms")).unwrap(),
+            save_path(
+                Path::new("D:/Saves"),
+                Path::new("D:/ROMs/Phantasy Star.sms")
+            )
+            .unwrap(),
             Path::new("D:/Saves/Phantasy Star.srm")
         );
     }
