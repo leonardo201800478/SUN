@@ -31,7 +31,7 @@ Este índice não revoga contratos técnicos. Um resumo operacional não pode al
 
 ## 3. Documentação técnica por domínio
 
-- `docs/architecture/`: arquitetura, identidade física, perfis de software, decisões de preservação e limites de hardware. O audit `SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md` registra o gap atual de identidade de contexto/clock entre perfis SMS.
+- `docs/desktop/`: configuração e integração host-side da GUI desktop, incluindo diretórios gerenciados.\n- `docs/architecture/`: arquitetura, identidade física, perfis de software, decisões de preservação e limites de hardware. O audit `SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md` registra o gap atual de identidade de contexto/clock entre perfis SMS.
 - `docs/adr/` e `docs/decisions/`: decisões aceitas e contratos globais.
 - `docs/temporal-core/`: CHRONOS, gates R0–R5, auditorias e evidências temporais.
 - `docs/z80/`: contrato Z80/CHRONOS, matrizes e acompanhamento de cobertura.
