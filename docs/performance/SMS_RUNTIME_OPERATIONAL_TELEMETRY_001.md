@@ -1,3 +1,7 @@
+> **Nota de proveniência — 30/12/2026:** este documento permanece uma especificação/candidato de telemetria com status de PR/CI a confirmar; não inferir que os instrumentos descritos estão integrados apenas porque o runtime e a GUI evoluíram. A fonte operacional atual não declara telemetria completa como entregue. Manter métricas observadas, métricas não instrumentadas e medições de benchmark separadas.
+
+---
+
 # SMS Runtime Operational Telemetry — 001
 
 - **Status:** implementation candidate; PR/CI validation pending
