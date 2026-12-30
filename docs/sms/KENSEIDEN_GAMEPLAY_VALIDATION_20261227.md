@@ -1,3 +1,7 @@
+> **RESULTADO HISTÓRICO — 27/12/2026; não é status da main atual.** A execução documentada usou runtime SHA `1b748d4130144241ecafdc0c7c3e44519367fda9`. A admissão de mapper/controle foi alterada posteriormente pela PR #2240, e o contrato atual `SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md` admite `$FFFC` com `0x00` ou `0x80` quando não há SRAM declarada. Portanto, o bloqueio observado `$FFFC <- $80` não deve ser reportado como bloqueio atual. Kenseiden ainda não foi reexecutado neste checkpoint; gameplay atual permanece UNKNOWN/NOT RUN até nova execução com ROM local autorizada. Os hashes e logs abaixo permanecem evidência histórica da execução original.
+
+---
+
 # Validação local de gameplay — Kenseiden (Japan)
 
 **Data:** 27/12/2026
