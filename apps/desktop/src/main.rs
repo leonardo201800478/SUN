@@ -35,7 +35,8 @@ use firmware_manager::{
 use input::{ControllerSnapshot, KeyboardInput, combine_sms_controller_input};
 use media::load_rom;
 use preferences::{
-    Preferences, clear_firmware_scan_cache, ensure_default_directories, load_firmware_scan_cache, save_firmware_scan_cache,
+    Preferences, clear_firmware_scan_cache, ensure_default_directories, load_firmware_scan_cache,
+    save_firmware_scan_cache,
 };
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
