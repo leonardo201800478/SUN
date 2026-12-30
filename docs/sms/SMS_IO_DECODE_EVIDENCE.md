@@ -1,3 +1,7 @@
+> **Risco adicional identificado — 30/12/2026:** embora os registros de software-compatibility sejam selecionados como SMS1_NTSC_JAPAN, a construção atual de sessão/contexto usa `sms1-ntsc-japan` como ProfileIdentity e DeviceModelIdentity para todos os SmsSoftwareProfile. Portanto, o isolamento efetivo dos registros SMS1 contra sessões SMS2/Export/Brazil/PAL não está provado e pode haver autorização cruzada. Não interpretar a lista abaixo como prova de bloqueio dos perfis não-SMS1 até a correção do contexto. Detalhes em [SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md](../architecture/SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md).
+
+---
+
 > **Atualização de estado — 30/12/2026:** o status original “sem decoder SMS I/O de produção ou integração de escrita VDP” é supersedido para o perfil de compatibilidade de software `SMS1_NTSC_JAPAN`. O código atual mantém vazios os registries de hardware físico (`PRODUCTION_REGISTRY` e `PRODUCTION_READ_REGISTRY`), mas possui registries separados de software-compatibility. No perfil admitido, estão integrados: writes PSG low-byte `$40-$7F`, writes VDP `$BE/$BF`, memory-control/controller-control e FM `$F0-$F2` sem YM2413 como no-effect; reads VDP data/status, VCounter e controllers. HCounter read continua bloqueado. Isso é contrato de software, não autorização elétrica/física. Consulte [SMS1 mapper/VDP I/O admission](../compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md) e [estado operacional](../../OPERATIONAL_STATE_20261230.md).
 
 ---
