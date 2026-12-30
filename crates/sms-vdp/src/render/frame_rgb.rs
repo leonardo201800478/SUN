@@ -27,7 +27,9 @@ pub struct VdpRgbScanline {
 impl VdpRgbScanline {
     fn from_composed(scanline: &VdpComposedScanline, palette: &[Sms1RgbColor; CRAM_BYTES]) -> Self {
         Self {
-            pixels: core::array::from_fn(|x| palette[usize::from(scanline.palette_indices[x])]),
+            pixels: core::array::from_fn(|x| {
+                palette[usize::from(scanline.palette_indices[x] & 0x1F)]
+            }),
             backdrop: scanline.backdrop,
             sprite_indices: scanline.sprite_indices,
             sprite_collision: scanline.sprite_collision,
