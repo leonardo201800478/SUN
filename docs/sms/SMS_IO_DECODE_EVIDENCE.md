@@ -296,7 +296,7 @@ The canonical functions above are grounded in Sega's *Software Reference Manual 
 | FM `$F0-$F2` overlap | **UNKNOWN / profile-dependent** |
 | Per-bit bus ownership, drive masks and bus hold/resolution | **UNKNOWN** |
 | Physical VDP/PSG acceptance edge, pulse width and setup/hold | **UNKNOWN** |
-| Production decoder and production I/O registry | **BLOCKED**; production `IoRead`/`IoWrite` remain `BlockUnresolved` |
+| Physical-hardware decoder/registry | **BLOCKED / EMPTY**; all nine identity dimensions remain required |\n| SMS1 software-compatibility decoder/registry | **PARTIALLY INTEGRATED**; bounded PSG, VDP, memory/control and controller operations are admitted only by exact software-profile contracts |
 
 The pinned source audit dated 2026-12-16 is the bounded software differential record: Gearsystem 3.9.27, ares v148 and Mesen2 2.1.1. The five VDP fixtures passed 30/30 expected software-visible results across ares/Mesen2 (three cold starts per reference); the PSG Tone-0 volume-latch/DATA sequence passed 12/12 in Gearsystem and Mesen2 and 6/12 in ares, with the ares DATA-continuation divergence explained by its pinned generic writer. These results are OBSERVATION for those exact scenarios, not a vote on silicon timing or a complete I/O oracle. Do not repeat those differentials without a new discriminating scenario.
 
