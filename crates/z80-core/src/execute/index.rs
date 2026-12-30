@@ -144,37 +144,81 @@ mod tests {
             } else {
                 cpu.architectural_state.iy = 0x5678;
             }
-            assert_eq!(dispatch_half_register_m1_t4(&mut cpu, sampled_index_m1(prefix, 0x44), 0x44, 0x4002), Ok(true));
-            assert_eq!(cpu.registers.bc >> 8, if prefix == M1Prefix::IndexIx { 0x12 } else { 0x56 });
+            assert_eq!(
+                dispatch_half_register_m1_t4(
+                    &mut cpu,
+                    sampled_index_m1(prefix, 0x44),
+                    0x44,
+                    0x4002
+                ),
+                Ok(true)
+            );
+            assert_eq!(
+                cpu.registers.bc >> 8,
+                if prefix == M1Prefix::IndexIx { 0x12 } else { 0x56 }
+            );
             assert_eq!(cpu.registers.pc, 0x4002);
             assert_eq!(cpu.registers.r, 0x82);
-            assert_eq!(cpu.execution, Execution::PrefixedInstructionBoundary { prefix, opcode: 0x44 });
+            assert_eq!(
+                cpu.execution,
+                Execution::PrefixedInstructionBoundary {
+                    prefix,
+                    opcode: 0x44
+                }
+            );
         }
     }
 
     #[test]
     fn indexed_half_alu_and_inc_dec_are_dispatched_with_existing_flag_logic() {
-        let mut cpu = cpu();
+        let mut cpu = make_cpu();
         cpu.architectural_state.ix = 0x0101;
-        assert_eq!(dispatch_half_register_m1_t4(&mut cpu, sampled_index_m1(M1Prefix::IndexIx, 0x84), 0x84, 0x4002), Ok(true));
+        assert_eq!(
+            dispatch_half_register_m1_t4(
+                &mut cpu,
+                sampled_index_m1(M1Prefix::IndexIx, 0x84),
+                0x84,
+                0x4002
+            ),
+            Ok(true)
+        );
         assert_eq!(cpu.registers.a, 0x21);
 
-        let mut cpu = cpu();
+        let mut cpu = make_cpu();
         cpu.architectural_state.ix = 0x7FFF;
-        assert_eq!(dispatch_half_register_m1_t4(&mut cpu, sampled_index_m1(M1Prefix::IndexIx, 0x24), 0x24, 0x4002), Ok(true));
+        assert_eq!(
+            dispatch_half_register_m1_t4(
+                &mut cpu,
+                sampled_index_m1(M1Prefix::IndexIx, 0x24),
+                0x24,
+                0x4002
+            ),
+            Ok(true)
+        );
         assert_eq!(cpu.architectural_state.ix, 0x80FF);
         assert_eq!(cpu.architectural_state.f & 0x04, 0x04);
     }
 
     #[test]
     fn indexed_half_dispatch_rejects_invalid_context_atomically_and_ignores_other_families() {
-        let mut cpu = cpu();
+        let mut cpu = make_cpu();
         let before = cpu;
-        assert_eq!(dispatch_half_register_m1_t4(&mut cpu, sampled_index_m1(M1Prefix::IndexIx, 0x21), 0x21, 0x4002), Ok(false));
+        assert_eq!(
+            dispatch_half_register_m1_t4(
+                &mut cpu,
+                sampled_index_m1(M1Prefix::IndexIx, 0x21),
+                0x21,
+                0x4002
+            ),
+            Ok(false)
+        );
         assert_eq!(cpu, before);
         let mut invalid = sampled_index_m1(M1Prefix::IndexIx, 0x44);
         invalid.phase = M1Phase::T3;
-        assert_eq!(dispatch_half_register_m1_t4(&mut cpu, invalid, 0x44, 0x4002), Err(Z80Error::InvalidSnapshot));
+        assert_eq!(
+            dispatch_half_register_m1_t4(&mut cpu, invalid, 0x44, 0x4002),
+            Err(Z80Error::InvalidSnapshot)
+        );
         assert_eq!(cpu, before);
     }
 }
