@@ -2,7 +2,9 @@ import { MenuBar } from "components/menu-bar.slint";
 import { TransportBar } from "components/transport-bar.slint";
 import { StatusBar } from "components/status-bar.slint";
 import { VideoSurface } from "components/video-surface.slint";
-import { ConfigurationPanel } from "components/configuration-panel.slint";
+import { ConfigurationPanel, RaAchievementRow } from "components/configuration-panel.slint";
+
+export { RaAchievementRow }
 
 export component MainWindow inherits Window {
     title: "SUN Emulator V2";
@@ -63,6 +65,27 @@ export component MainWindow inherits Window {
     in-out property <bool> show-fps: true;
     in-out property <string> fps-text: "";
     in-out property <string> hud-notice: "";
+    in-out property <string> ra-hud-title: "";
+    in-out property <string> ra-hud-detail: "";
+    in-out property <bool> ra-hud-is-achievement: false;
+    // Enhancements
+    in-out property <int> save-state-slot: 0;
+    in-out property <string> fast-forward-key: "L";
+    in-out property <int> fast-forward-speed: 2;
+    in-out property <bool> rewind-enabled: false;
+    in-out property <int> rewind-seconds: 4;
+    in-out property <string> rewind-key: "K";
+    in-out property <int> run-ahead-frames: 0;
+    // RetroAchievements
+    in-out property <bool> ra-enabled: true;
+    in-out property <bool> ra-hardcore: false;
+    in-out property <bool> ra-hud-notifications: true;
+    in-out property <bool> ra-logged-in: false;
+    in-out property <string> ra-username: "";
+    in-out property <string> ra-status-text: "Desconectado";
+    in-out property <string> ra-game-title: "";
+    in-out property <string> ra-game-summary: "Nenhum jogo carregado";
+    in-out property <[RaAchievementRow]> ra-achievements: [];
     in-out property <bool> audio-enabled: true;
     in-out property <int> audio-volume: 85;
     in-out property <bool> audio-muted: false;
@@ -107,6 +130,9 @@ export component MainWindow inherits Window {
     callback key-pressed(string);
     callback key-released(string);
     callback keyboard-mapping-changed(string, string);
+    callback fast-forward-changed(bool);
+    callback rewind-changed(bool);
+    callback ra-login-requested(string, string);
     callback focus-lost();
 
     // Translate persisted display labels into Slint key codes for press/release matching.
@@ -157,6 +183,8 @@ export component MainWindow inherits Window {
             else if (event.text == root.key-code(root.input-key-right)) { root.key-pressed("right"); accept; }
             else if (event.text == root.key-code(root.input-key-button-1)) { root.key-pressed("button1"); accept; }
             else if (event.text == root.key-code(root.input-key-button-2)) { root.key-pressed("button2"); accept; }
+            else if (event.text == root.key-code(root.fast-forward-key)) { root.fast-forward-changed(true); accept; }
+            else if (event.text == root.key-code(root.rewind-key)) { root.rewind-changed(true); accept; }
             else { reject; }
         }
         key-released(event) => {
@@ -166,6 +194,8 @@ export component MainWindow inherits Window {
             else if (event.text == root.key-code(root.input-key-right)) { root.key-released("right"); accept; }
             else if (event.text == root.key-code(root.input-key-button-1)) { root.key-released("button1"); accept; }
             else if (event.text == root.key-code(root.input-key-button-2)) { root.key-released("button2"); accept; }
+            else if (event.text == root.key-code(root.fast-forward-key)) { root.fast-forward-changed(false); accept; }
+            else if (event.text == root.key-code(root.rewind-key)) { root.rewind-changed(false); accept; }
             else { reject; }
         }
         focus-lost(_reason) => { root.focus-lost(); }
@@ -179,6 +209,16 @@ export component MainWindow inherits Window {
             keys: @keys(Control + Space);
             enabled: root.session-ready;
             activated => { root.command-requested("session.console-pause"); }
+        }
+        KeyBinding {
+            keys: @keys(F5);
+            enabled: root.session-ready;
+            activated => { root.command-requested("savestate.save"); }
+        }
+        KeyBinding {
+            keys: @keys(F7);
+            enabled: root.session-ready && !root.ra-hardcore;
+            activated => { root.command-requested("savestate.load"); }
         }
         KeyBinding {
             keys: @keys(F11);
@@ -233,6 +273,9 @@ export component MainWindow inherits Window {
                         show-fps: root.show-fps;
                         fps-text: root.fps-text;
                         hud-notice: root.hud-notice;
+                        ra-hud-title: root.ra-hud-title;
+                        ra-hud-detail: root.ra-hud-detail;
+                        ra-hud-is-achievement: root.ra-hud-is-achievement;
                     }
                 }
 
@@ -315,6 +358,23 @@ export component MainWindow inherits Window {
                     keyboard-button-1: root.input-key-button-1;
                     keyboard-button-2: root.input-key-button-2;
                     keyboard-mapping-changed(action, key) => { root.keyboard-mapping-changed(action, key); }
+                    save-state-slot: root.save-state-slot;
+                    fast-forward-key: root.fast-forward-key;
+                    fast-forward-speed: root.fast-forward-speed;
+                    rewind-enabled: root.rewind-enabled;
+                    rewind-seconds: root.rewind-seconds;
+                    rewind-key: root.rewind-key;
+                    run-ahead-frames: root.run-ahead-frames;
+                    ra-enabled: root.ra-enabled;
+                    ra-hardcore: root.ra-hardcore;
+                    ra-hud-notifications: root.ra-hud-notifications;
+                    ra-logged-in: root.ra-logged-in;
+                    ra-username: root.ra-username;
+                    ra-status-text: root.ra-status-text;
+                    ra-game-title: root.ra-game-title;
+                    ra-game-summary: root.ra-game-summary;
+                    ra-achievements: root.ra-achievements;
+                    ra-login-requested(user, pass) => { root.ra-login-requested(user, pass); }
                     telemetry-text: root.telemetry-text;
                     audio-status: root.audio-status;
                     rom-path: root.rom-path;

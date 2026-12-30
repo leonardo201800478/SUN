@@ -7,6 +7,7 @@ mod firmware_manager;
 mod input;
 mod media;
 mod preferences;
+mod ra_manager;
 mod sram_store;
 mod telemetry;
 pub mod video_presenter;
@@ -24,8 +25,8 @@ use std::{
 
 use audio_output::{PcmSinkStats, SmsAudioCounters};
 use backend::{
-    BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus,
-    resolve_desktop_profile,
+    BackendCapabilities, EmulationEnhancementsConfig, SmsDesktopBootMode, SmsDesktopWorker,
+    WorkerStatus, resolve_desktop_profile,
 };
 use commands::CommandId;
 use firmware_manager::{
@@ -38,6 +39,7 @@ use preferences::{
     Preferences, clear_firmware_scan_cache, ensure_default_directories, load_firmware_scan_cache,
     save_firmware_scan_cache,
 };
+use ra_manager::{RaEvent, RaManager};
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use sun_host_sdl3::{GamepadButton, GamepadDeviceInfo, GamepadHotplugEvent, Sdl3GamepadHost};
@@ -92,6 +94,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .set_profile_mode(observability_config.mode);
     let session_worker = Rc::new(RefCell::new(None::<SmsDesktopWorker>));
     let gui_telemetry = Rc::new(RefCell::new(GuiTelemetry::default()));
+    let ra_state = Rc::new(RefCell::new(RaUiState::new()));
+    if preferences.borrow().ra_enabled {
+        ra_state.borrow().manager.restore_saved_session();
+    }
     let backend = BackendCapabilities::integrated_idle();
 
     let presenter = Rc::clone(&video_presenter);
@@ -125,6 +131,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_pixel_filter(preferences.borrow().pixel_filter.clone().into());
     window.set_show_fps(preferences.borrow().show_fps);
     apply_audio_dsp_to_window(&window, &preferences.borrow());
+    apply_enhancements_to_window(&window, &preferences.borrow());
     video_presenter
         .borrow_mut()
         .set_crop_left_column(preferences.borrow().crop_left_column);
@@ -170,6 +177,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let command_worker = Rc::clone(&session_worker);
     let command_keyboard = Rc::clone(&keyboard);
     let command_controls = Rc::clone(&controls_state);
+    let command_ra = Rc::clone(&ra_state);
     let command_firmware_entries = Arc::clone(&firmware_entries);
     let command_firmware_generation = Arc::clone(&firmware_scan_generation);
     window.on_command_requested(move |raw_command| {
@@ -696,7 +704,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 command_preferences.borrow().audio_dsp_settings(),
                             ) {
                                 Ok(worker) => {
+                                    worker.set_enhancements(enhancements_from_preferences(
+                                        &command_preferences.borrow(),
+                                    ));
                                     *command_worker.borrow_mut() = Some(worker);
+                                    if command_preferences.borrow().ra_enabled
+                                        && command_ra.borrow().logged_in
+                                    {
+                                        let rom_path_str = window.get_rom_path();
+                                        if !rom_path_str.is_empty() {
+                                            command_ra.borrow().manager.identify_rom(
+                                                PathBuf::from(rom_path_str.as_str()),
+                                                command_preferences.borrow().ra_hardcore,
+                                            );
+                                        }
+                                    }
                                     window.set_session_ready(false);
                                     window.set_can_start(false);
                                     let audio_enabled = command_preferences.borrow().audio_enabled;
@@ -1104,6 +1126,138 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
                 window.set_status_text("Lista de gamepads SDL3 atualizada.".into());
             }
+            CommandId::SaveStateSlot(slot) => {
+                command_preferences.borrow_mut().save_state_slot = slot;
+                let _ = command_preferences.borrow().save();
+                window.set_save_state_slot(i32::from(slot));
+                window.set_status_text(format!("Slot de Save State selecionado: {slot}.").into());
+            }
+            CommandId::SaveStateSave => {
+                let slot = command_preferences.borrow().save_state_slot;
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.save_state(slot);
+                } else {
+                    window.set_status_text("Inicie uma sessão antes de salvar Save State.".into());
+                }
+            }
+            CommandId::SaveStateLoad => {
+                let prefs = command_preferences.borrow();
+                if prefs.ra_enabled && prefs.ra_hardcore {
+                    window.set_hud_notice(
+                        "Save State bloqueado (RetroAchievements Hardcore)".into(),
+                    );
+                    command_ra.borrow_mut().top_hud_expires_at =
+                        Some(Instant::now() + Duration::from_secs(3));
+                    window.set_status_text(
+                        "Carregar Save State está bloqueado no Modo Hardcore do RetroAchievements."
+                            .into(),
+                    );
+                } else if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.load_state(prefs.save_state_slot);
+                } else {
+                    window.set_status_text(
+                        "Inicie uma sessão antes de carregar Save State.".into(),
+                    );
+                }
+            }
+            CommandId::SetFastForwardSpeed(speed) => {
+                command_preferences.borrow_mut().fast_forward_speed = speed;
+                let _ = command_preferences.borrow().save();
+                apply_enhancements_to_window(&window, &command_preferences.borrow());
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_enhancements(enhancements_from_preferences(
+                        &command_preferences.borrow(),
+                    ));
+                }
+            }
+            CommandId::SetFastForwardKey(key) => {
+                command_preferences.borrow_mut().fast_forward_key = key.clone();
+                let _ = command_preferences.borrow().save();
+                window.set_fast_forward_key(key.into());
+            }
+            CommandId::SetRewindEnabled(enabled) => {
+                command_preferences.borrow_mut().rewind_enabled = enabled;
+                let _ = command_preferences.borrow().save();
+                apply_enhancements_to_window(&window, &command_preferences.borrow());
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_enhancements(enhancements_from_preferences(
+                        &command_preferences.borrow(),
+                    ));
+                }
+            }
+            CommandId::SetRewindSeconds(sec) => {
+                command_preferences.borrow_mut().rewind_seconds = sec;
+                let _ = command_preferences.borrow().save();
+                apply_enhancements_to_window(&window, &command_preferences.borrow());
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_enhancements(enhancements_from_preferences(
+                        &command_preferences.borrow(),
+                    ));
+                }
+            }
+            CommandId::SetRewindKey(key) => {
+                command_preferences.borrow_mut().rewind_key = key.clone();
+                let _ = command_preferences.borrow().save();
+                window.set_rewind_key(key.into());
+            }
+            CommandId::SetRunAheadFrames(frames) => {
+                command_preferences.borrow_mut().run_ahead_frames = frames;
+                let _ = command_preferences.borrow().save();
+                apply_enhancements_to_window(&window, &command_preferences.borrow());
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_enhancements(enhancements_from_preferences(
+                        &command_preferences.borrow(),
+                    ));
+                }
+            }
+            CommandId::SetRaEnabled(enabled) => {
+                command_preferences.borrow_mut().ra_enabled = enabled;
+                let _ = command_preferences.borrow().save();
+                apply_enhancements_to_window(&window, &command_preferences.borrow());
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_enhancements(enhancements_from_preferences(
+                        &command_preferences.borrow(),
+                    ));
+                    if !enabled {
+                        worker.set_ra_evaluator(None);
+                    }
+                }
+                if enabled && !command_ra.borrow().logged_in {
+                    command_ra.borrow().manager.restore_saved_session();
+                } else if !enabled {
+                    command_ra.borrow().manager.clear_game();
+                }
+            }
+            CommandId::SetRaHardcore(hardcore) => {
+                command_preferences.borrow_mut().ra_hardcore = hardcore;
+                let _ = command_preferences.borrow().save();
+                apply_enhancements_to_window(&window, &command_preferences.borrow());
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_enhancements(enhancements_from_preferences(
+                        &command_preferences.borrow(),
+                    ));
+                }
+                window.set_status_text(if hardcore {
+                    "RetroAchievements Hardcore ativado: Save State Load, Avanço Rápido e Rebobinar bloqueados.".into()
+                } else {
+                    "RetroAchievements Softcore ativado: recursos de conveniência liberados.".into()
+                });
+            }
+            CommandId::SetRaHudNotifications(enabled) => {
+                command_preferences.borrow_mut().ra_hud_notifications = enabled;
+                let _ = command_preferences.borrow().save();
+                window.set_ra_hud_notifications(enabled);
+                if !enabled {
+                    window.set_ra_hud_title("".into());
+                    window.set_ra_hud_detail("".into());
+                }
+            }
+            CommandId::RaLogout => {
+                command_ra.borrow().manager.logout();
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_ra_evaluator(None);
+                }
+            }
 
         }
     });
@@ -1206,10 +1360,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let snapshot = focus_keyboard.borrow().snapshot();
         if let Some(worker) = focus_worker.borrow().as_ref() {
             worker.set_controller_input(snapshot.into());
+            worker.set_fast_forward_active(false);
+            worker.set_rewind_active(false);
         }
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status("foco perdido; todas as teclas liberadas".into());
         }
+    });
+
+    let ff_worker = Rc::clone(&session_worker);
+    window.on_fast_forward_changed(move |active| {
+        if let Some(worker) = ff_worker.borrow().as_ref() {
+            worker.set_fast_forward_active(active);
+        }
+    });
+
+    let rw_worker = Rc::clone(&session_worker);
+    window.on_rewind_changed(move |active| {
+        if let Some(worker) = rw_worker.borrow().as_ref() {
+            worker.set_rewind_active(active);
+        }
+    });
+
+    let login_ra = Rc::clone(&ra_state);
+    let login_window = window.as_weak();
+    window.on_ra_login_requested(move |user, pass| {
+        if let Some(window) = login_window.upgrade() {
+            window.set_ra_status_text("Autenticando no RetroAchievements…".into());
+        }
+        login_ra
+            .borrow()
+            .manager
+            .login(user.to_string(), pass.to_string());
     });
 
     let poll_worker = Rc::clone(&session_worker);
@@ -1219,6 +1401,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let poll_preferences = Rc::clone(&preferences);
     let poll_keyboard = Rc::clone(&keyboard);
     let poll_controls = Rc::clone(&controls_state);
+    let poll_ra = Rc::clone(&ra_state);
     let poll_firmware_entries = Arc::clone(&firmware_entries);
     let poll_config = observability_config;
     let weak_window = window.as_weak();
@@ -1235,6 +1418,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &poll_controls,
                 worker_ref.as_ref(),
             );
+            poll_ra_events(&window, &poll_ra, &poll_preferences, worker_ref.as_ref());
         }
 
         let mut worker_borrow = poll_worker.borrow_mut();
@@ -1242,6 +1426,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         while let Ok(status) = worker.try_recv_status() {
             match status {
+                WorkerStatus::HudNotice(notice) => {
+                    window.set_hud_notice(notice.into());
+                    poll_ra.borrow_mut().top_hud_expires_at =
+                        Some(Instant::now() + Duration::from_secs(3));
+                }
+                WorkerStatus::RaAchievementUnlocked(unlocked) => {
+                    let hardcore = poll_preferences.borrow().ra_hardcore;
+                    let mut ra = poll_ra.borrow_mut();
+                    if let Some(game) = ra.game.as_mut()
+                        && let Some(ach) = game.achievements.iter_mut().find(|a| a.id == unlocked.id)
+                    {
+                        ach.unlocked_softcore = true;
+                        if hardcore {
+                            ach.unlocked_hardcore = true;
+                        }
+                    }
+                    sync_ra_achievements_to_window(&window, &ra);
+                    let mode_tag = if hardcore { "Hardcore" } else { "Softcore" };
+                    show_ra_hud(
+                        &window,
+                        &mut ra,
+                        &poll_preferences.borrow(),
+                        format!("🏆 Conquista desbloqueada! (+{} pts · {mode_tag})", unlocked.points),
+                        unlocked.title.clone(),
+                        true,
+                    );
+                    ra.manager.award_achievement(&unlocked, hardcore);
+                }
                 WorkerStatus::Info(message) => {
                     // The worker emits its first Info only after the runtime and audio session exist.
                     window.set_session_ready(true);
@@ -2507,6 +2719,276 @@ fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, as
     preferences.borrow_mut().aspect_ratio = aspect.to_owned();
     if let Err(error) = preferences.borrow().save() {
         window.set_status_text(format!("Preferência não salva: {error}").into());
+    }
+}
+
+struct RaUiState {
+    manager: RaManager,
+    logged_in: bool,
+    username: String,
+    score: u64,
+    softcore_score: u64,
+    game: Option<sun_retroachievements::RaGameInfo>,
+    hud_expires_at: Option<Instant>,
+    top_hud_expires_at: Option<Instant>,
+}
+
+impl RaUiState {
+    fn new() -> Self {
+        Self {
+            manager: RaManager::start(),
+            logged_in: false,
+            username: String::new(),
+            score: 0,
+            softcore_score: 0,
+            game: None,
+            hud_expires_at: None,
+            top_hud_expires_at: None,
+        }
+    }
+}
+
+fn enhancements_from_preferences(prefs: &Preferences) -> EmulationEnhancementsConfig {
+    EmulationEnhancementsConfig {
+        fast_forward_speed: prefs.fast_forward_speed,
+        rewind_enabled: prefs.rewind_enabled,
+        rewind_seconds: prefs.rewind_seconds,
+        run_ahead_frames: prefs.run_ahead_frames,
+        ra_hardcore: prefs.ra_enabled && prefs.ra_hardcore,
+    }
+}
+
+fn apply_enhancements_to_window(window: &MainWindow, prefs: &Preferences) {
+    window.set_save_state_slot(i32::from(prefs.save_state_slot));
+    window.set_fast_forward_key(prefs.fast_forward_key.clone().into());
+    window.set_fast_forward_speed(i32::from(prefs.fast_forward_speed));
+    window.set_rewind_enabled(prefs.rewind_enabled);
+    window.set_rewind_seconds(i32::from(prefs.rewind_seconds));
+    window.set_rewind_key(prefs.rewind_key.clone().into());
+    window.set_run_ahead_frames(i32::from(prefs.run_ahead_frames));
+    window.set_ra_enabled(prefs.ra_enabled);
+    window.set_ra_hardcore(prefs.ra_hardcore);
+    window.set_ra_hud_notifications(prefs.ra_hud_notifications);
+}
+
+fn sync_ra_achievements_to_window(window: &MainWindow, ra: &RaUiState) {
+    if let Some(game) = &ra.game {
+        let unlocked = game
+            .achievements
+            .iter()
+            .filter(|a| a.unlocked_softcore || a.unlocked_hardcore)
+            .count();
+        let total = game.achievements.len();
+        window.set_ra_game_title(game.title.clone().into());
+        window.set_ra_game_summary(
+            format!("Suporte confirmado · {unlocked}/{total} conquistas obtidas").into(),
+        );
+        let rows: Vec<RaAchievementRow> = game
+            .achievements
+            .iter()
+            .map(|a| RaAchievementRow {
+                title: a.title.clone().into(),
+                description: a.description.clone().into(),
+                points: i32::try_from(a.points).unwrap_or(0),
+                unlocked: a.unlocked_softcore || a.unlocked_hardcore,
+                hardcore: a.unlocked_hardcore,
+            })
+            .collect();
+        window.set_ra_achievements(ModelRc::new(VecModel::from(rows)));
+    } else {
+        window.set_ra_game_title("".into());
+        window.set_ra_achievements(ModelRc::new(VecModel::from(Vec::<RaAchievementRow>::new())));
+    }
+}
+
+fn show_ra_hud(
+    window: &MainWindow,
+    ra: &mut RaUiState,
+    prefs: &Preferences,
+    title: String,
+    detail: String,
+    is_achievement: bool,
+) {
+    if !prefs.ra_enabled || !prefs.ra_hud_notifications {
+        return;
+    }
+    window.set_ra_hud_title(title.into());
+    window.set_ra_hud_detail(detail.into());
+    window.set_ra_hud_is_achievement(is_achievement);
+    ra.hud_expires_at = Some(Instant::now() + Duration::from_secs(6));
+}
+
+fn poll_ra_events(
+    window: &MainWindow,
+    ra_state: &Rc<RefCell<RaUiState>>,
+    preferences: &Rc<RefCell<Preferences>>,
+    worker: Option<&SmsDesktopWorker>,
+) {
+    let now = Instant::now();
+    {
+        let mut ra = ra_state.borrow_mut();
+        if let Some(exp) = ra.hud_expires_at
+            && now >= exp
+        {
+            ra.hud_expires_at = None;
+            window.set_ra_hud_title("".into());
+            window.set_ra_hud_detail("".into());
+        }
+        if let Some(exp) = ra.top_hud_expires_at
+            && now >= exp
+        {
+            ra.top_hud_expires_at = None;
+            window.set_hud_notice("".into());
+        }
+    }
+
+    loop {
+        let next = ra_state.borrow().manager.try_recv();
+        let Ok(event) = next else {
+            break;
+        };
+        match event {
+            RaEvent::LoginSucceeded {
+                username,
+                score,
+                softcore_score,
+                from_saved_credentials,
+            } => {
+                let mut ra = ra_state.borrow_mut();
+                ra.logged_in = true;
+                ra.username = username.clone();
+                ra.score = score;
+                ra.softcore_score = softcore_score;
+                window.set_ra_logged_in(true);
+                window.set_ra_username(username.clone().into());
+                window.set_ra_status_text(
+                    format!("Conectado · {score} pts Hardcore · {softcore_score} pts Softcore")
+                        .into(),
+                );
+                let prefs = preferences.borrow();
+                if !from_saved_credentials {
+                    show_ra_hud(
+                        window,
+                        &mut ra,
+                        &prefs,
+                        format!("RetroAchievements · Bem-vindo, {username}"),
+                        format!("{score} pts Hardcore · {softcore_score} pts Softcore"),
+                        false,
+                    );
+                }
+                if prefs.ra_enabled && worker.is_some() {
+                    let rom_path = window.get_rom_path();
+                    if !rom_path.is_empty() {
+                        ra.manager
+                            .identify_rom(PathBuf::from(rom_path.as_str()), prefs.ra_hardcore);
+                    }
+                }
+            }
+            RaEvent::LoginFailed(err) => {
+                let mut ra = ra_state.borrow_mut();
+                ra.logged_in = false;
+                window.set_ra_logged_in(false);
+                window.set_ra_status_text(format!("Falha no login: {err}").into());
+            }
+            RaEvent::LoggedOut => {
+                let mut ra = ra_state.borrow_mut();
+                ra.logged_in = false;
+                ra.username.clear();
+                ra.game = None;
+                window.set_ra_logged_in(false);
+                window.set_ra_username("".into());
+                window.set_ra_status_text("Desconectado · credenciais removidas".into());
+                window.set_ra_game_summary("Nenhum jogo carregado".into());
+                sync_ra_achievements_to_window(window, &ra);
+            }
+            RaEvent::GameIdentified {
+                game,
+                evaluator,
+                hardcore,
+            } => {
+                let unlocked = game
+                    .achievements
+                    .iter()
+                    .filter(|a| a.unlocked_softcore || a.unlocked_hardcore)
+                    .count();
+                let total = game.achievements.len();
+                let title = game.title.clone();
+                let mode_tag = if hardcore { "Hardcore" } else { "Softcore" };
+                if let Some(worker) = worker {
+                    worker.set_ra_evaluator(Some(evaluator));
+                }
+                let mut ra = ra_state.borrow_mut();
+                ra.game = Some(game);
+                sync_ra_achievements_to_window(window, &ra);
+                show_ra_hud(
+                    window,
+                    &mut ra,
+                    &preferences.borrow(),
+                    format!("RetroAchievements · {title}"),
+                    format!("Suportado · {unlocked}/{total} conquistas · Modo {mode_tag}"),
+                    false,
+                );
+            }
+            RaEvent::GameUnsupported { md5 } => {
+                if let Some(worker) = worker {
+                    worker.set_ra_evaluator(None);
+                }
+                let mut ra = ra_state.borrow_mut();
+                ra.game = None;
+                sync_ra_achievements_to_window(window, &ra);
+                window.set_ra_game_summary(
+                    format!("Jogo sem suporte no RetroAchievements (MD5 {md5})").into(),
+                );
+                show_ra_hud(
+                    window,
+                    &mut ra,
+                    &preferences.borrow(),
+                    "RetroAchievements · Jogo sem suporte".to_owned(),
+                    format!("Hash MD5 {md5} não possui conjunto de conquistas"),
+                    false,
+                );
+            }
+            RaEvent::GameLookupFailed(err) => {
+                let mut ra = ra_state.borrow_mut();
+                ra.game = None;
+                sync_ra_achievements_to_window(window, &ra);
+                window.set_ra_game_summary(format!("Falha ao consultar RA: {err}").into());
+            }
+            RaEvent::GameCleared => {
+                let mut ra = ra_state.borrow_mut();
+                ra.game = None;
+                sync_ra_achievements_to_window(window, &ra);
+                window.set_ra_game_summary("Nenhum jogo carregado".into());
+            }
+            RaEvent::AwardConfirmed {
+                title,
+                points,
+                hardcore,
+            } => {
+                let mut ra = ra_state.borrow_mut();
+                if hardcore {
+                    ra.score = ra.score.saturating_add(u64::from(points));
+                } else {
+                    ra.softcore_score = ra.softcore_score.saturating_add(u64::from(points));
+                }
+                window.set_ra_status_text(
+                    format!(
+                        "Conectado · {} pts Hardcore · {} pts Softcore",
+                        ra.score, ra.softcore_score
+                    )
+                    .into(),
+                );
+                window.set_status_text(
+                    format!("RetroAchievements: conquista '{title}' (+{points} pts) registrada.")
+                        .into(),
+                );
+            }
+            RaEvent::AwardFailed { title, error } => {
+                window.set_status_text(
+                    format!("RetroAchievements: falha ao enviar '{title}': {error}").into(),
+                );
+            }
+        }
     }
 }
 

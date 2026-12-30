@@ -1,4 +1,5 @@
 use std::{
+    collections::VecDeque,
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -17,6 +18,8 @@ use crate::audio_output::{
 use crate::sram_store;
 use crate::telemetry::ObservabilityConfig;
 use sun_audio_policy::AudioProcessingMode;
+use sun_retroachievements::{RaRuntimeEvaluator, RaTriggeredAchievement};
+use sun_sms_audio_session::SmsRuntimeSnapshotV3;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
     ProfileSnapshot, SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE,
@@ -192,10 +195,39 @@ impl StructuredRuntimeDiagnostic {
     }
 }
 
+/// Host-side emulation enhancements and RetroAchievements Hardcore policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmulationEnhancementsConfig {
+    /// Fast Forward host pacing multiplier: `2`, `4`, or `0` (maximum uncapped).
+    pub fast_forward_speed: u8,
+    /// Whether the optimized Rewind ring buffer is active.
+    pub rewind_enabled: bool,
+    /// Rewind window in seconds (`3..=5`).
+    pub rewind_seconds: u8,
+    /// Speculative Run-Ahead frames (`0..=3`, `0` disables Run-Ahead).
+    pub run_ahead_frames: u8,
+    /// RetroAchievements Hardcore mode: blocks Save State Load, Rewind, and Fast Forward.
+    pub ra_hardcore: bool,
+}
+
+impl Default for EmulationEnhancementsConfig {
+    fn default() -> Self {
+        Self {
+            fast_forward_speed: 2,
+            rewind_enabled: false,
+            rewind_seconds: 4,
+            run_ahead_frames: 0,
+            ra_hardcore: false,
+        }
+    }
+}
+
 /// Typed status/error events sent from the SMS worker to the desktop GUI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkerStatus {
     Info(String),
+    HudNotice(String),
+    RaAchievementUnlocked(RaTriggeredAchievement),
     ResetComplete,
     InitFailed(StructuredRuntimeDiagnostic),
     Stopped(StructuredRuntimeDiagnostic),
@@ -239,6 +271,12 @@ enum WorkerCommand {
     SetMuted(bool),
     SetAudioDsp(AudioDspSettings),
     SetSpriteLimitMode(SpriteLimitMode),
+    SaveState(u8),
+    LoadState(u8),
+    SetFastForwardActive(bool),
+    SetRewindActive(bool),
+    SetEnhancements(EmulationEnhancementsConfig),
+    SetRaEvaluator(Option<RaRuntimeEvaluator>),
 }
 
 /// Owns the worker's command and non-blocking frame/status receivers.
@@ -356,6 +394,32 @@ impl SmsDesktopWorker {
         let _ = self.commands.send(WorkerCommand::SetSpriteLimitMode(mode));
     }
 
+    pub fn save_state(&self, slot: u8) {
+        let _ = self.commands.send(WorkerCommand::SaveState(slot));
+    }
+
+    pub fn load_state(&self, slot: u8) {
+        let _ = self.commands.send(WorkerCommand::LoadState(slot));
+    }
+
+    pub fn set_fast_forward_active(&self, active: bool) {
+        let _ = self
+            .commands
+            .send(WorkerCommand::SetFastForwardActive(active));
+    }
+
+    pub fn set_rewind_active(&self, active: bool) {
+        let _ = self.commands.send(WorkerCommand::SetRewindActive(active));
+    }
+
+    pub fn set_enhancements(&self, config: EmulationEnhancementsConfig) {
+        let _ = self.commands.send(WorkerCommand::SetEnhancements(config));
+    }
+
+    pub fn set_ra_evaluator(&self, evaluator: Option<RaRuntimeEvaluator>) {
+        let _ = self.commands.send(WorkerCommand::SetRaEvaluator(evaluator));
+    }
+
     /// Request worker shutdown. The GUI remains non-blocking; ownership can be
     /// retained until is_finished() reports completion, then join() reaps it.
     pub fn stop(&self) {
@@ -431,10 +495,9 @@ fn create_session(
             SmsRuntimeBootMode::WithCatalogBios { entry, image }
         }
     };
-    let sram_size = media.as_ref().and_then(|item| {
-        (profile.id() == SMS1_NTSC_JAPAN.id())
-            .then(|| sram_store::verified_battery_sram_size(item))
-            .flatten()
+    let sram_size = media.as_ref().map(|item| {
+        sram_store::verified_battery_sram_size(item)
+            .unwrap_or(sun_sms_runtime::CartridgeSramSize::KiB8)
     });
     let sram_path = media.as_ref().and_then(|item| {
         sram_size.and_then(|_| sram_store::save_path(sram_directory, item.source()))
@@ -515,12 +578,9 @@ fn run_sms_worker(
         }
     };
     let observability = ObservabilityConfig::from_env();
-    let sram_save_path = media.as_ref().and_then(|item| {
-        (profile.id() == SMS1_NTSC_JAPAN.id())
-            .then(|| sram_store::verified_battery_sram_size(item))
-            .flatten()
-            .and_then(|_| sram_store::save_path(&sram_directory, item.source()))
-    });
+    let sram_save_path = media
+        .as_ref()
+        .and_then(|item| sram_store::save_path(&sram_directory, item.source()));
     let mut session = match create_session(
         media,
         profile,
@@ -617,6 +677,15 @@ fn run_sms_worker_loop_with_sram<S, R>(
     let mut deadline_misses = 0_u64;
     let mut dropped_frames = 0_u64;
     let mut next_frame_deadline: Option<Instant> = None;
+
+    const REWIND_CAPTURE_INTERVAL_FRAMES: u64 = 4;
+    let mut enhancements = EmulationEnhancementsConfig::default();
+    let mut fast_forward_active = false;
+    let mut rewind_active = false;
+    let mut save_states: [Option<SmsRuntimeSnapshotV3>; 10] = std::array::from_fn(|_| None);
+    let mut rewind_buffer: VecDeque<SmsRuntimeSnapshotV3> = VecDeque::new();
+    let mut ra_evaluator: Option<RaRuntimeEvaluator> = None;
+    let mut ra_triggered: Vec<RaTriggeredAchievement> = Vec::with_capacity(4);
     loop {
         if paused {
             next_frame_deadline = None;
@@ -678,6 +747,8 @@ fn run_sms_worker_loop_with_sram<S, R>(
                             unconfigured_frames = 0;
                             dropped_frames = 0;
                             deadline_misses = 0;
+                            rewind_buffer.clear();
+                            rewind_active = false;
                             let _ = statuses.send(WorkerStatus::ResetComplete);
                         }
                         Err(error) => {
@@ -698,6 +769,88 @@ fn run_sms_worker_loop_with_sram<S, R>(
                     apply_audio_dsp_to_session(&mut session, &dsp, &statuses);
                 }
                 Ok(WorkerCommand::SetSpriteLimitMode(mode)) => sprite_limit_mode = mode,
+                Ok(WorkerCommand::SaveState(slot)) => {
+                    if let Some(target) = save_states.get_mut(usize::from(slot)) {
+                        match session.snapshot() {
+                            Ok(snap) => {
+                                *target = Some(snap);
+                                let note = if enhancements.ra_hardcore {
+                                    format!(
+                                        "Save State salvo · Slot {slot} (carregar bloqueado em Hardcore)"
+                                    )
+                                } else {
+                                    format!("Save State salvo · Slot {slot}")
+                                };
+                                let _ = statuses.send(WorkerStatus::HudNotice(note));
+                            }
+                            Err(err) => {
+                                let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                                    "Falha ao salvar Slot {slot}: {err:?}"
+                                )));
+                            }
+                        }
+                    }
+                }
+                Ok(WorkerCommand::LoadState(slot)) => {
+                    if enhancements.ra_hardcore {
+                        let _ = statuses.send(WorkerStatus::HudNotice(
+                            "Save State bloqueado (RetroAchievements Hardcore)".to_owned(),
+                        ));
+                    } else if let Some(Some(snap)) = save_states.get(usize::from(slot)) {
+                        match session.restore_snapshot(snap) {
+                            Ok(()) => {
+                                rewind_buffer.clear();
+                                rewind_active = false;
+                                let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                                    "Save State carregado · Slot {slot}"
+                                )));
+                            }
+                            Err(err) => {
+                                let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                                    "Falha ao carregar Slot {slot}: {err:?}"
+                                )));
+                            }
+                        }
+                    } else {
+                        let _ =
+                            statuses.send(WorkerStatus::HudNotice(format!("Slot {slot} vazio")));
+                    }
+                }
+                Ok(WorkerCommand::SetFastForwardActive(active)) => {
+                    if active && enhancements.ra_hardcore {
+                        fast_forward_active = false;
+                        let _ = statuses.send(WorkerStatus::HudNotice(
+                            "Avanço Rápido bloqueado (RetroAchievements Hardcore)".to_owned(),
+                        ));
+                    } else {
+                        fast_forward_active = active;
+                    }
+                }
+                Ok(WorkerCommand::SetRewindActive(active)) => {
+                    if active && enhancements.ra_hardcore {
+                        rewind_active = false;
+                        let _ = statuses.send(WorkerStatus::HudNotice(
+                            "Rebobinar bloqueado (RetroAchievements Hardcore)".to_owned(),
+                        ));
+                    } else if active && !enhancements.rewind_enabled {
+                        rewind_active = false;
+                    } else {
+                        rewind_active = active;
+                    }
+                }
+                Ok(WorkerCommand::SetEnhancements(cfg)) => {
+                    enhancements = cfg;
+                    if enhancements.ra_hardcore || !enhancements.rewind_enabled {
+                        rewind_buffer.clear();
+                        rewind_active = false;
+                    }
+                    if enhancements.ra_hardcore {
+                        fast_forward_active = false;
+                    }
+                }
+                Ok(WorkerCommand::SetRaEvaluator(eval)) => {
+                    ra_evaluator = eval;
+                }
                 Ok(WorkerCommand::Stop) | Err(_) => {
                     persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
                     stop_worker_session(&mut session, &statuses);
@@ -744,6 +897,8 @@ fn run_sms_worker_loop_with_sram<S, R>(
                         unconfigured_frames = 0;
                         dropped_frames = 0;
                         deadline_misses = 0;
+                        rewind_buffer.clear();
+                        rewind_active = false;
                         let _ = statuses.send(WorkerStatus::ResetComplete);
                     }
                     Err(error) => {
@@ -777,12 +932,144 @@ fn run_sms_worker_loop_with_sram<S, R>(
                 ));
                 continue;
             }
+            Ok(WorkerCommand::SaveState(slot)) => {
+                if let Some(target) = save_states.get_mut(usize::from(slot)) {
+                    match session.snapshot() {
+                        Ok(snap) => {
+                            *target = Some(snap);
+                            let note = if enhancements.ra_hardcore {
+                                format!(
+                                    "Save State salvo · Slot {slot} (carregar bloqueado em Hardcore)"
+                                )
+                            } else {
+                                format!("Save State salvo · Slot {slot}")
+                            };
+                            let _ = statuses.send(WorkerStatus::HudNotice(note));
+                        }
+                        Err(err) => {
+                            let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                                "Falha ao salvar Slot {slot}: {err:?}"
+                            )));
+                        }
+                    }
+                }
+                continue;
+            }
+            Ok(WorkerCommand::LoadState(slot)) => {
+                if enhancements.ra_hardcore {
+                    let _ = statuses.send(WorkerStatus::HudNotice(
+                        "Save State bloqueado (RetroAchievements Hardcore)".to_owned(),
+                    ));
+                } else if let Some(Some(snap)) = save_states.get(usize::from(slot)) {
+                    match session.restore_snapshot(snap) {
+                        Ok(()) => {
+                            rewind_buffer.clear();
+                            rewind_active = false;
+                            next_frame_deadline = None;
+                            let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                                "Save State carregado · Slot {slot}"
+                            )));
+                        }
+                        Err(err) => {
+                            let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                                "Falha ao carregar Slot {slot}: {err:?}"
+                            )));
+                        }
+                    }
+                } else {
+                    let _ = statuses.send(WorkerStatus::HudNotice(format!("Slot {slot} vazio")));
+                }
+                continue;
+            }
+            Ok(WorkerCommand::SetFastForwardActive(active)) => {
+                if active && enhancements.ra_hardcore {
+                    fast_forward_active = false;
+                    let _ = statuses.send(WorkerStatus::HudNotice(
+                        "Avanço Rápido bloqueado (RetroAchievements Hardcore)".to_owned(),
+                    ));
+                } else {
+                    fast_forward_active = active;
+                    next_frame_deadline = None;
+                }
+                continue;
+            }
+            Ok(WorkerCommand::SetRewindActive(active)) => {
+                if active && enhancements.ra_hardcore {
+                    rewind_active = false;
+                    let _ = statuses.send(WorkerStatus::HudNotice(
+                        "Rebobinar bloqueado (RetroAchievements Hardcore)".to_owned(),
+                    ));
+                } else if active && !enhancements.rewind_enabled {
+                    rewind_active = false;
+                    let _ = statuses.send(WorkerStatus::HudNotice(
+                        "Rebobinar desativado nas configurações".to_owned(),
+                    ));
+                } else {
+                    rewind_active = active;
+                    next_frame_deadline = None;
+                }
+                continue;
+            }
+            Ok(WorkerCommand::SetEnhancements(cfg)) => {
+                enhancements = cfg;
+                if enhancements.ra_hardcore || !enhancements.rewind_enabled {
+                    rewind_buffer.clear();
+                    rewind_active = false;
+                }
+                if enhancements.ra_hardcore {
+                    fast_forward_active = false;
+                }
+                next_frame_deadline = None;
+                continue;
+            }
+            Ok(WorkerCommand::SetRaEvaluator(eval)) => {
+                ra_evaluator = eval;
+                continue;
+            }
             Ok(WorkerCommand::Stop) | Err(TryRecvError::Disconnected) => {
                 persist_session_sram(&session, sram_save_path.as_deref(), &statuses);
                 stop_worker_session(&mut session, &statuses);
                 break;
             }
             Err(TryRecvError::Empty) => {}
+        }
+
+        if rewind_active && enhancements.rewind_enabled && !enhancements.ra_hardcore {
+            if let Some(snap) = rewind_buffer.pop_back() {
+                if session.restore_snapshot(&snap).is_ok() {
+                    if let Ok(Some(preview_frame)) = session.run_speculative_frame_without_audio() {
+                        let _ = session.restore_snapshot(&snap);
+                        let packet = DesktopFramePacket {
+                            frame: preview_frame,
+                            audio: session.counters(),
+                            sink: session.sink_stats(),
+                            emulation_time: Duration::ZERO,
+                            profile: session.profile_snapshot(),
+                            machine_performance: session.machine_performance_counters(),
+                            runtime_performance: session.runtime_performance_counters(),
+                            chronos_ticks: session.current_time().ticks(),
+                            pending_psg_samples: 0,
+                            pending_bus_transaction: session.has_pending_bus_transaction(),
+                            backend_frame_time_ns: None,
+                            integrated_frame_time_ns: None,
+                            produced_frames,
+                            mode4_frames,
+                            unconfigured_frames,
+                            last_unconfigured_lines: 0,
+                            last_mode4_lines: 192,
+                            last_total_lines: 262,
+                            dropped_frames,
+                            deadline_misses,
+                        };
+                        let _ = frames.try_send(packet);
+                    }
+                    thread::sleep(Duration::from_millis(45));
+                    continue;
+                }
+            } else {
+                rewind_active = false;
+                next_frame_deadline = None;
+            }
         }
 
         let frame_start_chronos_ticks = session.current_time().ticks();
@@ -794,28 +1081,78 @@ fn run_sms_worker_loop_with_sram<S, R>(
         match session.run_software_modeled_frame_with_software_wait_latched_scroll() {
             Ok(SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, sink }) => {
                 produced_frames = produced_frames.saturating_add(1);
-                let (last_unconfigured_lines, last_mode4_lines, last_total_lines) = match &frame {
-                    SmsRuntimeCompletedFrame::Mode4(mode4_frame) => {
-                        mode4_frames = mode4_frames.saturating_add(1);
-                        (
-                            0_u16,
-                            u16::try_from(mode4_frame.scanlines().len()).unwrap_or(192),
-                            session
-                                .runtime()
-                                .raster_cursor()
-                                .map_or(0, |cursor| cursor.region().frame_lines()),
-                        )
+
+                // Evaluate RetroAchievements strictly against the canonical frame RAM
+                // (never on speculative Run-Ahead frames).
+                if let Some(eval) = ra_evaluator.as_mut() {
+                    ra_triggered.clear();
+                    eval.evaluate_frame(session.system_ram(), &mut ra_triggered);
+                    for unlocked in ra_triggered.drain(..) {
+                        let _ = statuses.send(WorkerStatus::RaAchievementUnlocked(unlocked));
                     }
-                    SmsRuntimeCompletedFrame::Unconfigured {
-                        unconfigured_lines,
-                        mode4_lines,
-                        total_lines,
-                        ..
-                    } => {
-                        unconfigured_frames = unconfigured_frames.saturating_add(1);
-                        (*unconfigured_lines, *mode4_lines, *total_lines)
+                }
+
+                // Capture optimized Rewind ring-buffer snapshots (15 snapshots/sec -> 3..5s).
+                if enhancements.rewind_enabled
+                    && !enhancements.ra_hardcore
+                    && produced_frames.is_multiple_of(REWIND_CAPTURE_INTERVAL_FRAMES)
+                    && let Ok(snap) = session.snapshot()
+                {
+                    let max_slots = usize::from(enhancements.rewind_seconds.clamp(3, 5)) * 15;
+                    while rewind_buffer.len() >= max_slots {
+                        rewind_buffer.pop_front();
                     }
-                };
+                    rewind_buffer.push_back(snap);
+                }
+
+                // Run-Ahead (1..=3 frames): run speculative frames with audio disabled
+                // (ADR-0014), display the speculative frame, and restore canonical state.
+                let mut display_frame = frame;
+                if enhancements.run_ahead_frames > 0
+                    && !fast_forward_active
+                    && let Ok(canonical_snap) = session.snapshot()
+                {
+                    let ahead = enhancements.run_ahead_frames.min(3);
+                    let mut speculative = None;
+                    for _ in 0..ahead {
+                        match session.run_speculative_frame_without_audio() {
+                            Ok(Some(spec_frame)) => speculative = Some(spec_frame),
+                            _ => {
+                                speculative = None;
+                                break;
+                            }
+                        }
+                    }
+                    if session.restore_snapshot(&canonical_snap).is_ok()
+                        && let Some(spec_frame) = speculative
+                    {
+                        display_frame = spec_frame;
+                    }
+                }
+
+                let (last_unconfigured_lines, last_mode4_lines, last_total_lines) =
+                    match &display_frame {
+                        SmsRuntimeCompletedFrame::Mode4(mode4_frame) => {
+                            mode4_frames = mode4_frames.saturating_add(1);
+                            (
+                                0_u16,
+                                u16::try_from(mode4_frame.scanlines().len()).unwrap_or(192),
+                                session
+                                    .runtime()
+                                    .raster_cursor()
+                                    .map_or(0, |cursor| cursor.region().frame_lines()),
+                            )
+                        }
+                        SmsRuntimeCompletedFrame::Unconfigured {
+                            unconfigured_lines,
+                            mode4_lines,
+                            total_lines,
+                            ..
+                        } => {
+                            unconfigured_frames = unconfigured_frames.saturating_add(1);
+                            (*unconfigured_lines, *mode4_lines, *total_lines)
+                        }
+                    };
                 let emulation_time = frame_started.elapsed();
                 let backend_frame_time_ns = session.last_backend_frame_time_ns();
                 deadline_misses = next_deadline_miss_count(
@@ -824,7 +1161,7 @@ fn run_sms_worker_loop_with_sram<S, R>(
                     observability.frame_budget,
                 );
                 let packet = DesktopFramePacket {
-                    frame,
+                    frame: display_frame,
                     audio,
                     sink,
                     emulation_time,
@@ -945,9 +1282,21 @@ fn run_sms_worker_loop_with_sram<S, R>(
         } else {
             3_579_545_u128
         };
-        let host_frame_period =
+        let base_host_frame_period =
             Duration::from_nanos((elapsed_tstates * 1_000_000_000_u128 / z80_clock_hz) as u64);
-        if !paused && !single_step {
+        let fast_forward_uncapped = fast_forward_active
+            && !enhancements.ra_hardcore
+            && enhancements.fast_forward_speed == 0;
+        let host_frame_period = if fast_forward_active && !enhancements.ra_hardcore {
+            match enhancements.fast_forward_speed {
+                2 => base_host_frame_period / 2,
+                4 => base_host_frame_period / 4,
+                _ => Duration::ZERO,
+            }
+        } else {
+            base_host_frame_period
+        };
+        if !paused && !single_step && !fast_forward_uncapped {
             let now = Instant::now();
             let deadline = match next_frame_deadline {
                 Some(previous) => {
@@ -1007,6 +1356,10 @@ fn persist_session_sram<S: PcmSink>(
     let (Some(path), Some(bytes)) = (path, session.runtime().cartridge_sram()) else {
         return;
     };
+    // Avoid creating empty `.srm` files for ROMs that never wrote to cartridge SRAM.
+    if !path.exists() && bytes.iter().all(|&b| b == 0) {
+        return;
+    }
     let destination = path.to_path_buf();
     let snapshot = bytes.to_vec();
     let result = thread::Builder::new()

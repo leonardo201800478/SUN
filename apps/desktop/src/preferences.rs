@@ -63,6 +63,17 @@ pub struct Preferences {
     pub player2_gamepad: GamepadMapping,
     /// Separate persisted mappings per distinct physical peripheral (`profile_key` -> mapping).
     pub gamepad_profiles: BTreeMap<String, GamepadMapping>,
+    /// Emulation enhancements & RetroAchievements settings.
+    pub save_state_slot: u8,
+    pub fast_forward_key: String,
+    pub fast_forward_speed: u8,
+    pub rewind_enabled: bool,
+    pub rewind_seconds: u8,
+    pub rewind_key: String,
+    pub run_ahead_frames: u8,
+    pub ra_enabled: bool,
+    pub ra_hardcore: bool,
+    pub ra_hud_notifications: bool,
 }
 
 /// Keyboard labels accepted by the preferences parser and exposed by the GUI selectors.
@@ -115,6 +126,16 @@ impl Default for Preferences {
             player1_gamepad: GamepadMapping::default(),
             player2_gamepad: GamepadMapping::default(),
             gamepad_profiles: BTreeMap::new(),
+            save_state_slot: 0,
+            fast_forward_key: "L".to_owned(),
+            fast_forward_speed: 2,
+            rewind_enabled: false,
+            rewind_seconds: 4,
+            rewind_key: "K".to_owned(),
+            run_ahead_frames: 0,
+            ra_enabled: true,
+            ra_hardcore: false,
+            ra_hud_notifications: true,
         }
     }
 }
@@ -268,6 +289,42 @@ impl Preferences {
                     .entry(profile_key.to_owned())
                     .or_default();
                 parse_gamepad_mapping_field(entry, field, value);
+            } else if key == "save_state_slot" {
+                if let Ok(slot) = value.parse::<u8>()
+                    && slot <= 9
+                {
+                    preferences.save_state_slot = slot;
+                }
+            } else if key == "fast_forward_key" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.fast_forward_key = value.to_owned();
+            } else if key == "fast_forward_speed" {
+                if let Ok(speed) = value.parse::<u8>()
+                    && matches!(speed, 0 | 2 | 4)
+                {
+                    preferences.fast_forward_speed = speed;
+                }
+            } else if key == "rewind_enabled" && matches!(value, "true" | "false") {
+                preferences.rewind_enabled = value == "true";
+            } else if key == "rewind_seconds" {
+                if let Ok(sec) = value.parse::<u8>()
+                    && (3..=5).contains(&sec)
+                {
+                    preferences.rewind_seconds = sec;
+                }
+            } else if key == "rewind_key" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.rewind_key = value.to_owned();
+            } else if key == "run_ahead_frames" {
+                if let Ok(frames) = value.parse::<u8>()
+                    && frames <= 3
+                {
+                    preferences.run_ahead_frames = frames;
+                }
+            } else if key == "ra_enabled" && matches!(value, "true" | "false") {
+                preferences.ra_enabled = value == "true";
+            } else if key == "ra_hardcore" && matches!(value, "true" | "false") {
+                preferences.ra_hardcore = value == "true";
+            } else if key == "ra_hud_notifications" && matches!(value, "true" | "false") {
+                preferences.ra_hud_notifications = value == "true";
             }
         }
         if !preferences.keyboard_bindings_valid() {
@@ -340,6 +397,19 @@ impl Preferences {
         for (profile_key, mapping) in &self.gamepad_profiles {
             write_gamepad_profile_fields(&mut contents, profile_key, mapping);
         }
+        contents.push_str(&format!(
+            "save_state_slot={}\nfast_forward_key={}\nfast_forward_speed={}\nrewind_enabled={}\nrewind_seconds={}\nrewind_key={}\nrun_ahead_frames={}\nra_enabled={}\nra_hardcore={}\nra_hud_notifications={}\n",
+            self.save_state_slot,
+            self.fast_forward_key,
+            self.fast_forward_speed,
+            self.rewind_enabled,
+            self.rewind_seconds,
+            self.rewind_key,
+            self.run_ahead_frames,
+            self.ra_enabled,
+            self.ra_hardcore,
+            self.ra_hud_notifications
+        ));
         fs::write(path, contents)
     }
 
