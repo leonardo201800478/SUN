@@ -743,18 +743,15 @@ impl Z80BusAdapter {
             id: transaction_id,
             generation: self.generation,
         };
-        let descriptor =
-            TransactionDescriptor::opcode_fetch(key, address).map_err(AdapterError::Ledger)?;
-        let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
-        pending.begin().map_err(AdapterError::Ledger)?;
-        let wait_obs = pending
-            .record_wait_sample(key, 0, wait_source, WaitBoundary::T2Falling, false)
+        let (wait_obs, sample, snapshot) =
+            PendingBusTransaction::completed_uninterrupted_opcode_fetch(
+                key,
+                address,
+                wait_source,
+                opcode,
+            )
             .map_err(AdapterError::Ledger)?;
-        let sample = pending
-            .sample(key, 0, BusBoundary::M1OpcodeT3, u64::from(opcode))
-            .map_err(AdapterError::Ledger)?;
-        pending.complete().map_err(AdapterError::Ledger)?;
-        self.terminal = Some(pending.snapshot());
+        self.terminal = Some(snapshot);
         self.terminal_through = Some(transaction_id);
         Ok((wait_obs, sample))
     }
@@ -783,18 +780,15 @@ impl Z80BusAdapter {
             id: transaction_id,
             generation: self.generation,
         };
-        let descriptor =
-            TransactionDescriptor::memory_read(key, address).map_err(AdapterError::Ledger)?;
-        let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
-        pending.begin().map_err(AdapterError::Ledger)?;
-        let wait_obs = pending
-            .record_wait_sample(key, 0, wait_source, WaitBoundary::T2Falling, false)
+        let (wait_obs, sample, snapshot) =
+            PendingBusTransaction::completed_uninterrupted_memory_read(
+                key,
+                address,
+                wait_source,
+                value,
+            )
             .map_err(AdapterError::Ledger)?;
-        let sample = pending
-            .sample(key, 0, BusBoundary::MemoryReadT3, u64::from(value))
-            .map_err(AdapterError::Ledger)?;
-        pending.complete().map_err(AdapterError::Ledger)?;
-        self.terminal = Some(pending.snapshot());
+        self.terminal = Some(snapshot);
         self.terminal_through = Some(transaction_id);
         Ok((wait_obs, sample))
     }
@@ -828,26 +822,17 @@ impl Z80BusAdapter {
             id: transaction_id,
             generation: self.generation,
         };
-        let descriptor = TransactionDescriptor::memory_write(key, address, data)
+        let (wait_obs, receipt, snapshot) =
+            PendingBusTransaction::completed_uninterrupted_memory_write_infallible(
+                key,
+                address,
+                data,
+                effect_id,
+                wait_source,
+                apply_effect,
+            )
             .map_err(AdapterError::Ledger)?;
-        let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
-        pending.begin().map_err(AdapterError::Ledger)?;
-        let wait_obs = pending
-            .record_wait_sample(key, 0, wait_source, WaitBoundary::T2Falling, false)
-            .map_err(AdapterError::Ledger)?;
-        let receipt = match pending.commit_infallible(
-            key,
-            0,
-            BusBoundary::MemoryWriteWrDeassert,
-            effect_id,
-            apply_effect,
-        ) {
-            Ok(receipt) => receipt,
-            Err(CommitError::Transaction(err)) => return Err(AdapterError::Ledger(err)),
-            Err(CommitError::Effect(never)) => match never {},
-        };
-        pending.complete().map_err(AdapterError::Ledger)?;
-        self.terminal = Some(pending.snapshot());
+        self.terminal = Some(snapshot);
         self.terminal_through = Some(transaction_id);
         Ok((wait_obs, receipt))
     }

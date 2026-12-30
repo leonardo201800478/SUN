@@ -16,6 +16,7 @@ use crate::{
 /// The subset contains CPU-local register/ALU operations, accumulator flag
 /// operations, control-flow dispatch, and preparation of existing typed memory
 /// transactions. Other BASE instructions retain their established paths.
+#[inline]
 pub(crate) fn dispatch_m1_t4(
     cpu: &mut Z80,
     m1: M1State,
@@ -28,54 +29,48 @@ pub(crate) fn dispatch_m1_t4(
     if !advance_pc {
         return Ok(false);
     }
-    let immediate_register = crate::base_decode::immediate_load_register(opcode);
-    let immediate_register_pair = crate::base_decode::immediate_load_register_pair(opcode);
-    let indirect_accumulator =
-        crate::base::dispatch_indirect_accumulator_transfer(opcode, &cpu.registers);
-    let absolute_accumulator =
-        crate::base::dispatch_absolute_accumulator_transfer(opcode, &cpu.registers);
-    let absolute_hl = crate::base::dispatch_absolute_hl_transfer(opcode, &cpu.registers);
-    let relative_branch = crate::base::dispatch_relative_branch(opcode, cpu.architectural_state.f);
-    let is_register_alu = crate::base_decode::alu8_register_operation(opcode).is_some();
-    let is_register_inc_dec = crate::base_decode::inc_dec_register_operation(opcode).is_some();
-    let is_register_transfer = crate::base_decode::register_transfer_fields(opcode).is_some();
-    let is_pair_inc_dec = crate::base_decode::inc_dec_register_pair_operation(opcode).is_some();
-    let is_add_hl_pair = crate::base_decode::add_hl_register_pair_operation(opcode).is_some();
-    let is_jump_hl = opcode == 0xE9;
-    let absolute_jump = opcode == 0xC3 || opcode & 0xC7 == 0xC2;
-    let absolute_call = opcode == 0xCD || opcode & 0xC7 == 0xC4;
-    let return_instruction = opcode == 0xC9 || opcode & 0xC7 == 0xC0;
-    let is_daa = opcode == 0x27;
-    let is_cpl = opcode == 0x2F;
-    let is_scf = opcode == 0x37;
-    let is_ccf = opcode == 0x3F;
-    let is_accumulator_rotate = matches!(opcode, 0x07 | 0x0F | 0x17 | 0x1F);
-    let is_exchange = matches!(opcode, 0x08 | 0xD9 | 0xEB);
-    let is_interrupt_flip = matches!(opcode, 0xF3 | 0xFB);
-    if relative_branch.is_none()
-        && immediate_register.is_none()
-        && immediate_register_pair.is_none()
-        && indirect_accumulator.is_none()
-        && absolute_accumulator.is_none()
-        && absolute_hl.is_none()
-        && !is_register_alu
-        && !is_register_inc_dec
-        && !is_register_transfer
-        && !is_pair_inc_dec
-        && !is_add_hl_pair
-        && !is_jump_hl
-        && !absolute_jump
-        && !absolute_call
-        && !return_instruction
-        && !is_daa
-        && !is_cpl
-        && !is_scf
-        && !is_ccf
-        && !is_accumulator_rotate
-        && !is_exchange
-        && !is_interrupt_flip
-    {
-        return Ok(false);
+
+    // Fast O(1) rejection for BASE opcodes handled outside this executor
+    // (NOP, DJNZ, (HL) memory/ALU/INC/DEC, PUSH/POP/RST/EX(SP),HL/LD SP,HL/IN/OUT, prefixes).
+    match opcode {
+        0x00
+        | 0x10
+        | 0x34..=0x36
+        | 0x46
+        | 0x4E
+        | 0x56
+        | 0x5E
+        | 0x66
+        | 0x6E
+        | 0x70..=0x77
+        | 0x7E
+        | 0x86
+        | 0x8E
+        | 0x96
+        | 0x9E
+        | 0xA6
+        | 0xAE
+        | 0xB6
+        | 0xBE
+        | 0xC1
+        | 0xC5..=0xC7
+        | 0xCB
+        | 0xCE
+        | 0xCF
+        | 0xD1
+        | 0xD3
+        | 0xD5..=0xD7
+        | 0xDB
+        | 0xDD..=0xDF
+        | 0xE1
+        | 0xE3
+        | 0xE5..=0xE7
+        | 0xED..=0xEF
+        | 0xF1
+        | 0xF5..=0xF7
+        | 0xF9
+        | 0xFD..=0xFF => return Ok(false),
+        _ => {}
     }
 
     if m1.prefix != M1Prefix::Base
@@ -90,10 +85,223 @@ pub(crate) fn dispatch_m1_t4(
         return Err(Z80Error::InvalidSnapshot);
     }
 
-    if is_accumulator_rotate || is_exchange || is_interrupt_flip {
-        if is_accumulator_rotate {
-            // FACT: RLCA/RRCA/RLA/RRA preserve S/Z/PV, clear H/N and replace C.
-            // OBSERVATION: F3/F5 are preserved by the admitted compatibility contract.
+    match opcode {
+        // LD r,r' (register-only, excluding (HL) and HALT which were rejected above)
+        0x40..=0x7F => {
+            if !crate::base::dispatch_register_transfer(opcode, &mut cpu.registers) {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        // ALU A,r (register-only, excluding (HL) which was rejected above)
+        0x80..=0xBF => {
+            let flags = crate::base::dispatch_register_alu(
+                opcode,
+                &mut cpu.registers,
+                cpu.architectural_state.f,
+            )
+            .ok_or(Z80Error::InvalidSnapshot)?;
+            cpu.write_flags(flags);
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        // INC/DEC r (register-only)
+        0x04 | 0x05 | 0x0C | 0x0D | 0x14 | 0x15 | 0x1C | 0x1D | 0x24 | 0x25 | 0x2C | 0x2D
+        | 0x3C | 0x3D => {
+            let flags = crate::base::dispatch_inc_dec_register(
+                opcode,
+                &mut cpu.registers,
+                cpu.architectural_state.f,
+            )
+            .ok_or(Z80Error::InvalidSnapshot)?;
+            cpu.write_flags(flags);
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        // LD r,n (register-only)
+        0x06 | 0x0E | 0x16 | 0x1E | 0x26 | 0x2E | 0x3E => {
+            let register = crate::base_decode::immediate_load_register(opcode)
+                .ok_or(Z80Error::InvalidSnapshot)?;
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadRegisterImmediate(register),
+            });
+            Ok(true)
+        }
+        // LD dd,nn
+        0x01 | 0x11 | 0x21 | 0x31 => {
+            let register = crate::base_decode::immediate_load_register_pair(opcode)
+                .ok_or(Z80Error::InvalidSnapshot)?;
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadRegisterPairImmediateLow(register),
+            });
+            Ok(true)
+        }
+        // JR e / JR cc,e
+        0x18 | 0x20 | 0x28 | 0x30 | 0x38 => {
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::RelativeJumpDisplacement {
+                    instruction_address: m1.address,
+                    opcode,
+                    previous_flags: cpu.architectural_state.f,
+                    m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                },
+            });
+            Ok(true)
+        }
+        // JP nn / JP cc,nn
+        0xC3 | 0xC2 | 0xCA | 0xD2 | 0xDA | 0xE2 | 0xEA | 0xF2 | 0xFA => {
+            let condition_taken = opcode == 0xC3
+                || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f)
+                    == Some(true);
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::JumpImmediateLow {
+                    instruction_address: m1.address,
+                    opcode,
+                    condition_taken,
+                },
+            });
+            Ok(true)
+        }
+        // CALL nn / CALL cc,nn
+        0xCD | 0xC4 | 0xCC | 0xD4 | 0xDC | 0xE4 | 0xEC | 0xF4 | 0xFC => {
+            let condition_taken = opcode == 0xCD
+                || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f)
+                    == Some(true);
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::CallAddressLow {
+                    opcode,
+                    condition_taken,
+                    instruction_address: m1.address,
+                    original_sp: cpu.registers.sp,
+                    previous_flags: cpu.architectural_state.f,
+                    m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                },
+            });
+            Ok(true)
+        }
+        // RET / RET cc
+        0xC9 | 0xC0 | 0xC8 | 0xD0 | 0xD8 | 0xE0 | 0xE8 | 0xF0 | 0xF8 => {
+            let original_sp = cpu.registers.sp;
+            let previous_flags = cpu.architectural_state.f;
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+
+            if opcode != 0xC9 {
+                let condition_taken = crate::base_decode::jump_condition(opcode, previous_flags)
+                    .ok_or(Z80Error::InvalidSnapshot)?;
+                cpu.execution = if condition_taken {
+                    Execution::RetCcTakenPreRead(RetCcTakenPreReadState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address: m1.address,
+                        opcode,
+                        original_sp,
+                        previous_flags,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    })
+                } else {
+                    Execution::RetCcNotTaken(RetCcNotTakenState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address: m1.address,
+                        opcode,
+                        original_sp,
+                        previous_flags,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    })
+                };
+                return Ok(true);
+            }
+
+            cpu.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: original_sp,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::ReturnLow {
+                    opcode,
+                    prefix: M1Prefix::Base,
+                    instruction_address: m1.address,
+                    original_sp,
+                    previous_flags,
+                    m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                },
+            });
+            Ok(true)
+        }
+        // JP (HL)
+        0xE9 => {
+            cpu.registers.pc = cpu.registers.hl;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        // INC/DEC ss and ADD HL,ss
+        0x03 | 0x0B | 0x13 | 0x1B | 0x23 | 0x2B | 0x33 | 0x3B | 0x09 | 0x19 | 0x29 | 0x39 => {
+            let previous_flags = cpu.architectural_state.f;
+            let prepared =
+                crate::base::dispatch_inc_dec_register_pair(opcode, &cpu.registers, previous_flags)
+                    .or_else(|| {
+                        crate::base::dispatch_add_hl_register_pair(
+                            opcode,
+                            &cpu.registers,
+                            previous_flags,
+                        )
+                    })
+                    .ok_or(Z80Error::InvalidSnapshot)?;
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InternalTState(InternalTStateState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                opcode,
+                register_pair: prepared.register_pair,
+                index_target: None,
+                source_is_index: false,
+                original_value: prepared.original_value,
+                source_value: prepared.source_value,
+                result: prepared.result,
+                previous_flags,
+                result_flags: prepared.result_flags,
+                refresh_after_m1: m1.refresh_after_m1,
+                phase: InternalTStatePhase::T5,
+            });
+            Ok(true)
+        }
+        // RLCA / RRCA / RLA / RRA
+        0x07 | 0x0F | 0x17 | 0x1F => {
             let carry_in = cpu.architectural_state.f & 0x01;
             let accumulator = cpu.registers.a;
             let (result, carry_out) = match opcode {
@@ -104,7 +312,13 @@ pub(crate) fn dispatch_m1_t4(
             };
             cpu.registers.a = result;
             cpu.write_flags((cpu.architectural_state.f & 0xEC) | carry_out);
-        } else if opcode == 0x08 {
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        // EX AF,AF' / EXX / EX DE,HL
+        0x08 => {
             core::mem::swap(
                 &mut cpu.registers.a,
                 &mut cpu.architectural_state.alternate.a,
@@ -113,7 +327,12 @@ pub(crate) fn dispatch_m1_t4(
                 &mut cpu.architectural_state.f,
                 &mut cpu.architectural_state.alternate.f,
             );
-        } else if opcode == 0xD9 {
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        0xD9 => {
             core::mem::swap(
                 &mut cpu.registers.bc,
                 &mut cpu.architectural_state.alternate.bc,
@@ -126,39 +345,58 @@ pub(crate) fn dispatch_m1_t4(
                 &mut cpu.registers.hl,
                 &mut cpu.architectural_state.alternate.hl,
             );
-        } else if opcode == 0xEB {
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        0xEB => {
             core::mem::swap(&mut cpu.registers.de, &mut cpu.registers.hl);
-        } else {
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        // DI / EI
+        0xF3 | 0xFB => {
             let enabled = opcode == 0xFB;
             cpu.architectural_state.iff1 = enabled;
             cpu.architectural_state.iff2 = enabled;
             cpu.architectural_state.ei_delay = enabled;
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
         }
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::InstructionBoundary { opcode };
-        return Ok(true);
-    }
-
-    if is_daa || is_cpl || is_scf || is_ccf {
-        let previous_flags = cpu.architectural_state.f;
-        if is_daa {
+        // DAA / CPL / SCF / CCF
+        0x27 => {
+            let previous_flags = cpu.architectural_state.f;
             let (accumulator, flags) = crate::alu8::decimal_adjust(cpu.registers.a, previous_flags);
             cpu.registers.a = accumulator;
             cpu.write_flags(flags);
-        } else if is_cpl {
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        0x2F => {
+            let previous_flags = cpu.architectural_state.f;
             cpu.registers.a = !cpu.registers.a;
             cpu.write_flags((previous_flags & 0xED) | 0x12);
-        } else {
-            // OBSERVATION: SCF/CCF F3/F5 use A | (Q_previous ^ F) when
-            // the previous Q value is known; otherwise retain the known F bits.
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
+        }
+        0x37 | 0x3F => {
+            let previous_flags = cpu.architectural_state.f;
             let undocumented_xy = cpu
                 .architectural_state
                 .q_previous
                 .map_or(previous_flags & 0x28, |q_previous| {
                     (cpu.registers.a | (q_previous ^ previous_flags)) & 0x28
                 });
-            let flags = if is_scf {
+            let flags = if opcode == 0x37 {
                 (previous_flags & 0xC4) | undocumented_xy | 0x01
             } else {
                 let previous_carry = previous_flags & 0x01;
@@ -167,277 +405,86 @@ pub(crate) fn dispatch_m1_t4(
                     | ((previous_carry ^ 0x01) | (previous_carry << 4))
             };
             cpu.write_flags(flags);
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::InstructionBoundary { opcode };
+            Ok(true)
         }
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::InstructionBoundary { opcode };
-        return Ok(true);
-    }
-
-    if let Some(register) = immediate_register {
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::MemoryRead(MemoryReadState {
-            transaction_id: m1.operand_transaction_id,
-            address: next_pc,
-            phase: MemoryReadPhase::T1,
-            purpose: MemoryReadPurpose::LoadRegisterImmediate(register),
-        });
-        return Ok(true);
-    }
-
-    if let Some(register) = immediate_register_pair {
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::MemoryRead(MemoryReadState {
-            transaction_id: m1.operand_transaction_id,
-            address: next_pc,
-            phase: MemoryReadPhase::T1,
-            purpose: MemoryReadPurpose::LoadRegisterPairImmediateLow(register),
-        });
-        return Ok(true);
-    }
-
-    if let Some(transfer) = absolute_accumulator {
-        let purpose = match transfer {
-            crate::base::AbsoluteAccumulatorTransfer::LoadA => {
+        // LD A,(nn) / LD (nn),A
+        0x32 | 0x3A => {
+            let purpose = if opcode == 0x3A {
                 MemoryReadPurpose::LoadAAbsoluteAddressLow
-            }
-            crate::base::AbsoluteAccumulatorTransfer::StoreA { data } => {
-                MemoryReadPurpose::StoreAAbsoluteAddressLow { data }
-            }
-        };
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::MemoryRead(MemoryReadState {
-            transaction_id: m1.operand_transaction_id,
-            address: next_pc,
-            phase: MemoryReadPhase::T1,
-            purpose,
-        });
-        return Ok(true);
-    }
-
-    if let Some(transfer) = absolute_hl {
-        let purpose = match transfer {
-            crate::base::AbsoluteHlTransfer::LoadHl => MemoryReadPurpose::LoadHlAbsoluteAddressLow,
-            crate::base::AbsoluteHlTransfer::StoreHl { data } => {
-                MemoryReadPurpose::StoreHlAbsoluteAddressLow { data }
-            }
-        };
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::MemoryRead(MemoryReadState {
-            transaction_id: m1.operand_transaction_id,
-            address: next_pc,
-            phase: MemoryReadPhase::T1,
-            purpose,
-        });
-        return Ok(true);
-    }
-
-    if let Some(transfer) = indirect_accumulator {
-        match transfer {
-            crate::base::IndirectAccumulatorTransfer::LoadA { address } => {
-                let purpose = match opcode {
-                    0x0A => MemoryReadPurpose::LoadAIndirectBc,
-                    0x1A => MemoryReadPurpose::LoadAIndirectDe,
-                    _ => return Err(Z80Error::InvalidSnapshot),
-                };
-                cpu.registers.pc = next_pc;
-                cpu.registers.r = m1.refresh_after_m1;
-                cpu.execution = Execution::MemoryRead(MemoryReadState {
-                    transaction_id: m1.operand_transaction_id,
-                    address,
-                    phase: MemoryReadPhase::T1,
-                    purpose,
-                });
-            }
-            crate::base::IndirectAccumulatorTransfer::StoreA { address, data } => {
-                let purpose = match opcode {
-                    0x02 => MemoryWritePurpose::StoreAIndirectBc,
-                    0x12 => MemoryWritePurpose::StoreAIndirectDe,
-                    _ => return Err(Z80Error::InvalidSnapshot),
-                };
-                cpu.registers.pc = next_pc;
-                cpu.registers.r = m1.refresh_after_m1;
-                cpu.execution = Execution::MemoryWrite(MemoryWriteState {
-                    transaction_id: m1.operand_transaction_id,
-                    address,
-                    data,
-                    phase: MemoryWritePhase::T1,
-                    purpose,
-                });
-            }
-        }
-        return Ok(true);
-    }
-
-    let previous_flags = cpu.architectural_state.f;
-    let pair_result =
-        crate::base::dispatch_inc_dec_register_pair(opcode, &cpu.registers, previous_flags)
-            .or_else(|| {
-                crate::base::dispatch_add_hl_register_pair(opcode, &cpu.registers, previous_flags)
-            });
-    if let Some(prepared) = pair_result {
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::InternalTState(InternalTStateState {
-            transaction_id: m1.transaction_id,
-            instruction_address: m1.address,
-            opcode,
-            register_pair: prepared.register_pair,
-            index_target: None,
-            source_is_index: false,
-            original_value: prepared.original_value,
-            source_value: prepared.source_value,
-            result: prepared.result,
-            previous_flags,
-            result_flags: prepared.result_flags,
-            refresh_after_m1: m1.refresh_after_m1,
-            phase: InternalTStatePhase::T5,
-        });
-        return Ok(true);
-    }
-
-    if return_instruction {
-        let original_sp = cpu.registers.sp;
-        let previous_flags = cpu.architectural_state.f;
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-
-        if opcode != 0xC9 {
-            let condition_taken = crate::base_decode::jump_condition(opcode, previous_flags)
-                .ok_or(Z80Error::InvalidSnapshot)?;
-            cpu.execution = if condition_taken {
-                Execution::RetCcTakenPreRead(RetCcTakenPreReadState {
-                    transaction_id: m1.transaction_id,
-                    instruction_address: m1.address,
-                    opcode,
-                    original_sp,
-                    previous_flags,
-                    refresh_after_m1: m1.refresh_after_m1,
-                })
             } else {
-                Execution::RetCcNotTaken(RetCcNotTakenState {
-                    transaction_id: m1.transaction_id,
-                    instruction_address: m1.address,
-                    opcode,
-                    original_sp,
-                    previous_flags,
-                    refresh_after_m1: m1.refresh_after_m1,
-                })
+                MemoryReadPurpose::StoreAAbsoluteAddressLow {
+                    data: cpu.registers.a,
+                }
             };
-            return Ok(true);
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose,
+            });
+            Ok(true)
         }
-
-        cpu.execution = Execution::MemoryRead(MemoryReadState {
-            transaction_id: m1.operand_transaction_id,
-            address: original_sp,
-            phase: MemoryReadPhase::T1,
-            purpose: MemoryReadPurpose::ReturnLow {
-                opcode,
-                prefix: M1Prefix::Base,
-                instruction_address: m1.address,
-                original_sp,
-                previous_flags,
-                m1_transaction_id: m1.transaction_id,
-                refresh_after_m1: m1.refresh_after_m1,
-            },
-        });
-        return Ok(true);
+        // LD HL,(nn) / LD (nn),HL
+        0x22 | 0x2A => {
+            let purpose = if opcode == 0x2A {
+                MemoryReadPurpose::LoadHlAbsoluteAddressLow
+            } else {
+                MemoryReadPurpose::StoreHlAbsoluteAddressLow {
+                    data: cpu.registers.hl,
+                }
+            };
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose,
+            });
+            Ok(true)
+        }
+        // LD A,(BC) / LD A,(DE)
+        0x0A | 0x1A => {
+            let (address, purpose) = if opcode == 0x0A {
+                (cpu.registers.bc, MemoryReadPurpose::LoadAIndirectBc)
+            } else {
+                (cpu.registers.de, MemoryReadPurpose::LoadAIndirectDe)
+            };
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address,
+                phase: MemoryReadPhase::T1,
+                purpose,
+            });
+            Ok(true)
+        }
+        // LD (BC),A / LD (DE),A
+        0x02 | 0x12 => {
+            let (address, purpose) = if opcode == 0x02 {
+                (cpu.registers.bc, MemoryWritePurpose::StoreAIndirectBc)
+            } else {
+                (cpu.registers.de, MemoryWritePurpose::StoreAIndirectDe)
+            };
+            cpu.registers.pc = next_pc;
+            cpu.registers.r = m1.refresh_after_m1;
+            cpu.execution = Execution::MemoryWrite(MemoryWriteState {
+                transaction_id: m1.operand_transaction_id,
+                address,
+                data: cpu.registers.a,
+                phase: MemoryWritePhase::T1,
+                purpose,
+            });
+            Ok(true)
+        }
+        _ => Ok(false),
     }
-
-    if absolute_call {
-        let condition_taken = opcode == 0xCD
-            || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f) == Some(true);
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::MemoryRead(MemoryReadState {
-            transaction_id: m1.operand_transaction_id,
-            address: next_pc,
-            phase: MemoryReadPhase::T1,
-            purpose: MemoryReadPurpose::CallAddressLow {
-                opcode,
-                condition_taken,
-                instruction_address: m1.address,
-                original_sp: cpu.registers.sp,
-                previous_flags: cpu.architectural_state.f,
-                m1_transaction_id: m1.transaction_id,
-                refresh_after_m1: m1.refresh_after_m1,
-            },
-        });
-        return Ok(true);
-    }
-
-    if absolute_jump {
-        let condition_taken = opcode == 0xC3
-            || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f) == Some(true);
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::MemoryRead(MemoryReadState {
-            transaction_id: m1.operand_transaction_id,
-            address: next_pc,
-            phase: MemoryReadPhase::T1,
-            purpose: MemoryReadPurpose::JumpImmediateLow {
-                instruction_address: m1.address,
-                opcode,
-                condition_taken,
-            },
-        });
-        return Ok(true);
-    }
-
-    if is_jump_hl {
-        // JP (HL) has no operand bus cycle: the sampled register pair is the
-        // destination and the existing instruction boundary owns completion.
-        cpu.registers.pc = cpu.registers.hl;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::InstructionBoundary { opcode };
-        return Ok(true);
-    }
-
-    if relative_branch.is_some() {
-        cpu.registers.pc = next_pc;
-        cpu.registers.r = m1.refresh_after_m1;
-        cpu.execution = Execution::MemoryRead(MemoryReadState {
-            transaction_id: m1.operand_transaction_id,
-            address: next_pc,
-            phase: MemoryReadPhase::T1,
-            purpose: MemoryReadPurpose::RelativeJumpDisplacement {
-                instruction_address: m1.address,
-                opcode,
-                previous_flags: cpu.architectural_state.f,
-                m1_transaction_id: m1.transaction_id,
-                refresh_after_m1: m1.refresh_after_m1,
-            },
-        });
-        return Ok(true);
-    }
-
-    let flags = if is_register_alu {
-        crate::base::dispatch_register_alu(opcode, &mut cpu.registers, cpu.architectural_state.f)
-    } else if is_register_inc_dec {
-        crate::base::dispatch_inc_dec_register(
-            opcode,
-            &mut cpu.registers,
-            cpu.architectural_state.f,
-        )
-    } else {
-        None
-    };
-    if let Some(flags) = flags {
-        cpu.write_flags(flags);
-    } else if !is_register_transfer
-        || !crate::base::dispatch_register_transfer(opcode, &mut cpu.registers)
-    {
-        return Err(Z80Error::InvalidSnapshot);
-    }
-
-    cpu.registers.pc = next_pc;
-    cpu.registers.r = m1.refresh_after_m1;
-    cpu.execution = Execution::InstructionBoundary { opcode };
-    Ok(true)
 }
 
 #[cfg(test)]
