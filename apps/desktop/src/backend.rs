@@ -438,7 +438,7 @@ fn create_session(
         runtime,
         profile,
         OutputConfig {
-            ring_capacity_frames: 4096,
+            ring_capacity_frames: 16_384,
             event_timeout_ms: 10,
         },
         audio_policy,
@@ -579,8 +579,10 @@ fn run_sms_worker_loop<S, R>(
     let mut unconfigured_frames = 0_u64;
     let mut deadline_misses = 0_u64;
     let mut dropped_frames = 0_u64;
+    let mut next_frame_deadline: Option<Instant> = None;
     loop {
         if paused {
+            next_frame_deadline = None;
             match commands.recv() {
                 Ok(WorkerCommand::ConsolePause) => {
                     session.request_console_pause();
@@ -888,8 +890,7 @@ fn run_sms_worker_loop<S, R>(
                 ));
             }
         }
-        // Host pacing only: this sleep never advances or feeds time into CHRONOS.
-        let frame_elapsed = frame_started.elapsed();
+        // Host pacing only: this deadline wait never advances or feeds time into CHRONOS.
         let elapsed_chronos_ticks = session
             .current_time()
             .ticks()
@@ -906,8 +907,23 @@ fn run_sms_worker_loop<S, R>(
         };
         let host_frame_period =
             Duration::from_nanos((elapsed_tstates * 1_000_000_000_u128 / z80_clock_hz) as u64);
-        if !paused && frame_elapsed < host_frame_period {
-            thread::sleep(host_frame_period - frame_elapsed);
+        if !paused && !single_step {
+            let now = Instant::now();
+            let deadline = match next_frame_deadline {
+                Some(previous) => {
+                    let target = previous + host_frame_period;
+                    if now.saturating_duration_since(target) > host_frame_period * 3 {
+                        now + host_frame_period
+                    } else {
+                        target
+                    }
+                }
+                None => frame_started + host_frame_period,
+            };
+            next_frame_deadline = Some(deadline);
+            pace_until_deadline(deadline);
+        } else {
+            next_frame_deadline = None;
         }
         if single_step {
             single_step = false;
@@ -915,6 +931,30 @@ fn run_sms_worker_loop<S, R>(
             let _ = statuses.send(WorkerStatus::Info(
                 "Quadro único concluído; sessão pausada.".to_owned(),
             ));
+        }
+    }
+}
+
+/// Host-only hybrid deadline waiter.
+///
+/// On Windows, `thread::sleep` defaults to a ~15.625 ms timer tick, so calling
+/// `sleep(2..15 ms)` after a frame oversleeps into ~30–40 FPS and starves the
+/// WASAPI audio ring buffer. This sleeps coarsely only when more than 16 ms
+/// remain and yields/spins accurately for the final window. Never touches CHRONOS.
+fn pace_until_deadline(deadline: Instant) {
+    const COARSE_SLEEP_THRESHOLD: Duration = Duration::from_millis(16);
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            break;
+        }
+        let remaining = deadline - now;
+        if remaining > COARSE_SLEEP_THRESHOLD {
+            thread::sleep(remaining - COARSE_SLEEP_THRESHOLD);
+        } else if remaining > Duration::from_micros(500) {
+            thread::yield_now();
+        } else {
+            std::hint::spin_loop();
         }
     }
 }
