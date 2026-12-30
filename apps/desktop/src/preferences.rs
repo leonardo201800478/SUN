@@ -825,6 +825,22 @@ mod tests {
     }
 
     #[test]
+    fn directory_preferences_parse_and_update_by_stable_key() {
+        let mut preferences = Preferences::parse(
+            "roms_directory=D:\\\\ROMs\\nsave_state_directory=D:\\\\States\\nsram_directory=D:\\\\Saves\\ncontrols_directory=D:\\\\Controls\\nshaders_directory=D:\\\\Shaders\\nfirmware_directory=D:\\\\BIOS\\n",
+        );
+        assert_eq!(preferences.directory("roms"), Some(r"D:\ROMs"));
+        assert_eq!(preferences.directory("bios"), Some(r"D:\BIOS"));
+        assert_eq!(preferences.directory("save_states"), Some(r"D:\States"));
+        assert_eq!(preferences.directory("sram"), Some(r"D:\Saves"));
+        assert_eq!(preferences.directory("controls"), Some(r"D:\Controls"));
+        assert_eq!(preferences.directory("shaders"), Some(r"D:\Shaders"));
+        assert!(preferences.set_directory("sram", String::new()));
+        assert_eq!(preferences.directory("sram"), Some(""));
+        assert!(!preferences.set_directory("unknown", "ignored".to_owned()));
+    }
+
+    #[test]
     fn loads_video_and_firmware_preferences_without_losing_safe_defaults() {
         let preferences = Preferences::parse(
             "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\naudio_enabled=false\nfirmware_directory=C:\\BIOS\nfirmware_region=europe\nfirmware_console=sms2\nfirmware_boot_mode=compatibility_bypass\nfirmware_selection_sms2_europe=sms2-sonic-europe|C:\\BIOS\\sonic.sms\nunknown=value\n",
