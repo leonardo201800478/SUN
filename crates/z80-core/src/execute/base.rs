@@ -49,6 +49,9 @@ pub(crate) fn dispatch_m1_t4(
     let is_cpl = opcode == 0x2F;
     let is_scf = opcode == 0x37;
     let is_ccf = opcode == 0x3F;
+    let is_accumulator_rotate = matches!(opcode, 0x07 | 0x0F | 0x17 | 0x1F);
+    let is_exchange = matches!(opcode, 0x08 | 0xD9 | 0xEB);
+    let is_interrupt_flip = matches!(opcode, 0xF3 | 0xFB);
     if relative_branch.is_none()
         && immediate_register.is_none()
         && immediate_register_pair.is_none()
@@ -68,6 +71,9 @@ pub(crate) fn dispatch_m1_t4(
         && !is_cpl
         && !is_scf
         && !is_ccf
+        && !is_accumulator_rotate
+        && !is_exchange
+        && !is_interrupt_flip
     {
         return Ok(false);
     }
@@ -82,6 +88,41 @@ pub(crate) fn dispatch_m1_t4(
         || m1.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
     {
         return Err(Z80Error::InvalidSnapshot);
+    }
+
+    if is_accumulator_rotate || is_exchange || is_interrupt_flip {
+        if is_accumulator_rotate {
+            // FACT: RLCA/RRCA/RLA/RRA preserve S/Z/PV, clear H/N and replace C.
+            // OBSERVATION: F3/F5 are preserved by the admitted compatibility contract.
+            let carry_in = cpu.architectural_state.f & 0x01;
+            let accumulator = cpu.registers.a;
+            let (result, carry_out) = match opcode {
+                0x07 => (accumulator.rotate_left(1), accumulator >> 7),
+                0x0F => (accumulator.rotate_right(1), accumulator & 0x01),
+                0x17 => ((accumulator << 1) | carry_in, accumulator >> 7),
+                _ => ((accumulator >> 1) | (carry_in << 7), accumulator & 0x01),
+            };
+            cpu.registers.a = result;
+            cpu.write_flags((cpu.architectural_state.f & 0xEC) | carry_out);
+        } else if opcode == 0x08 {
+            core::mem::swap(&mut cpu.registers.a, &mut cpu.architectural_state.alternate.a);
+            core::mem::swap(&mut cpu.architectural_state.f, &mut cpu.architectural_state.alternate.f);
+        } else if opcode == 0xD9 {
+            core::mem::swap(&mut cpu.registers.bc, &mut cpu.architectural_state.alternate.bc);
+            core::mem::swap(&mut cpu.registers.de, &mut cpu.architectural_state.alternate.de);
+            core::mem::swap(&mut cpu.registers.hl, &mut cpu.architectural_state.alternate.hl);
+        } else if opcode == 0xEB {
+            core::mem::swap(&mut cpu.registers.de, &mut cpu.registers.hl);
+        } else {
+            let enabled = opcode == 0xFB;
+            cpu.architectural_state.iff1 = enabled;
+            cpu.architectural_state.iff2 = enabled;
+            cpu.architectural_state.ei_delay = enabled;
+        }
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::InstructionBoundary { opcode };
+        return Ok(true);
     }
 
     if is_daa || is_cpl || is_scf || is_ccf {
