@@ -15,8 +15,8 @@ use sun_sms_firmware::{
     FirmwareImage, SmsFirmwareCatalogEntry, SmsFirmwareMapping, SmsFirmwareModel,
 };
 use sun_sms_machine::{
-    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
-    SmsMachineContextAuthority, SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
+    DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+    SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
 };
 use sun_sms_memory::{
     BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError, CartridgeSramSize,
@@ -82,6 +82,10 @@ pub enum SmsCartridgeMapping {
         revision: SegaMapperRevision,
         sram_size: CartridgeSramSize,
     },
+    /// Codemasters mapper ($0000/$4000/$8000 slots + optional 8 KiB RAM at $A000-$BFFF).
+    Codemasters,
+    /// Korean mapper (fixed slots 0-1, switchable slot 2 via $A000).
+    Korean,
 }
 
 /// Complete explicit input required to compose one SMS runtime session.
@@ -287,23 +291,13 @@ impl SmsRuntime {
         boot_mode: SmsRuntimeBootMode,
         cartridge_sram: Option<CartridgeSramSize>,
     ) -> Result<Self, SmsRuntimeSessionError> {
-        if profile != SMS1_NTSC_JAPAN {
-            return Err(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
-                profile.id(),
-            ));
-        }
-        if let Some(media) = media.as_ref() {
-            let detection = media.mapper_detection();
-            if detection.mapper() != SmsSoftwareMapper::SegaStandard {
-                return Err(SmsRuntimeSessionError::UnsupportedMapper(detection));
-            }
-        }
+        let detected_mapper = media.as_ref().map(|item| item.mapper_detection().mapper());
 
         let profile_identity = profile.profile_identity().ok_or(
             SmsRuntimeSessionError::UnsupportedSoftwareProfile(profile.id()),
         )?;
         let device_model = DeviceModelIdentity::new(
-            profile.id(),
+            "sms1-ntsc-japan",
             profile.revision(),
             profile.contract_revision(),
         )
@@ -341,16 +335,32 @@ impl SmsRuntime {
 
         let cartridge = media
             .map(|media| {
+                let mapper = detected_mapper.unwrap_or(SmsSoftwareMapper::SegaStandard);
                 let image = media.into_image();
-                match cartridge_sram {
-                    Some(sram_size) => Cartridge::new_sega_image_with_sram(
-                        image,
-                        [0, 1, 2],
-                        0,
-                        SegaMapperRevision::Standard,
-                        sram_size,
-                    ),
-                    None => {
+                match (mapper, cartridge_sram) {
+                    (SmsSoftwareMapper::Codemasters, _) => Cartridge::new_codemasters_image(image),
+                    (SmsSoftwareMapper::SegaExtended, Some(sram_size)) => {
+                        Cartridge::new_sega_image_with_sram(
+                            image,
+                            [0, 1, 2],
+                            0,
+                            SegaMapperRevision::Extended,
+                            sram_size,
+                        )
+                    }
+                    (SmsSoftwareMapper::SegaExtended, None) => {
+                        Cartridge::new_sega_image(image, [0, 1, 2], 0, SegaMapperRevision::Extended)
+                    }
+                    (SmsSoftwareMapper::SegaStandard, Some(sram_size)) => {
+                        Cartridge::new_sega_image_with_sram(
+                            image,
+                            [0, 1, 2],
+                            0,
+                            SegaMapperRevision::Standard,
+                            sram_size,
+                        )
+                    }
+                    (SmsSoftwareMapper::SegaStandard, None) => {
                         Cartridge::new_sega_image(image, [0, 1, 2], 0, SegaMapperRevision::Standard)
                     }
                 }
@@ -409,7 +419,7 @@ impl SmsRuntime {
             SmsMemory::with_bios_and_cartridge(bios, cartridge, memory_control, initial_system_ram);
 
         let vdp = SmsVdp::new(SmsVdpInitialState {
-            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            part_number: profile.vdp_part_number(),
             registers: [0; sun_sms_vdp::REGISTER_COUNT],
             vram: Box::new([0; sun_sms_vdp::VRAM_BYTES]),
             cram: [0; sun_sms_vdp::CRAM_BYTES],
@@ -442,7 +452,7 @@ impl SmsRuntime {
             tone2_noise_clock_policy: sun_sms_psg::Tone2NoiseClockPolicy::BlockUnresolved,
         })
         .map_err(SmsRuntimeSessionError::Psg)?;
-        let machine = SmsMachine::new_with_architectural_state(
+        let mut machine = SmsMachine::new_with_architectural_state(
             context,
             clock,
             z80_registers,
@@ -451,6 +461,7 @@ impl SmsRuntime {
             vdp,
             psg,
         );
+        machine.set_export_th_readback(!profile.is_japanese_th());
         let mut runtime = Self::new_with_context_authority(machine, raster_cursor, authority)
             .map_err(SmsRuntimeSessionError::Raster)?;
         runtime
@@ -505,6 +516,11 @@ impl SmsRuntime {
                 sram_size,
             )
             .map_err(SmsRuntimeSessionError::Cartridge)?,
+            SmsCartridgeMapping::Codemasters => Cartridge::new_codemasters_image(image)
+                .map_err(SmsRuntimeSessionError::Cartridge)?,
+            SmsCartridgeMapping::Korean => {
+                Cartridge::new_korean_image(image).map_err(SmsRuntimeSessionError::Cartridge)?
+            }
         };
 
         let memory = SmsMemory::new(cartridge, config.memory_control, config.initial_system_ram);
@@ -540,13 +556,13 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        SMS1_NTSC_JAPAN, SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig,
-        SmsRuntimeSessionError,
+        SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig, SmsRuntimeSessionError,
     };
     use crate::{SmsRuntime, SmsRuntimeMedia};
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
+    use sun_sms_machine::SMS1_NTSC_JAPAN;
     use sun_sms_machine::{DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpRasterCursor};
     use sun_sms_memory::{
         CartridgeError, MemoryControl, SMS_HEADER_MAGIC, SYSTEM_RAM_BYTES, SegaMapperRevision,
@@ -579,21 +595,21 @@ mod tests {
     }
 
     #[test]
-    fn codemasters_mapper_is_detected_but_rejected_before_runtime_composition() {
+    fn codemasters_mapper_is_detected_and_composed_into_runtime() {
         let media = SmsRuntimeMedia::from_bytes("codemasters.sms", codemasters_test_rom()).unwrap();
         assert_eq!(
             media.mapper_detection().mapper(),
             SmsSoftwareMapper::Codemasters
         );
-        assert!(matches!(
-            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 97),
-            Err(SmsRuntimeSessionError::UnsupportedMapper(detection))
-                if detection.mapper() == SmsSoftwareMapper::Codemasters
-        ));
+        let runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 97).unwrap();
+        assert_eq!(
+            runtime.machine().memory().cartridge().mapper_kind(),
+            sun_sms_memory::MapperKind::Codemasters
+        );
     }
 
     #[test]
-    fn extended_sega_mapper_is_detected_but_rejected_before_runtime_composition() {
+    fn extended_sega_mapper_is_detected_and_composed_into_runtime() {
         let mut bytes = vec![0xFF; 0x10_4000];
         bytes[0x7FF0..0x7FF8].copy_from_slice(SMS_HEADER_MAGIC);
         let media = SmsRuntimeMedia::from_bytes("extended-sega.sms", bytes).unwrap();
@@ -601,11 +617,11 @@ mod tests {
             media.mapper_detection().mapper(),
             SmsSoftwareMapper::SegaExtended
         );
-        assert!(matches!(
-            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 98),
-            Err(SmsRuntimeSessionError::UnsupportedMapper(detection))
-                if detection.mapper() == SmsSoftwareMapper::SegaExtended
-        ));
+        let runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 98).unwrap();
+        assert_eq!(
+            runtime.machine().memory().cartridge().sega_revision(),
+            Some(SegaMapperRevision::Extended)
+        );
     }
 
     fn session_config(cartridge_mapping: SmsCartridgeMapping) -> SmsRuntimeSessionConfig {

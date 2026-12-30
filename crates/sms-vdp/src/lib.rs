@@ -383,9 +383,6 @@ pub struct SmsVdp {
 
 impl SmsVdp {
     pub fn new(initial: SmsVdpInitialState) -> Result<Self, VdpError> {
-        if initial.part_number != VdpPartNumber::Sms3155124 {
-            return Err(VdpError::UnsupportedPartNumber(initial.part_number));
-        }
         validate_address_and_code(initial.address, initial.code)?;
 
         Ok(Self {
@@ -405,6 +402,16 @@ impl SmsVdp {
             sprite_collision: initial.sprite_collision,
             line_counter: initial.line_counter,
         })
+    }
+
+    /// Return the active Mode 4 display height decoded from R0/R1 for this VDP part.
+    pub fn active_display_height(&self) -> DisplayHeight {
+        match mode4_selection(self.part_number, self.registers[0], self.registers[1]) {
+            VdpMode4Selection::Mode4(height) => height,
+            VdpMode4Selection::NotMode4 | VdpMode4Selection::InvalidTextMode => {
+                DisplayHeight::Lines192
+            }
+        }
     }
 
     /// Capture every mutable field owned by this VDP device core.
@@ -1250,16 +1257,15 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_vdp_part_number_is_rejected_fail_closed() {
+    fn sms2_315_5246_vdp_is_supported_and_preserves_part_number_identity() {
         let mut state = initial_state();
         state.part_number = VdpPartNumber::Sms3155246;
+        state.registers[0] = 0x04;
+        state.registers[1] = 0x58; // M4=1, M3=0, M1=1, M2=1 => 224 lines on 315-5246
 
-        assert_eq!(
-            SmsVdp::new(state).err(),
-            Some(super::VdpError::UnsupportedPartNumber(
-                VdpPartNumber::Sms3155246
-            ))
-        );
+        let vdp = SmsVdp::new(state).unwrap();
+        assert_eq!(vdp.part_number(), VdpPartNumber::Sms3155246);
+        assert_eq!(vdp.active_display_height(), DisplayHeight::Lines224);
     }
 
     #[test]

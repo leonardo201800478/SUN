@@ -22,7 +22,10 @@ use std::{
 };
 
 use audio_output::{PcmSinkStats, SmsAudioCounters};
-use backend::{BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus};
+use backend::{
+    BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus,
+    resolve_desktop_profile,
+};
 use commands::CommandId;
 use firmware_manager::{
     available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
@@ -566,12 +569,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     };
                     let initial_controller_input =
                         command_keyboard.borrow().snapshot().into();
+                    let active_profile = {
+                        let prefs = command_preferences.borrow();
+                        resolve_desktop_profile(
+                            prefs.firmware_console.as_str(),
+                            prefs.firmware_region.as_str(),
+                        )
+                    };
                     let boot_mode = {
                         let preferences = command_preferences.borrow();
                         if preferences.firmware_boot_mode == "compatibility_bypass" {
-                            if !supports_current_runtime_console(window.get_firmware_console().as_str()) {
-                                Err("Início em bypass bloqueado: o runtime atual admite somente Master System I (SMS1).".to_owned())
-                            } else if media.is_none() {
+                            if media.is_none() {
                                 Err("Selecione uma ROM SMS ou ative uma BIOS catalogada antes de iniciar.".to_owned())
                             } else {
                                 Ok(SmsDesktopBootMode::ExplicitCompatibilityBypass)
@@ -604,6 +612,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             };
                             match SmsDesktopWorker::start_with_boot_mode(
                                 media,
+                                active_profile,
                                 sprite_mode,
                                 initial_controller_input,
                                 boot_mode,
@@ -1641,10 +1650,13 @@ fn can_start_from_state(
         .is_ok_and(|scanned| resolve_selected_firmware_boot_mode(id, path, &scanned).is_ok())
 }
 
-/// The current runtime profile is SMS1 NTSC Japan; firmware territory is a
-/// separate selection and must not gate compatibility-profile startup.
+/// Return whether the selected console model is supported by the SMS runtime profiles.
+#[cfg_attr(not(test), allow(dead_code))]
 fn supports_current_runtime_console(console_label: &str) -> bool {
-    console_label == "Master System I (SMS1)"
+    matches!(
+        console_label,
+        "Master System I (SMS1)" | "Master System II (SMS2)" | "Samsung Gam*Boy II"
+    )
 }
 
 fn select_media(
@@ -1734,9 +1746,10 @@ mod runtime_profile_gate_tests {
     }
 
     #[test]
-    fn unsupported_console_models_remain_blocked() {
-        assert!(!supports_current_runtime_console("Master System II (SMS2)"));
-        assert!(!supports_current_runtime_console("Samsung Gam*Boy II"));
+    fn supported_and_unknown_console_models_are_classified_explicitly() {
+        assert!(supports_current_runtime_console("Master System I (SMS1)"));
+        assert!(supports_current_runtime_console("Master System II (SMS2)"));
+        assert!(supports_current_runtime_console("Samsung Gam*Boy II"));
         assert!(!supports_current_runtime_console("Automático"));
     }
 }

@@ -73,10 +73,11 @@ pub fn pack_sms_frame_rgba8_into<'a>(
     output: &'a mut Vec<u8>,
 ) -> Result<SmsRgba8Frame<'a>, SmsFramePackError> {
     let scanlines = frame.scanlines();
-    if scanlines.len() != SMS_FRAME_HEIGHT {
+    let height = scanlines.len();
+    if !matches!(height, 192 | 224 | 240) {
         return Err(SmsFramePackError::InvalidFrameHeight {
             expected: SMS_FRAME_HEIGHT,
-            actual: scanlines.len(),
+            actual: height,
         });
     }
 
@@ -86,7 +87,7 @@ pub fn pack_sms_frame_rgba8_into<'a>(
         SMS_FRAME_WIDTH
     };
     let byte_len = width
-        .checked_mul(SMS_FRAME_HEIGHT)
+        .checked_mul(height)
         .and_then(|pixels| pixels.checked_mul(4))
         .ok_or(SmsFramePackError::ExtentOverflow)?;
 
@@ -108,7 +109,7 @@ pub fn pack_sms_frame_rgba8_into<'a>(
 
     Ok(SmsRgba8Frame {
         width: u32::try_from(width).map_err(|_| SmsFramePackError::ExtentOverflow)?,
-        height: u32::try_from(SMS_FRAME_HEIGHT).map_err(|_| SmsFramePackError::ExtentOverflow)?,
+        height: u32::try_from(height).map_err(|_| SmsFramePackError::ExtentOverflow)?,
         pixels: output,
     })
 }

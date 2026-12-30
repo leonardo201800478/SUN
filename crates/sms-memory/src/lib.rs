@@ -43,8 +43,12 @@ pub const SEGA_MAPPER_REGISTER_START: u16 = 0xFFFC;
 pub enum MapperKind {
     /// Direct, unbanked image mapping from address zero.
     Linear,
-    /// Standard Sega mapper with three 16 KiB ROM slots.
+    /// Standard or extended Sega mapper with three 16 KiB ROM slots.
     Sega,
+    /// Codemasters mapper ($0000/$4000/$8000 slots, no fixed 1 KiB, optional 8 KiB RAM).
+    Codemasters,
+    /// Korean mapper (fixed slots 0-1, switchable slot 2 via $A000).
+    Korean,
 }
 
 /// Errors detected while constructing a cartridge image.
@@ -68,8 +72,10 @@ impl std::error::Error for CartridgeError {}
 /// Board/mapper revision capabilities that are not universal across Sega mapper chips.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SegaMapperRevision {
-    /// Standard Sega mapper without the optional bank-shift feature.
+    /// Standard Sega mapper without the optional bank-shift feature (up to 1 MiB).
     Standard,
+    /// Extended Sega mapper supporting up to 4 MiB (256 × 16 KiB banks).
+    Extended,
     /// Revision documented with the 512 KiB mapper bank-shift feature.
     BankShift512K,
 }
@@ -117,7 +123,7 @@ impl SegaMapper {
 
     fn bank_shift(control: u8, revision: SegaMapperRevision) -> u8 {
         match revision {
-            SegaMapperRevision::Standard => 0,
+            SegaMapperRevision::Standard | SegaMapperRevision::Extended => 0,
             SegaMapperRevision::BankShift512K => {
                 [0x00, 0x18, 0x10, 0x08][usize::from(control & 0x03)]
             }
@@ -229,9 +235,125 @@ impl fmt::Display for CartridgeFileError {
 impl std::error::Error for CartridgeFileError {}
 
 #[derive(Debug)]
+struct CodemastersMapper {
+    banks: [u8; 3],
+    ram_enabled: bool,
+    ram: Box<[u8; 0x2000]>,
+}
+
+impl CodemastersMapper {
+    fn new() -> Self {
+        Self {
+            banks: [0, 1, 0],
+            ram_enabled: false,
+            ram: Box::new([0; 0x2000]),
+        }
+    }
+
+    fn read(&self, rom: &[u8], address: u16) -> Option<u8> {
+        if self.ram_enabled && (0xA000..=0xBFFF).contains(&address) {
+            return Some(self.ram[usize::from(address - 0xA000)]);
+        }
+        let (slot, bank_offset) = match address {
+            0x0000..=0x3FFF => (0, usize::from(address)),
+            0x4000..=0x7FFF => (1, usize::from(address - 0x4000)),
+            0x8000..=0xBFFF => (2, usize::from(address - 0x8000)),
+            _ => return None,
+        };
+        let bank_count = rom.len().div_ceil(ROM_BANK_BYTES);
+        if bank_count == 0 {
+            return None;
+        }
+        let requested_bank = usize::from(self.banks[slot]);
+        let bank = if bank_count.is_power_of_two() {
+            requested_bank & (bank_count - 1)
+        } else {
+            requested_bank % bank_count
+        };
+        let offset = bank.checked_mul(ROM_BANK_BYTES)?.checked_add(bank_offset)?;
+        let physical_offset = if rom.len().is_power_of_two() {
+            offset & (rom.len() - 1)
+        } else {
+            offset % rom.len()
+        };
+        rom.get(physical_offset).copied()
+    }
+
+    fn write(&mut self, address: u16, value: u8) -> bool {
+        if self.ram_enabled && (0xA000..=0xBFFF).contains(&address) {
+            self.ram[usize::from(address - 0xA000)] = value;
+            return true;
+        }
+        match address {
+            0x0000..=0x3FFF => {
+                self.banks[0] = value;
+                true
+            }
+            0x4000..=0x7FFF => {
+                self.ram_enabled = value & 0x80 != 0;
+                self.banks[1] = value & 0x7F;
+                true
+            }
+            0x8000..=0xBFFF => {
+                self.banks[2] = value;
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug)]
+struct KoreanMapper {
+    slot2_bank: u8,
+}
+
+impl KoreanMapper {
+    const fn new() -> Self {
+        Self { slot2_bank: 2 }
+    }
+
+    fn read(&self, rom: &[u8], address: u16) -> Option<u8> {
+        let (bank, bank_offset) = match address {
+            0x0000..=0x3FFF => (0usize, usize::from(address)),
+            0x4000..=0x7FFF => (1usize, usize::from(address - 0x4000)),
+            0x8000..=0xBFFF => (usize::from(self.slot2_bank), usize::from(address - 0x8000)),
+            _ => return None,
+        };
+        let bank_count = rom.len().div_ceil(ROM_BANK_BYTES);
+        if bank_count == 0 {
+            return None;
+        }
+        let bank = if bank_count.is_power_of_two() {
+            bank & (bank_count - 1)
+        } else {
+            bank % bank_count
+        };
+        let offset = bank.checked_mul(ROM_BANK_BYTES)?.checked_add(bank_offset)?;
+        let physical_offset = if rom.len().is_power_of_two() {
+            offset & (rom.len() - 1)
+        } else {
+            offset % rom.len()
+        };
+        rom.get(physical_offset).copied()
+    }
+
+    fn write(&mut self, address: u16, value: u8) -> bool {
+        if address == 0xA000 {
+            self.slot2_bank = value;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+#[derive(Debug)]
 enum CartridgeMapper {
     Linear,
     Sega(SegaMapper),
+    Codemasters(CodemastersMapper),
+    Korean(KoreanMapper),
 }
 
 impl Cartridge {
@@ -297,7 +419,11 @@ impl Cartridge {
         revision: SegaMapperRevision,
     ) -> Result<Self, CartridgeError> {
         let length = image.as_bytes().len();
-        if length > 0x10_0000 {
+        let max_len = match revision {
+            SegaMapperRevision::Extended => 0x40_0000,
+            SegaMapperRevision::Standard | SegaMapperRevision::BankShift512K => 0x10_0000,
+        };
+        if length > max_len {
             return Err(CartridgeError::SegaRomExceedsSupportedWindow);
         }
         if revision == SegaMapperRevision::BankShift512K && length != 0x08_0000 {
@@ -317,6 +443,52 @@ impl Cartridge {
             cartridge_sram_size: None,
             cartridge_sram: None,
         })
+    }
+
+    /// Construct a Codemasters-mapper cartridge from an immutable image.
+    pub fn new_codemasters_image(image: CartridgeImage) -> Result<Self, CartridgeError> {
+        if image.as_bytes().len() > 0x40_0000 {
+            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+        }
+        let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
+        Ok(Self {
+            rom,
+            rom_sha256,
+            rom_sha1,
+            rom_crc32,
+            mapper: CartridgeMapper::Codemasters(CodemastersMapper::new()),
+            cartridge_sram_size: None,
+            cartridge_sram: None,
+        })
+    }
+
+    /// Construct a Codemasters-mapper cartridge from bytes.
+    pub fn new_codemasters(rom: Vec<u8>) -> Result<Self, CartridgeError> {
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_codemasters_image(image)
+    }
+
+    /// Construct a Korean-mapper cartridge ($A000 slot 2 latch) from an immutable image.
+    pub fn new_korean_image(image: CartridgeImage) -> Result<Self, CartridgeError> {
+        if image.as_bytes().len() > 0x40_0000 {
+            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+        }
+        let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
+        Ok(Self {
+            rom,
+            rom_sha256,
+            rom_sha1,
+            rom_crc32,
+            mapper: CartridgeMapper::Korean(KoreanMapper::new()),
+            cartridge_sram_size: None,
+            cartridge_sram: None,
+        })
+    }
+
+    /// Construct a Korean-mapper cartridge from bytes.
+    pub fn new_korean(rom: Vec<u8>) -> Result<Self, CartridgeError> {
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_korean_image(image)
     }
 
     /// Construct a Sega mapper cartridge with explicitly declared SRAM.
@@ -367,6 +539,8 @@ impl Cartridge {
         match &self.mapper {
             CartridgeMapper::Linear => MapperKind::Linear,
             CartridgeMapper::Sega(_) => MapperKind::Sega,
+            CartridgeMapper::Codemasters(_) => MapperKind::Codemasters,
+            CartridgeMapper::Korean(_) => MapperKind::Korean,
         }
     }
 
@@ -420,14 +594,18 @@ impl Cartridge {
     pub fn sega_control(&self) -> Option<u8> {
         match &self.mapper {
             CartridgeMapper::Sega(mapper) => Some(mapper.control),
-            CartridgeMapper::Linear => None,
+            CartridgeMapper::Linear
+            | CartridgeMapper::Codemasters(_)
+            | CartridgeMapper::Korean(_) => None,
         }
     }
 
     pub fn sega_revision(&self) -> Option<SegaMapperRevision> {
         match &self.mapper {
             CartridgeMapper::Sega(mapper) => Some(mapper.revision),
-            CartridgeMapper::Linear => None,
+            CartridgeMapper::Linear
+            | CartridgeMapper::Codemasters(_)
+            | CartridgeMapper::Korean(_) => None,
         }
     }
 
@@ -520,13 +698,25 @@ impl Cartridge {
                 sram.get((bank_offset + offset) % sram.len()).copied()
             }
             CartridgeMapper::Sega(mapper) => mapper.read_rom(&self.rom, address),
+            CartridgeMapper::Codemasters(mapper) => mapper.read(&self.rom, address),
+            CartridgeMapper::Korean(mapper) => mapper.read(&self.rom, address),
+        }
+    }
+
+    fn write_cartridge_window(&mut self, address: u16, value: u8) -> bool {
+        match &mut self.mapper {
+            CartridgeMapper::Codemasters(mapper) => mapper.write(address, value),
+            CartridgeMapper::Korean(mapper) => mapper.write(address, value),
+            CartridgeMapper::Linear | CartridgeMapper::Sega(_) => false,
         }
     }
 
     fn write_mapper_register(&mut self, address: u16, value: u8) -> bool {
         match &mut self.mapper {
             CartridgeMapper::Sega(mapper) => mapper.write_register(address, value),
-            CartridgeMapper::Linear => false,
+            CartridgeMapper::Linear
+            | CartridgeMapper::Codemasters(_)
+            | CartridgeMapper::Korean(_) => false,
         }
     }
 }
@@ -978,7 +1168,10 @@ impl SmsMemory {
         if cartridge.mapper_kind() != MapperKind::Sega {
             return Err(SegaMapperWriteError::UnsupportedMapper);
         }
-        if cartridge.sega_revision() != Some(SegaMapperRevision::Standard) {
+        if !matches!(
+            cartridge.sega_revision(),
+            Some(SegaMapperRevision::Standard | SegaMapperRevision::Extended)
+        ) {
             return Err(SegaMapperWriteError::UnsupportedRevision);
         }
         let current_control = cartridge
@@ -1059,7 +1252,10 @@ impl SmsMemory {
             .ok_or(SegaMapperWriteError::MissingCartridge)?;
         if cartridge.rom_sha256() != &authorization.rom_sha256
             || cartridge.mapper_kind() != MapperKind::Sega
-            || cartridge.sega_revision() != Some(SegaMapperRevision::Standard)
+            || !matches!(
+                cartridge.sega_revision(),
+                Some(SegaMapperRevision::Standard | SegaMapperRevision::Extended)
+            )
             || cartridge.sega_control() != Some(authorization.expected_control)
             || [
                 cartridge.sega_bank(0),
@@ -1197,21 +1393,31 @@ impl SmsMemory {
             false
         };
 
-        let mapper_register_written = if address >= SEGA_MAPPER_REGISTER_START {
-            if self.memory_control.cartridge_slot_selected() {
+        let cartridge_window_mapper_written =
+            if address <= CARTRIDGE_ADDRESS_END && self.memory_control.cartridge_slot_selected() {
                 self.cartridge
                     .as_mut()
-                    .is_some_and(|cart| cart.write_mapper_register(address, value))
-            } else if self.memory_control.bios_slot_selected() {
-                self.bios
-                    .as_mut()
-                    .is_some_and(|bios| bios.write_mapper_register(address, value))
+                    .is_some_and(|cart| cart.write_cartridge_window(address, value))
             } else {
                 false
-            }
-        } else {
-            false
-        };
+            };
+
+        let mapper_register_written = cartridge_window_mapper_written
+            || if address >= SEGA_MAPPER_REGISTER_START {
+                if self.memory_control.cartridge_slot_selected() {
+                    self.cartridge
+                        .as_mut()
+                        .is_some_and(|cart| cart.write_mapper_register(address, value))
+                } else if self.memory_control.bios_slot_selected() {
+                    self.bios
+                        .as_mut()
+                        .is_some_and(|bios| bios.write_mapper_register(address, value))
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
 
         let system_ram_written =
             if address >= SYSTEM_RAM_START && self.memory_control.system_ram_enabled() {

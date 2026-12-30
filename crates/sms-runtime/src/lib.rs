@@ -33,9 +33,11 @@ pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRun
 
 pub use sun_sms_machine::SmsVdpBoundaryRunOutcome;
 pub use sun_sms_machine::{
-    DeviceModelIdentity, ProfileMetric, ProfileMode, ProfileSnapshot, SMS1_NTSC_JAPAN,
-    SmsControllerInput, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
-    SmsMachinePerformanceCounters, SmsVdpRasterCursor,
+    DeviceModelIdentity, ProfileMetric, ProfileMode, ProfileSnapshot, SMS1_NTSC_EXPORT,
+    SMS1_NTSC_JAPAN, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT, SMS2_PAL_EUROPE,
+    SMS2_PAL_M_BRAZIL, SmsControllerInput, SmsMachine, SmsMachineContext,
+    SmsMachineContextAuthority, SmsMachinePerformanceCounters, SmsSoftwareProfile,
+    SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
 use sun_sms_machine::{SmsMachineError, SmsVdpBoundaryRunError, SmsVdpLineBoundary};

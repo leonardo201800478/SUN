@@ -12,7 +12,9 @@ pub use frame_rgb::{
     VDP_RGBA8_FRAME_BYTES, VdpRgbScanline, VdpRgbStaticFrame, VdpRgba8BufferError,
 };
 
-use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
+use super::{
+    DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, VdpPartNumber, mode4_selection,
+};
 
 mod sprites;
 pub use sprites::{
@@ -111,7 +113,9 @@ impl SmsVdp {
         display_height: DisplayHeight,
         latched_vertical_scroll: u8,
     ) -> Result<VdpBackgroundScanline, VdpRenderError> {
-        if display_height != DisplayHeight::Lines192 {
+        if self.part_number == VdpPartNumber::Sms3155124
+            && display_height != DisplayHeight::Lines192
+        {
             return Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::UnsupportedDisplayHeight,
             ));
@@ -126,16 +130,19 @@ impl SmsVdp {
         let r0 = self.registers[0];
         let r1 = self.registers[1];
         match mode4_selection(self.part_number, r0, r1) {
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) if r0 & 0x02 != 0 => {}
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::Mode4M3ClearUnresolved,
-                ));
-            }
-            VdpMode4Selection::Mode4(_) => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::UnsupportedDisplayHeight,
-                ));
+            VdpMode4Selection::Mode4(selected_height) => {
+                if self.part_number == VdpPartNumber::Sms3155124 {
+                    if selected_height != DisplayHeight::Lines192 {
+                        return Err(VdpRenderError::BlockUnresolved(
+                            VdpRenderBlockReason::UnsupportedDisplayHeight,
+                        ));
+                    }
+                    if r0 & 0x02 == 0 {
+                        return Err(VdpRenderError::BlockUnresolved(
+                            VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                        ));
+                    }
+                }
             }
             VdpMode4Selection::NotMode4 => {
                 return Err(VdpRenderError::BlockUnresolved(
@@ -151,7 +158,7 @@ impl SmsVdp {
 
         let backdrop_index = SMS1_MODE4_BACKDROP_PALETTE_BASE + (self.registers[7] & 0x0F);
 
-        // SMS1 R1 D6 is display enable: set means visible, clear means blank.
+        // SMS1/SMS2 R1 D6 is display enable: set means visible, clear means blank.
         if r1 & 0x40 == 0 {
             return Ok(VdpBackgroundScanline {
                 palette_indices: [backdrop_index; VDP_SCANLINE_WIDTH],
@@ -165,84 +172,20 @@ impl SmsVdp {
             priority: [false; VDP_SCANLINE_WIDTH],
             backdrop: [false; VDP_SCANLINE_WIDTH],
         };
-
-        let horizontal_scroll = if r0 & 0x40 != 0 && scanline < 16 {
-            0
-        } else {
-            self.registers[8]
-        };
-        let r2 = self.registers[2];
-        let name_table_base = u16::from(r2 & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
-        let mask_name_row_high_bit = r2 & 0x01 == 0;
-        let pattern_mask_low_planes =
-            ((u16::from(self.registers[3]) << 6) | 0x003F) & VRAM_ADDRESS_MASK;
-        let pattern_mask_high_planes =
-            ((u16::from(self.registers[4] & 0x07) << 11) | 0x07FF) & VRAM_ADDRESS_MASK;
-        let fine_scroll_leading_pixels = usize::from(horizontal_scroll & 0x07);
-        if fine_scroll_leading_pixels != 0 {
-            // SMS1 selects BG color 0 for the leading fine-scroll pixels
-            // from plane 1, pixel 4 of tile $100. The source row includes
-            // the low three bits of the latched vertical scroll.
-            let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
-            let raw_selector_address = 0x2000 + selector_row * 4 + 1;
-            let selector_address = raw_selector_address & pattern_mask_low_planes;
-            let fine_scroll_leading_palette_base =
-                if self.vram[selector_address as usize] & 0x08 != 0 {
-                    16
-                } else {
-                    0
-                };
-            output.palette_indices[..fine_scroll_leading_pixels]
-                .fill(fine_scroll_leading_palette_base);
-        }
-
-        let vertical_lock = r0 & 0x80 != 0;
-        let split_x = if vertical_lock {
-            192
-        } else {
-            VDP_SCANLINE_WIDTH
-        };
-        let raw_source_y_left = scanline + u16::from(latched_vertical_scroll);
-        let source_y_left = if raw_source_y_left >= SMS1_MODE4_NAME_TABLE_ROWS * 8 {
-            raw_source_y_left - SMS1_MODE4_NAME_TABLE_ROWS * 8
-        } else {
-            raw_source_y_left
-        };
-
-        self.render_background_segment(
+        self.render_background_into_buffers(
+            scanline,
+            display_height,
+            latched_vertical_scroll,
             &mut output.palette_indices,
             &mut output.priority,
-            fine_scroll_leading_pixels,
-            split_x,
-            horizontal_scroll,
-            source_y_left,
-            name_table_base,
-            mask_name_row_high_bit,
-            pattern_mask_low_planes,
-            pattern_mask_high_planes,
         );
-        if vertical_lock {
-            // scanline < 192 < 224, so effective_vertical_scroll == 0 yields source_y == scanline.
-            self.render_background_segment(
-                &mut output.palette_indices,
-                &mut output.priority,
-                192,
-                VDP_SCANLINE_WIDTH,
-                horizontal_scroll,
-                scanline,
-                name_table_base,
-                mask_name_row_high_bit,
-                pattern_mask_low_planes,
-                pattern_mask_high_planes,
-            );
-        }
-
         Ok(output)
     }
 
     fn render_background_into_buffers(
         &self,
         scanline: u16,
+        display_height: DisplayHeight,
         latched_vertical_scroll: u8,
         palette_indices: &mut [u8; VDP_SCANLINE_WIDTH],
         priority: &mut [bool; VDP_SCANLINE_WIDTH],
@@ -254,12 +197,24 @@ impl SmsVdp {
             self.registers[8]
         };
         let r2 = self.registers[2];
-        let name_table_base = u16::from(r2 & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
-        let mask_name_row_high_bit = r2 & 0x01 == 0;
-        let pattern_mask_low_planes =
-            ((u16::from(self.registers[3]) << 6) | 0x003F) & VRAM_ADDRESS_MASK;
-        let pattern_mask_high_planes =
-            ((u16::from(self.registers[4] & 0x07) << 11) | 0x07FF) & VRAM_ADDRESS_MASK;
+        let extended_height = display_height != DisplayHeight::Lines192;
+        let name_table_base = if extended_height {
+            (u16::from(r2 & 0x0C) << 10) | 0x0700
+        } else {
+            u16::from(r2 & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10
+        };
+        let mask_name_row_high_bit =
+            self.part_number == VdpPartNumber::Sms3155124 && !extended_height && r2 & 0x01 == 0;
+        let pattern_mask_low_planes = if self.part_number == VdpPartNumber::Sms3155246 {
+            VRAM_ADDRESS_MASK
+        } else {
+            ((u16::from(self.registers[3]) << 6) | 0x003F) & VRAM_ADDRESS_MASK
+        };
+        let pattern_mask_high_planes = if self.part_number == VdpPartNumber::Sms3155246 {
+            VRAM_ADDRESS_MASK
+        } else {
+            ((u16::from(self.registers[4] & 0x07) << 11) | 0x07FF) & VRAM_ADDRESS_MASK
+        };
         let fine_scroll_leading_pixels = usize::from(horizontal_scroll & 0x07);
         if fine_scroll_leading_pixels != 0 {
             let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
@@ -281,7 +236,9 @@ impl SmsVdp {
             VDP_SCANLINE_WIDTH
         };
         let raw_source_y_left = scanline + u16::from(latched_vertical_scroll);
-        let source_y_left = if raw_source_y_left >= SMS1_MODE4_NAME_TABLE_ROWS * 8 {
+        let source_y_left = if extended_height {
+            raw_source_y_left & 0xFF
+        } else if raw_source_y_left >= SMS1_MODE4_NAME_TABLE_ROWS * 8 {
             raw_source_y_left - SMS1_MODE4_NAME_TABLE_ROWS * 8
         } else {
             raw_source_y_left
@@ -300,13 +257,18 @@ impl SmsVdp {
             pattern_mask_high_planes,
         );
         if vertical_lock {
+            let source_y_right = if extended_height {
+                scanline & 0xFF
+            } else {
+                scanline
+            };
             self.render_background_segment(
                 palette_indices,
                 priority,
                 192,
                 VDP_SCANLINE_WIDTH,
                 horizontal_scroll,
-                scanline,
+                source_y_right,
                 name_table_base,
                 mask_name_row_high_bit,
                 pattern_mask_low_planes,

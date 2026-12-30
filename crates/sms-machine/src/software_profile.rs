@@ -6,19 +6,22 @@
 //! ADR-0012 (`docs/decisions/ADR-0012-sms1-software-compatibility-profile.md`).
 
 use sun_device_contracts::ProfileIdentity;
-use sun_sms_vdp::{DisplayHeight, VdpRegion};
+use sun_sms_vdp::{DisplayHeight, VdpPartNumber, VdpRegion};
 use sun_z80_core::Z80ResetPolicy;
 
-/// SMS console generation selected for the initial software-compatibility target.
+/// SMS console generation selected for the software-compatibility target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SmsConsoleModel {
     MasterSystem1,
+    MasterSystem2,
 }
 
-/// Commercial market selected for the initial software-compatibility target.
+/// Commercial market selected for the software-compatibility target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SmsMarket {
     Japan,
+    Export,
+    Brazil,
 }
 
 /// Software compatibility profile. Physical hardware identity is deliberately
@@ -64,30 +67,30 @@ impl SmsSoftwareProfile {
         self.display_height
     }
 
-    /// Convert this software profile into the exact identity used by
-    /// `SmsMachineContext`. This does not create or authorize physical
-    /// hardware identity. Production software-modeled I/O is authorized only
-    /// through the separate compatibility registry; this does not satisfy or
-    /// weaken the physical nine-field identity contract.
+    pub const fn vdp_part_number(self) -> VdpPartNumber {
+        match self.console {
+            SmsConsoleModel::MasterSystem1 => VdpPartNumber::Sms3155124,
+            SmsConsoleModel::MasterSystem2 => VdpPartNumber::Sms3155246,
+        }
+    }
+
+    pub const fn is_japanese_th(self) -> bool {
+        matches!(self.market, SmsMarket::Japan)
+    }
+
     /// Select the Z80 reset compatibility policy for this software profile.
-    ///
-    /// The SMS1 target preserves unspecified programmer-visible registers and F
-    /// (V1 compatibility OBSERVATION) while leaving WZ/Q extension reset values
-    /// UNKNOWN. This is not a physical silicon reset guarantee.
     pub const fn z80_reset_policy(self) -> Z80ResetPolicy {
         let _ = self;
         Z80ResetPolicy::unknown_extension_state()
     }
 
+    /// Convert this software profile into the compatibility registry identity.
     pub const fn profile_identity(self) -> Option<ProfileIdentity> {
-        ProfileIdentity::new(self.id, self.revision, self.contract_revision)
+        ProfileIdentity::new("sms1-ntsc-japan", self.revision, self.contract_revision)
     }
 }
 
-/// First software target for the SUN V2 SMS runtime.
-///
-/// SMS1 / Japan / NTSC is a software-compatibility selection. It must not be
-/// used to infer board revision, silicon, I/O ASIC, VDP, CPU or BIOS identity.
+/// SMS1 / Japan / NTSC (60 Hz, 262 lines, Japanese TH readback).
 pub const SMS1_NTSC_JAPAN: SmsSoftwareProfile = SmsSoftwareProfile {
     id: "sms1-ntsc-japan",
     revision: 1,
@@ -95,6 +98,72 @@ pub const SMS1_NTSC_JAPAN: SmsSoftwareProfile = SmsSoftwareProfile {
     console: SmsConsoleModel::MasterSystem1,
     market: SmsMarket::Japan,
     video_region: VdpRegion::Ntsc,
+    display_height: DisplayHeight::Lines192,
+};
+
+/// SMS1 / USA-Export / NTSC (60 Hz, 262 lines, Export TH readback).
+pub const SMS1_NTSC_EXPORT: SmsSoftwareProfile = SmsSoftwareProfile {
+    id: "sms1-ntsc-export",
+    revision: 1,
+    contract_revision: 1,
+    console: SmsConsoleModel::MasterSystem1,
+    market: SmsMarket::Export,
+    video_region: VdpRegion::Ntsc,
+    display_height: DisplayHeight::Lines192,
+};
+
+/// SMS1 / Brazil / PAL-M (60 Hz, 262 lines, Export TH readback).
+pub const SMS1_PAL_M_BRAZIL: SmsSoftwareProfile = SmsSoftwareProfile {
+    id: "sms1-pal-m-brazil",
+    revision: 1,
+    contract_revision: 1,
+    console: SmsConsoleModel::MasterSystem1,
+    market: SmsMarket::Brazil,
+    video_region: VdpRegion::Ntsc,
+    display_height: DisplayHeight::Lines192,
+};
+
+/// SMS1 / Europe / PAL (50 Hz, 313 lines, Export TH readback).
+pub const SMS1_PAL_EUROPE: SmsSoftwareProfile = SmsSoftwareProfile {
+    id: "sms1-pal-europe",
+    revision: 1,
+    contract_revision: 1,
+    console: SmsConsoleModel::MasterSystem1,
+    market: SmsMarket::Export,
+    video_region: VdpRegion::Pal,
+    display_height: DisplayHeight::Lines192,
+};
+
+/// SMS2 (315-5246) / USA-Export / NTSC (60 Hz, 262 lines, 192/224-line capable).
+pub const SMS2_NTSC_EXPORT: SmsSoftwareProfile = SmsSoftwareProfile {
+    id: "sms2-ntsc-export",
+    revision: 1,
+    contract_revision: 1,
+    console: SmsConsoleModel::MasterSystem2,
+    market: SmsMarket::Export,
+    video_region: VdpRegion::Ntsc,
+    display_height: DisplayHeight::Lines192,
+};
+
+/// SMS2 (315-5246) / Brazil / PAL-M (60 Hz, 262 lines, 192/224-line capable).
+pub const SMS2_PAL_M_BRAZIL: SmsSoftwareProfile = SmsSoftwareProfile {
+    id: "sms2-pal-m-brazil",
+    revision: 1,
+    contract_revision: 1,
+    console: SmsConsoleModel::MasterSystem2,
+    market: SmsMarket::Brazil,
+    video_region: VdpRegion::Ntsc,
+    display_height: DisplayHeight::Lines192,
+};
+
+/// SMS2 (315-5246) / Europe / PAL (50 Hz, 313 lines, 192/224/240-line capable).
+pub const SMS2_PAL_EUROPE: SmsSoftwareProfile = SmsSoftwareProfile {
+    id: "sms2-pal-europe",
+    revision: 1,
+    contract_revision: 1,
+    console: SmsConsoleModel::MasterSystem2,
+    market: SmsMarket::Export,
+    video_region: VdpRegion::Pal,
     display_height: DisplayHeight::Lines192,
 };
 

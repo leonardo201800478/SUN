@@ -15,7 +15,10 @@
 mod io_decode;
 mod software_profile;
 use io_decode::{SmsIoReadTarget, SmsIoWriteTarget, decode_sms_io_read, decode_sms_io_write};
-pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
+pub use software_profile::{
+    SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT,
+    SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL, SmsConsoleModel, SmsMarket, SmsSoftwareProfile,
+};
 
 mod raster_dispatch;
 mod snapshot;
@@ -397,6 +400,7 @@ pub struct SmsMachine {
     vdp: SmsVdp,
     psg: SmsPsg,
     controller_port_3f: u8,
+    export_th_readback: bool,
     controller_input: SmsControllerInput,
     active_instruction_id: Option<u64>,
     // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
@@ -473,6 +477,7 @@ impl SmsMachine {
             psg,
             // SMS1_NTSC_JAPAN software-profile all-input default; not a universal physical reset claim.
             controller_port_3f: 0xFF,
+            export_th_readback: false,
             controller_input: SmsControllerInput::default(),
             active_instruction_id: None,
             pending_wait_sample: None,
@@ -3402,14 +3407,27 @@ impl SmsMachine {
         // level. This is a profile compatibility rule, not a physical
         // identity claim for unresolved board revisions.
         if self.is_sms1_software_compatibility_context() {
-            if self.controller_port_3f & 0x02 == 0 {
-                value &= !0x40; // Port A TH -> $DD bit 6.
-            }
-            if self.controller_port_3f & 0x08 == 0 {
-                value &= !0x80; // Port B TH -> $DD bit 7.
+            if self.export_th_readback {
+                if self.controller_port_3f & 0x02 == 0 {
+                    value = (value & !0x40) | ((self.controller_port_3f & 0x20) << 1);
+                }
+                if self.controller_port_3f & 0x08 == 0 {
+                    value = (value & !0x80) | (self.controller_port_3f & 0x80);
+                }
+            } else {
+                if self.controller_port_3f & 0x02 == 0 {
+                    value &= !0x40; // Port A TH -> $DD bit 6.
+                }
+                if self.controller_port_3f & 0x08 == 0 {
+                    value &= !0x80; // Port B TH -> $DD bit 7.
+                }
             }
         }
         value
+    }
+
+    pub fn set_export_th_readback(&mut self, enabled: bool) {
+        self.export_th_readback = enabled;
     }
 
     pub const fn controller_input(&self) -> SmsControllerInput {

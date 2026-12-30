@@ -5,7 +5,9 @@
 //! status-signal methods at its chosen scanline boundary.
 
 use super::{SMS1_PLANAR_ROW_LUT, VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
-use crate::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
+use crate::{
+    DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, VdpPartNumber, mode4_selection,
+};
 
 const SAT_BASE_MASK: u8 = 0x7E;
 const SAT_XY_TABLE_OFFSET: u16 = 0x80;
@@ -117,7 +119,9 @@ impl SmsVdp {
         display_height: DisplayHeight,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<VdpSpriteScanline, VdpRenderError> {
-        if display_height != DisplayHeight::Lines192 {
+        if self.part_number == VdpPartNumber::Sms3155124
+            && display_height != DisplayHeight::Lines192
+        {
             return Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::UnsupportedDisplayHeight,
             ));
@@ -132,16 +136,19 @@ impl SmsVdp {
         let r0 = self.registers[0];
         let r1 = self.registers[1];
         match mode4_selection(self.part_number, r0, r1) {
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) if r0 & 0x02 != 0 => {}
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::Mode4M3ClearUnresolved,
-                ));
-            }
-            VdpMode4Selection::Mode4(_) => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::UnsupportedDisplayHeight,
-                ));
+            VdpMode4Selection::Mode4(selected_height) => {
+                if self.part_number == VdpPartNumber::Sms3155124 {
+                    if selected_height != DisplayHeight::Lines192 {
+                        return Err(VdpRenderError::BlockUnresolved(
+                            VdpRenderBlockReason::UnsupportedDisplayHeight,
+                        ));
+                    }
+                    if r0 & 0x02 == 0 {
+                        return Err(VdpRenderError::BlockUnresolved(
+                            VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                        ));
+                    }
+                }
             }
             VdpMode4Selection::NotMode4 => {
                 return Err(VdpRenderError::BlockUnresolved(
@@ -165,27 +172,34 @@ impl SmsVdp {
         let zoomed = r1 & 0x01 != 0;
         let sprite_height = if tall { 16i16 } else { 8i16 };
         let display_sprite_height = sprite_height * if zoomed { 2 } else { 1 };
+        let terminator_enabled = display_height == DisplayHeight::Lines192;
 
         let sat_base = u16::from(self.registers[5] & SAT_BASE_MASK) << 7;
-        // On SMS1, R5 bit 0 masks address bit 7 for the X/pattern table
-        // fetches. A clear bit aliases those fetches into the Y table.
-        let xy_table_offset = if self.registers[5] & 0x01 != 0 {
-            SAT_XY_TABLE_OFFSET
-        } else {
-            0
-        };
+        // On SMS1 (315-5124), R5 bit 0 masks address bit 7 for the X/pattern table fetches.
+        // On SMS2 (315-5246), R5 bit 0 does not alias.
+        let xy_table_offset =
+            if self.part_number == VdpPartNumber::Sms3155246 || self.registers[5] & 0x01 != 0 {
+                SAT_XY_TABLE_OFFSET
+            } else {
+                0
+            };
 
         let mut selected = [SelectedSprite::EMPTY; SPRITE_TABLE_CAPACITY];
         for sprite_index in 0..64u8 {
             let y_address = (sat_base + u16::from(sprite_index)) & VRAM_ADDRESS_MASK;
             let y = self.vram[y_address as usize];
-            if y == SPRITE_TERMINATOR {
+            if terminator_enabled && y == SPRITE_TERMINATOR {
                 break;
             }
 
             // Y is stored as the line immediately preceding the sprite.
-            // Values above $D0 wrap to the top of the 192-line display.
-            let sprite_top = if y > SPRITE_TERMINATOR {
+            // In 192-line mode, values above $D0 wrap; in 224/240-line mode, values above $F0 wrap.
+            let wrap_threshold = if terminator_enabled {
+                SPRITE_TERMINATOR
+            } else {
+                0xF0
+            };
+            let sprite_top = if y > wrap_threshold {
                 i16::from(y) + 1 - 256
             } else {
                 i16::from(y) + 1
@@ -233,8 +247,12 @@ impl SmsVdp {
         // detected for later opaque pixels even when they lose that priority.
         let r6 = self.registers[6];
         let pattern_base = if r6 & 0x04 != 0 { 0x2000u16 } else { 0u16 };
-        // R6 bits 1/0 mask sprite pattern address bits 12/11 on SMS1.
-        let address_mask = (0x27FFu16 | (u16::from(r6 & 0x03) << 11)) & VRAM_ADDRESS_MASK;
+        // R6 bits 1/0 mask sprite pattern address bits 12/11 on SMS1 (315-5124) only.
+        let address_mask = if self.part_number == VdpPartNumber::Sms3155246 {
+            VRAM_ADDRESS_MASK
+        } else {
+            (0x27FFu16 | (u16::from(r6 & 0x03) << 11)) & VRAM_ADDRESS_MASK
+        };
 
         for sprite in selected.iter().take(usize::from(output.sprites_on_line)) {
             let start_px = if sprite.x < 0 {
@@ -315,7 +333,9 @@ impl SmsVdp {
         latched_vertical_scroll: u8,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<VdpComposedScanline, VdpRenderError> {
-        if display_height != DisplayHeight::Lines192 {
+        if self.part_number == VdpPartNumber::Sms3155124
+            && display_height != DisplayHeight::Lines192
+        {
             return Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::UnsupportedDisplayHeight,
             ));
@@ -330,16 +350,19 @@ impl SmsVdp {
         let r0 = self.registers[0];
         let r1 = self.registers[1];
         match mode4_selection(self.part_number, r0, r1) {
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) if r0 & 0x02 != 0 => {}
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::Mode4M3ClearUnresolved,
-                ));
-            }
-            VdpMode4Selection::Mode4(_) => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::UnsupportedDisplayHeight,
-                ));
+            VdpMode4Selection::Mode4(selected_height) => {
+                if self.part_number == VdpPartNumber::Sms3155124 {
+                    if selected_height != DisplayHeight::Lines192 {
+                        return Err(VdpRenderError::BlockUnresolved(
+                            VdpRenderBlockReason::UnsupportedDisplayHeight,
+                        ));
+                    }
+                    if r0 & 0x02 == 0 {
+                        return Err(VdpRenderError::BlockUnresolved(
+                            VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                        ));
+                    }
+                }
             }
             VdpMode4Selection::NotMode4 => {
                 return Err(VdpRenderError::BlockUnresolved(
@@ -370,25 +393,32 @@ impl SmsVdp {
         let zoomed = r1 & 0x01 != 0;
         let sprite_height = if tall { 16i16 } else { 8i16 };
         let display_sprite_height = sprite_height * if zoomed { 2 } else { 1 };
+        let terminator_enabled = display_height == DisplayHeight::Lines192;
 
         let sat_base = u16::from(self.registers[5] & SAT_BASE_MASK) << 7;
-        let xy_table_offset = if self.registers[5] & 0x01 != 0 {
-            SAT_XY_TABLE_OFFSET
-        } else {
-            0
-        };
+        let xy_table_offset =
+            if self.part_number == VdpPartNumber::Sms3155246 || self.registers[5] & 0x01 != 0 {
+                SAT_XY_TABLE_OFFSET
+            } else {
+                0
+            };
 
         let mut selected = [SelectedSprite::EMPTY; SPRITE_TABLE_CAPACITY];
         let mut sprites_on_line = 0u8;
         let mut sprite_overflow = false;
         let mut sprite_overflow_index = None;
+        let wrap_threshold = if terminator_enabled {
+            SPRITE_TERMINATOR
+        } else {
+            0xF0
+        };
         for sprite_index in 0..64u8 {
             let y_address = (sat_base + u16::from(sprite_index)) & VRAM_ADDRESS_MASK;
             let y = self.vram[y_address as usize];
-            if y == SPRITE_TERMINATOR {
+            if terminator_enabled && y == SPRITE_TERMINATOR {
                 break;
             }
-            let sprite_top = if y > SPRITE_TERMINATOR {
+            let sprite_top = if y > wrap_threshold {
                 i16::from(y) + 1 - 256
             } else {
                 i16::from(y) + 1
@@ -441,6 +471,7 @@ impl SmsVdp {
         let mut bg_priority = [false; 256];
         self.render_background_into_buffers(
             scanline,
+            display_height,
             latched_vertical_scroll,
             &mut composed.palette_indices,
             &mut bg_priority,
@@ -450,7 +481,11 @@ impl SmsVdp {
             let mut sprite_opaque = [false; 256];
             let r6 = self.registers[6];
             let pattern_base = if r6 & 0x04 != 0 { 0x2000u16 } else { 0u16 };
-            let address_mask = (0x27FFu16 | (u16::from(r6 & 0x03) << 11)) & VRAM_ADDRESS_MASK;
+            let address_mask = if self.part_number == VdpPartNumber::Sms3155246 {
+                VRAM_ADDRESS_MASK
+            } else {
+                (0x27FFu16 | (u16::from(r6 & 0x03) << 11)) & VRAM_ADDRESS_MASK
+            };
 
             for sprite in selected.iter().take(usize::from(sprites_on_line)) {
                 let start_px = if sprite.x < 0 {

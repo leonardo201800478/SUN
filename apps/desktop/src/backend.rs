@@ -17,10 +17,11 @@ use crate::telemetry::ObservabilityConfig;
 use sun_audio_policy::AudioProcessingMode;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
-    ProfileSnapshot, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput,
-    SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsMachinePerformanceCounters,
+    ProfileSnapshot, SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE,
+    SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT, SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL,
+    SmsControllerInput, SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsMachinePerformanceCounters,
     SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeCompletedFrame,
-    SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
+    SmsRuntimeMedia, SmsRuntimePerformanceCounters, SmsSoftwareProfile, SpriteLimitMode,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
@@ -246,12 +247,27 @@ pub struct SmsDesktopWorker {
     stop_requested: Arc<AtomicBool>,
 }
 
+/// Resolve the active desktop console + region selection into its SMS software profile.
+pub fn resolve_desktop_profile(console: &str, region: &str) -> SmsSoftwareProfile {
+    match (console, region) {
+        ("sms1", "japan") => SMS1_NTSC_JAPAN,
+        ("sms1", "brazil") => SMS1_PAL_M_BRAZIL,
+        ("sms1", "europe") => SMS1_PAL_EUROPE,
+        ("sms1", _) => SMS1_NTSC_EXPORT,
+        ("sms2" | "samsung", "brazil") => SMS2_PAL_M_BRAZIL,
+        ("sms2" | "samsung", "europe") => SMS2_PAL_EUROPE,
+        ("sms2" | "samsung", _) => SMS2_NTSC_EXPORT,
+        _ => SMS1_NTSC_JAPAN,
+    }
+}
+
 impl SmsDesktopWorker {
     /// Start a session with an explicit firmware-backed or compatibility-bypass boot path.
     /// When `media` is `None`, a catalog firmware must be selected; the BIOS boots
     /// directly and launches any built-in game stored in BIOS memory.
     pub fn start_with_boot_mode(
         media: Option<SmsRuntimeMedia>,
+        profile: SmsSoftwareProfile,
         sprite_limit_mode: SpriteLimitMode,
         initial_controller_input: SmsControllerInput,
         boot_mode: SmsDesktopBootMode,
@@ -268,6 +284,7 @@ impl SmsDesktopWorker {
                 run_sms_worker(
                     media,
                     media_path,
+                    profile,
                     sprite_limit_mode,
                     SmsWorkerStartupConfig {
                         initial_controller_input,
@@ -375,6 +392,7 @@ impl Drop for SmsDesktopWorker {
 
 fn create_session(
     media: Option<SmsRuntimeMedia>,
+    profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
     audio_policy: AudioProcessingMode,
@@ -401,11 +419,11 @@ fn create_session(
     };
     let mut runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode(
         media,
-        SMS1_NTSC_JAPAN,
+        profile,
         owner,
         runtime_boot_mode,
     )
-    .map_err(|error| format!("Composição do runtime SMS1 recusada: {error}"))?;
+    .map_err(|error| format!("Composição do runtime SMS recusada: {error}"))?;
     runtime.set_sprite_limit_mode(sprite_limit_mode);
     create_sms1_session_with_audio_policy(
         runtime,
@@ -423,9 +441,11 @@ struct SmsWorkerStartupConfig {
     audio_policy: AudioProcessingMode,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_sms_worker(
     media: Option<SmsRuntimeMedia>,
     media_path: Option<PathBuf>,
+    profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     startup: SmsWorkerStartupConfig,
     commands: Receiver<WorkerCommand>,
@@ -455,22 +475,24 @@ fn run_sms_worker(
         }
     };
     let observability = ObservabilityConfig::from_env();
-    let mut session = match create_session(media, sprite_limit_mode, &boot_mode, audio_policy) {
-        Ok(session) => session,
-        Err(error) => {
-            let _ = statuses.send(WorkerStatus::InitFailed(
-                StructuredRuntimeDiagnostic::without_snapshot(
-                    "SessionInitError".to_owned(),
-                    format!("Falha ao inicializar sessão SMS1: {error}"),
-                ),
-            ));
-            return;
-        }
-    };
+    let mut session =
+        match create_session(media, profile, sprite_limit_mode, &boot_mode, audio_policy) {
+            Ok(session) => session,
+            Err(error) => {
+                let _ = statuses.send(WorkerStatus::InitFailed(
+                    StructuredRuntimeDiagnostic::without_snapshot(
+                        "SessionInitError".to_owned(),
+                        format!("Falha ao inicializar sessão SMS: {error}"),
+                    ),
+                ));
+                return;
+            }
+        };
     session.set_controller_input(initial_controller_input);
     session.set_profile_mode(observability.mode);
     let _ = statuses.send(WorkerStatus::Info(format!(
-        "SMS1 NTSC · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · {} · telemetria {} · intervalo {} ms",
+        "{} · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · {} · telemetria {} · intervalo {} ms",
+        profile.id(),
         if audio_policy.is_enabled() { "PSG/WASAPI conectado" } else { "processamento de áudio totalmente desativado" },
         observability.mode_label(),
         observability.interval.as_millis(),
@@ -483,7 +505,9 @@ fn run_sms_worker(
         frames,
         statuses,
         observability,
-        move |session, path, mode| reset_session(session, path, mode, &boot_mode, audio_policy),
+        move |session, path, mode| {
+            reset_session(session, path, profile, mode, &boot_mode, audio_policy)
+        },
     );
 }
 
@@ -869,6 +893,7 @@ fn stop_worker_session<S: PcmSink>(
 fn reset_session(
     session: &mut DesktopAudioSession,
     media_path: Option<&std::path::Path>,
+    profile: SmsSoftwareProfile,
     sprite_limit_mode: SpriteLimitMode,
     boot_mode: &SmsDesktopBootMode,
     audio_policy: AudioProcessingMode,
@@ -882,7 +907,7 @@ fn reset_session(
                 .map_err(|error| format!("Reset não conseguiu recarregar a mídia: {error}"))
         })
         .transpose()?;
-    *session = create_session(media, sprite_limit_mode, boot_mode, audio_policy)?;
+    *session = create_session(media, profile, sprite_limit_mode, boot_mode, audio_policy)?;
     Ok(())
 }
 
@@ -905,7 +930,7 @@ mod tests {
         use super::{SmsDesktopBootMode, create_session};
         use std::path::PathBuf;
         use sun_sms_firmware::SmsFirmwareId;
-        use sun_sms_runtime::{SmsRuntimeMedia, SpriteLimitMode};
+        use sun_sms_runtime::{SMS1_NTSC_JAPAN, SmsRuntimeMedia, SpriteLimitMode};
 
         let media = SmsRuntimeMedia::from_bytes("firmware-boot-test.sms", vec![0; 0x8000])
             .expect("synthetic cartridge fixture is valid");
@@ -915,6 +940,7 @@ mod tests {
         };
         let error = match create_session(
             Some(media),
+            SMS1_NTSC_JAPAN,
             SpriteLimitMode::HardwareLimit,
             &boot_mode,
             sun_audio_policy::AudioProcessingMode::Enabled,
