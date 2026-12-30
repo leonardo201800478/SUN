@@ -129,6 +129,21 @@ Separar os conceitos:
 
 Perfil de software preenche somente campos de compatibilidade autorizados; nunca prova identidade física de nove campos.
 
+## 7.1 Estado de implementação revisado — 30/12/2026
+
+| Frente | Estado observado na main | Limite que permanece |
+|---|---|---|
+| Perfis de software SMS1/SMS2 | INTEGRADO | Perfis de software não substituem identidade física de nove campos. |
+| VDP 315-5124/315-5246 | INTEGRADO para seleção Mode 4 e renderização scanline; 224/240 disponíveis conforme part number/região | Não declarar todos os efeitos de sprite/flags/timing como validados; zoom horizontal SMS1 continua bloqueado. |
+| Regiões NTSC/PAL/PAL-M | OPÇÕES DE SOFTWARE INTEGRADAS | PAL-M é perfil regional de software com caminho VDP de 60 Hz modelado por `VdpRegion::Ntsc`; não é uma identidade física/clock PAL-M medida. |
+| Mappers Sega/Codemasters/Korean e extensões admitidas | SUPORTE DE SOFTWARE INTEGRADO | A seleção e autorização de cada mapper continuam sujeitas ao contrato e aos testes de cada perfil. |
+| Firmware scan e BIOS-only boot | INTEGRADO NO DESKTOP | Não equivale a boot físico universal nem a admissão de todos os firmwares/perfis. Samsung built-in game continua sem mapping/boot resolvido. |
+| Samsung Gam*Boy II como sistema independente | NÃO INTEGRADO | Firmware interno e identidade de plataforma permanecem sem contrato de boot aceito. |
+| Exclusividade de software Korea no Samsung | NÃO DEMONSTRADA / NÃO INTEGRADA | Não assumir que a existência de um Korean mapper equivale a uma plataforma Samsung ou política de admissão Korea. |
+| GUI para seleção de console/região e apresentação | PARCIALMENTE INTEGRADO | As opções desktop não concedem autoridade temporal nem provam suporte físico. |
+
+A sequência abaixo é o plano original de 26/12 e deve ser interpretada como histórico de planejamento. A dependência “PR #2138” foi superada pelo fechamento limitado de F1 Z80 (#2223) e pelas integrações posteriores #2243/#2244; não é um gate atual para os itens já integrados.
+
 ## 7. Etapas de implementação após conclusão do Z80
 
 | Etapa | Entrega | Testes discriminantes |
