@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** a matriz de identidade física continua em construção, mas a linha de compatibilidade de software SMS1/SMS2 já foi integrada pelas PRs #2240/#2243. Perfis comerciais, região e part number de VDP são selecionáveis no software V2; isso não preenche os nove campos de identidade física nem aprova uma unidade concreta. A tabela HP-2 deve ser lida como gate de evidência diferencial restante, não como ausência total de suporte SMS2.
+
+---
+
 # SUN V2 — Hardware Profile & Revision Matrix
 
 **Status:** arquitetura adotada pelo responsável do projeto em 2026-12-23; matriz inicial em construção.
