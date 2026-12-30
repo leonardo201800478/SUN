@@ -1039,17 +1039,32 @@ fn persist_session_sram<S: PcmSink>(
     let (Some(path), Some(bytes)) = (path, session.runtime().cartridge_sram()) else {
         return;
     };
-    if let Err(error) = sram_store::save_atomic(path, bytes) {
-        let _ = statuses.send(WorkerStatus::Info(format!(
-            "Falha ao persistir SRAM em {}: {error}",
-            path.display()
-        )));
-    } else {
-        let _ = statuses.send(WorkerStatus::Info(format!(
-            "SRAM salva: {} ({} bytes)",
-            path.display(),
-            bytes.len()
-        )));
+    let destination = path.to_path_buf();
+    let snapshot = bytes.to_vec();
+    let result = thread::Builder::new()
+        .name("sun-sram-persistence".to_owned())
+        .spawn(move || sram_store::save_atomic(&destination, &snapshot))
+        .map_err(|error| error.to_string())
+        .and_then(|worker| {
+            worker
+                .join()
+                .map_err(|_| "SRAM persistence thread panicked".to_owned())?
+                .map_err(|error| error.to_string())
+        });
+    match result {
+        Ok(()) => {
+            let _ = statuses.send(WorkerStatus::Info(format!(
+                "SRAM salva: {} ({} bytes)",
+                path.display(),
+                bytes.len()
+            )));
+        }
+        Err(error) => {
+            let _ = statuses.send(WorkerStatus::Info(format!(
+                "Falha ao persistir SRAM em {}: {error}",
+                path.display()
+            )));
+        }
     }
 }
 
