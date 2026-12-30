@@ -569,12 +569,28 @@ fn settings_path() -> Option<PathBuf> {
 }
 
 
-/// Create the default host-side directory tree next to the SUN preferences file.
+/// Resolve the platform-specific root for writable SUN user data.
+pub(crate) fn default_data_root() -> Option<PathBuf> {
+    if let Some(app_data) = env::var_os("APPDATA") {
+        return Some(PathBuf::from(app_data).join("SUN Emulator V2"));
+    }
+    if let Some(local_data) = env::var_os("LOCALAPPDATA") {
+        return Some(PathBuf::from(local_data).join("SUN Emulator V2"));
+    }
+    if let Some(data_home) = env::var_os("XDG_DATA_HOME") {
+        return Some(PathBuf::from(data_home).join("sun-emulator-v2"));
+    }
+    env::var_os("HOME").map(|home| {
+        PathBuf::from(home)
+            .join(".local")
+            .join("share")
+            .join("sun-emulator-v2")
+    })
+}
+
+/// Create the default host-side directory tree under the OS user data root.
 pub fn ensure_default_directories() -> io::Result<()> {
-    let Some(settings) = settings_path() else {
-        return Ok(());
-    };
-    let Some(root) = settings.parent() else {
+    let Some(root) = default_data_root() else {
         return Ok(());
     };
     for name in ["ROMs", "BIOS", "Save States", "Saves", "Controls", "Shaders"] {
