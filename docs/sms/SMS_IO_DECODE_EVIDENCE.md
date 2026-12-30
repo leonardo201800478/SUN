@@ -306,8 +306,8 @@ The pinned source audit dated 2026-12-16 is the bounded software differential re
 1. Keep the candidate mirror table as a research/compatibility model only; do not create a general physical-hardware decoder from it.
 2. Keep physical-hardware `IoRead`/`IoWrite` fail-closed; the physical BUS-A07 registry remains empty. The separate `SMS1_NTSC_JAPAN` software-compatibility registry authorizes only the bounded operations listed in the 30/12 update.
 3. The R4/N02 `CompletedIoWriteOperation` acceptance boundary applies only to the five named VDP fixtures and the exact PSG Tone-0 volume-latch/DATA 12T sequence. It is not a physical latch edge and must not be generalized to other ports, registers, profiles or reads.
-4. Keep VDP data/status reads blocked until destructive read effects, status flag combinations and electrical per-bit drive/resolution are specified.
+4. Keep physical-hardware VDP data/status reads blocked while electrical per-bit drive/resolution is unspecified. The separate SMS1 software-compatibility profile admits VDP data/status reads with the documented destructive state effects; do not treat its software byte semantics as proof of electrical bus drive.
 5. Do not infer a VDP slot, T-state, T3, `/WR` edge, clock phase, setup/hold or sub-T-state from emulator implementation differences or the manual's 16/29T access interval.
-6. Do not enable FM, controller, PSG-general or VDP-general production I/O in this documentation increment.
+6. This historical documentation increment did not enable FM, controller, PSG-general or VDP-general I/O. Later software-compatibility registries admit the bounded PSG, VDP and controller operations listed above; FM `$F0-$F2` remains a no-effect path when no YM2413 is attached, not an integrated FM device.
 
 **Issue #1506 remains OPEN.** This update closes the evidence-ledger consolidation for the current software-visible port map, not the remaining hardware/profile questions or the production integration gate.
