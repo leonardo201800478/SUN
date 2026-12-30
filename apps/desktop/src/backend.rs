@@ -18,7 +18,7 @@ use crate::telemetry::ObservabilityConfig;
 use crate::sram_store;
 use sun_audio_policy::AudioProcessingMode;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
-use sun_sms_memory::CartridgeSramSize;
+use sun_sms_runtime::CartridgeSramSize;
 use sun_sms_runtime::{
     ProfileSnapshot, SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE,
     SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT, SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL,
