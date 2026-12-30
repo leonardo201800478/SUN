@@ -140,11 +140,11 @@ The integrated benchmark remains a synthetic workload (all-NOP cartridge, 1:1 so
 
 ## Addendum — controlled runtime A/B evidence (2026-12-30)
 
-**Baseline:** `0c8b7926366281d657e5f5a3fc31730f59097c12`  
-**Candidate:** `b50b3b4b9e1a8e14909701b667d3713ec517c73f`  
-**Workflow:** run `52668460652`, integrated SMS runtime mainline A/B benchmark — PASS  
-**Host:** Windows x64, AMD EPYC 9V45 96-Core Processor  
-**Toolchain:** rustc 1.100.1  
+**Baseline:** `0c8b7926366281d657e5f5a3fc31730f59097c12`
+**Candidate:** `b50b3b4b9e1a8e14909701b667d3713ec517c73f`
+**Workflow:** run `52668460652`, integrated SMS runtime mainline A/B benchmark — PASS
+**Host:** Windows x64, AMD EPYC 9V45 96-Core Processor
+**Toolchain:** rustc 1.100.1
 **Method:** three interleaved baseline/candidate pairs, 101 measured samples per stage. The baseline used the same candidate benchmark harness, with only the VDP R1 fixture normalized to `0x00` for the baseline renderer's display-enable polarity; the candidate uses `0x40`.
 
 The workload is deliberately synthetic: all-NOP cartridge, 1:1 software clock and a fixed four-T-state raster per scanline. It is useful for controlled path comparisons, but it is not a real-game benchmark and does not establish 60 FPS gameplay throughput.
