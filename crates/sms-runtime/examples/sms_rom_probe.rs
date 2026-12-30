@@ -132,7 +132,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             scripted_input(request_index)
         };
         runtime.set_controller_input(input);
-        let applied_input_label = if console_pause {
+        let applied_input_label = if console_pause && input.player1_button_1 {
+            "console-pause+b1"
+        } else if console_pause {
             "console-pause"
         } else {
             input_label(input)
@@ -397,7 +399,7 @@ fn scripted_input(frame: u64) -> SmsControllerInput {
     // Pulse each direction for one software frame after the title-start event.
     match frame {
         // Button 1 advances startup to the title screen; START is the separate console Pause/NMI input.
-        90 => SmsControllerInput {
+        90 | 180 => SmsControllerInput {
             player1_button_1: true,
             ..SmsControllerInput::default()
         },
@@ -546,7 +548,7 @@ mod scripted_input_tests {
         assert!(scripted_console_pause(180));
         assert!(!scripted_console_pause(181));
         assert!(scripted_input(90).player1_button_1);
-        assert_eq!(scripted_input(180), SmsControllerInput::default());
+        assert!(scripted_input(180).player1_button_1);
         assert!(scripted_input(210).player1_right);
         assert!(scripted_input(240).player1_up);
         assert!(scripted_input(270).player1_left);
