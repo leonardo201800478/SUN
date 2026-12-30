@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026 (PR #2243):** o desktop recebeu opções de apresentação e integração de vídeo no backend/UI. Esta alteração não deve ser confundida com prova de frame pacing sustentado em GPU física ou com fechamento de todos os caminhos de sessão/renderer. A afirmação abaixo sobre entrega end-to-end deve ser revalidada contra o código atual antes de ser usada como status; a saída visual e o desempenho real ainda requerem validação no ambiente alvo.
+
+---
+
 # SUN V2 — WGPU frame transport
 
 **Status:** host-side WGPU 30 upload and Slint shared-texture presenter implemented; end-to-end SMS session delivery and physical GPU validation remain pending.
