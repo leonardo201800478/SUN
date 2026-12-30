@@ -9,8 +9,8 @@ export component VideoSurface inherits Rectangle {
     in property <string> fps-text: "";
 
     private property <length> source-width: root.crop-left-column ? 248px : 256px;
-    private property <length> source-height: 192px;
-    private property <float> native-ratio: root.crop-left-column ? (248.0 / 192.0) : (256.0 / 192.0);
+    private property <length> source-height: root.has-frame && root.frame-image.height > 0 ? root.frame-image.height * 1px : 192px;
+    private property <float> native-ratio: root.source-width / root.source-height;
     private property <float> target-ratio: root.aspect-ratio == "1:1"
         ? 1.0
         : (root.aspect-ratio == "16:9"

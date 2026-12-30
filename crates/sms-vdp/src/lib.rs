@@ -1260,8 +1260,8 @@ mod tests {
     fn sms2_315_5246_vdp_is_supported_and_preserves_part_number_identity() {
         let mut state = initial_state();
         state.part_number = VdpPartNumber::Sms3155246;
-        state.registers[0] = 0x04;
-        state.registers[1] = 0x58; // M4=1, M3=0, M1=1, M2=1 => 224 lines on 315-5246
+        state.registers[0] = 0x06;
+        state.registers[1] = 0x50; // M4=1, M2=1, M1=1, M3=0 => 224 lines on 315-5246
 
         let vdp = SmsVdp::new(state).unwrap();
         assert_eq!(vdp.part_number(), VdpPartNumber::Sms3155246);

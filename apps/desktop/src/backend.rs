@@ -719,11 +719,11 @@ fn run_sms_worker_loop<S, R>(
             Ok(SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, sink }) => {
                 produced_frames = produced_frames.saturating_add(1);
                 let (last_unconfigured_lines, last_mode4_lines, last_total_lines) = match &frame {
-                    SmsRuntimeCompletedFrame::Mode4(_) => {
+                    SmsRuntimeCompletedFrame::Mode4(mode4_frame) => {
                         mode4_frames = mode4_frames.saturating_add(1);
                         (
                             0_u16,
-                            192_u16,
+                            u16::try_from(mode4_frame.scanlines().len()).unwrap_or(192),
                             session
                                 .runtime()
                                 .raster_cursor()

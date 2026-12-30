@@ -18,6 +18,7 @@ struct SmsRuntimeFrameAssemblerSnapshot {
     temporal_identity: (u64, u64, u64),
     next_frame_index: Option<u64>,
     next_scanline_index: u16,
+    expected_display_height: DisplayHeight,
     scanlines: Vec<VdpRgbScanline>,
     scanline_buffer_available: bool,
     mode4_lines: u16,
@@ -31,6 +32,7 @@ impl From<&SmsRuntimeFrameAssembler> for SmsRuntimeFrameAssemblerSnapshot {
             temporal_identity: assembler.temporal_identity,
             next_frame_index: assembler.next_frame_index,
             next_scanline_index: assembler.next_scanline_index,
+            expected_display_height: assembler.expected_display_height,
             scanlines: assembler.scanlines.clone(),
             scanline_buffer_available: assembler.scanlines.capacity() != 0,
             mode4_lines: assembler.mode4_lines,
@@ -42,12 +44,13 @@ impl From<&SmsRuntimeFrameAssembler> for SmsRuntimeFrameAssemblerSnapshot {
 
 impl SmsRuntimeFrameAssemblerSnapshot {
     fn validate(&self) -> Result<(), SmsRuntimeSnapshotError> {
+        let expected_lines = self.expected_display_height.lines();
         if self.temporal_identity.0 == 0
             || self.temporal_identity.1 == 0
             || self.temporal_identity.2 == 0
-            || self.next_scanline_index > VDP_MODE4_STATIC_FRAME_LINES as u16
+            || self.next_scanline_index > expected_lines
             || self.mode4_lines.saturating_add(self.unconfigured_lines) != self.next_scanline_index
-            || self.scanlines.len() > VDP_MODE4_STATIC_FRAME_LINES
+            || self.scanlines.len() > usize::from(expected_lines)
             || (!self.scanline_buffer_available && !self.scanlines.is_empty())
             || (self.unconfigured_lines != 0 && !self.scanlines.is_empty())
             || (self.unconfigured_lines == 0
@@ -69,7 +72,7 @@ impl SmsRuntimeFrameAssemblerSnapshot {
     fn into_assembler(self) -> Result<SmsRuntimeFrameAssembler, SmsRuntimeSnapshotError> {
         self.validate()?;
         let mut scanlines = if self.scanline_buffer_available {
-            Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES)
+            Vec::with_capacity(usize::from(self.expected_display_height.lines()))
         } else {
             Vec::new()
         };
@@ -78,6 +81,7 @@ impl SmsRuntimeFrameAssemblerSnapshot {
             temporal_identity: self.temporal_identity,
             next_frame_index: self.next_frame_index,
             next_scanline_index: self.next_scanline_index,
+            expected_display_height: self.expected_display_height,
             scanlines,
             mode4_lines: self.mode4_lines,
             unconfigured_lines: self.unconfigured_lines,
