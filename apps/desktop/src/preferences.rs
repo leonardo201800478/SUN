@@ -858,14 +858,14 @@ mod tests {
             "shaders_directory=D:\\Shaders\n",
             "firmware_directory=D:\\BIOS\n",
         ));
-        assert_eq!(preferences.directory("roms"), Some(r"D:\ROMs"));
-        assert_eq!(preferences.directory("bios"), Some(r"D:\BIOS"));
-        assert_eq!(preferences.directory("save_states"), Some(r"D:\States"));
-        assert_eq!(preferences.directory("sram"), Some(r"D:\Saves"));
-        assert_eq!(preferences.directory("controls"), Some(r"D:\Controls"));
-        assert_eq!(preferences.directory("shaders"), Some(r"D:\Shaders"));
+        assert_eq!(preferences.roms_directory, r"D:\ROMs");
+        assert_eq!(preferences.firmware_directory, r"D:\BIOS");
+        assert_eq!(preferences.save_state_directory, r"D:\States");
+        assert_eq!(preferences.sram_directory, r"D:\Saves");
+        assert_eq!(preferences.controls_directory, r"D:\Controls");
+        assert_eq!(preferences.shaders_directory, r"D:\Shaders");
         assert!(preferences.set_directory("sram", String::new()));
-        assert_eq!(preferences.directory("sram"), Some(""));
+        assert!(preferences.sram_directory.is_empty());
         assert!(!preferences.set_directory("unknown", "ignored".to_owned()));
     }
 
