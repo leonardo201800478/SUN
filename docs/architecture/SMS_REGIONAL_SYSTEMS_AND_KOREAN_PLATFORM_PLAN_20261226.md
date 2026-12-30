@@ -1,6 +1,12 @@
+> **Atualização de estado — 30/12/2026 (main pós-PR #2244; checkpoint documental: `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`).** Este plano não deve mais ser lido como “implementação funcional PENDING” em bloco nem como sequência condicionada à PR #2138. A PR #2243 integrou perfis de software SMS1/SMS2, caminhos VDP de 192/224/240 linhas, opções de vídeo, BIOS scan/BIOS-only e suporte de mappers; a PR #2244 integrou a composição de áudio PSG/DSP no desktop. Isso é suporte de software V2 nos limites dos contratos, não prova de identidade física universal. O Samsung Gam*Boy II como plataforma independente, a admissão exclusiva de software Korea e o boot do firmware interno Samsung continuam pendentes. PAL-M é representado nos perfis de software atuais com `VdpRegion::Ntsc` para a geometria/caminho VDP de 60 Hz; isso não constitui modelo físico PAL-M nem medição de clock PAL-M. Consulte [estado operacional](../../OPERATIONAL_STATE_20261230.md), [matriz de capacidades VDP](SMS_VDP_PART_NUMBER_CAPABILITY_MATRIX.md) e contratos por perfil.
+
+**Status atual:** SMS1/SMS2 software profiles e caminhos VDP integrados parcialmente; Samsung/Korea e identidade física completa permanecem não admitidos.
+
+---
+
 # SUN V2 — SMS1/SMS2 regionais e plataforma Samsung Gam*Boy II
 
-**Status:** escopo aprovado pelo responsável; implementação funcional PENDING.
+**Status original (26/12):** escopo aprovado; status de implementação superseded pela atualização de 30/12 acima.
 **Data:** 2026-12-26.
 **Dependência:** concluir e integrar integralmente o Z80 pela PR #2138 antes de abrir a próxima PR de produção.
 **Natureza:** contrato de escopo e plano; não promove suporte de hardware, clocks, BIOS, boot, I/O ou gameplay.
