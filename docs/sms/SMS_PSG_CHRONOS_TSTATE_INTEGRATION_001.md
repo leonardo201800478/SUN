@@ -46,7 +46,7 @@ The implementation uses the existing `SmsPsg::advance_input_clocks(1)` contract.
 - A CHRONOS horizon that withholds a grant does not advance the PSG.
 - Releasing an already-reached endpoint completes its pending CPU T-state without consuming a second PSG clock at the same timestamp.
 - Existing CPU-only diagnostic drivers retain their previous behavior.
-- Existing production I/O remains fail-closed.
+- At this increment's historical baseline, production I/O remained fail-closed; later software-profile-specific PSG/VDP I/O admissions are documented separately.
 
 ## Explicit limitations
 
