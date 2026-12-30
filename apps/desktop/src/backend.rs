@@ -554,7 +554,6 @@ fn run_sms_worker(
         session,
         media_path,
         sram_save_path,
-        sram_directory.clone(),
         sprite_limit_mode,
         commands,
         frames,
@@ -607,26 +606,11 @@ fn run_sms_worker_loop<S, R>(
         SpriteLimitMode,
     ) -> Result<(), String>,
 {
-    run_sms_worker_loop_with_sram(
-        session,
-        media_path,
-        None,
-        PathBuf::new(),
-        sprite_limit_mode,
-        commands,
-        frames,
-        statuses,
-        observability,
-        on_reset,
-    );
-}
-
 #[allow(clippy::too_many_arguments)]
 fn run_sms_worker_loop_with_sram<S, R>(
     mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
     media_path: Option<PathBuf>,
     sram_save_path: Option<PathBuf>,
-    sram_directory: PathBuf,
     sprite_limit_mode: SpriteLimitMode,
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
@@ -1116,6 +1100,7 @@ fn apply_audio_dsp_to_session<S: PcmSink>(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn reset_session(
     session: &mut DesktopAudioSession,
     media_path: Option<&std::path::Path>,
