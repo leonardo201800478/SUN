@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** este documento continua sendo o contrato/evidence ledger do VDP SMS1/315-5124, mas o snapshot de main em 21/12 não é atual. A PR #2243 adicionou suporte de software SMS2/315-5246, alturas estendidas e opções de apresentação; não altera automaticamente as conclusões específicas do SMS1 sobre zoom horizontal, raster timing, sublinha, I/O e IRQ. Para estado por part number, consulte [SMS_VDP_PART_NUMBER_CAPABILITY_MATRIX.md](../architecture/SMS_VDP_PART_NUMBER_CAPABILITY_MATRIX.md). As seções abaixo preservam a evidência histórica e devem ser interpretadas dentro do SHA nelas declarado.
+
+---
+
 # VDP-SMS1-001 — SMS1 VDP implementation status and acceptance boundaries
 
 **Target:** SMS1 / Sega 315-5124, first software profile SMS1 NTSC Japan
