@@ -1,6 +1,7 @@
 ## Estado documental vigente — 30/12/2026
 
-**Fonte operacional canônica:** [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md).  
+**Fonte operacional canônica:** [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md).
+
 **Índice e hierarquia documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
 
 - **Main de referência:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244).
