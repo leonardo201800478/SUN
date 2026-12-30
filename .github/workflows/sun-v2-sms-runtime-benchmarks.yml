@@ -181,23 +181,29 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP "sun-runtime-baseline"
-          $targetDir = Join-Path $env:GITHUB_WORKSPACE "target\runtime-ab-shared"
-          $env:CARGO_TARGET_DIR = $targetDir
+          # Keep baseline and candidate artifacts isolated. Sharing one Cargo target
+          # directory can make the candidate reuse baseline dependency artifacts
+          # when both worktrees have packages with the same name/version but
+          # different source (for example, the FM-enabled audio DSP API).
+          $baseTargetDir = Join-Path $env:RUNNER_TEMP "sun-runtime-baseline-target"
+          $candidateTargetDir = Join-Path $env:RUNNER_TEMP "sun-runtime-candidate-target"
           $baseExe = Join-Path $env:GITHUB_WORKSPACE "sms-runtime-bench-base.exe"
           $candidateExe = Join-Path $env:GITHUB_WORKSPACE "sms-runtime-bench-candidate.exe"
 
           Push-Location $baseline
           try {
+            $env:CARGO_TARGET_DIR = $baseTargetDir
             cargo build --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench
             if ($LASTEXITCODE -ne 0) { throw "Baseline release benchmark build failed at $env:BASE_SHA." }
-            Copy-Item (Join-Path $targetDir "x86_64-pc-windows-msvc\release\sms-runtime-bench.exe") $baseExe -Force
+            Copy-Item (Join-Path $baseTargetDir "x86_64-pc-windows-msvc\release\sms-runtime-bench.exe") $baseExe -Force
           } finally { Pop-Location }
 
           Push-Location $env:GITHUB_WORKSPACE
           try {
+            $env:CARGO_TARGET_DIR = $candidateTargetDir
             cargo build --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench
             if ($LASTEXITCODE -ne 0) { throw "Candidate release benchmark build failed." }
-            Copy-Item (Join-Path $targetDir "x86_64-pc-windows-msvc\release\sms-runtime-bench.exe") $candidateExe -Force
+            Copy-Item (Join-Path $candidateTargetDir "x86_64-pc-windows-msvc\release\sms-runtime-bench.exe") $candidateExe -Force
           } finally { Pop-Location }
       - name: Run three interleaved baseline/candidate benchmark pairs
         shell: pwsh
