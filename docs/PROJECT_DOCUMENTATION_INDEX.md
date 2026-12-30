@@ -1,0 +1,78 @@
+# Índice e governança da documentação SUN V2
+
+**Atualizado em:** 30/12/2026  
+**Workspace ativo:** raiz do repositório  
+**Legado:** `legacy/v1/` — somente histórico/referência; não é documentação normativa da V2.
+
+## 1. Ordem de autoridade
+
+Em caso de divergência, aplicar esta ordem:
+
+1. **ADRs aceitas** e contratos normativos de hardware/tempo/segurança para decisões arquiteturais.
+2. **`PROJECT_INSTRUCTIONS.md`** para regras permanentes de execução, arquitetura e governança.
+3. **`OPERATIONAL_STATE_20261230.md`** para o estado operacional confirmado na main SHA `08183570a31a9e1313272566b73561b952dc3096`.
+4. **`ROADMAP.md`** para prioridades e sequência futura.
+5. **`README.md`** para apresentação e navegação do projeto.
+6. Documentos de subsistema, testes, auditorias e sprints para evidências específicas.
+7. Checkpoints datados anteriores para histórico, nunca como estado corrente se houver divergência.
+
+Este índice não revoga contratos técnicos. Um resumo operacional não pode alterar silenciosamente uma decisão de ADR.
+
+## 2. Documentos de entrada
+
+| Documento | Finalidade | Manutenção |
+|---|---|---|
+| `README.md` | Visão geral, estado resumido e navegação | Atualizar quando houver mudança integrada de produto/arquitetura |
+| `PROJECT_INSTRUCTIONS.md` | Instruções permanentes e gates | Alterar somente quando decisão permanente mudar; evitar copiar histórico operacional para o topo |
+| `ROADMAP.md` | Prioridades, sequência e critérios de conclusão | Atualizar após mudança real de prioridade ou gate |
+| `OPERATIONAL_STATE_20261230.md` | Snapshot operacional corrente | Criar novo snapshot datado quando o estado confirmado mudar materialmente |
+| `AGENTS.md` | Regras locais para agentes e automação | Manter curto e consistente com as fontes acima |
+| `CONTRIBUTING.md` | Política de contribuição/licenciamento | Não misturar política legal com instruções técnicas |
+
+## 3. Documentação técnica por domínio
+
+- `docs/architecture/`: arquitetura, identidade física, perfis de software, decisões de preservação e limites de hardware.
+- `docs/adr/` e `docs/decisions/`: decisões aceitas e contratos globais.
+- `docs/temporal-core/`: CHRONOS, gates R0–R5, auditorias e evidências temporais.
+- `docs/z80/`: contrato Z80/CHRONOS, matrizes e acompanhamento de cobertura.
+- `docs/sms/`: SMS, memória, mapper, VDP, PSG, firmware e contratos específicos.
+- `docs/audio/` e `docs/performance/`: política de áudio, pipeline, DSP e medições.
+- `docs/sprints/`: planos de execução temporários; status atual deve apontar para o checkpoint operacional vigente.
+- `docs/testing/` e `verification/`: estratégia, probes, fixtures e evidência reprodutível.
+- `benchmarks/`: harnesses e resultados; cada resultado deve declarar SHA, ambiente, método, workload e limites.
+
+## 4. Política para históricos e superseded
+
+1. Não apagar evidência histórica apenas porque ficou desatualizada.
+2. Marcar explicitamente documentos superseded/históricos no início, apontando para o sucessor canônico.
+3. Não manter vários arquivos com status atual contraditório. Atualizar os documentos de entrada e apontar para um único checkpoint corrente.
+4. Não copiar tabelas de cobertura, métricas, SHAs ou estados de PR sem revalidar a fonte.
+5. Não alterar retroativamente resultados de testes, benchmarks ou auditorias. Corrigir por adendo datado, mantendo proveniência.
+6. Não mover arquivos de contratos/ADRs apenas para reduzir volume; preservar links estáveis e histórico.
+7. Arquivos em `legacy/v1/` devem permanecer claramente identificados como V1 arquivada. Não promovê-los à navegação ativa V2.
+
+## 5. Regras de evidência e redação
+
+- Usar FACT, OBSERVATION, HYPOTHESIS/INFERENCE e UNKNOWN de forma consistente.
+- Separar decisão de projeto, comportamento observado, resultado de teste e alegação física.
+- Toda medição deve informar SHA exato, configuração, ambiente, workload, unidades e limites.
+- PASS deve estar ligado ao SHA e ao gate executado. SKIPPED não é PASS.
+- IMPLEMENTED, VALIDATED, MERGED e GAMEPLAY-VALIDATED não são sinônimos.
+- Preferir links relativos para arquivos do repositório e caminhos reais existentes.
+- Evitar status redundante em README, ROADMAP, PROJECT_INSTRUCTIONS e documentos de subsistema. Resumir e apontar para o checkpoint canônico.
+
+## 6. Checklist de manutenção documental
+
+Antes de concluir uma PR documental:
+
+- [ ] Confirmar SHA-base atual e identificar os documentos canônicos afetados.
+- [ ] Atualizar primeiro o checkpoint operacional e depois os resumos/links.
+- [ ] Procurar referências a SHAs, PRs, datas, estados e caminhos obsoletos nos documentos alterados.
+- [ ] Preservar ADRs, decisões aceitas, UNKNOWNs e evidência histórica.
+- [ ] Verificar links relativos e consistência entre README, PROJECT_INSTRUCTIONS e ROADMAP.
+- [ ] Executar `git diff --check` e os gates de higiene documental definidos no CI.
+- [ ] Relatar validação como PASS/FAIL/BLOCKED/NOT RUN; não afirmar gates que não foram executados.
+
+## 7. Estado da documentação
+
+O checkpoint `OPERATIONAL_STATE_20261230.md` é a referência operacional corrente desta atualização. Os checkpoints anteriores e planos de sprint preservam contexto histórico; não devem ser usados isoladamente para inferir o estado atual da main.
