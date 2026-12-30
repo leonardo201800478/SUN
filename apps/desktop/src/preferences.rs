@@ -19,6 +19,7 @@ pub struct Preferences {
     pub audio_volume: u8,
     pub audio_muted: bool,
     pub audio_fm_mode: String,
+    pub audio_fm_gain_percent: u16,
     pub audio_transfer_curve: String,
     pub audio_channel_enabled: [bool; 4],
     pub audio_high_pass_enabled: bool,
@@ -74,6 +75,7 @@ impl Default for Preferences {
             audio_volume: 85,
             audio_muted: false,
             audio_fm_mode: "auto".to_owned(),
+            audio_fm_gain_percent: 100,
             audio_transfer_curve: "ares_v148".to_owned(),
             audio_channel_enabled: [true; 4],
             audio_high_pass_enabled: true,
@@ -147,6 +149,12 @@ impl Preferences {
                 preferences.audio_muted = value == "true";
             } else if key == "audio_fm_mode" && matches!(value, "off" | "auto" | "on") {
                 preferences.audio_fm_mode = value.to_owned();
+            } else if key == "audio_fm_gain_percent" {
+                if let Ok(parsed) = value.parse::<u16>()
+                    && (50..=200).contains(&parsed)
+                {
+                    preferences.audio_fm_gain_percent = parsed;
+                }
             } else if key == "audio_transfer_curve"
                 && matches!(
                     value,
@@ -253,7 +261,7 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
@@ -265,6 +273,7 @@ impl Preferences {
             self.audio_volume,
             self.audio_muted,
             self.audio_fm_mode,
+            self.audio_fm_gain_percent,
             self.audio_transfer_curve,
             self.audio_channel_enabled[0],
             self.audio_channel_enabled[1],
@@ -331,6 +340,7 @@ impl Preferences {
             volume_percent: self.audio_volume,
             muted: self.audio_muted,
             fm_mode: self.audio_fm_mode.clone(),
+            fm_gain_percent: self.audio_fm_gain_percent,
             transfer_curve: self.audio_transfer_curve.clone(),
             channel_enabled: self.audio_channel_enabled,
             high_pass_enabled: self.audio_high_pass_enabled,

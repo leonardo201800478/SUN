@@ -29,6 +29,8 @@ pub struct AudioDspSettings {
     pub muted: bool,
     /// YM2413 (OPLL) FM Sound Unit mode: `"off"`, `"auto"`, or `"on"`.
     pub fm_mode: String,
+    /// Relative FM mix gain percentage (50..=200; 100 = 1.0x).
+    pub fm_gain_percent: u16,
     /// `"ares_v148"`, `"sn76489_2db_unipolar"`, or `"sn76489_2db_bipolar"`.
     pub transfer_curve: String,
     /// Individual host-side channel enable flags: [Tone0, Tone1, Tone2, Noise].
@@ -48,6 +50,7 @@ impl Default for AudioDspSettings {
             volume_percent: 85,
             muted: false,
             fm_mode: "auto".to_owned(),
+            fm_gain_percent: 100,
             transfer_curve: "ares_v148".to_owned(),
             channel_enabled: [true; 4],
             high_pass_enabled: true,
@@ -204,6 +207,7 @@ pub fn create_sms1_session_with_audio_policy(
             session.set_fm_force_output(false);
         }
     }
+    let _ = session.set_fm_gain(f32::from(dsp.fm_gain_percent.clamp(50, 200)) / 100.0);
     Ok(session)
 }
 

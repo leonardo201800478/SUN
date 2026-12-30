@@ -67,6 +67,7 @@ export component MainWindow inherits Window {
     in-out property <int> audio-volume: 85;
     in-out property <bool> audio-muted: false;
     in-out property <string> audio-fm-mode: "auto";
+    in-out property <int> audio-fm-gain: 100;
     in-out property <string> audio-transfer-curve: "ares_v148";
     in-out property <bool> audio-channel-0: true;
     in-out property <bool> audio-channel-1: true;
@@ -243,7 +244,9 @@ export component MainWindow inherits Window {
                     audio-enabled: root.audio-enabled;
                     audio-volume: root.audio-volume;
                     audio-muted: root.audio-muted;
+                    session-active: root.session-ready;
                     audio-fm-mode: root.audio-fm-mode;
+                    audio-fm-gain: root.audio-fm-gain;
                     audio-transfer-curve: root.audio-transfer-curve;
                     audio-channel-0: root.audio-channel-0;
                     audio-channel-1: root.audio-channel-1;

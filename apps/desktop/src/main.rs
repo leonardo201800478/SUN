@@ -760,6 +760,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     &format!("Som FM (YM2413) alterado para: {label}."),
                 );
             }
+            CommandId::SetAudioFmGain(percent) => {
+                command_preferences.borrow_mut().audio_fm_gain_percent = percent;
+                apply_audio_dsp_change(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_worker.borrow().as_ref(),
+                    &format!("Ganho FM (YM2413) ajustado ao vivo para {percent}%."),
+                );
+            }
             CommandId::SetAudioTransferCurve(curve) => {
                 command_preferences.borrow_mut().audio_transfer_curve = curve.clone();
                 apply_audio_dsp_change(
@@ -1951,6 +1960,7 @@ fn apply_audio_dsp_to_window(window: &MainWindow, preferences: &Preferences) {
     window.set_audio_volume(i32::from(preferences.audio_volume));
     window.set_audio_muted(preferences.audio_muted);
     window.set_audio_fm_mode(preferences.audio_fm_mode.clone().into());
+    window.set_audio_fm_gain(i32::from(preferences.audio_fm_gain_percent));
     window.set_audio_transfer_curve(preferences.audio_transfer_curve.clone().into());
     window.set_audio_channel_0(preferences.audio_channel_enabled[0]);
     window.set_audio_channel_1(preferences.audio_channel_enabled[1]);

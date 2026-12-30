@@ -2295,8 +2295,8 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
         )
         .map_err(PsgPcmPipelineError::Transfer)?;
 
-        // Linear YM2413 integer DAC sum normalization (9 channels * ~256 peak -> 1/2048 scale).
-        const YM2413_DIGITAL_SCALE: f32 = 1.0 / 2048.0;
+        // Linear YM2413 integer DAC sum normalization (balanced with PSG with safe headroom).
+        const YM2413_DIGITAL_SCALE: f32 = 1.0 / 1024.0;
         let mut peak = 0.0f32;
         let mut sum_sq = 0.0f64;
 
@@ -2636,12 +2636,12 @@ mod psg_pcm_pipeline_tests {
         assert_eq!(rep.output_frames, 4);
         // Mode 0: PSG only -> bit-identical to PSG-only pipeline.
         assert_eq!(hybrid_out[0], psg_only_out[0]);
-        // Mode 1: FM only -> -512 / 2048 = -0.25.
-        assert!((hybrid_out[1] - (-0.25)).abs() < 1e-6);
+        // Mode 1: FM only -> -512 / 1024 = -0.50.
+        assert!((hybrid_out[1] - (-0.5)).abs() < 1e-6);
         // Mode 2: Muted -> exact 0.0.
         assert_eq!(hybrid_out[2], 0.0);
-        // Mode 3: Hybrid -> PSG + (-256 / 2048 = -0.125).
-        assert!((hybrid_out[3] - (psg_only_out[3] - 0.125)).abs() < 1e-6);
+        // Mode 3: Hybrid -> PSG + (-256 / 1024 = -0.25).
+        assert!((hybrid_out[3] - (psg_only_out[3] - 0.25)).abs() < 1e-6);
 
         // Chunk invariance: split 4 samples into [1, 3] and verify identical PCM.
         let mut chunked_pipe =
