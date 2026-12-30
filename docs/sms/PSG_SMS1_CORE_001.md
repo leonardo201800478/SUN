@@ -1,3 +1,7 @@
+> **Nota de escopo — 30/12/2026:** a autorização de write PSG é definida para SMS1_NTSC_JAPAN, mas o contexto runtime atualmente hardcodeia identidade SMS1 para todos os perfis. Portanto, não há evidência de isolamento contra sessões SMS2/Export/Brazil/PAL até correção do contexto. A admissão de software não é prova de identidade física. Ver [auditoria de identidade/clock](../architecture/SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md).
+
+---
+
 > **Atualização de estado — 30/12/2026 (PR #2244):** a sessão de áudio desktop, DSP/resampling e worker WASAPI estão conectados para o caminho de captura PSG já disponível. O perfil de software `SMS1_NTSC_JAPAN` admite writes PSG na janela low-byte `$40-$7F` por registry separado de software-compatibility. Essa autorização não é admissão de hardware físico nem prova de compatibilidade de todo o catálogo. Use [SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md](SMS_RUNTIME_AUDIO_SESSION_COMPOSITION_001.md) para o pipeline host e [PSG_SMS1_001.md](PSG_SMS1_001.md) para os limites de write admission.
 
 ---
