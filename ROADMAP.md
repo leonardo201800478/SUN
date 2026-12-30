@@ -16,12 +16,13 @@
 
 # Prioridades vigentes após as integrações de 30/12/2026
 
-1. **Z80 F2 / E7:** concluir cobertura ampliada e fechar os critérios de E7 antes de liberar E8, ZEXDOC ou ZEXALL. F1 está concluída somente na fatia delimitada pela PR #2223.
-2. **YM2413 V2:** desenvolver o core independente no workspace, com vetores e benchmarks determinísticos. A integração no runtime exige contrato por perfil para clock/timestamp, portas, causalidade CHRONOS, composição PSG/FM, snapshot/replay e validação de saída. PR #2134 não é integração funcional.
-3. **SMS gameplay:** executar e registrar testes representativos com ROMs locais autorizadas, perfis e mappers explícitos. O probe 2048-SMS é evidência pontual, não compatibilidade geral; Kenseiden e Road Rash precisam de reexecução no estado atual.
-4. **VDP:** manter 315-5124/315-5246 separados; concluir diferenciais de máscaras/flags/sprites. Zoom horizontal permanece bloqueado (SMS1 UNKNOWN; SMS2 documentado, ainda não implementado no renderer). H/V live, raster IRQ e mid-scanline timing exigem contrato/evidência próprios.
-5. **Performance:** medir workloads reais e perfis de gargalo no SHA atual. Não usar NOP/probes sintéticos como FPS de gameplay; otimizar somente gargalos medidos.
-6. **Estabilização do SMS:** consolidar BIOS/mapper/GUI/áudio, determinismo e replay antes de ampliar para SG-1000.
+1. **Isolamento de perfil e clock:** corrigir o hardcode de ProfileIdentity/DeviceModelIdentity SMS1 em todos os perfis; provar que SMS2/Export/Brazil/PAL não herdam o registry SMS1. Definir evidência para a razão CHRONOS por perfil antes de afirmar clock regional correto.
+2. **Z80 F2 / E7:** concluir cobertura ampliada e fechar os critérios de E7 antes de liberar E8, ZEXDOC ou ZEXALL. F1 está concluída somente na fatia delimitada pela PR #2223.
+3. **YM2413 V2:** desenvolver o core independente no workspace, com vetores e benchmarks determinísticos. A integração no runtime exige contrato por perfil para clock/timestamp, portas, causalidade CHRONOS, composição PSG/FM, snapshot/replay e validação de saída. PR #2134 não é integração funcional.
+4. **SMS gameplay:** executar e registrar testes representativos com ROMs locais autorizadas, perfis e mappers explícitos. O probe 2048-SMS é evidência pontual, não compatibilidade geral; Kenseiden e Road Rash precisam de reexecução no estado atual.
+5. **VDP:** manter 315-5124/315-5246 separados; concluir diferenciais de máscaras/flags/sprites. Zoom horizontal permanece bloqueado (SMS1 UNKNOWN; SMS2 documentado, ainda não implementado no renderer). H/V live, raster IRQ e mid-scanline timing exigem contrato/evidência próprios.
+6. **Performance:** medir workloads reais e perfis de gargalo no SHA atual. Não usar NOP/probes sintéticos como FPS de gameplay; otimizar somente gargalos medidos.
+7. **Estabilização do SMS:** consolidar BIOS/mapper/GUI/áudio, determinismo e replay antes de ampliar para SG-1000.
 
 ## Arquivo de checkpoints históricos
 
