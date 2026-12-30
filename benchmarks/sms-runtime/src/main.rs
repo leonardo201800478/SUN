@@ -1236,7 +1236,6 @@ fn build_report(
     output
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::{
