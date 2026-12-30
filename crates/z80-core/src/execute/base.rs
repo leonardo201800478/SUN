@@ -203,8 +203,7 @@ pub(crate) fn dispatch_m1_t4(
 
     if absolute_call {
         let condition_taken = opcode == 0xCD
-            || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f)
-                == Some(true);
+            || crate::base_decode::jump_condition(opcode, cpu.architectural_state.f) == Some(true);
         cpu.registers.pc = next_pc;
         cpu.registers.r = m1.refresh_after_m1;
         cpu.execution = Execution::MemoryRead(MemoryReadState {
@@ -806,7 +805,10 @@ mod tests {
         ];
         for (opcode, flags, taken) in cases {
             let mut cpu = cpu_with_registers(
-                Z80Registers { sp: 0xD000, ..Z80Registers::default() },
+                Z80Registers {
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                },
                 flags,
             );
             assert_eq!(
