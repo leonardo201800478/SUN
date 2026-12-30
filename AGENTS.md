@@ -51,7 +51,7 @@
 
 ## Gates e estado
 
-R0, R1, R2, R4 e R5 estão aprovados/encerrados conforme seus documentos; R3 foi encerrado sem candidato selecionado. As limitações residuais aceitas permanecem registradas. A primeira fatia técnica CHRONOS/Z80 não equivale à máquina SMS integrada; F2 permanece pendente até CPU, barramento/memória/cartucho, VDP, PSG e CHRONOS operarem integrados e validados.
+R0, R1, R2, R4 e R5 permanecem conforme seus documentos normativos; R3 foi encerrado sem candidato selecionado. A PR #2223 integrou a primeira fatia executável Z80/CHRONOS/Bus/SMS, e PRs #2240/#2243/#2244 ampliaram compatibilidade SMS1, VDP/regiões/mappers/SMS2 e áudio PSG/DSP. F1 é uma fatia limitada concluída; F2/cobertura ampliada e gameplay representativo permanecem separados. Não usar checkpoints anteriores como status atual.
 
 Nenhum código de produção deve ignorar os contratos e gates aprovados. Consulte os documentos normativos antes de alterar CHRONOS.
 
