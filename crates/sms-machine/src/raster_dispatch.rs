@@ -219,9 +219,8 @@ impl SmsMachine {
         {
             return Err(VdpRasterDispatchError::IdentityMismatch);
         }
-        if self.vdp.part_number() != VdpPartNumber::Sms3155124
-            || cursor.region != VdpRegion::Ntsc
-            || cursor.display_height != DisplayHeight::Lines192
+        if self.vdp.part_number() == VdpPartNumber::Sms3155124
+            && cursor.display_height != DisplayHeight::Lines192
         {
             return Err(VdpRasterDispatchError::SoftwareRasterUnsupportedVdp);
         }
@@ -257,8 +256,8 @@ impl SmsMachine {
         {
             return Err(VdpRasterDispatchError::SoftwareRasterProfileMismatch);
         }
-        if self.vdp.part_number() != VdpPartNumber::Sms3155124
-            || cursor.display_height != DisplayHeight::Lines192
+        if self.vdp.part_number() == VdpPartNumber::Sms3155124
+            && cursor.display_height != DisplayHeight::Lines192
         {
             return Err(VdpRasterDispatchError::SoftwareRasterUnsupportedVdp);
         }
