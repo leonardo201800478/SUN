@@ -86,7 +86,7 @@ impl CartridgeImage {
     /// Read a complete file into process-owned memory. This is a host lifecycle
     /// operation and must be called before emulated execution begins.
     pub fn read_file(path: impl AsRef<Path>) -> Result<Self, CartridgeImageLoadError> {
-        const MAX_SMS_CARTRIDGE_BYTES: u64 = 0x10_0000;
+        const MAX_SMS_CARTRIDGE_BYTES: u64 = 0x40_0000;
         let path = path.as_ref();
         let mut file = fs::File::open(path).map_err(CartridgeImageLoadError::Io)?;
         let expected = file.metadata().map_err(CartridgeImageLoadError::Io)?.len();

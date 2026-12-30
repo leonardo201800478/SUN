@@ -86,6 +86,16 @@ pub enum SmsCartridgeMapping {
     Codemasters,
     /// Korean mapper (fixed slots 0-1, switchable slot 2 via $A000).
     Korean,
+    /// MSX / Zemina 8 KiB mapper ($0000-$0003).
+    Msx,
+    /// Nemesis (MSX 8 KiB variant with last bank at $0000-$1FFF).
+    Nemesis,
+    /// Janggun 8 KiB mapper ($4000/$6000/$8000/$A000 + $FFFE/$FFFF).
+    Janggun,
+    /// 4 PAK All Action mapper ($3FFE/$7FFF/$BFFF).
+    FourPak,
+    /// Korean multi-cartridge mapper family (11 Gearsystem variants).
+    KoreanMultiCart(sun_sms_memory::KoreanMultiCartVariant),
 }
 
 /// Complete explicit input required to compose one SMS runtime session.
@@ -339,6 +349,14 @@ impl SmsRuntime {
                 let image = media.into_image();
                 match (mapper, cartridge_sram) {
                     (SmsSoftwareMapper::Codemasters, _) => Cartridge::new_codemasters_image(image),
+                    (SmsSoftwareMapper::Korean, _) => Cartridge::new_korean_image(image),
+                    (SmsSoftwareMapper::Msx, _) => Cartridge::new_msx_image(image),
+                    (SmsSoftwareMapper::Nemesis, _) => Cartridge::new_nemesis_image(image),
+                    (SmsSoftwareMapper::Janggun, _) => Cartridge::new_janggun_image(image),
+                    (SmsSoftwareMapper::FourPak, _) => Cartridge::new_fourpak_image(image),
+                    (SmsSoftwareMapper::KoreanMultiCart(variant), _) => {
+                        Cartridge::new_korean_multicart_image(image, variant)
+                    }
                     (SmsSoftwareMapper::SegaExtended, Some(sram_size)) => {
                         Cartridge::new_sega_image_with_sram(
                             image,
@@ -494,35 +512,49 @@ impl SmsRuntime {
         let psg = SmsPsg::new(config.psg_initial_state).map_err(SmsRuntimeSessionError::Psg)?;
 
         let image = media.into_image();
-        let cartridge = match config.cartridge_mapping {
-            SmsCartridgeMapping::Linear => {
-                Cartridge::new_linear_image(image).map_err(SmsRuntimeSessionError::Cartridge)?
-            }
-            SmsCartridgeMapping::SegaMapper {
-                initial_banks,
-                initial_control,
-                revision,
-            } => Cartridge::new_sega_image(image, initial_banks, initial_control, revision)
+        let cartridge =
+            match config.cartridge_mapping {
+                SmsCartridgeMapping::Linear => {
+                    Cartridge::new_linear_image(image).map_err(SmsRuntimeSessionError::Cartridge)?
+                }
+                SmsCartridgeMapping::SegaMapper {
+                    initial_banks,
+                    initial_control,
+                    revision,
+                } => Cartridge::new_sega_image(image, initial_banks, initial_control, revision)
+                    .map_err(SmsRuntimeSessionError::Cartridge)?,
+                SmsCartridgeMapping::SegaMapperWithSram {
+                    initial_banks,
+                    initial_control,
+                    revision,
+                    sram_size,
+                } => Cartridge::new_sega_image_with_sram(
+                    image,
+                    initial_banks,
+                    initial_control,
+                    revision,
+                    sram_size,
+                )
                 .map_err(SmsRuntimeSessionError::Cartridge)?,
-            SmsCartridgeMapping::SegaMapperWithSram {
-                initial_banks,
-                initial_control,
-                revision,
-                sram_size,
-            } => Cartridge::new_sega_image_with_sram(
-                image,
-                initial_banks,
-                initial_control,
-                revision,
-                sram_size,
-            )
-            .map_err(SmsRuntimeSessionError::Cartridge)?,
-            SmsCartridgeMapping::Codemasters => Cartridge::new_codemasters_image(image)
-                .map_err(SmsRuntimeSessionError::Cartridge)?,
-            SmsCartridgeMapping::Korean => {
-                Cartridge::new_korean_image(image).map_err(SmsRuntimeSessionError::Cartridge)?
-            }
-        };
+                SmsCartridgeMapping::Codemasters => Cartridge::new_codemasters_image(image)
+                    .map_err(SmsRuntimeSessionError::Cartridge)?,
+                SmsCartridgeMapping::Korean => {
+                    Cartridge::new_korean_image(image).map_err(SmsRuntimeSessionError::Cartridge)?
+                }
+                SmsCartridgeMapping::Msx => {
+                    Cartridge::new_msx_image(image).map_err(SmsRuntimeSessionError::Cartridge)?
+                }
+                SmsCartridgeMapping::Nemesis => Cartridge::new_nemesis_image(image)
+                    .map_err(SmsRuntimeSessionError::Cartridge)?,
+                SmsCartridgeMapping::Janggun => Cartridge::new_janggun_image(image)
+                    .map_err(SmsRuntimeSessionError::Cartridge)?,
+                SmsCartridgeMapping::FourPak => Cartridge::new_fourpak_image(image)
+                    .map_err(SmsRuntimeSessionError::Cartridge)?,
+                SmsCartridgeMapping::KoreanMultiCart(variant) => {
+                    Cartridge::new_korean_multicart_image(image, variant)
+                        .map_err(SmsRuntimeSessionError::Cartridge)?
+                }
+            };
 
         let memory = SmsMemory::new(cartridge, config.memory_control, config.initial_system_ram);
         let machine = SmsMachine::new_with_architectural_state(

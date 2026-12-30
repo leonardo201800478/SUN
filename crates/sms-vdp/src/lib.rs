@@ -748,11 +748,25 @@ impl SmsVdp {
     /// does not choose a raster boundary, advance time, or infer pixel timing.
     /// Existing status flags remain set until the status port is read.
     pub fn latch_sprite_scanline_status(&mut self, observation: &VdpComposedScanline) {
-        self.sprite_collision |= observation.sprite_collision;
-        if observation.sprite_overflow && !self.sprite_overflow {
-            self.sprite_overflow_index = observation.sprite_overflow_index.unwrap_or(0) & 0x1F;
+        self.latch_sprite_flags(
+            observation.sprite_collision,
+            observation.sprite_overflow,
+            observation.sprite_overflow_index,
+        );
+    }
+
+    /// Latch sprite collision and overflow flags directly (used by both Mode 4 and TMS9918A).
+    pub fn latch_sprite_flags(
+        &mut self,
+        sprite_collision: bool,
+        sprite_overflow: bool,
+        sprite_overflow_index: Option<u8>,
+    ) {
+        self.sprite_collision |= sprite_collision;
+        if sprite_overflow && !self.sprite_overflow {
+            self.sprite_overflow_index = sprite_overflow_index.unwrap_or(0) & 0x1F;
         }
-        self.sprite_overflow |= observation.sprite_overflow;
+        self.sprite_overflow |= sprite_overflow;
     }
 
     /// Set the line interrupt flag at a caller-owned VDP boundary.

@@ -809,7 +809,6 @@ impl SmsMachine {
     fn is_admitted_software_rom_no_effect_write(&self, address: u16) -> bool {
         if !self.is_sms1_software_compatibility_context()
             || self.pending_mapper_write_authorization.is_some()
-            || address > CARTRIDGE_ADDRESS_END
         {
             return false;
         }
@@ -823,13 +822,25 @@ impl SmsMachine {
         let Some(cartridge) = self.memory.cartridge_opt() else {
             return false;
         };
+        if (0xFFFC..=0xFFFF).contains(&address)
+            && !matches!(
+                cartridge.mapper_kind(),
+                sun_sms_memory::MapperKind::Linear | sun_sms_memory::MapperKind::Sega
+            )
+        {
+            return true;
+        }
+        if address > CARTRIDGE_ADDRESS_END {
+            return false;
+        }
         match cartridge.sega_control() {
             Some(control) => {
                 // Retail mask-ROM cartridges are immutable regardless of $FFFC bit 7.
                 // Slot 2 ($8000-$BFFF) with bit 3 set routes to the cartridge SRAM authorization path.
                 !(address >= 0x8000 && control & 0x08 != 0)
             }
-            // Linear ROM cartridge: entire $0000-$BFFF window is immutable read-only ROM.
+            // Non-Sega ROM cartridges (Linear, Codemasters, Korean, MSX, Nemesis, Janggun, 4PAK):
+            // writes in $0000-$BFFF route directly through SmsMemory::write at the commit boundary.
             None => true,
         }
     }
@@ -3658,6 +3669,16 @@ impl SmsMachine {
         observation: &sun_sms_vdp::VdpComposedScanline,
     ) {
         self.vdp.latch_sprite_scanline_status(observation);
+    }
+
+    pub fn latch_vdp_sprite_flags(
+        &mut self,
+        sprite_collision: bool,
+        sprite_overflow: bool,
+        sprite_overflow_index: Option<u8>,
+    ) {
+        self.vdp
+            .latch_sprite_flags(sprite_collision, sprite_overflow, sprite_overflow_index);
     }
     pub const fn psg(&self) -> &SmsPsg {
         &self.psg
