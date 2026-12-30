@@ -286,7 +286,7 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nroms_directory={}\nsave_state_directory={}\nsram_directory={}\ncontrols_directory={}\nshaders_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
@@ -825,10 +825,16 @@ mod tests {
     }
 
     #[test]
+    #[test]
     fn directory_preferences_parse_and_update_by_stable_key() {
-        let mut preferences = Preferences::parse(
-            "roms_directory=D:\\\\ROMs\\nsave_state_directory=D:\\\\States\\nsram_directory=D:\\\\Saves\\ncontrols_directory=D:\\\\Controls\\nshaders_directory=D:\\\\Shaders\\nfirmware_directory=D:\\\\BIOS\\n",
-        );
+        let mut preferences = Preferences::parse(concat!(
+            "roms_directory=D:\\ROMs\n",
+            "save_state_directory=D:\\States\n",
+            "sram_directory=D:\\Saves\n",
+            "controls_directory=D:\\Controls\n",
+            "shaders_directory=D:\\Shaders\n",
+            "firmware_directory=D:\\BIOS\n",
+        ));
         assert_eq!(preferences.directory("roms"), Some(r"D:\ROMs"));
         assert_eq!(preferences.directory("bios"), Some(r"D:\BIOS"));
         assert_eq!(preferences.directory("save_states"), Some(r"D:\States"));
