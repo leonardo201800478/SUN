@@ -825,7 +825,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn directory_preferences_parse_and_update_by_stable_key() {
         let mut preferences = Preferences::parse(concat!(
             "roms_directory=D:\\ROMs\n",
