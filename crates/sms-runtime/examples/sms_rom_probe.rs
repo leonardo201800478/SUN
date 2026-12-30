@@ -505,7 +505,6 @@ fn save_ppm(
     Ok(path)
 }
 
-
 #[cfg(test)]
 mod scripted_input_tests {
     use super::{SmsControllerInput, scripted_input};
