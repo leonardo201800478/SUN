@@ -31,17 +31,18 @@ use firmware_manager::{
     available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
     format_scan_report, resolve_selected_firmware_boot_mode,
 };
-use input::KeyboardInput;
+use input::{ControllerSnapshot, KeyboardInput, combine_sms_controller_input};
 use media::load_rom;
 use preferences::{
     Preferences, clear_firmware_scan_cache, load_firmware_scan_cache, save_firmware_scan_cache,
 };
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use sun_host_sdl3::{GamepadButton, GamepadDeviceInfo, GamepadHotplugEvent, Sdl3GamepadHost};
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
 use sun_sms_runtime::{
-    ProfileMetric, ProfileSnapshot, SmsMachinePerformanceCounters, SmsRuntimeCompletedFrame,
-    SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
+    ProfileMetric, ProfileSnapshot, SmsControllerInput, SmsMachinePerformanceCounters,
+    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
 };
 use telemetry::{ObservabilityConfig, OperationalLog};
 use video_presenter::WgpuFramePresenter;
@@ -70,6 +71,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let window = MainWindow::new()?;
     apply_keyboard_mapping(&window, &preferences.borrow());
     let keyboard = Rc::new(RefCell::new(KeyboardInput::default()));
+    let controls_state = Rc::new(RefCell::new(ControlsManagerState::init()));
+    sync_controls_panel(&window, &preferences.borrow(), &controls_state.borrow());
     let loaded_media = Rc::new(RefCell::new(None::<SmsRuntimeMedia>));
     let initial_firmware_entries =
         load_firmware_scan_cache(&preferences.borrow().firmware_directory);
@@ -158,6 +161,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let command_presenter = Rc::clone(&video_presenter);
     let command_worker = Rc::clone(&session_worker);
     let command_keyboard = Rc::clone(&keyboard);
+    let command_controls = Rc::clone(&controls_state);
     let command_firmware_entries = Arc::clone(&firmware_entries);
     let command_firmware_generation = Arc::clone(&firmware_scan_generation);
     window.on_command_requested(move |raw_command| {
@@ -850,19 +854,193 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
             }
+            CommandId::SelectControlsPlayer(player) => {
+                {
+                    let mut controls = command_controls.borrow_mut();
+                    controls.active_player = player;
+                    controls.capture = None;
+                }
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
+            }
+            CommandId::SetControlsSource { player, source } => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    if player == 1 {
+                        prefs.player1_input_source = source.clone();
+                    } else {
+                        prefs.player2_input_source = source.clone();
+                    }
+                    let _ = prefs.save();
+                }
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
+                window.set_status_text(
+                    format!("Dispositivo do Jogador {player} alterado para '{source}'.").into(),
+                );
+            }
+            CommandId::BeginGamepadCapture { player, action } => {
+                {
+                    let mut controls = command_controls.borrow_mut();
+                    controls.active_player = player;
+                    controls.capture = Some((player, action.clone()));
+                }
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
+                window.set_status_text(
+                    format!(
+                        "Aguardando botão no gamepad para '{}' (Jogador {player})…",
+                        action_display_name(&action)
+                    )
+                    .into(),
+                );
+            }
+            CommandId::CancelGamepadCapture => {
+                command_controls.borrow_mut().capture = None;
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
+                window.set_status_text("Captura de botão cancelada.".into());
+            }
+            CommandId::SetGamepadLeftStick { player, enabled } => {
+                let devices = command_controls.borrow().devices();
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    let source = if player == 1 {
+                        prefs.player1_input_source.clone()
+                    } else {
+                        prefs.player2_input_source.clone()
+                    };
+                    if let Some(dev) = resolve_player_gamepad(&source, player, &devices) {
+                        prefs
+                            .gamepad_mapping_for_profile_mut(&dev.profile_key())
+                            .use_left_stick = enabled;
+                    } else if player == 1 {
+                        prefs.player1_gamepad.use_left_stick = enabled;
+                    } else {
+                        prefs.player2_gamepad.use_left_stick = enabled;
+                    }
+                    let _ = prefs.save();
+                }
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
+            }
+            CommandId::SetGamepadDeadzone { player, percent } => {
+                let devices = command_controls.borrow().devices();
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    let source = if player == 1 {
+                        prefs.player1_input_source.clone()
+                    } else {
+                        prefs.player2_input_source.clone()
+                    };
+                    if let Some(dev) = resolve_player_gamepad(&source, player, &devices) {
+                        prefs
+                            .gamepad_mapping_for_profile_mut(&dev.profile_key())
+                            .deadzone_percent = percent;
+                    } else if player == 1 {
+                        prefs.player1_gamepad.deadzone_percent = percent;
+                    } else {
+                        prefs.player2_gamepad.deadzone_percent = percent;
+                    }
+                    let _ = prefs.save();
+                }
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
+            }
+            CommandId::ResetGamepadMapping(player) => {
+                let devices = command_controls.borrow().devices();
+                let label = {
+                    let mut prefs = command_preferences.borrow_mut();
+                    let source = if player == 1 {
+                        prefs.player1_input_source.clone()
+                    } else {
+                        prefs.player2_input_source.clone()
+                    };
+                    let name = if let Some(dev) = resolve_player_gamepad(&source, player, &devices)
+                    {
+                        prefs.reset_gamepad_profile(&dev.profile_key());
+                        dev.name.clone()
+                    } else {
+                        if player == 1 {
+                            prefs.player1_gamepad = input::GamepadMapping::default();
+                        } else {
+                            prefs.player2_gamepad = input::GamepadMapping::default();
+                        }
+                        format!("Jogador {player}")
+                    };
+                    let _ = prefs.save();
+                    name
+                };
+                command_controls.borrow_mut().capture = None;
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
+                window.set_status_text(
+                    format!("Mapeamento padrão restaurado para '{label}'.").into(),
+                );
+            }
+            CommandId::RescanGamepads => {
+                {
+                    let mut controls = command_controls.borrow_mut();
+                    if let Some(sdl) = controls.sdl.as_mut() {
+                        let _ = sdl.poll();
+                    }
+                }
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
+                window.set_status_text("Lista de gamepads SDL3 atualizada.".into());
+            }
 
         }
     });
 
     let weak_window = window.as_weak();
     let input_state = Rc::clone(&keyboard);
+    let input_controls = Rc::clone(&controls_state);
+    let input_preferences = Rc::clone(&preferences);
     let input_worker = Rc::clone(&session_worker);
     window.on_key_pressed(move |action| {
         let changed = input_state.borrow_mut().set(action.as_str(), true);
         if changed {
-            let snapshot = input_state.borrow().snapshot();
+            let mut controls = input_controls.borrow_mut();
+            let devices = controls.devices();
+            let p1_source = input_preferences.borrow().player1_input_source.clone();
+            let kb = if player1_keyboard_active(&p1_source, &devices) {
+                input_state.borrow().snapshot()
+            } else {
+                ControllerSnapshot::default()
+            };
+            let combined = combine_sms_controller_input(
+                kb,
+                controls.last_p1_gamepad,
+                controls.last_p2_gamepad,
+            );
+            controls.last_sent_input = combined;
             if let Some(worker) = input_worker.borrow().as_ref() {
-                worker.set_controller_input(snapshot.into());
+                worker.set_controller_input(combined);
             }
         }
         if let Some(window) = weak_window.upgrade() {
@@ -872,13 +1050,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let weak_window = window.as_weak();
     let input_state = Rc::clone(&keyboard);
+    let input_controls = Rc::clone(&controls_state);
+    let input_preferences = Rc::clone(&preferences);
     let input_worker = Rc::clone(&session_worker);
     window.on_key_released(move |action| {
         let changed = input_state.borrow_mut().set(action.as_str(), false);
         if changed {
-            let snapshot = input_state.borrow().snapshot();
+            let mut controls = input_controls.borrow_mut();
+            let devices = controls.devices();
+            let p1_source = input_preferences.borrow().player1_input_source.clone();
+            let kb = if player1_keyboard_active(&p1_source, &devices) {
+                input_state.borrow().snapshot()
+            } else {
+                ControllerSnapshot::default()
+            };
+            let combined = combine_sms_controller_input(
+                kb,
+                controls.last_p1_gamepad,
+                controls.last_p2_gamepad,
+            );
+            controls.last_sent_input = combined;
             if let Some(worker) = input_worker.borrow().as_ref() {
-                worker.set_controller_input(snapshot.into());
+                worker.set_controller_input(combined);
             }
         }
         if let Some(window) = weak_window.upgrade() {
@@ -933,12 +1126,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let poll_telemetry = Rc::clone(&gui_telemetry);
     let poll_log = Rc::clone(&operational_log);
     let poll_preferences = Rc::clone(&preferences);
+    let poll_keyboard = Rc::clone(&keyboard);
+    let poll_controls = Rc::clone(&controls_state);
     let poll_firmware_entries = Arc::clone(&firmware_entries);
     let poll_config = observability_config;
     let weak_window = window.as_weak();
     let ui_timer = Timer::default();
     ui_timer.start(TimerMode::Repeated, Duration::from_millis(5), move || {
         let Some(window) = weak_window.upgrade() else { return; };
+
+        {
+            let worker_ref = poll_worker.borrow();
+            poll_sdl3_controls_tick(
+                &window,
+                &poll_preferences,
+                &poll_keyboard,
+                &poll_controls,
+                worker_ref.as_ref(),
+            );
+        }
+
         let mut worker_borrow = poll_worker.borrow_mut();
         let Some(worker) = worker_borrow.as_ref() else { return; };
 
@@ -1756,6 +1963,354 @@ fn apply_audio_dsp_change(
         window.set_status_text(format!("Preferência DSP não salva: {error}").into());
     } else {
         window.set_status_text(message.into());
+    }
+}
+
+struct ControlsManagerState {
+    sdl: Option<Sdl3GamepadHost>,
+    sdl_error: Option<String>,
+    active_player: u8,
+    capture: Option<(u8, String)>,
+    last_p1_gamepad: ControllerSnapshot,
+    last_p2_gamepad: ControllerSnapshot,
+    last_sent_input: SmsControllerInput,
+    last_pause_pressed: bool,
+    hud_notice_until: Option<Instant>,
+}
+
+impl ControlsManagerState {
+    fn init() -> Self {
+        let (sdl, sdl_error) = match Sdl3GamepadHost::init() {
+            Ok(host) => (Some(host), None),
+            Err(error) => (None, Some(error)),
+        };
+        Self {
+            sdl,
+            sdl_error,
+            active_player: 1,
+            capture: None,
+            last_p1_gamepad: ControllerSnapshot::default(),
+            last_p2_gamepad: ControllerSnapshot::default(),
+            last_sent_input: SmsControllerInput::default(),
+            last_pause_pressed: false,
+            hud_notice_until: None,
+        }
+    }
+
+    fn devices(&self) -> Vec<GamepadDeviceInfo> {
+        self.sdl
+            .as_ref()
+            .map(Sdl3GamepadHost::devices)
+            .unwrap_or_default()
+    }
+}
+
+fn action_display_name(action: &str) -> &'static str {
+    match action {
+        "up" => "Cima",
+        "down" => "Baixo",
+        "left" => "Esquerda",
+        "right" => "Direita",
+        "button1" => "Botão 1",
+        "button2" => "Botão 2",
+        "pause" => "PAUSE (NMI)",
+        _ => "Ação",
+    }
+}
+
+/// Resolve the active gamepad device for `player`.
+///
+/// In `"Automático"`, `devices` is already ordered by Windows priority
+/// (lowest OS player index first), so P1 receives the highest-priority
+/// plugged-in controller and P2 receives the second.
+fn resolve_player_gamepad<'a>(
+    source: &str,
+    player: u8,
+    devices: &'a [GamepadDeviceInfo],
+) -> Option<&'a GamepadDeviceInfo> {
+    match source {
+        "Desativado" | "Teclado" => None,
+        "Automático" => devices.get(usize::from(player.saturating_sub(1))),
+        selected => devices
+            .iter()
+            .find(|d| d.display_label() == selected || d.name == selected),
+    }
+}
+
+/// In `"Automático"`, the highest-priority plugged-in Windows gamepad takes
+/// precedence over the keyboard; keyboard is used only when `"Teclado"` is
+/// explicitly selected or when no gamepad is connected in `"Automático"`.
+fn player1_keyboard_active(source: &str, devices: &[GamepadDeviceInfo]) -> bool {
+    match source {
+        "Teclado" => true,
+        "Automático" => devices.is_empty(),
+        _ => false,
+    }
+}
+
+fn sync_controls_panel(
+    window: &MainWindow,
+    preferences: &Preferences,
+    controls: &ControlsManagerState,
+) {
+    let devices = controls.devices();
+
+    let status = if let Some(error) = &controls.sdl_error {
+        format!("SDL3 indisponível ({error}) · usando teclado")
+    } else if devices.is_empty() {
+        "SDL3 HIDAPI ativo · nenhum gamepad conectado (Automático → Teclado)".to_owned()
+    } else if devices.len() == 1 {
+        format!("SDL3 HIDAPI ativo · prioridade #1: {}", devices[0].name)
+    } else {
+        format!(
+            "SDL3 HIDAPI ativo · {} controles (#1: {})",
+            devices.len(),
+            devices[0].name
+        )
+    };
+    window.set_controls_sdl_status(status.into());
+
+    let player = controls.active_player;
+    window.set_controls_active_player(i32::from(player));
+
+    let mut options = Vec::with_capacity(devices.len() + 3);
+    options.push(SharedString::from("Automático"));
+    if player == 1 {
+        options.push(SharedString::from("Teclado"));
+    }
+    options.push(SharedString::from("Desativado"));
+    for device in &devices {
+        options.push(SharedString::from(device.display_label()));
+    }
+    let selected = if player == 1 {
+        preferences.player1_input_source.as_str()
+    } else {
+        preferences.player2_input_source.as_str()
+    };
+    let effective_selected = if options.iter().any(|opt| opt.as_str() == selected) {
+        selected.to_owned()
+    } else {
+        "Automático".to_owned()
+    };
+    window.set_controls_source_options(ModelRc::new(VecModel::from(options)));
+    window.set_controls_selected_source(effective_selected.as_str().into());
+
+    let capture_action = controls
+        .capture
+        .as_ref()
+        .filter(|(p, _)| *p == player)
+        .map(|(_, a)| a.as_str())
+        .unwrap_or("");
+    window.set_controls_capture_action(capture_action.into());
+
+    let resolved_dev = resolve_player_gamepad(&effective_selected, player, &devices);
+    let (profile_label, mapping) = if let Some(dev) = resolved_dev {
+        (
+            dev.name.clone(),
+            preferences.gamepad_mapping_for_profile(&dev.profile_key()),
+        )
+    } else if player == 1 {
+        (
+            "Padrão (sem gamepad)".to_owned(),
+            preferences.player1_gamepad,
+        )
+    } else {
+        (
+            "Padrão (sem gamepad)".to_owned(),
+            preferences.player2_gamepad,
+        )
+    };
+    window.set_controls_active_profile(profile_label.into());
+    window.set_gamepad_up(mapping.up.label().into());
+    window.set_gamepad_down(mapping.down.label().into());
+    window.set_gamepad_left(mapping.left.label().into());
+    window.set_gamepad_right(mapping.right.label().into());
+    window.set_gamepad_button_1(mapping.button_1.label().into());
+    window.set_gamepad_button_2(mapping.button_2.label().into());
+    window.set_gamepad_pause(mapping.console_pause.label().into());
+    window.set_gamepad_use_left_stick(mapping.use_left_stick);
+    window.set_gamepad_deadzone(i32::from(mapping.deadzone_percent));
+}
+
+fn poll_sdl3_controls_tick(
+    window: &MainWindow,
+    preferences_cell: &Rc<RefCell<Preferences>>,
+    keyboard_cell: &Rc<RefCell<KeyboardInput>>,
+    controls_cell: &Rc<RefCell<ControlsManagerState>>,
+    worker: Option<&SmsDesktopWorker>,
+) {
+    let mut controls = controls_cell.borrow_mut();
+
+    // Expire HUD hotplug notice after its display window.
+    if let Some(until) = controls.hud_notice_until
+        && Instant::now() >= until
+    {
+        controls.hud_notice_until = None;
+        window.set_hud_notice("".into());
+    }
+
+    let hotplug_events = controls
+        .sdl
+        .as_mut()
+        .map(Sdl3GamepadHost::poll)
+        .unwrap_or_default();
+    let devices = controls.devices();
+
+    if !hotplug_events.is_empty() {
+        let mut hud_message = String::new();
+        let mut connected_device: Option<GamepadDeviceInfo> = None;
+        let mut had_disconnect = false;
+        for event in &hotplug_events {
+            match event {
+                GamepadHotplugEvent::Connected(info) => {
+                    connected_device = Some(info.clone());
+                    hud_message = format!("Controle conectado: {} (ativo)", info.name);
+                }
+                GamepadHotplugEvent::Disconnected(info) => {
+                    had_disconnect = true;
+                    hud_message = if worker.is_some() {
+                        format!("Controle desconectado: {} (jogo pausado)", info.name)
+                    } else {
+                        format!("Controle desconectado: {}", info.name)
+                    };
+                }
+            }
+        }
+        if let Some(info) = connected_device {
+            {
+                let mut prefs = preferences_cell.borrow_mut();
+                prefs.player1_input_source = info.display_label();
+                let _ = prefs.save();
+            }
+            if let Some(active_worker) = worker {
+                active_worker.resume();
+            }
+        } else if had_disconnect && let Some(active_worker) = worker {
+            active_worker.pause();
+        }
+        window.set_hud_notice(hud_message.clone().into());
+        window.set_status_text(hud_message.into());
+        controls.hud_notice_until = Some(Instant::now() + Duration::from_secs(4));
+        sync_controls_panel(window, &preferences_cell.borrow(), &controls);
+    }
+
+    // Handle interactive live button capture if active (saves to the specific peripheral's profile).
+    if let Some((capture_player, capture_action)) = controls.capture.clone()
+        && let Some(sdl) = controls.sdl.as_ref()
+    {
+        let prefs_snapshot = preferences_cell.borrow();
+        let source = if capture_player == 1 {
+            prefs_snapshot.player1_input_source.clone()
+        } else {
+            prefs_snapshot.player2_input_source.clone()
+        };
+        let target_dev =
+            resolve_player_gamepad(&source, capture_player, &devices).or_else(|| devices.first());
+        let captured: Option<(GamepadDeviceInfo, GamepadButton)> = target_dev
+            .and_then(|dev| {
+                let dz = prefs_snapshot
+                    .gamepad_mapping_for_profile(&dev.profile_key())
+                    .deadzone_percent;
+                sdl.first_pressed_on(dev.id, dz)
+                    .map(|btn| (dev.clone(), btn))
+            })
+            .or_else(|| {
+                devices.iter().find_map(|dev| {
+                    let dz = prefs_snapshot
+                        .gamepad_mapping_for_profile(&dev.profile_key())
+                        .deadzone_percent;
+                    sdl.first_pressed_on(dev.id, dz)
+                        .map(|btn| (dev.clone(), btn))
+                })
+            });
+        drop(prefs_snapshot);
+
+        if let Some((dev, button)) = captured {
+            {
+                let mut prefs = preferences_cell.borrow_mut();
+                prefs
+                    .gamepad_mapping_for_profile_mut(&dev.profile_key())
+                    .set_action(&capture_action, button);
+                let _ = prefs.save();
+            }
+            controls.capture = None;
+            sync_controls_panel(window, &preferences_cell.borrow(), &controls);
+            window.set_status_text(
+                format!(
+                    "{} de '{}' mapeado para '{}'.",
+                    action_display_name(&capture_action),
+                    dev.name,
+                    button.label()
+                )
+                .into(),
+            );
+            return;
+        }
+    }
+
+    let prefs = preferences_cell.borrow();
+    let p1_dev = resolve_player_gamepad(&prefs.player1_input_source, 1, &devices);
+    let p2_dev = resolve_player_gamepad(&prefs.player2_input_source, 2, &devices);
+
+    let (p1_gp, p1_pause) = p1_dev
+        .and_then(|dev| {
+            let mapping = prefs.gamepad_mapping_for_profile(&dev.profile_key());
+            let snap = controls
+                .sdl
+                .as_ref()?
+                .snapshot(dev.id, mapping.deadzone_percent)?;
+            Some(mapping.evaluate(&snap))
+        })
+        .unwrap_or_default();
+
+    let (p2_gp, p2_pause) = p2_dev
+        .and_then(|dev| {
+            let mapping = prefs.gamepad_mapping_for_profile(&dev.profile_key());
+            let snap = controls
+                .sdl
+                .as_ref()?
+                .snapshot(dev.id, mapping.deadzone_percent)?;
+            Some(mapping.evaluate(&snap))
+        })
+        .unwrap_or_default();
+
+    let p1_kb = if player1_keyboard_active(&prefs.player1_input_source, &devices) {
+        keyboard_cell.borrow().snapshot()
+    } else {
+        ControllerSnapshot::default()
+    };
+    drop(prefs);
+
+    controls.last_p1_gamepad = p1_gp;
+    controls.last_p2_gamepad = p2_gp;
+
+    // Update live SMS pad indicator in the Controls panel for the selected player.
+    let live_pad = if controls.active_player == 1 {
+        p1_kb.or(p1_gp)
+    } else {
+        p2_gp
+    };
+    window.set_pad_live_up(live_pad.up);
+    window.set_pad_live_down(live_pad.down);
+    window.set_pad_live_left(live_pad.left);
+    window.set_pad_live_right(live_pad.right);
+    window.set_pad_live_b1(live_pad.button_1);
+    window.set_pad_live_b2(live_pad.button_2);
+
+    let combined = combine_sms_controller_input(p1_kb, p1_gp, p2_gp);
+    if let Some(worker) = worker {
+        if combined != controls.last_sent_input {
+            controls.last_sent_input = combined;
+            worker.set_controller_input(combined);
+        }
+        let pause_now = p1_pause || p2_pause;
+        if pause_now && !controls.last_pause_pressed {
+            worker.console_pause();
+        }
+        controls.last_pause_pressed = pause_now;
+    } else {
+        controls.last_sent_input = combined;
+        controls.last_pause_pressed = p1_pause || p2_pause;
     }
 }
 

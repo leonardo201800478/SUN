@@ -1,0 +1,12 @@
+[package]
+name = "sun-host-sdl3"
+version = "0.1.0"
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+sdl3-sys = { version = "=0.7.4", default-features = false, features = ["build-from-source-static"] }
+
+[lints.clippy]
+all = "warn"
