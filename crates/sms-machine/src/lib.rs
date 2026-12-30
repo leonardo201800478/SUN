@@ -809,7 +809,6 @@ impl SmsMachine {
     fn is_admitted_software_rom_no_effect_write(&self, address: u16) -> bool {
         if !self.is_sms1_software_compatibility_context()
             || self.pending_mapper_write_authorization.is_some()
-            || address > CARTRIDGE_ADDRESS_END
         {
             return false;
         }
@@ -823,13 +822,22 @@ impl SmsMachine {
         let Some(cartridge) = self.memory.cartridge_opt() else {
             return false;
         };
+        if cartridge.mapper_kind() == sun_sms_memory::MapperKind::Janggun
+            && matches!(address, 0xFFFE | 0xFFFF)
+        {
+            return true;
+        }
+        if address > CARTRIDGE_ADDRESS_END {
+            return false;
+        }
         match cartridge.sega_control() {
             Some(control) => {
                 // Retail mask-ROM cartridges are immutable regardless of $FFFC bit 7.
                 // Slot 2 ($8000-$BFFF) with bit 3 set routes to the cartridge SRAM authorization path.
                 !(address >= 0x8000 && control & 0x08 != 0)
             }
-            // Linear ROM cartridge: entire $0000-$BFFF window is immutable read-only ROM.
+            // Non-Sega ROM cartridges (Linear, Codemasters, Korean, MSX, Nemesis, Janggun, 4PAK):
+            // writes in $0000-$BFFF route directly through SmsMemory::write at the commit boundary.
             None => true,
         }
     }

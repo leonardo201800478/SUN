@@ -49,6 +49,14 @@ pub enum MapperKind {
     Codemasters,
     /// Korean mapper (fixed slots 0-1, switchable slot 2 via $A000).
     Korean,
+    /// MSX / Zemina 8 KiB mapper ($0000-$0003 controlling $4000-$BFFF in 8 KiB banks).
+    Msx,
+    /// Nemesis (MSX 8 KiB variant with $0000-$1FFF initially mapped to the last 8 KiB bank).
+    Nemesis,
+    /// Janggun 8 KiB mapper ($4000/$6000/$8000/$A000 + $FFFE/$FFFF with optional bit-reversal).
+    Janggun,
+    /// 4 PAK All Action mapper ($3FFE/$7FFF/$BFFF controlling 3x 16 KiB slots).
+    FourPak,
 }
 
 /// Errors detected while constructing a cartridge image.
@@ -349,11 +357,238 @@ impl KoreanMapper {
 }
 
 #[derive(Debug)]
+struct MsxMapper {
+    banks: [u8; 4],
+    nemesis: bool,
+}
+
+impl MsxMapper {
+    const fn new(nemesis: bool) -> Self {
+        Self {
+            banks: [0, 1, 2, 3],
+            nemesis,
+        }
+    }
+
+    fn read(&self, rom: &[u8], address: u16) -> Option<u8> {
+        const BANK_8K: usize = 0x2000;
+        let bank_count = rom.len().div_ceil(BANK_8K);
+        if bank_count == 0 {
+            return None;
+        }
+        let (requested_bank, bank_offset) = match address {
+            0x0000..=0x1FFF => {
+                let bank0 = if self.nemesis {
+                    bank_count.saturating_sub(1)
+                } else {
+                    0
+                };
+                (bank0, usize::from(address))
+            }
+            0x2000..=0x3FFF => (1, usize::from(address - 0x2000)),
+            0x4000..=0x5FFF => (usize::from(self.banks[2]), usize::from(address - 0x4000)),
+            0x6000..=0x7FFF => (usize::from(self.banks[3]), usize::from(address - 0x6000)),
+            0x8000..=0x9FFF => (usize::from(self.banks[0]), usize::from(address - 0x8000)),
+            0xA000..=0xBFFF => (usize::from(self.banks[1]), usize::from(address - 0xA000)),
+            _ => return None,
+        };
+        let bank = if bank_count.is_power_of_two() {
+            requested_bank & (bank_count - 1)
+        } else {
+            requested_bank % bank_count
+        };
+        let offset = bank.checked_mul(BANK_8K)?.checked_add(bank_offset)?;
+        let physical_offset = if rom.len().is_power_of_two() {
+            offset & (rom.len() - 1)
+        } else {
+            offset % rom.len()
+        };
+        rom.get(physical_offset).copied()
+    }
+
+    fn write(&mut self, address: u16, value: u8) -> bool {
+        match address {
+            0x0000..=0x0003 => {
+                self.banks[usize::from(address)] = value;
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug)]
+struct JanggunMapper {
+    banks: [u8; 4],
+    reverse_flags: [bool; 4],
+}
+
+impl JanggunMapper {
+    const fn new() -> Self {
+        Self {
+            banks: [2, 3, 4, 5],
+            reverse_flags: [false; 4],
+        }
+    }
+
+    fn read(&self, rom: &[u8], address: u16) -> Option<u8> {
+        const BANK_8K: usize = 0x2000;
+        let bank_count = rom.len().div_ceil(BANK_8K);
+        if bank_count == 0 {
+            return None;
+        }
+        let (requested_bank, bank_offset, reverse) = match address {
+            0x0000..=0x1FFF => (0usize, usize::from(address), false),
+            0x2000..=0x3FFF => (1usize, usize::from(address - 0x2000), false),
+            0x4000..=0x5FFF => (
+                usize::from(self.banks[0]),
+                usize::from(address - 0x4000),
+                self.reverse_flags[0],
+            ),
+            0x6000..=0x7FFF => (
+                usize::from(self.banks[1]),
+                usize::from(address - 0x6000),
+                self.reverse_flags[1],
+            ),
+            0x8000..=0x9FFF => (
+                usize::from(self.banks[2]),
+                usize::from(address - 0x8000),
+                self.reverse_flags[2],
+            ),
+            0xA000..=0xBFFF => (
+                usize::from(self.banks[3]),
+                usize::from(address - 0xA000),
+                self.reverse_flags[3],
+            ),
+            _ => return None,
+        };
+        let bank = if bank_count.is_power_of_two() {
+            requested_bank & (bank_count - 1)
+        } else {
+            requested_bank % bank_count
+        };
+        let offset = bank.checked_mul(BANK_8K)?.checked_add(bank_offset)?;
+        let physical_offset = if rom.len().is_power_of_two() {
+            offset & (rom.len() - 1)
+        } else {
+            offset % rom.len()
+        };
+        rom.get(physical_offset)
+            .copied()
+            .map(|b| if reverse { b.reverse_bits() } else { b })
+    }
+
+    fn write_window(&mut self, address: u16, value: u8) -> bool {
+        match address {
+            0x4000 => {
+                self.banks[0] = value & 0x3F;
+                true
+            }
+            0x6000 => {
+                self.banks[1] = value & 0x3F;
+                true
+            }
+            0x8000 => {
+                self.banks[2] = value & 0x3F;
+                true
+            }
+            0xA000 => {
+                self.banks[3] = value & 0x3F;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn write_register(&mut self, address: u16, value: u8) -> bool {
+        match address {
+            0xFFFE => {
+                let b = (value & 0x3F).wrapping_shl(1);
+                self.banks[0] = b;
+                self.banks[1] = b.wrapping_add(1);
+                let rev = value & 0x40 != 0;
+                self.reverse_flags[0] = rev;
+                self.reverse_flags[1] = rev;
+                true
+            }
+            0xFFFF => {
+                let b = (value & 0x3F).wrapping_shl(1);
+                self.banks[2] = b;
+                self.banks[3] = b.wrapping_add(1);
+                let rev = value & 0x40 != 0;
+                self.reverse_flags[2] = rev;
+                self.reverse_flags[3] = rev;
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug)]
+struct FourPakMapper {
+    banks: [u8; 3],
+}
+
+impl FourPakMapper {
+    const fn new() -> Self {
+        Self { banks: [0, 1, 2] }
+    }
+
+    fn read(&self, rom: &[u8], address: u16) -> Option<u8> {
+        let (slot, bank_offset) = match address {
+            0x0000..=0x3FFF => (0, usize::from(address)),
+            0x4000..=0x7FFF => (1, usize::from(address - 0x4000)),
+            0x8000..=0xBFFF => (2, usize::from(address - 0x8000)),
+            _ => return None,
+        };
+        let bank_count = rom.len().div_ceil(ROM_BANK_BYTES);
+        if bank_count == 0 {
+            return None;
+        }
+        let requested_bank = usize::from(self.banks[slot]);
+        let bank = if bank_count.is_power_of_two() {
+            requested_bank & (bank_count - 1)
+        } else {
+            requested_bank % bank_count
+        };
+        let offset = bank.checked_mul(ROM_BANK_BYTES)?.checked_add(bank_offset)?;
+        let physical_offset = if rom.len().is_power_of_two() {
+            offset & (rom.len() - 1)
+        } else {
+            offset % rom.len()
+        };
+        rom.get(physical_offset).copied()
+    }
+
+    fn write(&mut self, address: u16, value: u8) -> bool {
+        match address {
+            0x3FFE => {
+                self.banks[0] = value;
+                true
+            }
+            0x7FFF => {
+                self.banks[1] = value;
+                true
+            }
+            0xBFFF => {
+                self.banks[2] = (self.banks[0] & 0x30).wrapping_add(value);
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug)]
 enum CartridgeMapper {
     Linear,
     Sega(SegaMapper),
     Codemasters(CodemastersMapper),
     Korean(KoreanMapper),
+    Msx(MsxMapper),
+    Janggun(JanggunMapper),
+    FourPak(FourPakMapper),
 }
 
 impl Cartridge {
@@ -491,6 +726,98 @@ impl Cartridge {
         Self::new_korean_image(image)
     }
 
+    /// Construct an MSX / Zemina 8 KiB mapper cartridge from an immutable image.
+    pub fn new_msx_image(image: CartridgeImage) -> Result<Self, CartridgeError> {
+        if image.as_bytes().len() > 0x40_0000 {
+            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+        }
+        let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
+        Ok(Self {
+            rom,
+            rom_sha256,
+            rom_sha1,
+            rom_crc32,
+            mapper: CartridgeMapper::Msx(MsxMapper::new(false)),
+            cartridge_sram_size: None,
+            cartridge_sram: None,
+        })
+    }
+
+    /// Construct an MSX / Zemina 8 KiB mapper cartridge from bytes.
+    pub fn new_msx(rom: Vec<u8>) -> Result<Self, CartridgeError> {
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_msx_image(image)
+    }
+
+    /// Construct a Nemesis (MSX 8 KiB variant) cartridge from an immutable image.
+    pub fn new_nemesis_image(image: CartridgeImage) -> Result<Self, CartridgeError> {
+        if image.as_bytes().len() > 0x40_0000 {
+            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+        }
+        let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
+        Ok(Self {
+            rom,
+            rom_sha256,
+            rom_sha1,
+            rom_crc32,
+            mapper: CartridgeMapper::Msx(MsxMapper::new(true)),
+            cartridge_sram_size: None,
+            cartridge_sram: None,
+        })
+    }
+
+    /// Construct a Nemesis (MSX 8 KiB variant) cartridge from bytes.
+    pub fn new_nemesis(rom: Vec<u8>) -> Result<Self, CartridgeError> {
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_nemesis_image(image)
+    }
+
+    /// Construct a Janggun 8 KiB mapper cartridge from an immutable image.
+    pub fn new_janggun_image(image: CartridgeImage) -> Result<Self, CartridgeError> {
+        if image.as_bytes().len() > 0x40_0000 {
+            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+        }
+        let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
+        Ok(Self {
+            rom,
+            rom_sha256,
+            rom_sha1,
+            rom_crc32,
+            mapper: CartridgeMapper::Janggun(JanggunMapper::new()),
+            cartridge_sram_size: None,
+            cartridge_sram: None,
+        })
+    }
+
+    /// Construct a Janggun 8 KiB mapper cartridge from bytes.
+    pub fn new_janggun(rom: Vec<u8>) -> Result<Self, CartridgeError> {
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_janggun_image(image)
+    }
+
+    /// Construct a 4 PAK All Action mapper cartridge from an immutable image.
+    pub fn new_fourpak_image(image: CartridgeImage) -> Result<Self, CartridgeError> {
+        if image.as_bytes().len() > 0x40_0000 {
+            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+        }
+        let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
+        Ok(Self {
+            rom,
+            rom_sha256,
+            rom_sha1,
+            rom_crc32,
+            mapper: CartridgeMapper::FourPak(FourPakMapper::new()),
+            cartridge_sram_size: None,
+            cartridge_sram: None,
+        })
+    }
+
+    /// Construct a 4 PAK All Action mapper cartridge from bytes.
+    pub fn new_fourpak(rom: Vec<u8>) -> Result<Self, CartridgeError> {
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_fourpak_image(image)
+    }
+
     /// Construct a Sega mapper cartridge with explicitly declared SRAM.
     /// Capacity is never inferred from ROM size, title or mapper family.
     pub fn new_sega_image_with_sram(
@@ -541,6 +868,10 @@ impl Cartridge {
             CartridgeMapper::Sega(_) => MapperKind::Sega,
             CartridgeMapper::Codemasters(_) => MapperKind::Codemasters,
             CartridgeMapper::Korean(_) => MapperKind::Korean,
+            CartridgeMapper::Msx(m) if m.nemesis => MapperKind::Nemesis,
+            CartridgeMapper::Msx(_) => MapperKind::Msx,
+            CartridgeMapper::Janggun(_) => MapperKind::Janggun,
+            CartridgeMapper::FourPak(_) => MapperKind::FourPak,
         }
     }
 
@@ -596,7 +927,10 @@ impl Cartridge {
             CartridgeMapper::Sega(mapper) => Some(mapper.control),
             CartridgeMapper::Linear
             | CartridgeMapper::Codemasters(_)
-            | CartridgeMapper::Korean(_) => None,
+            | CartridgeMapper::Korean(_)
+            | CartridgeMapper::Msx(_)
+            | CartridgeMapper::Janggun(_)
+            | CartridgeMapper::FourPak(_) => None,
         }
     }
 
@@ -605,7 +939,10 @@ impl Cartridge {
             CartridgeMapper::Sega(mapper) => Some(mapper.revision),
             CartridgeMapper::Linear
             | CartridgeMapper::Codemasters(_)
-            | CartridgeMapper::Korean(_) => None,
+            | CartridgeMapper::Korean(_)
+            | CartridgeMapper::Msx(_)
+            | CartridgeMapper::Janggun(_)
+            | CartridgeMapper::FourPak(_) => None,
         }
     }
 
@@ -700,6 +1037,9 @@ impl Cartridge {
             CartridgeMapper::Sega(mapper) => mapper.read_rom(&self.rom, address),
             CartridgeMapper::Codemasters(mapper) => mapper.read(&self.rom, address),
             CartridgeMapper::Korean(mapper) => mapper.read(&self.rom, address),
+            CartridgeMapper::Msx(mapper) => mapper.read(&self.rom, address),
+            CartridgeMapper::Janggun(mapper) => mapper.read(&self.rom, address),
+            CartridgeMapper::FourPak(mapper) => mapper.read(&self.rom, address),
         }
     }
 
@@ -707,6 +1047,9 @@ impl Cartridge {
         match &mut self.mapper {
             CartridgeMapper::Codemasters(mapper) => mapper.write(address, value),
             CartridgeMapper::Korean(mapper) => mapper.write(address, value),
+            CartridgeMapper::Msx(mapper) => mapper.write(address, value),
+            CartridgeMapper::Janggun(mapper) => mapper.write_window(address, value),
+            CartridgeMapper::FourPak(mapper) => mapper.write(address, value),
             CartridgeMapper::Linear | CartridgeMapper::Sega(_) => false,
         }
     }
@@ -714,9 +1057,12 @@ impl Cartridge {
     fn write_mapper_register(&mut self, address: u16, value: u8) -> bool {
         match &mut self.mapper {
             CartridgeMapper::Sega(mapper) => mapper.write_register(address, value),
+            CartridgeMapper::Janggun(mapper) => mapper.write_register(address, value),
             CartridgeMapper::Linear
             | CartridgeMapper::Codemasters(_)
-            | CartridgeMapper::Korean(_) => false,
+            | CartridgeMapper::Korean(_)
+            | CartridgeMapper::Msx(_)
+            | CartridgeMapper::FourPak(_) => false,
         }
     }
 }
@@ -2184,5 +2530,77 @@ mod tests {
             shifted_memory.authorize_software_compatibility_mapper_write(0xFFFD, 1),
             Err(SegaMapperWriteError::UnsupportedRevision)
         );
+    }
+
+    #[test]
+    fn msx_and_nemesis_mappers_bank_switch_8kib_slots_and_snapshot_roundtrip() {
+        let mut rom = vec![0u8; 16 * 0x2000];
+        for bank in 0..16u8 {
+            rom[usize::from(bank) * 0x2000] = 0xA0 + bank;
+        }
+
+        let mut msx = enabled_memory(Cartridge::new_msx(rom.clone()).unwrap());
+        assert_eq!(msx.read(0x0000), BusRead::Driven(0xA0));
+        assert_eq!(msx.read(0x2000), BusRead::Driven(0xA1));
+        let _ = msx.write(0x0002, 7);
+        let _ = msx.write(0x0003, 9);
+        let _ = msx.write(0x0000, 11);
+        let _ = msx.write(0x0001, 13);
+        assert_eq!(msx.read(0x4000), BusRead::Driven(0xA7));
+        assert_eq!(msx.read(0x6000), BusRead::Driven(0xA9));
+        assert_eq!(msx.read(0x8000), BusRead::Driven(0xAB));
+        assert_eq!(msx.read(0xA000), BusRead::Driven(0xAD));
+        let snap = msx.snapshot();
+        let _ = msx.write(0x0002, 2);
+        msx.restore_snapshot(&snap).unwrap();
+        assert_eq!(msx.read(0x4000), BusRead::Driven(0xA7));
+
+        let nemesis = enabled_memory(Cartridge::new_nemesis(rom).unwrap());
+        // Nemesis maps $0000-$1FFF to the last 8 KiB bank (bank 15).
+        assert_eq!(nemesis.read(0x0000), BusRead::Driven(0xAF));
+        assert_eq!(nemesis.read(0x2000), BusRead::Driven(0xA1));
+    }
+
+    #[test]
+    fn janggun_mapper_switches_8kib_banks_supports_bit_reversal_and_snapshot_roundtrip() {
+        let mut rom = vec![0u8; 16 * 0x2000];
+        for bank in 0..16u8 {
+            rom[usize::from(bank) * 0x2000] = 0x10 + bank;
+        }
+        let mut mem = enabled_memory(Cartridge::new_janggun(rom).unwrap());
+        assert_eq!(mem.read(0x0000), BusRead::Driven(0x10));
+        assert_eq!(mem.read(0x4000), BusRead::Driven(0x12));
+        // Direct 8 KiB bank select via $4000-$A000
+        let _ = mem.write(0x4000, 5);
+        assert_eq!(mem.read(0x4000), BusRead::Driven(0x15));
+        // $FFFE with bit 6 set selects pair (3<<1 = 6, 7) with bit-reversal enabled
+        let _ = mem.write(0xFFFE, 0x43);
+        assert_eq!(mem.read(0x4000), BusRead::Driven(0x16u8.reverse_bits()));
+        assert_eq!(mem.read(0x6000), BusRead::Driven(0x17u8.reverse_bits()));
+        let snap = mem.snapshot();
+        let _ = mem.write(0xFFFE, 0x01);
+        assert_eq!(mem.read(0x4000), BusRead::Driven(0x12));
+        mem.restore_snapshot(&snap).unwrap();
+        assert_eq!(mem.read(0x4000), BusRead::Driven(0x16u8.reverse_bits()));
+    }
+
+    #[test]
+    fn fourpak_mapper_switches_16kib_slots_and_applies_upper_bits_on_bfff() {
+        let mut rom = vec![0u8; 64 * ROM_BANK_BYTES];
+        for bank in 0..64u8 {
+            rom[usize::from(bank) * ROM_BANK_BYTES] = bank;
+        }
+        let mut mem = enabled_memory(Cartridge::new_fourpak(rom).unwrap());
+        let _ = mem.write(0x3FFE, 0x12);
+        let _ = mem.write(0x7FFF, 0x05);
+        let _ = mem.write(0xBFFF, 0x03);
+        assert_eq!(mem.read(0x0000), BusRead::Driven(0x12));
+        assert_eq!(mem.read(0x4000), BusRead::Driven(0x05));
+        // Slot 2 = (banks[0] & 0x30) + 0x03 = 0x10 + 0x03 = 0x13
+        assert_eq!(mem.read(0x8000), BusRead::Driven(0x13));
+        let snap = mem.snapshot();
+        let _ = mem.write(0xBFFF, 0x01);
+        mem.restore_snapshot(&snap).unwrap();
+        assert_eq!(mem.read(0x8000), BusRead::Driven(0x13));
     }
 }

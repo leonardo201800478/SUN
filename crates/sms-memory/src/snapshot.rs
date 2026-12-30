@@ -40,6 +40,10 @@ enum CartridgeMappingIdentity {
     Sega { revision: SegaMapperRevision },
     Codemasters,
     Korean,
+    Msx,
+    Nemesis,
+    Janggun,
+    FourPak,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,9 +55,28 @@ enum BiosMapperSnapshot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CartridgeMapperSnapshot {
     Linear,
-    Sega { control: u8, banks: [u8; 3] },
-    Codemasters { banks: [u8; 3], ram_enabled: bool },
-    Korean { slot2_bank: u8 },
+    Sega {
+        control: u8,
+        banks: [u8; 3],
+    },
+    Codemasters {
+        banks: [u8; 3],
+        ram_enabled: bool,
+    },
+    Korean {
+        slot2_bank: u8,
+    },
+    Msx {
+        banks: [u8; 4],
+        nemesis: bool,
+    },
+    Janggun {
+        banks: [u8; 4],
+        reverse_flags: [bool; 4],
+    },
+    FourPak {
+        banks: [u8; 3],
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +175,30 @@ fn cartridge_snapshot(cartridge: &crate::Cartridge) -> CartridgeSnapshot {
             CartridgeMappingIdentity::Korean,
             CartridgeMapperSnapshot::Korean {
                 slot2_bank: mapper.slot2_bank,
+            },
+        ),
+        CartridgeMapper::Msx(mapper) => (
+            if mapper.nemesis {
+                CartridgeMappingIdentity::Nemesis
+            } else {
+                CartridgeMappingIdentity::Msx
+            },
+            CartridgeMapperSnapshot::Msx {
+                banks: mapper.banks,
+                nemesis: mapper.nemesis,
+            },
+        ),
+        CartridgeMapper::Janggun(mapper) => (
+            CartridgeMappingIdentity::Janggun,
+            CartridgeMapperSnapshot::Janggun {
+                banks: mapper.banks,
+                reverse_flags: mapper.reverse_flags,
+            },
+        ),
+        CartridgeMapper::FourPak(mapper) => (
+            CartridgeMappingIdentity::FourPak,
+            CartridgeMapperSnapshot::FourPak {
+                banks: mapper.banks,
             },
         ),
     };
@@ -257,6 +304,15 @@ impl SmsMemory {
                                 CartridgeMapper::Korean(_),
                                 CartridgeMapperSnapshot::Korean { .. }
                             )
+                            | (CartridgeMapper::Msx(_), CartridgeMapperSnapshot::Msx { .. })
+                            | (
+                                CartridgeMapper::Janggun(_),
+                                CartridgeMapperSnapshot::Janggun { .. }
+                            )
+                            | (
+                                CartridgeMapper::FourPak(_),
+                                CartridgeMapperSnapshot::FourPak { .. }
+                            )
                     )
                 {
                     return Err(SmsMemorySnapshotError::CartridgeMappingMismatch);
@@ -307,7 +363,7 @@ impl SmsMemory {
         };
         let (
             CartridgeMappingIdentity::Sega {
-                revision: SegaMapperRevision::Standard,
+                revision: SegaMapperRevision::Standard | SegaMapperRevision::Extended,
             },
             CartridgeMapperSnapshot::Sega { control, banks: _ },
         ) = (cartridge.mapping, cartridge.mapper)
@@ -399,6 +455,23 @@ impl SmsMemory {
                     CartridgeMapperSnapshot::Korean { slot2_bank },
                 ) => {
                     mapper.slot2_bank = slot2_bank;
+                }
+                (CartridgeMapper::Msx(mapper), CartridgeMapperSnapshot::Msx { banks, nemesis }) => {
+                    mapper.banks = banks;
+                    mapper.nemesis = nemesis;
+                }
+                (
+                    CartridgeMapper::Janggun(mapper),
+                    CartridgeMapperSnapshot::Janggun {
+                        banks,
+                        reverse_flags,
+                    },
+                ) => {
+                    mapper.banks = banks;
+                    mapper.reverse_flags = reverse_flags;
+                }
+                (CartridgeMapper::FourPak(mapper), CartridgeMapperSnapshot::FourPak { banks }) => {
+                    mapper.banks = banks;
                 }
                 _ => {}
             }

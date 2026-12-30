@@ -389,11 +389,11 @@ impl SmsFirmwareCatalog {
                 )),
                 Kind::BuiltInGameFirmware,
                 Console::SamsungGamBoyIi,
-                Mapping::Unresolved,
-                Boot::MappingUnresolvedBootUnverified,
+                Mapping::InternalRomSlot2,
+                Boot::MappingDocumentedBootUnverified,
                 &[
                     "User-supplied dump fingerprint recorded by existing SUN catalog",
-                    "SMS Power documents Samsung SMS2-variant slot detection; internal-game mapping unresolved",
+                    "SMS Power documents Samsung Gam*Boy II as SMS2 NTSC-Korea variant with 128 KiB Alex Kidd internal ROM on slot 2",
                 ],
             ),
             entry!(
@@ -850,7 +850,7 @@ mod tests {
                 .descriptor(SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd)
                 .unwrap()
                 .mapping,
-            SmsFirmwareMapping::Unresolved
+            SmsFirmwareMapping::InternalRomSlot2
         );
         assert_eq!(
             catalog.descriptor(SmsFirmwareId::JapanV21).unwrap().sha1,

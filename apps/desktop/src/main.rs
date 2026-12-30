@@ -143,6 +143,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_sram_directory(preferences.borrow().sram_directory.clone().into());
     window.set_controls_directory(preferences.borrow().controls_directory.clone().into());
     window.set_shaders_directory(preferences.borrow().shaders_directory.clone().into());
+    {
+        let mut prefs = preferences.borrow_mut();
+        if prefs.firmware_console == "samsung" && prefs.firmware_region != "korea" {
+            prefs.firmware_region = "korea".to_owned();
+        }
+    }
     window.set_firmware_region(firmware_region_label(&preferences.borrow().firmware_region).into());
     window.set_firmware_console(
         firmware_console_label(&preferences.borrow().firmware_console).into(),
@@ -409,8 +415,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             CommandId::SetFirmwareRegion(region) => {
-                command_preferences.borrow_mut().firmware_region = region.clone();
-                window.set_firmware_region(firmware_region_label(&region).into());
+                let effective_region = if command_preferences.borrow().firmware_console == "samsung" {
+                    "korea".to_owned()
+                } else {
+                    region
+                };
+                command_preferences.borrow_mut().firmware_region = effective_region.clone();
+                window.set_firmware_region(firmware_region_label(&effective_region).into());
                 if let Err(error) = command_preferences.borrow().save() {
                     window.set_status_text(format!("Região não salva: {error}").into());
                 }
@@ -426,6 +437,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::SetFirmwareConsole(console) => {
                 command_preferences.borrow_mut().firmware_console = console.clone();
                 window.set_firmware_console(firmware_console_label(&console).into());
+                if console == "samsung" {
+                    command_preferences.borrow_mut().firmware_region = "korea".to_owned();
+                    window.set_firmware_region("Coreia".into());
+                }
                 if let Err(error) = command_preferences.borrow().save() {
                     window.set_status_text(format!("Modelo não salvo: {error}").into());
                 }

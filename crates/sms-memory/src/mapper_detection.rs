@@ -7,25 +7,39 @@
 
 use crate::CartridgeImage;
 
-/// Mapper behavior selected by the frozen V1 cartridge classifier.
+/// Mapper behavior selected by the software cartridge classifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsSoftwareMapper {
-    /// V1 fallback mapper when no recognized special signature is present.
+    /// Fallback mapper when no recognized special signature is present.
     SegaStandard,
-    /// V1 extended Sega bank-latch path for large homebrew images.
+    /// Extended Sega bank-latch path for images larger than 1 MiB (up to 4 MiB).
     SegaExtended,
-    /// V1 Codemasters mapper identified by its narrow ROM signature.
+    /// Codemasters mapper ($0000/$4000/$8000, optional 8 KiB RAM at $A000-$BFFF).
     Codemasters,
+    /// Korean mapper (fixed slots 0-1, switchable slot 2 via $A000).
+    Korean,
+    /// MSX / Zemina 8 KiB mapper ($0000-$0003 controlling $4000-$BFFF).
+    Msx,
+    /// Nemesis (MSX 8 KiB variant with $0000-$1FFF initially mapped to last 8 KiB bank).
+    Nemesis,
+    /// Janggun 8 KiB mapper ($4000/$6000/$8000/$A000 + $FFFE/$FFFF with bit-reversal).
+    Janggun,
+    /// 4 PAK All Action mapper ($3FFE/$7FFF/$BFFF).
+    FourPak,
 }
 
-/// Reason used by the V1-compatible software classifier.
+/// Reason used by the software classifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsMapperDetectionBasis {
+    /// Exact CRC-32 match against verified special-mapper catalog entries.
+    KnownCrc32Table,
     /// Valid Codemasters signature at $7FE0 with the TMR SEGA marker.
     CodemastersHeaderSignature,
-    /// TMR SEGA marker plus a bank-aligned image larger than 1 MiB.
+    /// Bank-aligned image larger than 1 MiB (Sega Extended up to 4 MiB).
     SegaExtendedHeaderAndCapacity,
-    /// No special V1 signature matched; V1 defaults to the Sega mapper.
+    /// Z80 bank-write instruction heuristic ($A000 / $0002-$0003 vs $FFFF).
+    Z80BankWriteHeuristic,
+    /// No special signature matched; defaults to the Sega Standard mapper.
     V1DefaultSegaFallback,
 }
 
@@ -48,13 +62,20 @@ impl SmsMapperDetection {
     }
 }
 
-/// Classify a cartridge using the frozen V1 decision order:
-/// Codemasters signature, then large TMR SEGA image, then Sega Standard fallback.
-///
-/// The fallback is deliberate V1 behavior; absence of a header does not reject
-/// a cartridge. A returned mapper variant still requires an implementation and
-/// profile admission before a runtime may execute it.
+/// Classify a cartridge using Gearsystem-aligned decision order:
+/// 1. Exact CRC-32 catalog for non-standard mappers (Nemesis, Janggun, 4PAK, MSX, Korean, Codemasters).
+/// 2. Codemasters header signature at $7FE0.
+/// 3. Large bank-aligned images (> 1 MiB) -> Sega Extended.
+/// 4. Z80 bank-write heuristic for unheadered Korean ($A000) / MSX ($0002-$0003) ROMs.
+/// 5. Sega Standard fallback.
 pub fn detect_sms_mapper(image: &CartridgeImage) -> SmsMapperDetection {
+    if let Some(mapper) = lookup_known_crc32_mapper(image.crc32()) {
+        return SmsMapperDetection {
+            mapper,
+            basis: SmsMapperDetectionBasis::KnownCrc32Table,
+        };
+    }
+
     let bytes = image.as_bytes();
     if has_codemasters_header(bytes) {
         return SmsMapperDetection {
@@ -73,9 +94,99 @@ pub fn detect_sms_mapper(image: &CartridgeImage) -> SmsMapperDetection {
         };
     }
 
+    if bytes.len() > 0x8000
+        && !has_sega_header(bytes)
+        && let Some(mapper) = detect_by_z80_bank_write_heuristic(bytes)
+    {
+        return SmsMapperDetection {
+            mapper,
+            basis: SmsMapperDetectionBasis::Z80BankWriteHeuristic,
+        };
+    }
+
     SmsMapperDetection {
         mapper: SmsSoftwareMapper::SegaStandard,
         basis: SmsMapperDetectionBasis::V1DefaultSegaFallback,
+    }
+}
+
+/// Verified CRC-32 catalog for non-standard SMS mappers (aligned with Gearsystem / SMS Power).
+fn lookup_known_crc32_mapper(crc32: u32) -> Option<SmsSoftwareMapper> {
+    match crc32 {
+        // Nemesis (Korea) — MSX 8 KiB variant with last bank at $0000-$1FFF
+        0xE316_C06D => Some(SmsSoftwareMapper::Nemesis),
+        // Janggun-ui Adeul (Korea)
+        0x1929_49D5 => Some(SmsSoftwareMapper::Janggun),
+        // 4 PAK All Action (Australia)
+        0xA67F_2A5C => Some(SmsSoftwareMapper::FourPak),
+        // Codemasters titles (including variants without TMR SEGA header)
+        0x2982_2980 // Cosmic Spacehead (Europe)
+        | 0x6CAA_625B // Cosmic Spacehead (Europe) (En,Fr,De,Es)
+        | 0xB966_4AE1 // Fantastic Dizzy (Europe)
+        | 0xC888_222B // Fantastic Dizzy (Europe) (En,Fr,De,Es,It)
+        | 0xA577_CE46 // Micro Machines (Europe)
+        | 0x8813_514B // Excellent Dizzy Collection (Europe)
+        | 0xAA14_0C9C // Excellent Dizzy Collection (Proto)
+        | 0xC870_3D4C // Ernie Els Golf (Europe)
+        | 0x7298_1057 // Dropzone (Europe)
+        | 0xD87A_C9B8 // S.S. Lucifer - Man Overboard! (Europe)
+        | 0x688E_9661 // Pete Sampras Tennis (Europe)
+        => Some(SmsSoftwareMapper::Codemasters),
+        // Korean ($A000) mapper titles
+        0x89B7_9E77 // Dodgeball King (Korea)
+        | 0x97D0_3541 // Sangokushi 3 (Korea)
+        | 0x9292_22C4 // Jang Pung II (Korea)
+        | 0x18FB_98A3 // Jang Pung 3 (Korea)
+        | 0x0696_5ED9 // Dinosaur Dooley (Korea)
+        | 0x77EFE84A // Cyborg Z (Korea)
+        | 0x17AB_6883 // FA Tetris (Korea)
+        | 0x9FA7_27A0 // Street Fighter II (Korea)
+        => Some(SmsSoftwareMapper::Korean),
+        // MSX / Zemina 8 KiB mapper titles
+        0x4455_25E2 // Penguin Adventure (Korea)
+        | 0x5A1C_3DDE // Knightmare II - The Maze of Galious (Korea)
+        | 0x83F0_EEDE // Street Master (Korea)
+        | 0x9195_C34C // Super Boy 3 (Korea)
+        | 0xA052_58F5 // Wonsiin (Korea)
+        | 0x8640_E7E8 // The Three Dragon Story (Korea)
+        | 0x565C_799F // Xyzolog (Korea)
+        | 0xC84D_2559 // Zemina / Nemesis 2 (Korea)
+        | 0x4C1B_E662 // Super Bioman 1 (Korea)
+        | 0xD1CC_08EE // Flashpoint (Korea)
+        => Some(SmsSoftwareMapper::Msx),
+        _ => None,
+    }
+}
+
+/// Scan the first 32 KiB for `LD ($nnnn), A` (`0x32 lo hi`) bank-switch opcodes
+/// to classify unheadered Korean ($A000) and MSX ($0002/$0003) ROMs.
+fn detect_by_z80_bank_write_heuristic(rom: &[u8]) -> Option<SmsSoftwareMapper> {
+    let limit = rom.len().min(0x8000);
+    if limit < 3 {
+        return None;
+    }
+    let mut sega_hits = 0u32;
+    let mut korean_hits = 0u32;
+    let mut msx_hits = 0u32;
+    let mut i = 0;
+    while i + 2 < limit {
+        if rom[i] == 0x32 {
+            let addr = u16::from_le_bytes([rom[i + 1], rom[i + 2]]);
+            match addr {
+                0xFFFD..=0xFFFF => sega_hits += 1,
+                0xA000 => korean_hits += 1,
+                0x0002 | 0x0003 => msx_hits += 1,
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    if korean_hits >= 2 && korean_hits > sega_hits && korean_hits >= msx_hits {
+        Some(SmsSoftwareMapper::Korean)
+    } else if msx_hits >= 2 && msx_hits > sega_hits {
+        Some(SmsSoftwareMapper::Msx)
+    } else {
+        None
     }
 }
 
@@ -232,5 +343,30 @@ mod tests {
             let detected = detect_sms_mapper(&image(bytes));
             assert_eq!(detected.mapper(), SmsSoftwareMapper::SegaStandard);
         }
+    }
+
+    #[test]
+    fn z80_heuristic_detects_unheadered_korean_and_msx_roms() {
+        let mut korean = vec![0u8; 0x1_0000];
+        // Two LD ($A000), A instructions
+        korean[0x100..0x103].copy_from_slice(&[0x32, 0x00, 0xA0]);
+        korean[0x200..0x203].copy_from_slice(&[0x32, 0x00, 0xA0]);
+        let detected_korean = detect_sms_mapper(&image(korean));
+        assert_eq!(detected_korean.mapper(), SmsSoftwareMapper::Korean);
+        assert_eq!(
+            detected_korean.basis(),
+            SmsMapperDetectionBasis::Z80BankWriteHeuristic
+        );
+
+        let mut msx = vec![0u8; 0x1_0000];
+        // LD ($0002), A and LD ($0003), A instructions
+        msx[0x100..0x103].copy_from_slice(&[0x32, 0x02, 0x00]);
+        msx[0x200..0x203].copy_from_slice(&[0x32, 0x03, 0x00]);
+        let detected_msx = detect_sms_mapper(&image(msx));
+        assert_eq!(detected_msx.mapper(), SmsSoftwareMapper::Msx);
+        assert_eq!(
+            detected_msx.basis(),
+            SmsMapperDetectionBasis::Z80BankWriteHeuristic
+        );
     }
 }
