@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** a decisão de manter o registry físico fail-closed continua válida, mas o status “não emitir tokens de produção nem habilitar I/O” é histórico e deve ser lido como ausência de autorização de hardware físico. O código atual possui registry separado de software-compatibility para operações delimitadas de SMS1_NTSC_JAPAN, incluindo PSG/VDP e controladores. O modelo de autoridade/owner/generation permanece; a admissão é seletiva por operação e perfil. Consulte SMS_IO_DECODE_EVIDENCE.md.
+
+---
+
 # BUS-A07 — auditoria da ligação entre autorização I/O e contexto SMS ativo
 
 **Data:** 2026-12-16
