@@ -210,9 +210,8 @@ pub(crate) fn dispatch_m1_t4(
         cpu.registers.r = m1.refresh_after_m1;
 
         if opcode != 0xC9 {
-            let condition_taken =
-                crate::base_decode::jump_condition(opcode, previous_flags)
-                    .ok_or(Z80Error::InvalidSnapshot)?;
+            let condition_taken = crate::base_decode::jump_condition(opcode, previous_flags)
+                .ok_or(Z80Error::InvalidSnapshot)?;
             cpu.execution = if condition_taken {
                 Execution::RetCcTakenPreRead(RetCcTakenPreReadState {
                     transaction_id: m1.transaction_id,
