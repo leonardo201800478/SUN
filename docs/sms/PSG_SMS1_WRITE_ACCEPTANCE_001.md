@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** o perfil de software `SMS1_NTSC_JAPAN` agora admite writes PSG na janela low-byte `$40-$7F` por registry separado de software-compatibility e commit no boundary de operação I/O concluída. A antiga frase “production I/O remains blocked” descreve o baseline N02/test-only anterior e não o caminho de compatibilidade atual. Isso não identifica o edge físico interno do SN76489, não preenche o registry de hardware físico e não generaliza a outros perfis. A fase/edge elétrica permanece UNKNOWN.
+
+---
+
 # SMS1 PSG — I/O write acceptance evidence 001
 
 **Date:** 2026-12-03
