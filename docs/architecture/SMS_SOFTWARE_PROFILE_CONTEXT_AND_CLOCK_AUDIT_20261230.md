@@ -1,9 +1,9 @@
 # SMS software-profile context and clock audit
 
-**Date:** 30/12/2026  
-**Code baseline:** main after PR #2244, with documentation-only PR #2245 merged; baseline SHA `08183570a31a9e1313272566b73561b952dc3096`.  
-**Classification:** FACT / INFERENCE / UNKNOWN  
-**Status:** BLOCKED FOR DISTINCT PROFILE I/O ISOLATION — code follow-up required.  
+**Date:** 30/12/2026
+**Code baseline:** main after PR #2244, with documentation-only PR #2245 merged; baseline SHA `08183570a31a9e1313272566b73561b952dc3096`.
+**Classification:** FACT / INFERENCE / UNKNOWN
+**Status:** BLOCKED FOR DISTINCT PROFILE I/O ISOLATION — code follow-up required.
 **Scope:** `SmsSoftwareProfile`, `SmsRuntimeSession`, `SmsMachineContext` and the SMS1 software-compatibility I/O registry.
 
 ## 1. Executive finding
