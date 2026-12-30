@@ -13,10 +13,9 @@ use crate::{
 
 /// Execute the direct BASE subset after M1 T4 SAMPLE.
 ///
-/// The subset contains JR/JR cc request preparation, register-to-register LD,
-/// register INC/DEC, register-source ALU, INC/DEC rr, ADD HL,rr, and BC/DE
-/// indirect accumulator transfers. Other memory operands
-/// operands and all other BASE instructions retain their existing typed paths.
+/// The subset contains CPU-local register/ALU operations, accumulator flag
+/// operations, control-flow dispatch, and preparation of existing typed memory
+/// transactions. Other BASE instructions retain their established paths.
 pub(crate) fn dispatch_m1_t4(
     cpu: &mut Z80,
     m1: M1State,
@@ -46,6 +45,10 @@ pub(crate) fn dispatch_m1_t4(
     let absolute_jump = opcode == 0xC3 || opcode & 0xC7 == 0xC2;
     let absolute_call = opcode == 0xCD || opcode & 0xC7 == 0xC4;
     let return_instruction = opcode == 0xC9 || opcode & 0xC7 == 0xC0;
+    let is_daa = opcode == 0x27;
+    let is_cpl = opcode == 0x2F;
+    let is_scf = opcode == 0x37;
+    let is_ccf = opcode == 0x3F;
     if relative_branch.is_none()
         && immediate_register.is_none()
         && immediate_register_pair.is_none()
@@ -61,6 +64,10 @@ pub(crate) fn dispatch_m1_t4(
         && !absolute_jump
         && !absolute_call
         && !return_instruction
+        && !is_daa
+        && !is_cpl
+        && !is_scf
+        && !is_ccf
     {
         return Ok(false);
     }
@@ -75,6 +82,41 @@ pub(crate) fn dispatch_m1_t4(
         || m1.transaction_id.checked_add(2) != Some(cpu.next_transaction_id)
     {
         return Err(Z80Error::InvalidSnapshot);
+    }
+
+    if is_daa || is_cpl || is_scf || is_ccf {
+        let previous_flags = cpu.architectural_state.f;
+        if is_daa {
+            let (accumulator, flags) =
+                crate::alu8::decimal_adjust(cpu.registers.a, previous_flags);
+            cpu.registers.a = accumulator;
+            cpu.write_flags(flags);
+        } else if is_cpl {
+            cpu.registers.a = !cpu.registers.a;
+            cpu.write_flags((previous_flags & 0xED) | 0x12);
+        } else {
+            // OBSERVATION: SCF/CCF F3/F5 use A | (Q_previous ^ F) when
+            // the previous Q value is known; otherwise retain the known F bits.
+            let undocumented_xy = cpu
+                .architectural_state
+                .q_previous
+                .map_or(previous_flags & 0x28, |q_previous| {
+                    (cpu.registers.a | (q_previous ^ previous_flags)) & 0x28
+                });
+            let flags = if is_scf {
+                (previous_flags & 0xC4) | undocumented_xy | 0x01
+            } else {
+                let previous_carry = previous_flags & 0x01;
+                (previous_flags & 0xC4)
+                    | undocumented_xy
+                    | ((previous_carry ^ 0x01) | (previous_carry << 4))
+            };
+            cpu.write_flags(flags);
+        }
+        cpu.registers.pc = next_pc;
+        cpu.registers.r = m1.refresh_after_m1;
+        cpu.execution = Execution::InstructionBoundary { opcode };
+        return Ok(true);
     }
 
     if let Some(register) = immediate_register {
@@ -1037,6 +1079,47 @@ mod tests {
         assert_eq!(cpu.registers.pc, 0x4001);
         assert_eq!(cpu.registers.r, 0x82);
         assert_eq!(cpu.next_transaction_id, 3);
+    }
+
+    #[test]
+    fn base_accumulator_flag_dispatch_preserves_daa_cpl_scf_ccf_semantics() {
+        for opcode in [0x27, 0x2F, 0x37, 0x3F] {
+            let mut cpu = cpu_with_registers(
+                Z80Registers { a: 0x9A, ..Z80Registers::default() },
+                0x91,
+            );
+            cpu.architectural_state.q_previous = Some(0x28);
+            let before_a = cpu.registers.a;
+            let before_flags = cpu.architectural_state.f;
+            let expected = match opcode {
+                0x27 => {
+                    let (a, f) = crate::alu8::decimal_adjust(before_a, before_flags);
+                    (a, f)
+                }
+                0x2F => (!before_a, (before_flags & 0xED) | 0x12),
+                0x37 => {
+                    let xy = (before_a | (0x28 ^ before_flags)) & 0x28;
+                    (before_a, (before_flags & 0xC4) | xy | 0x01)
+                }
+                0x3F => {
+                    let xy = (before_a | (0x28 ^ before_flags)) & 0x28;
+                    let carry = before_flags & 0x01;
+                    (before_a, (before_flags & 0xC4) | xy | ((carry ^ 1) | (carry << 4)))
+                }
+                _ => unreachable!(),
+            };
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
+                Ok(true),
+                "opcode {opcode:#04X}"
+            );
+            assert_eq!(cpu.registers.a, expected.0, "opcode {opcode:#04X}");
+            assert_eq!(cpu.architectural_state.f, expected.1, "opcode {opcode:#04X}");
+            assert_eq!(cpu.registers.pc, 0x4001);
+            assert_eq!(cpu.registers.r, 0x82);
+            assert_eq!(cpu.execution, Execution::InstructionBoundary { opcode });
+            assert_eq!(cpu.next_transaction_id, 3);
+        }
     }
 
     #[test]
