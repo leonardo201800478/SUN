@@ -62,8 +62,8 @@
       "output_filename": "2048-sms-1.02.sms",
       "require_psg": false,
       "focus": ["fixed 32 KiB cartridge", "Mode 4 tilemap", "controller input", "game-state updates"],
-      "runtime_acceptance": false,
-      "runtime_acceptance_reason": "Exploratory only: the current run reaches the 2048-SMS title screen, which asks for START. On SMS this is the console Pause/NMI input, not joypad Button 1; the prior scripted Button 1 pulse therefore did not start the game. The probe now pulses console Pause at frame 180 and sends directions at frames 210-330. Keep exploratory until a subsequent run demonstrates changing gameplay frames."
+      "runtime_acceptance": true,
+      "runtime_acceptance_reason": "Accepted permissive homebrew gameplay probe: frame 150 shows the title screen; Button 1 at frame 90 advances startup; Button 1 plus console Pause/NMI at frame 180 starts the game; frame 210 shows the board; directional pulses change tile positions and the score reaches 12 by frame 330. Distinct gameplay frames and successful 360-frame execution are observed. This is software compatibility evidence, not a physical hardware timing oracle."
     },
     {
       "id": "skyhaul-v0.0.1",
