@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** o status “PR #2112 em andamento/não integrada” é histórico. As extensões de RAM-control e mapper foram integradas em PRs posteriores, e a PR #2240 atualizou a admissão de `FFFC` para `0x00/0x80` sem SRAM declarada, com bits SRAM adicionais somente mediante capacidade explicitamente configurada. A PR #2243 ampliou os caminhos de mapper/perfil. Use a seção de contratos atuais e [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md); os detalhes históricos e tabelas de evidência abaixo não devem ser confundidos com o status atual do código.
+
+---
+
 # SMS-MEM-002 — Sega mapper write admission matrix
 
 **Status:** OWNER SCOPE ACCEPTED; PR #2112 implements the bounded port `$3E` RAM-control extension; normative reconciliation and exact-SHA validation are in progress. PR #2111 (Z80 ED aliases) has been squash-merged independently.
