@@ -2954,6 +2954,25 @@ impl SmsMachine {
     pub const fn memory(&self) -> &SmsMemory {
         &self.memory
     }
+
+    pub fn cartridge_sram_size(&self) -> Option<sun_sms_memory::CartridgeSramSize> {
+        self.memory
+            .cartridge_opt()
+            .and_then(sun_sms_memory::Cartridge::cartridge_sram_size)
+    }
+
+    pub fn cartridge_sram(&self) -> Option<&[u8]> {
+        self.memory
+            .cartridge_opt()
+            .and_then(sun_sms_memory::Cartridge::cartridge_sram)
+    }
+
+    pub fn load_cartridge_sram(
+        &mut self,
+        contents: &[u8],
+    ) -> Result<(), sun_sms_memory::CartridgeError> {
+        self.memory.load_cartridge_sram(contents)
+    }
     pub const fn vdp(&self) -> &SmsVdp {
         &self.vdp
     }

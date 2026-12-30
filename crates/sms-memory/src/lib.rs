@@ -925,6 +925,16 @@ impl SmsMemory {
         self.cartridge.as_ref()
     }
 
+    pub fn load_cartridge_sram(&mut self, contents: &[u8]) -> Result<(), CartridgeError> {
+        let Some(cartridge) = self.cartridge.as_mut() else {
+            return Err(CartridgeError::InvalidSramSize {
+                size: contents.len(),
+                expected: 0,
+            });
+        };
+        cartridge.load_cartridge_sram(contents)
+    }
+
     ///
     /// Compatibility accessor for call sites whose construction guarantees a cartridge.
     pub fn cartridge(&self) -> &Cartridge {

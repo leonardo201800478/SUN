@@ -22,8 +22,8 @@ use std::{
 use sun_chronos_time::MachineTime;
 use sun_sms_psg::PsgDigitalOutput;
 use sun_sms_runtime::{
-    SMS1_NTSC_JAPAN, SmsControllerInput, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeBootMode,
-    SmsRuntimeCompletedFrame, SmsRuntimeMedia,
+    CartridgeSramSize, SMS1_NTSC_JAPAN, SmsControllerInput, SmsPsgCaptureSample, SmsRuntime,
+    SmsRuntimeBootMode, SmsRuntimeCompletedFrame, SmsRuntimeMedia,
 };
 
 const DEFAULT_FRAME_LIMIT: u64 = 360;
@@ -33,12 +33,30 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut strict = false;
     let mut acceptance = false;
     let mut require_psg = false;
+    let mut cartridge_sram: Option<CartridgeSramSize> = None;
     let mut positional = Vec::new();
-    for argument in env::args().skip(1) {
+    let mut raw_args = env::args().skip(1);
+    while let Some(argument) = raw_args.next() {
         match argument.as_str() {
             "--strict" => strict = true,
             "--acceptance" => acceptance = true,
             "--require-psg" => require_psg = true,
+            "--sram" => {
+                let value = raw_args
+                    .next()
+                    .ok_or("--sram requires a capacity: 8k, 16k, or 32k")?;
+                cartridge_sram = Some(match value.to_ascii_lowercase().as_str() {
+                    "8k" | "8kib" => CartridgeSramSize::KiB8,
+                    "16k" | "16kib" => CartridgeSramSize::KiB16,
+                    "32k" | "32kib" => CartridgeSramSize::KiB32,
+                    other => {
+                        return Err(format!(
+                            "unsupported --sram capacity '{other}' (use 8k, 16k, or 32k)"
+                        )
+                        .into());
+                    }
+                });
+            }
             _ => positional.push(argument),
         }
     }
@@ -85,11 +103,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         require_psg
     );
 
-    let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
+    let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode_and_sram(
         media,
         SMS1_NTSC_JAPAN,
         0x4B45_4E53,
         SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
+        cartridge_sram,
     )?;
     let reset_registers = runtime.machine().bridge().cpu().registers();
     println!(
