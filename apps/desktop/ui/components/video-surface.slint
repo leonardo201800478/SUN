@@ -2,10 +2,31 @@ export component VideoSurface inherits Rectangle {
     in property <image> frame-image;
     in property <bool> has-frame: false;
     in property <string> aspect-ratio: "4:3";
+    in property <bool> crop-left-column: false;
+    in property <bool> integer-scale: false;
+    in property <string> pixel-filter: "nearest";
+    in property <bool> show-fps: true;
+    in property <string> fps-text: "";
 
-    private property <float> target-ratio: root.aspect-ratio == "1:1" ? 1.0 : (root.aspect-ratio == "16:9" ? 16.0 / 9.0 : 4.0 / 3.0);
-    private property <length> surface-width: root.height > 0px && root.width / root.height > root.target-ratio ? root.height * root.target-ratio : root.width;
-    private property <length> surface-height: root.width > 0px && root.height > 0px && root.width / root.height > root.target-ratio ? root.width / root.target-ratio : root.height;
+    private property <length> source-width: root.crop-left-column ? 248px : 256px;
+    private property <length> source-height: 192px;
+    private property <float> native-ratio: root.crop-left-column ? (248.0 / 192.0) : (256.0 / 192.0);
+    private property <float> target-ratio: root.aspect-ratio == "1:1"
+        ? 1.0
+        : (root.aspect-ratio == "16:9"
+            ? 16.0 / 9.0
+            : (root.aspect-ratio == "native" ? root.native-ratio : 4.0 / 3.0));
+    private property <length> fitted-width: root.height > 0px && root.width / root.height > root.target-ratio ? root.height * root.target-ratio : root.width;
+    private property <length> fitted-height: root.width > 0px && root.height > 0px && root.width / root.height > root.target-ratio ? root.height : (root.target-ratio > 0 ? root.width / root.target-ratio : root.height);
+    private property <int> int-factor-w: floor(root.width / root.source-width);
+    private property <int> int-factor-h: floor(root.height / root.source-height);
+    private property <int> int-factor: min(root.int-factor-w, root.int-factor-h);
+    private property <length> surface-width: root.integer-scale && root.int-factor >= 1
+        ? root.source-width * root.int-factor
+        : root.fitted-width;
+    private property <length> surface-height: root.integer-scale && root.int-factor >= 1
+        ? root.source-height * root.int-factor
+        : root.fitted-height;
 
     // The viewport is strictly clipped to its slot in MainWindow's layout.
     // This prevents the presentation layer from painting over the menu,
@@ -26,7 +47,8 @@ export component VideoSurface inherits Rectangle {
 
         if root.has-frame: Image {
             source: root.frame-image;
-            image-fit: contain;
+            image-fit: fill;
+            image-rendering: root.pixel-filter == "linear" ? smooth : pixelated;
             width: 100%;
             height: 100%;
         }
@@ -39,7 +61,28 @@ export component VideoSurface inherits Rectangle {
             Text { text: "Área de apresentação"; color: #edf3f8; font-size: 21px; font-weight: 700; horizontal-alignment: center; }
             Text { text: "Nenhum quadro foi publicado pelo runtime SMS."; color: #8ea2b5; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
             Rectangle { height: 1px; width: 80%; background: #263646; }
-            Text { text: "Proporção de apresentação: " + root.aspect-ratio + "."; color: #71869a; font-size: 10px; horizontal-alignment: center; }
+            Text { text: "Proporção: " + root.aspect-ratio + (root.integer-scale ? " · Escala inteira" : "") + " · Filtro: " + root.pixel-filter; color: #71869a; font-size: 10px; horizontal-alignment: center; }
+        }
+    }
+
+    if root.show-fps && root.has-frame && root.fps-text != "": Rectangle {
+        x: root.width - self.width - 10px;
+        y: 10px;
+        width: fps-label.preferred-width + 14px;
+        height: 22px;
+        border-radius: 5px;
+        background: #080f18cc;
+        border-width: 1px;
+        border-color: #2f465c;
+        fps-label := Text {
+            text: root.fps-text;
+            color: #72d7a7;
+            font-size: 11px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            width: 100%;
+            height: 100%;
         }
     }
 }

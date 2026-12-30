@@ -56,8 +56,8 @@ use sun_device_contracts::{
 use sun_performance::ProfileRecorder;
 pub use sun_performance::{ProfileMetric, ProfileMode, ProfileSnapshot};
 use sun_sms_memory::{
-    BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SegaMapperWriteAuthorization,
-    SegaMapperWriteError, SegaMapperWriteReceipt, SmsMemory,
+    BusRead, CARTRIDGE_ADDRESS_END, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START,
+    SegaMapperWriteAuthorization, SegaMapperWriteError, SegaMapperWriteReceipt, SmsMemory,
 };
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
@@ -514,7 +514,10 @@ impl SmsMachine {
                 matches!(self.memory.read(pins.address), BusRead::Driven(_)).then_some(inactive)
             }
             Z80Action::MemoryRead(pins) if pins.wait_sample => {
-                matches!(self.memory.read(pins.address), BusRead::Driven(_)).then_some(inactive)
+                let read = self.memory.read(pins.address);
+                let admitted = matches!(read, BusRead::Driven(_))
+                    || (self.memory.bios().is_some() && matches!(read, BusRead::OpenBus));
+                admitted.then_some(inactive)
             }
             Z80Action::MemoryWrite(pins) if pins.wait_sample => {
                 let system_ram_target = pins.address >= SYSTEM_RAM_START
@@ -525,6 +528,9 @@ impl SmsMachine {
                         .pending_mapper_write_authorization
                         .is_none()
                         .then_some(inactive);
+                }
+                if self.is_admitted_software_bios_memory_write(pins.address, pins.data) {
+                    return Some(inactive);
                 }
                 let cartridge_write_target = (0xFFFC..=0xFFFF).contains(&pins.address)
                     || (0x8000..=0xBFFF).contains(&pins.address)
@@ -653,6 +659,20 @@ impl SmsMachine {
             }
             _ => None,
         }
+    }
+
+    fn is_admitted_software_bios_memory_write(&self, address: u16, value: u8) -> bool {
+        if !self.is_sms1_software_compatibility_context()
+            || self.pending_mapper_write_authorization.is_some()
+            || self.memory.bios().is_none()
+            || !self.memory.memory_control().bios_slot_selected()
+        {
+            return false;
+        }
+        if (0xFFFC..=0xFFFF).contains(&address) {
+            return address != 0xFFFC || (value & !0x80 == 0);
+        }
+        address <= CARTRIDGE_ADDRESS_END
     }
 
     fn is_sms1_software_compatibility_context(&self) -> bool {
@@ -1792,6 +1812,9 @@ impl SmsMachine {
                             reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                         });
                     }
+                } else if self.is_admitted_software_bios_memory_write(pins.address, pins.data) {
+                    // Software-compatibility BIOS internal mapper ($FFFC-$FFFF) or
+                    // read-only BIOS ROM window ($0000-$BFFF) write while BIOS slot is active.
                 } else if self.is_sms1_software_compatibility_context()
                     && ((0xFFFC..=0xFFFF).contains(&pins.address)
                         || (0x8000..=0xBFFF).contains(&pins.address)
@@ -2891,7 +2914,8 @@ impl SmsMachine {
             }
             SmsIoWriteTarget::MemoryControlRamAndIoEnable => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
-                    && (pins.data ^ self.memory.memory_control().port_value()) & !0x14 == 0
+                    && (self.memory.bios().is_some()
+                        || (pins.data ^ self.memory.memory_control().port_value()) & !0x14 == 0)
             }
         }
     }
