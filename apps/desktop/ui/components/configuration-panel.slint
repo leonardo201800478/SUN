@@ -136,29 +136,38 @@ export component ConfigurationPanel inherits Rectangle {
             Button {
                 text: "Diagnóstico";
                 primary: root.active-section == "diagnostics";
-                clicked => { root.active-section = "diagnostics"; }
+                clicked => { root.active-section = "diagnostics"; section-scroll.content-y = 0px; }
             }
         }
 
         HorizontalLayout {
             spacing: 4px;
-            Button { text: "Sistema"; horizontal-stretch: 1; primary: root.active-section == "system"; clicked => { root.active-section = "system"; } }
-            Button { text: "Vídeo"; horizontal-stretch: 1; primary: root.active-section == "video"; clicked => { root.active-section = "video"; } }
-            Button { text: "Áudio"; horizontal-stretch: 1; primary: root.active-section == "audio"; clicked => { root.active-section = "audio"; } }
-            Button { text: "Controles"; horizontal-stretch: 1; primary: root.active-section == "controls"; clicked => { root.active-section = "controls"; } }
+            Button { text: "Sistema"; horizontal-stretch: 1; primary: root.active-section == "system"; clicked => { root.active-section = "system"; section-scroll.content-y = 0px; } }
+            Button { text: "Vídeo"; horizontal-stretch: 1; primary: root.active-section == "video"; clicked => { root.active-section = "video"; section-scroll.content-y = 0px; } }
+            Button { text: "Áudio"; horizontal-stretch: 1; primary: root.active-section == "audio"; clicked => { root.active-section = "audio"; section-scroll.content-y = 0px; } }
+            Button { text: "Controles"; horizontal-stretch: 1; primary: root.active-section == "controls"; clicked => { root.active-section = "controls"; section-scroll.content-y = 0px; } }
         }
 
         HorizontalLayout {
             spacing: 4px;
-            Button { text: "BIOS"; horizontal-stretch: 1; primary: root.active-section == "firmware"; clicked => { root.active-section = "firmware"; } }
-            Button { text: "Diretórios"; horizontal-stretch: 1; primary: root.active-section == "directories"; clicked => { root.active-section = "directories"; } }
-            Button { text: "Recursos"; horizontal-stretch: 1; primary: root.active-section == "enhancements"; clicked => { root.active-section = "enhancements"; } }
-            Button { text: "Conquistas"; horizontal-stretch: 1; primary: root.active-section == "retroachievements"; clicked => { root.active-section = "retroachievements"; } }
+            Button { text: "BIOS"; horizontal-stretch: 1; primary: root.active-section == "firmware"; clicked => { root.active-section = "firmware"; section-scroll.content-y = 0px; } }
+            Button { text: "Diretórios"; horizontal-stretch: 1; primary: root.active-section == "directories"; clicked => { root.active-section = "directories"; section-scroll.content-y = 0px; } }
+            Button { text: "Recursos"; horizontal-stretch: 1; primary: root.active-section == "enhancements"; clicked => { root.active-section = "enhancements"; section-scroll.content-y = 0px; } }
+            Button { text: "Conquistas"; horizontal-stretch: 1; primary: root.active-section == "retroachievements"; clicked => { root.active-section = "retroachievements"; section-scroll.content-y = 0px; } }
         }
 
-        ScrollView {
+        section-scroll := ScrollView {
             vertical-stretch: 1;
-            content-width: self.width - 10px;
+            horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: as-needed;
+            content-width: self.visible-width;
+            content-height: section-content.preferred-height;
+
+            section-content := VerticalLayout {
+                width: section-scroll.visible-width;
+                padding-right: 4px;
+                spacing: 8px;
+                alignment: start;
 
             if root.active-section == "system": VerticalLayout {
                 width: 100%;
@@ -1063,6 +1072,7 @@ export component ConfigurationPanel inherits Rectangle {
                         Text { text: root.telemetry-text; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                     }
                 }
+            }
             }
         }
     }
