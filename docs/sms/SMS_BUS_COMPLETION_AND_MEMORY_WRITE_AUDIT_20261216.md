@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026:** este audit foi feito antes da integração de mapper/memory writes e do runtime SMS. A PR #2240 atualizou a admissão de mapper register writes, e a PR #2243 integrou caminhos adicionais de mapper/perfil. O estado de cada write continua profile-gated; a ausência histórica de runtime/mapper não descreve a main atual. Os findings sobre edge física, WAIT e boundary não resolvidos permanecem UNKNOWN até evidência específica.
+
+---
+
 # SMS V2 — auditoria de conclusão de barramento e ciclos de memória
 
 **Data:** 2026-12-16
