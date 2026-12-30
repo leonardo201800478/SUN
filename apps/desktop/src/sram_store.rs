@@ -35,6 +35,26 @@ pub fn verified_battery_sram_size(media: &SmsRuntimeMedia) -> Option<CartridgeSr
     BATTERY_SRAM_8K_SHA1.contains(&sha1.as_str()).then_some(CartridgeSramSize::KiB8)
 }
 
+/// Resolve the default host save directory when the user has not configured one.
+pub fn effective_directory(configured: &str) -> PathBuf {
+    if !configured.trim().is_empty() {
+        return PathBuf::from(configured);
+    }
+    if let Some(app_data) = std::env::var_os("APPDATA") {
+        return PathBuf::from(app_data).join("SUN").join("saves");
+    }
+    if let Some(local_data) = std::env::var_os("LOCALAPPDATA") {
+        return PathBuf::from(local_data).join("SUN").join("saves");
+    }
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join(".local")
+        .join("share")
+        .join("sun")
+        .join("saves")
+}
+
 /// Derive a save filename from the ROM file stem and the SRAM extension.
 pub fn save_path(directory: &Path, rom_path: &Path) -> Option<PathBuf> {
     let stem = rom_path.file_stem()?;
