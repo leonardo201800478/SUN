@@ -1,3 +1,7 @@
+> **Atualização de estado — 30/12/2026 (PR #2243):** o desktop integrou scan/persistência de firmware, seleção de console/região e boot BIOS-only. A integração é host/software-level; não significa que um perfil físico SMS foi aprovado/registrado nem que todos os BIOS tenham mapping/boot verificados. O caminho `WithCatalogBios` de compatibilidade e o contrato `BootPlan::FirmwareFirst` de fidelidade física permanecem conceitos distintos. Ver [FIRMWARE_BOOT_001_SMS.md](FIRMWARE_BOOT_001_SMS.md) e [OPERATIONAL_STATE_20261230.md](../../OPERATIONAL_STATE_20261230.md).
+
+---
+
 # BOOT-PROFILE-001 — fail-closed SMS physical profile and firmware policy
 
 **Status:** host-side policy contract implemented; no physical SMS profile is approved or registered by this change
