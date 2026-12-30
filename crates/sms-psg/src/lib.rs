@@ -325,8 +325,8 @@ impl SmsPsg {
         let total = u128::from(self.state.input_divider_phase)
             .checked_add(input_clocks)
             .ok_or(PsgError::ArithmeticOverflow)?;
-        let internal_ticks = total / u128::from(INPUT_CLOCK_DIVIDER);
-        let divider_phase_after = (total % u128::from(INPUT_CLOCK_DIVIDER)) as u8;
+        let internal_ticks = total >> 4;
+        let divider_phase_after = (total & 0x0f) as u8;
 
         if internal_ticks <= 8 {
             for _ in 0..internal_ticks {
@@ -369,8 +369,8 @@ impl SmsPsg {
         let total = u128::from(self.state.input_divider_phase)
             .checked_add(input_clocks)
             .ok_or(PsgError::ArithmeticOverflow)?;
-        let internal_ticks = total / u128::from(INPUT_CLOCK_DIVIDER);
-        let divider_phase_after = (total % u128::from(INPUT_CLOCK_DIVIDER)) as u8;
+        let internal_ticks = total >> 4;
+        let divider_phase_after = (total & 0x0f) as u8;
         let required =
             usize::try_from(internal_ticks).map_err(|_| PsgError::OutputCountOverflow)?;
         if output.len() < required {
@@ -380,12 +380,71 @@ impl SmsPsg {
             });
         }
 
-        for slot in output.iter_mut().take(required) {
-            tick_internal(&mut self.state, noise_reload);
-            *slot = PsgDigitalOutput {
-                channel_logic_levels: self.channel_logic_levels(),
-                attenuation: self.state.attenuation,
-            };
+        if required != 0 {
+            let p0 = self.state.tone_periods[0];
+            let p1 = self.state.tone_periods[1];
+            let p2 = self.state.tone_periods[2];
+            let mut c0 = self.state.tone_counters[0];
+            let mut c1 = self.state.tone_counters[1];
+            let mut c2 = self.state.tone_counters[2];
+            let mut o0 = self.state.tone_outputs[0];
+            let mut o1 = self.state.tone_outputs[1];
+            let mut o2 = self.state.tone_outputs[2];
+            let mut nc = self.state.noise_counter;
+            let mut no = self.state.noise_counter_output;
+            let mut lfsr = self.state.lfsr;
+            let white_noise = self.state.noise_control & 0x04 != 0;
+            let attenuation = self.state.attenuation;
+
+            for slot in &mut output[..required] {
+                if p0 <= 1 {
+                    o0 = true;
+                } else if c0 <= 1 {
+                    c0 = p0;
+                    o0 = !o0;
+                } else {
+                    c0 -= 1;
+                }
+
+                if p1 <= 1 {
+                    o1 = true;
+                } else if c1 <= 1 {
+                    c1 = p1;
+                    o1 = !o1;
+                } else {
+                    c1 -= 1;
+                }
+
+                if p2 <= 1 {
+                    o2 = true;
+                } else if c2 <= 1 {
+                    c2 = p2;
+                    o2 = !o2;
+                } else {
+                    c2 -= 1;
+                }
+
+                if nc <= 1 {
+                    nc = noise_reload;
+                    no = !no;
+                    if no {
+                        lfsr = lfsr_step(lfsr, white_noise);
+                    }
+                } else {
+                    nc -= 1;
+                }
+
+                *slot = PsgDigitalOutput {
+                    channel_logic_levels: [o0, o1, o2, lfsr & 1 != 0],
+                    attenuation,
+                };
+            }
+
+            self.state.tone_counters = [c0, c1, c2];
+            self.state.tone_outputs = [o0, o1, o2];
+            self.state.noise_counter = nc;
+            self.state.noise_counter_output = no;
+            self.state.lfsr = lfsr;
         }
 
         self.state.input_divider_phase = divider_phase_after;
@@ -531,6 +590,7 @@ fn noise_counter_reload_for_write(state: &SmsPsgSnapshotV1) -> u16 {
     }
 }
 
+#[inline]
 fn noise_counter_reload(state: &SmsPsgSnapshotV1) -> Result<u16, PsgError> {
     match state.noise_clock_model {
         NoiseClockModel::SmsPowerCounterObservation => match state.noise_control & 0x03 {
@@ -573,21 +633,74 @@ fn advance_state_bulk(state: &mut SmsPsgSnapshotV1, ticks: u128, noise_reload: u
         return;
     }
 
-    for ((period, counter), output) in state
-        .tone_periods
-        .iter()
-        .copied()
-        .zip(state.tone_counters.iter_mut())
-        .zip(state.tone_outputs.iter_mut())
-    {
-        advance_tone_channel(period, counter, output, ticks);
+    if let Ok(ticks_u64) = u64::try_from(ticks) {
+        advance_tone_channel_u64(
+            state.tone_periods[0],
+            &mut state.tone_counters[0],
+            &mut state.tone_outputs[0],
+            ticks_u64,
+        );
+        advance_tone_channel_u64(
+            state.tone_periods[1],
+            &mut state.tone_counters[1],
+            &mut state.tone_outputs[1],
+            ticks_u64,
+        );
+        advance_tone_channel_u64(
+            state.tone_periods[2],
+            &mut state.tone_counters[2],
+            &mut state.tone_outputs[2],
+            ticks_u64,
+        );
+
+        let first_expiry = u64::from(state.noise_counter.max(1));
+        let events = if ticks_u64 < first_expiry {
+            state.noise_counter -= ticks_u64 as u16;
+            0_u64
+        } else {
+            let elapsed_after_first = ticks_u64 - first_expiry;
+            let reload = u64::from(noise_reload);
+            let events = 1 + elapsed_after_first / reload;
+            let remainder = (elapsed_after_first % reload) as u16;
+            state.noise_counter = noise_reload - remainder;
+            events
+        };
+
+        if events != 0 {
+            let was_high = state.noise_counter_output;
+            if events & 1 != 0 {
+                state.noise_counter_output = !was_high;
+            }
+            let rising_edges = (events >> 1) + u64::from(!was_high && (events & 1 != 0));
+            advance_lfsr(
+                &mut state.lfsr,
+                state.noise_control & 0x04 != 0,
+                u128::from(rising_edges),
+            );
+        }
+        return;
     }
 
-    let first_expiry = if state.noise_counter == 0 {
-        1
-    } else {
-        u128::from(state.noise_counter)
-    };
+    advance_tone_channel(
+        state.tone_periods[0],
+        &mut state.tone_counters[0],
+        &mut state.tone_outputs[0],
+        ticks,
+    );
+    advance_tone_channel(
+        state.tone_periods[1],
+        &mut state.tone_counters[1],
+        &mut state.tone_outputs[1],
+        ticks,
+    );
+    advance_tone_channel(
+        state.tone_periods[2],
+        &mut state.tone_counters[2],
+        &mut state.tone_outputs[2],
+        ticks,
+    );
+
+    let first_expiry = u128::from(state.noise_counter.max(1));
     let events = if ticks < first_expiry {
         state.noise_counter -= ticks as u16;
         0
@@ -604,12 +717,35 @@ fn advance_state_bulk(state: &mut SmsPsgSnapshotV1, ticks: u128, noise_reload: u
         if events & 1 != 0 {
             state.noise_counter_output = !was_high;
         }
-        let rising_edges = events / 2 + if !was_high && events & 1 != 0 { 1 } else { 0 };
+        let rising_edges = (events >> 1) + if !was_high && events & 1 != 0 { 1 } else { 0 };
         advance_lfsr(
             &mut state.lfsr,
             state.noise_control & 0x04 != 0,
             rising_edges,
         );
+    }
+}
+
+#[inline]
+fn advance_tone_channel_u64(period: u16, counter: &mut u16, output: &mut bool, ticks: u64) {
+    if period <= 1 {
+        *output = true;
+        return;
+    }
+
+    let first_expiry = u64::from((*counter).max(1));
+    if ticks < first_expiry {
+        *counter -= ticks as u16;
+        return;
+    }
+
+    let elapsed_after_first = ticks - first_expiry;
+    let period_u64 = u64::from(period);
+    let events = 1 + elapsed_after_first / period_u64;
+    let remainder = (elapsed_after_first % period_u64) as u16;
+    *counter = period - remainder;
+    if events & 1 != 0 {
+        *output = !*output;
     }
 }
 
@@ -641,19 +777,27 @@ fn advance_tone_channel(period: u16, counter: &mut u16, output: &mut bool, ticks
 
 /// Apply the exact linear LFSR transition an arbitrary number of times.
 ///
-/// Binary exponentiation of the 16 basis vectors avoids assumptions about the
-/// polynomial's period and keeps very large virtual-time advances bounded.
+/// Periodic noise is a 16-bit right rotation in O(1). White noise uses direct
+/// stepping for small counts and binary exponentiation of the 16 basis vectors
+/// for large virtual-time horizons.
 fn advance_lfsr(state: &mut u16, white_noise: bool, mut steps: u128) {
-    if steps <= 8 {
+    if !white_noise {
+        *state = state.rotate_right((steps & 15) as u32);
+        return;
+    }
+    if steps <= 64 {
+        let mut v = *state;
         for _ in 0..steps {
-            *state = lfsr_step(*state, white_noise);
+            let feedback = (v ^ (v >> 3)) & 1;
+            v = (v >> 1) | (feedback << 15);
         }
+        *state = v;
         return;
     }
 
     let mut transform = [0_u16; 16];
     for (bit, basis) in transform.iter_mut().enumerate() {
-        *basis = lfsr_step(1_u16 << bit, white_noise);
+        *basis = lfsr_step(1_u16 << bit, true);
     }
 
     while steps != 0 {
@@ -673,70 +817,68 @@ fn advance_lfsr(state: &mut u16, white_noise: bool, mut steps: u128) {
 
 fn apply_lfsr_transform(transform: &[u16; 16], value: u16) -> u16 {
     let mut result = 0_u16;
-    for (bit, basis) in transform.iter().enumerate() {
-        if value & (1_u16 << bit) != 0 {
-            result ^= basis;
-        }
+    let mut bits = value;
+    while bits != 0 {
+        let bit = bits.trailing_zeros() as usize;
+        result ^= transform[bit];
+        bits &= bits - 1;
     }
     result
 }
 
-fn lfsr_step(value: u16, white_noise: bool) -> u16 {
+#[inline(always)]
+const fn lfsr_step(value: u16, white_noise: bool) -> u16 {
+    // SMS_WHITE_NOISE_TAPS = 0x0009 (bits 0 and 3): parity is (bit0 ^ bit3).
     let feedback = if white_noise {
-        u16::from(((value & SMS_WHITE_NOISE_TAPS).count_ones() & 1) as u8)
+        (value ^ (value >> 3)) & 1
     } else {
         value & 1
     };
     (value >> 1) | (feedback << 15)
 }
 
+#[inline]
 fn tick_internal(state: &mut SmsPsgSnapshotV1, noise_reload: u16) {
-    for (channel, period) in state.tone_periods.iter().copied().enumerate() {
-        if period <= 1 {
-            state.tone_outputs[channel] = true;
-            continue;
-        }
-
-        let counter = &mut state.tone_counters[channel];
-        if *counter == 0 {
-            *counter = period;
-            state.tone_outputs[channel] = !state.tone_outputs[channel];
-        } else {
-            *counter -= 1;
-            if *counter == 0 {
-                *counter = period;
-                state.tone_outputs[channel] = !state.tone_outputs[channel];
-            }
-        }
+    let p0 = state.tone_periods[0];
+    if p0 <= 1 {
+        state.tone_outputs[0] = true;
+    } else if state.tone_counters[0] <= 1 {
+        state.tone_counters[0] = p0;
+        state.tone_outputs[0] = !state.tone_outputs[0];
+    } else {
+        state.tone_counters[0] -= 1;
     }
 
-    if state.noise_counter == 0 {
+    let p1 = state.tone_periods[1];
+    if p1 <= 1 {
+        state.tone_outputs[1] = true;
+    } else if state.tone_counters[1] <= 1 {
+        state.tone_counters[1] = p1;
+        state.tone_outputs[1] = !state.tone_outputs[1];
+    } else {
+        state.tone_counters[1] -= 1;
+    }
+
+    let p2 = state.tone_periods[2];
+    if p2 <= 1 {
+        state.tone_outputs[2] = true;
+    } else if state.tone_counters[2] <= 1 {
+        state.tone_counters[2] = p2;
+        state.tone_outputs[2] = !state.tone_outputs[2];
+    } else {
+        state.tone_counters[2] -= 1;
+    }
+
+    if state.noise_counter <= 1 {
         state.noise_counter = noise_reload;
-        clock_noise_counter_output(state);
+        let next_high = !state.noise_counter_output;
+        state.noise_counter_output = next_high;
+        if next_high {
+            state.lfsr = lfsr_step(state.lfsr, state.noise_control & 0x04 != 0);
+        }
     } else {
         state.noise_counter -= 1;
-        if state.noise_counter == 0 {
-            state.noise_counter = noise_reload;
-            clock_noise_counter_output(state);
-        }
     }
-}
-
-fn clock_noise_counter_output(state: &mut SmsPsgSnapshotV1) {
-    let was_high = state.noise_counter_output;
-    state.noise_counter_output = !was_high;
-    if !was_high && state.noise_counter_output {
-        shift_lfsr(state);
-    }
-}
-
-fn shift_lfsr(state: &mut SmsPsgSnapshotV1) {
-    let feedback = if state.noise_control & 0x04 != 0 {
-        u16::from(((state.lfsr & SMS_WHITE_NOISE_TAPS).count_ones() & 1) as u8)
-    } else {
-        state.lfsr & 1
-    };
-    state.lfsr = (state.lfsr >> 1) | (feedback << 15);
 }
 
 #[cfg(test)]

@@ -908,6 +908,31 @@ where
         self.sink.set_muted(muted);
     }
 
+    /// Negotiated rational output sample rate, when audio processing is enabled.
+    pub fn output_rate(&self) -> Option<RationalRate> {
+        self.pipeline.as_ref().map(PsgPcmPipeline::output_rate)
+    }
+
+    /// Update the host-side PSG transfer curve/channel mask live without altering
+    /// PSG chip state, resampler phase, or CHRONOS.
+    pub fn set_transfer(&mut self, transfer: PsgOutputTransfer) {
+        if let Some(pipeline) = &mut self.pipeline {
+            pipeline.set_transfer(transfer);
+        }
+    }
+
+    /// Update the optional post-resample RC analog stage live without altering
+    /// PSG chip state, resampler phase, or CHRONOS.
+    pub fn set_analog_stage(
+        &mut self,
+        analog_stage: Option<AnalogStageConfig>,
+    ) -> Result<(), PsgPcmPipelineError> {
+        if let Some(pipeline) = &mut self.pipeline {
+            pipeline.set_analog_stage(analog_stage)?;
+        }
+        Ok(())
+    }
+
     /// Stop and join the host worker. Runtime state is not advanced.
     pub fn stop(&mut self) -> Result<(), String> {
         self.stopped = true;

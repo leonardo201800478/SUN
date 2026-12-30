@@ -1,3 +1,4 @@
+use crate::audio_output::AudioDspSettings;
 use std::{collections::BTreeMap, env, fs, io, path::PathBuf};
 use sun_sms_firmware::{SmsFirmwareId, SmsFirmwareScanEntry, SmsFirmwareScanStatus};
 
@@ -12,6 +13,17 @@ pub struct Preferences {
     pub show_fps: bool,
     /// Project-wide emulated audio processing policy; defaults to enabled.
     pub audio_enabled: bool,
+    /// Host-side audio DSP and conditioning preferences.
+    pub audio_volume: u8,
+    pub audio_muted: bool,
+    pub audio_transfer_curve: String,
+    pub audio_channel_enabled: [bool; 4],
+    pub audio_high_pass_enabled: bool,
+    pub audio_high_pass_hz: u32,
+    pub audio_low_pass_enabled: bool,
+    pub audio_low_pass_hz: u32,
+    pub audio_soft_clip_enabled: bool,
+    pub audio_soft_clip_knee_hundredths: u32,
     /// User-selected directory scanned explicitly by the host firmware manager.
     pub firmware_directory: String,
     /// Software region used to filter firmware choices; this is not video timing.
@@ -48,6 +60,16 @@ impl Default for Preferences {
             pixel_filter: "nearest".to_owned(),
             show_fps: true,
             audio_enabled: true,
+            audio_volume: 85,
+            audio_muted: false,
+            audio_transfer_curve: "ares_v148".to_owned(),
+            audio_channel_enabled: [true; 4],
+            audio_high_pass_enabled: true,
+            audio_high_pass_hz: 35,
+            audio_low_pass_enabled: false,
+            audio_low_pass_hz: 7_500,
+            audio_soft_clip_enabled: false,
+            audio_soft_clip_knee_hundredths: 100,
             firmware_directory: String::new(),
             firmware_region: "japan".to_owned(),
             firmware_console: "sms1".to_owned(),
@@ -98,6 +120,53 @@ impl Preferences {
                 preferences.show_fps = value == "true";
             } else if key == "audio_enabled" && matches!(value, "true" | "false") {
                 preferences.audio_enabled = value == "true";
+            } else if key == "audio_volume" {
+                if let Ok(vol) = value.parse::<u8>()
+                    && vol <= 100
+                {
+                    preferences.audio_volume = vol;
+                }
+            } else if key == "audio_muted" && matches!(value, "true" | "false") {
+                preferences.audio_muted = value == "true";
+            } else if key == "audio_transfer_curve"
+                && matches!(
+                    value,
+                    "ares_v148" | "sn76489_2db_unipolar" | "sn76489_2db_bipolar"
+                )
+            {
+                preferences.audio_transfer_curve = value.to_owned();
+            } else if key == "audio_channel_0" && matches!(value, "true" | "false") {
+                preferences.audio_channel_enabled[0] = value == "true";
+            } else if key == "audio_channel_1" && matches!(value, "true" | "false") {
+                preferences.audio_channel_enabled[1] = value == "true";
+            } else if key == "audio_channel_2" && matches!(value, "true" | "false") {
+                preferences.audio_channel_enabled[2] = value == "true";
+            } else if key == "audio_channel_3" && matches!(value, "true" | "false") {
+                preferences.audio_channel_enabled[3] = value == "true";
+            } else if key == "audio_high_pass_enabled" && matches!(value, "true" | "false") {
+                preferences.audio_high_pass_enabled = value == "true";
+            } else if key == "audio_high_pass_hz" {
+                if let Ok(hz) = value.parse::<u32>()
+                    && matches!(hz, 20 | 35 | 60 | 90)
+                {
+                    preferences.audio_high_pass_hz = hz;
+                }
+            } else if key == "audio_low_pass_enabled" && matches!(value, "true" | "false") {
+                preferences.audio_low_pass_enabled = value == "true";
+            } else if key == "audio_low_pass_hz" {
+                if let Ok(hz) = value.parse::<u32>()
+                    && matches!(hz, 4_000 | 6_000 | 7_500 | 10_000 | 14_000)
+                {
+                    preferences.audio_low_pass_hz = hz;
+                }
+            } else if key == "audio_soft_clip_enabled" && matches!(value, "true" | "false") {
+                preferences.audio_soft_clip_enabled = value == "true";
+            } else if key == "audio_soft_clip_knee_hundredths" {
+                if let Ok(knee) = value.parse::<u32>()
+                    && matches!(knee, 75 | 100 | 150 | 200)
+                {
+                    preferences.audio_soft_clip_knee_hundredths = knee;
+                }
             } else if key == "firmware_directory" {
                 preferences.firmware_directory = value.to_owned();
             } else if key == "firmware_region"
@@ -148,7 +217,7 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
@@ -157,6 +226,19 @@ impl Preferences {
             self.pixel_filter,
             self.show_fps,
             self.audio_enabled,
+            self.audio_volume,
+            self.audio_muted,
+            self.audio_transfer_curve,
+            self.audio_channel_enabled[0],
+            self.audio_channel_enabled[1],
+            self.audio_channel_enabled[2],
+            self.audio_channel_enabled[3],
+            self.audio_high_pass_enabled,
+            self.audio_high_pass_hz,
+            self.audio_low_pass_enabled,
+            self.audio_low_pass_hz,
+            self.audio_soft_clip_enabled,
+            self.audio_soft_clip_knee_hundredths,
             self.firmware_directory,
             self.firmware_region,
             self.firmware_console,
@@ -174,6 +256,54 @@ impl Preferences {
             }
         }
         fs::write(path, contents)
+    }
+
+    /// Snapshot the current persisted host audio DSP preferences.
+    pub fn audio_dsp_settings(&self) -> AudioDspSettings {
+        AudioDspSettings {
+            volume_percent: self.audio_volume,
+            muted: self.audio_muted,
+            transfer_curve: self.audio_transfer_curve.clone(),
+            channel_enabled: self.audio_channel_enabled,
+            high_pass_enabled: self.audio_high_pass_enabled,
+            high_pass_hz: self.audio_high_pass_hz,
+            low_pass_enabled: self.audio_low_pass_enabled,
+            low_pass_hz: self.audio_low_pass_hz,
+            soft_clip_enabled: self.audio_soft_clip_enabled,
+            soft_clip_knee_hundredths: self.audio_soft_clip_knee_hundredths,
+        }
+    }
+
+    /// Apply one named audio DSP preset without changing master volume, mute, or channel mutes.
+    pub fn apply_audio_dsp_preset(&mut self, preset: &str) -> bool {
+        match preset {
+            "neutral" => {
+                self.audio_transfer_curve = "ares_v148".to_owned();
+                self.audio_high_pass_enabled = false;
+                self.audio_low_pass_enabled = false;
+                self.audio_soft_clip_enabled = false;
+                true
+            }
+            "console_rc" => {
+                self.audio_transfer_curve = "sn76489_2db_unipolar".to_owned();
+                self.audio_high_pass_enabled = true;
+                self.audio_high_pass_hz = 35;
+                self.audio_low_pass_enabled = true;
+                self.audio_low_pass_hz = 7_500;
+                self.audio_soft_clip_enabled = true;
+                self.audio_soft_clip_knee_hundredths = 100;
+                true
+            }
+            "crisp" => {
+                self.audio_transfer_curve = "sn76489_2db_bipolar".to_owned();
+                self.audio_high_pass_enabled = true;
+                self.audio_high_pass_hz = 20;
+                self.audio_low_pass_enabled = false;
+                self.audio_soft_clip_enabled = false;
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Return the current logical key name for one SMS keyboard action.

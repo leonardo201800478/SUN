@@ -118,7 +118,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_integer_scale(preferences.borrow().integer_scale);
     window.set_pixel_filter(preferences.borrow().pixel_filter.clone().into());
     window.set_show_fps(preferences.borrow().show_fps);
-    window.set_audio_enabled(preferences.borrow().audio_enabled);
+    apply_audio_dsp_to_window(&window, &preferences.borrow());
     video_presenter
         .borrow_mut()
         .set_crop_left_column(preferences.borrow().crop_left_column);
@@ -621,6 +621,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 } else {
                                     sun_audio_policy::AudioProcessingMode::Disabled
                                 },
+                                command_preferences.borrow().audio_dsp_settings(),
                             ) {
                                 Ok(worker) => {
                                     *command_worker.borrow_mut() = Some(worker);
@@ -706,16 +707,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             CommandId::SetAudioVolume(volume) => {
+                command_preferences.borrow_mut().audio_volume = volume;
+                window.set_audio_volume(i32::from(volume));
                 if let Some(worker) = command_worker.borrow().as_ref() {
                     worker.set_master_volume(f32::from(volume) / 100.0);
-                    window.set_status_text(format!("Volume de saída do host ajustado para {volume}%.").into());
                 }
+                let _ = command_preferences.borrow().save();
+                window.set_status_text(format!("Volume de saída do host ajustado para {volume}%.").into());
             }
             CommandId::SetAudioMuted(muted) => {
+                command_preferences.borrow_mut().audio_muted = muted;
+                window.set_audio_muted(muted);
                 if let Some(worker) = command_worker.borrow().as_ref() {
                     worker.set_muted(muted);
-                    window.set_status_text(if muted { "Saída de áudio silenciada no host; PSG e CHRONOS continuam." } else { "Saída de áudio reativada no host." }.into());
                 }
+                let _ = command_preferences.borrow().save();
+                window.set_status_text(if muted { "Saída de áudio silenciada no host; PSG e CHRONOS continuam." } else { "Saída de áudio reativada no host." }.into());
             }
             CommandId::SetAudioProcessingEnabled(enabled) => {
                 let mut updated = command_preferences.borrow().clone();
@@ -733,6 +740,114 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Err(error) => window.set_status_text(
                         format!("Não foi possível salvar a preferência de áudio: {error}").into(),
                     ),
+                }
+            }
+            CommandId::SetAudioTransferCurve(curve) => {
+                command_preferences.borrow_mut().audio_transfer_curve = curve.clone();
+                apply_audio_dsp_change(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_worker.borrow().as_ref(),
+                    &format!("Curva de transferência PSG alterada para {curve}."),
+                );
+            }
+            CommandId::SetAudioChannelEnabled { channel, enabled } => {
+                if channel < 4 {
+                    command_preferences.borrow_mut().audio_channel_enabled[channel] = enabled;
+                    let label = match channel {
+                        0 => "Tom 0",
+                        1 => "Tom 1",
+                        2 => "Tom 2",
+                        _ => "Ruído",
+                    };
+                    apply_audio_dsp_change(
+                        &window,
+                        &command_preferences.borrow(),
+                        command_worker.borrow().as_ref(),
+                        &format!(
+                            "Canal PSG {label} {}.",
+                            if enabled { "ativado" } else { "silenciado no DSP" }
+                        ),
+                    );
+                }
+            }
+            CommandId::SetAudioHighPassEnabled(enabled) => {
+                command_preferences.borrow_mut().audio_high_pass_enabled = enabled;
+                apply_audio_dsp_change(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_worker.borrow().as_ref(),
+                    if enabled {
+                        "Filtro Passa-Alta / DC Blocker ativado."
+                    } else {
+                        "Filtro Passa-Alta / DC Blocker desativado."
+                    },
+                );
+            }
+            CommandId::SetAudioHighPassHz(hz) => {
+                command_preferences.borrow_mut().audio_high_pass_hz = hz;
+                apply_audio_dsp_change(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_worker.borrow().as_ref(),
+                    &format!("Corte do Passa-Alta / DC Blocker ajustado para {hz} Hz."),
+                );
+            }
+            CommandId::SetAudioLowPassEnabled(enabled) => {
+                command_preferences.borrow_mut().audio_low_pass_enabled = enabled;
+                apply_audio_dsp_change(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_worker.borrow().as_ref(),
+                    if enabled {
+                        "Filtro Passa-Baixa RC ativado."
+                    } else {
+                        "Filtro Passa-Baixa RC desativado."
+                    },
+                );
+            }
+            CommandId::SetAudioLowPassHz(hz) => {
+                command_preferences.borrow_mut().audio_low_pass_hz = hz;
+                apply_audio_dsp_change(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_worker.borrow().as_ref(),
+                    &format!("Corte do Passa-Baixa RC ajustado para {hz} Hz."),
+                );
+            }
+            CommandId::SetAudioSoftClipEnabled(enabled) => {
+                command_preferences.borrow_mut().audio_soft_clip_enabled = enabled;
+                apply_audio_dsp_change(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_worker.borrow().as_ref(),
+                    if enabled {
+                        "Soft Clip (saturação suave) ativado."
+                    } else {
+                        "Soft Clip desativado."
+                    },
+                );
+            }
+            CommandId::SetAudioSoftClipKnee(knee) => {
+                command_preferences.borrow_mut().audio_soft_clip_knee_hundredths = knee;
+                apply_audio_dsp_change(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_worker.borrow().as_ref(),
+                    &format!(
+                        "Joelho do Soft Clip ajustado para {:.2}.",
+                        knee as f32 / 100.0
+                    ),
+                );
+            }
+            CommandId::ApplyAudioDspPreset(preset) => {
+                if command_preferences.borrow_mut().apply_audio_dsp_preset(&preset) {
+                    apply_audio_dsp_change(
+                        &window,
+                        &command_preferences.borrow(),
+                        command_worker.borrow().as_ref(),
+                        &format!("Preset de áudio DSP '{preset}' aplicado."),
+                    );
                 }
             }
 
@@ -1608,6 +1723,40 @@ fn refresh_firmware_options(
         .selected_firmware(console, region)
         .and_then(firmware_name_for_id);
     set_firmware_option_model(window, options, selected);
+}
+
+fn apply_audio_dsp_to_window(window: &MainWindow, preferences: &Preferences) {
+    window.set_audio_enabled(preferences.audio_enabled);
+    window.set_audio_volume(i32::from(preferences.audio_volume));
+    window.set_audio_muted(preferences.audio_muted);
+    window.set_audio_transfer_curve(preferences.audio_transfer_curve.clone().into());
+    window.set_audio_channel_0(preferences.audio_channel_enabled[0]);
+    window.set_audio_channel_1(preferences.audio_channel_enabled[1]);
+    window.set_audio_channel_2(preferences.audio_channel_enabled[2]);
+    window.set_audio_channel_3(preferences.audio_channel_enabled[3]);
+    window.set_audio_high_pass_enabled(preferences.audio_high_pass_enabled);
+    window.set_audio_high_pass_hz(preferences.audio_high_pass_hz as i32);
+    window.set_audio_low_pass_enabled(preferences.audio_low_pass_enabled);
+    window.set_audio_low_pass_hz(preferences.audio_low_pass_hz as i32);
+    window.set_audio_soft_clip_enabled(preferences.audio_soft_clip_enabled);
+    window.set_audio_soft_clip_knee(preferences.audio_soft_clip_knee_hundredths as i32);
+}
+
+fn apply_audio_dsp_change(
+    window: &MainWindow,
+    preferences: &Preferences,
+    worker: Option<&SmsDesktopWorker>,
+    message: &str,
+) {
+    apply_audio_dsp_to_window(window, preferences);
+    if let Some(worker) = worker {
+        worker.set_audio_dsp(preferences.audio_dsp_settings());
+    }
+    if let Err(error) = preferences.save() {
+        window.set_status_text(format!("Preferência DSP não salva: {error}").into());
+    } else {
+        window.set_status_text(message.into());
+    }
 }
 
 fn select_graphics_backend() -> Result<&'static str, Box<dyn std::error::Error>> {
