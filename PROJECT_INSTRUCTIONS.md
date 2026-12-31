@@ -2,11 +2,12 @@
 
 **Fonte operacional canônica:** [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
 **Índice documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
-**Baseline:** `718d667caeae5aea2a844ab3332e7a98f4b12f5f` (PR #2260; inclui #2257 SG-1000, #2259 Game Gear e #2260 Observabilidade).
+**Baseline:** `8e50c392ed78e49b7ceae006bdf6014259a6f0aa` (main após PR #2263; inclui #2257 SG-1000, #2259 Game Gear, #2260 Observabilidade e #2263 Light Phaser/DualSense).
 
 - **Plataformas integradas:** SG-1000 com máquina dedicada; SMS1/SMS2 e perfis regionais; Samsung Gam*Boy documentado como variante coreana da família SMS.
 - **Mappers coreanos:** Korean mapper convencional, famílias MSX/Zemina/Nemesis/Janggun e 11 variantes de Korean multi-cartridge. Não confundir classificação CRC32 de software com identidade física da placa.
 - **Game Gear:** máquina dedicada `sun-gg-machine` integrada pela PR #2259; contratos próprios de LCD/VDP 160×144, CRAM 12-bit, I/O, BIOS opcional, áudio PSG estéreo, PAR, runtime e snapshots. Compatibilidade continua dependente de jogo/perfil.
+- **Periféricos SMS:** SegaScope 3-D e Light Phaser com leitura óptica sincronizada ao raster; PR #2263 refinou pulso TH por scanline, calibração X/Y, alcance do giroscópio, mira e acionamento do gatilho. DualSense R2 oferece modos adaptativos Weapon/Continuous/Vibration/Bow e resistência configurável de 1 a 8.
 - **Áudio:** opções de som e DSP variam por máquina; PSG SN76489 nas plataformas compatíveis; YM2413 somente nos perfis SMS que o admitem, conforme contrato.
 - **Observabilidade:** crate `sun-observability` integrada pela PR #2260; níveis `full`, `basic` (padrão) e `zero` (somente panic), retenção RAM-first, worker assíncrono, persistência ao encerrar e painel Diagnósticos.
 - **Desktop:** menus/configurações adaptados a cada máquina; shaders e backends OpenGL/Vulkan/Direct3D 12, com verificação de disponibilidade da API antes da inicialização.
