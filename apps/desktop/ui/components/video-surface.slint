@@ -16,6 +16,7 @@ export component VideoSurface inherits Rectangle {
     in property <bool> ra-hud-is-achievement: false;
     in property <bool> light-phaser-enabled: false;
     in property <bool> light-phaser-show-crosshair: true;
+    in property <int> light-phaser-crosshair-size: 24;
     in property <float> light-phaser-norm-x: 0.5;
     in property <float> light-phaser-norm-y: 0.5;
     callback pointer-moved(float, float);
@@ -101,20 +102,21 @@ export component VideoSurface inherits Rectangle {
         }
 
         if root.light-phaser-enabled && root.light-phaser-show-crosshair: Rectangle {
-            x: max(0px, min(parent.width - 22px, parent.width * root.light-phaser-norm-x - 11px));
-            y: max(0px, min(parent.height - 22px, parent.height * root.light-phaser-norm-y - 11px));
-            width: 22px;
-            height: 22px;
-            border-radius: 11px;
+            private property <length> sz: clamp(root.light-phaser-crosshair-size, 12, 48) * 1px;
+            x: max(0px, min(parent.width - self.sz, parent.width * root.light-phaser-norm-x - self.sz / 2));
+            y: max(0px, min(parent.height - self.sz, parent.height * root.light-phaser-norm-y - self.sz / 2));
+            width: self.sz;
+            height: self.sz;
+            border-radius: self.sz / 2;
             border-width: 2px;
             border-color: #ff4d4d;
             background: transparent;
             Rectangle {
-                x: 10px; y: 2px; width: 2px; height: 18px;
+                x: (parent.width - 2px) / 2; y: 2px; width: 2px; height: parent.height - 4px;
                 background: #ff4d4dcc;
             }
             Rectangle {
-                x: 2px; y: 10px; width: 18px; height: 2px;
+                x: 2px; y: (parent.height - 2px) / 2; width: parent.width - 4px; height: 2px;
                 background: #ff4d4dcc;
             }
         }

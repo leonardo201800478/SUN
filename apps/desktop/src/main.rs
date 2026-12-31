@@ -331,6 +331,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_session_ready(false);
                 command_media.borrow_mut().take();
                 window.set_rom_path("".into());
+                window.set_rom_uses_light_phaser(false);
                 window.set_has_media(false);
                 window.set_can_start(
                     !stopping
@@ -622,6 +623,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_selected_system("SG-1000".into());
                 window.set_is_sg1000(true);
                 window.set_is_game_gear(false);
+                window.set_rom_uses_light_phaser(false);
                 if window.get_active_config_section() == "firmware" {
                     window.set_active_config_section("system".into());
                 }
@@ -640,6 +642,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_selected_system("Game Gear".into());
                 window.set_is_sg1000(false);
                 window.set_is_game_gear(true);
+                window.set_rom_uses_light_phaser(false);
                 command_controls.borrow_mut().active_player = 1;
                 apply_keyboard_mapping(&window, &command_preferences.borrow());
                 sync_controls_panel(
@@ -2273,6 +2276,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 window.set_light_phaser_show_crosshair(show);
             }
+            CommandId::SetLightPhaserCrosshairSize(size) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_crosshair_size = size;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_crosshair_size(i32::from(size));
+            }
+            CommandId::SetLightPhaserDualsenseTrigger(enabled) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_dualsense_trigger = enabled;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_dualsense_trigger(enabled);
+                if !enabled {
+                    let mut c = command_controls.borrow_mut();
+                    if c.dualsense_r2_effect_active {
+                        if let Some(sdl) = c.sdl.as_ref() {
+                            sdl.set_dualsense_r2_trigger_effect(false);
+                        }
+                        c.dualsense_r2_effect_active = false;
+                    }
+                }
+            }
             CommandId::SetLightPhaserFireKey(key) => {
                 {
                     let mut prefs = command_preferences.borrow_mut();
@@ -2454,7 +2482,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let trig_controls = Rc::clone(&controls_state);
         window.on_pointer_trigger_changed(move |pressed| {
-            trig_controls.borrow_mut().light_phaser_mouse_trigger = pressed;
+            let mut c = trig_controls.borrow_mut();
+            c.light_phaser_mouse_trigger = pressed;
+            if pressed {
+                c.light_phaser_trigger_hold_until =
+                    Some(Instant::now() + Duration::from_millis(55));
+            }
         });
     }
 
@@ -3363,7 +3396,9 @@ struct ControlsManagerState {
     light_phaser_norm_x: f32,
     light_phaser_norm_y: f32,
     light_phaser_mouse_trigger: bool,
+    light_phaser_trigger_hold_until: Option<Instant>,
     last_sent_light_phaser: SmsLightPhaserInput,
+    dualsense_r2_effect_active: bool,
     rapid_fire_tick: u32,
 }
 
@@ -3388,7 +3423,9 @@ impl ControlsManagerState {
             light_phaser_norm_x: 0.5,
             light_phaser_norm_y: 0.5,
             light_phaser_mouse_trigger: false,
+            light_phaser_trigger_hold_until: None,
             last_sent_light_phaser: SmsLightPhaserInput::default(),
+            dualsense_r2_effect_active: false,
             rapid_fire_tick: 0,
         }
     }
@@ -3513,6 +3550,8 @@ fn sync_controls_panel(
     window.set_light_phaser_cal_x(i32::from(preferences.sms_light_phaser_cal_x));
     window.set_light_phaser_cal_y(i32::from(preferences.sms_light_phaser_cal_y));
     window.set_light_phaser_show_crosshair(preferences.sms_light_phaser_show_crosshair);
+    window.set_light_phaser_crosshair_size(i32::from(preferences.sms_light_phaser_crosshair_size));
+    window.set_light_phaser_dualsense_trigger(preferences.sms_light_phaser_dualsense_trigger);
     window.set_light_phaser_fire_key(preferences.sms_light_phaser_fire_key.clone().into());
     window.set_light_phaser_fire_gamepad(
         preferences
@@ -3767,7 +3806,9 @@ fn poll_sdl3_controls_tick(
         "sg1000" => (prefs.sg1000_rapid_fire_b1, prefs.sg1000_rapid_fire_b2),
         _ => (prefs.sms_rapid_fire_b1, prefs.sms_rapid_fire_b2),
     };
-    let lp_enabled = sys == "sms" && prefs.sms_light_phaser_enabled;
+    let lp_enabled =
+        sys == "sms" && prefs.sms_light_phaser_enabled && window.get_rom_uses_light_phaser();
+    let lp_dualsense_trigger = prefs.sms_light_phaser_dualsense_trigger;
     let lp_input_mode = prefs.sms_light_phaser_input.clone();
     let lp_axis_x = GamepadAnalogAxis::from_key(&prefs.sms_light_phaser_axis_x)
         .unwrap_or(GamepadAnalogAxis::LeftX);
@@ -3881,14 +3922,14 @@ fn poll_sdl3_controls_tick(
                             window.set_light_phaser_norm_x(0.5);
                             window.set_light_phaser_norm_y(0.5);
                         } else if let Some([pitch, yaw, _roll]) = snap.gyro_rad_per_sec {
-                            // 5 ms polling tick -> integrate rad/s with small noise deadband.
-                            let gyro_scale = 0.0028 * (f32::from(lp_sens) / 100.0);
-                            let dx = if yaw.abs() > 0.025 {
+                            // 5 ms polling tick -> high-reach rad/s integration with small noise deadband.
+                            let gyro_scale = 0.0075 * (f32::from(lp_sens) / 100.0);
+                            let dx = if yaw.abs() > 0.015 {
                                 -yaw * gyro_scale
                             } else {
                                 0.0
                             };
-                            let dy = if pitch.abs() > 0.025 {
+                            let dy = if pitch.abs() > 0.015 {
                                 -pitch * gyro_scale
                             } else {
                                 0.0
@@ -3919,11 +3960,20 @@ fn poll_sdl3_controls_tick(
                 lp_cal_x,
                 lp_cal_y,
             );
+            if gp_trigger {
+                controls.light_phaser_trigger_hold_until =
+                    Some(Instant::now() + Duration::from_millis(55));
+            }
+            let trigger_held = controls.light_phaser_mouse_trigger
+                || gp_trigger
+                || controls
+                    .light_phaser_trigger_hold_until
+                    .is_some_and(|until| Instant::now() < until);
             SmsLightPhaserInput {
                 enabled: true,
                 x: hx,
                 y: hy,
-                trigger: controls.light_phaser_mouse_trigger || gp_trigger,
+                trigger: trigger_held,
             }
         } else {
             SmsLightPhaserInput::default()
@@ -3935,6 +3985,15 @@ fn poll_sdl3_controls_tick(
     } else {
         controls.last_sent_input = combined;
         controls.last_pause_pressed = p1_pause || p2_pause;
+    }
+
+    // Apply or clear Sony DualSense R2 adaptive gun-trigger snap effect cleanly on transitions.
+    let want_r2_effect = worker.is_some() && lp_enabled && lp_dualsense_trigger;
+    if want_r2_effect != controls.dualsense_r2_effect_active {
+        if let Some(sdl) = controls.sdl.as_ref() {
+            sdl.set_dualsense_r2_trigger_effect(want_r2_effect);
+        }
+        controls.dualsense_r2_effect_active = want_r2_effect;
     }
 
     // Evaluate optional gamepad hotkeys from active P1 gamepad (or first connected pad).
@@ -4162,6 +4221,9 @@ fn present_desktop_frame_packet(
                 packet.sega_scope_active,
                 packet.sega_scope_eye,
             );
+            if packet.light_phaser_detected && !window.get_rom_uses_light_phaser() {
+                window.set_rom_uses_light_phaser(true);
+            }
             if packet.sega_scope_active {
                 let eye_label = match packet.sega_scope_eye {
                     SegaScopeEye::Left => "Esquerdo",
@@ -4455,7 +4517,11 @@ fn select_media(
             let sha256 = media.sha256_hex();
             let header = media.header();
             *loaded_media.borrow_mut() = Some(media);
+            let is_lp_rom = ext != "gg"
+                && !matches!(ext.as_str(), "sg" | "sc")
+                && backend::is_light_phaser_sms_rom(&display_path);
             window.set_rom_path(display_path.into());
+            window.set_rom_uses_light_phaser(is_lp_rom);
             window.set_has_media(true);
             window.set_can_start(true);
             if ext == "gg" {
