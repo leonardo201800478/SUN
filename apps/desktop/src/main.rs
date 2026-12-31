@@ -34,7 +34,7 @@ use firmware_manager::{
     format_scan_report, resolve_selected_firmware_boot_mode,
 };
 use input::{ControllerSnapshot, KeyboardInput, combine_sms_controller_input};
-use media::load_rom;
+use media::{load_rom, load_rom_with_extension_hint};
 use preferences::{
     Preferences, clear_firmware_scan_cache, ensure_default_directories, load_firmware_scan_cache,
     save_firmware_scan_cache,
@@ -220,7 +220,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::OpenMedia => {
                 let dialog = FileDialog::new()
                     .set_title("Selecionar imagem de cartucho SMS")
-                    .add_filter("ROMs Sega (SMS / SG-1000)", &["sms", "sg", "sc", "bin"]);
+                    .add_filter("ROMs Sega (SMS / SG-1000 / ZIP)", &["sms", "sg", "sc", "bin", "zip"]);
                 let dialog = if command_preferences.borrow().roms_directory.trim().is_empty() {
                     dialog
                 } else {
@@ -3372,8 +3372,8 @@ fn select_media(
     loaded_media: &Rc<RefCell<Option<SmsRuntimeMedia>>>,
     path: &Path,
 ) {
-    match load_rom(path) {
-        Ok(media) => {
+    match load_rom_with_extension_hint(path) {
+        Ok((media, ext)) => {
             let display_path = media.source().to_string_lossy().into_owned();
             let size_bytes = media.size_bytes();
             let sha256 = media.sha256_hex();
@@ -3382,13 +3382,9 @@ fn select_media(
             window.set_rom_path(display_path.into());
             window.set_has_media(true);
             window.set_can_start(true);
-            let ext = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(str::to_ascii_lowercase);
-            if matches!(ext.as_deref(), Some("sg" | "sc")) {
+            if matches!(ext.as_str(), "sg" | "sc") {
                 window.set_selected_system("SG-1000".into());
-            } else if ext.as_deref() == Some("sms") && window.get_selected_system() == "SG-1000" {
+            } else if ext == "sms" && window.get_selected_system() == "SG-1000" {
                 window.set_selected_system("Master System · SMS1".into());
             }
             let header_status = header.map_or_else(

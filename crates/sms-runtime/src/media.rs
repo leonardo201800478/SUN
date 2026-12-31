@@ -91,6 +91,11 @@ impl SmsRuntimeMedia {
         self.image.as_bytes().len()
     }
 
+    /// Raw immutable ROM bytes loaded into process-owned memory.
+    pub fn rom_bytes(&self) -> &[u8] {
+        self.image.as_bytes()
+    }
+
     /// Content identity, independent of filename and extension.
     pub fn sha256_hex(&self) -> String {
         self.image.sha256_hex()

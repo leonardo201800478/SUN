@@ -611,16 +611,7 @@ fn run_sg1000_worker(
         scanline_index: None,
         staged_psg_samples: 0,
     };
-    let rom_bytes = match std::fs::read(media.source()) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            let _ = statuses.send(WorkerStatus::InitFailed(sg_diag(
-                "Sg1000RomReadError",
-                format!("Falha ao ler ROM SG-1000: {error}"),
-            )));
-            return;
-        }
-    };
+    let rom_bytes = media.rom_bytes().to_vec();
     let mut session =
         match Sg1000Session::new(rom_bytes.clone(), standard, audio_policy, sprite_limit_mode) {
             Ok(s) => s,
