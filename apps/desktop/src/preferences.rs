@@ -13,6 +13,17 @@ pub struct Preferences {
     pub integer_scale: bool,
     pub pixel_filter: String,
     pub show_fps: bool,
+    /// Single-pass/2-pass WGSL post-processing shader preset, NTSC composite, CRT curvature, and HDR boost.
+    pub shader_preset: String,
+    pub shader_ntsc_filter: bool,
+    pub shader_curvature: bool,
+    pub shader_intensity: u8,
+    pub shader_hdr_boost: bool,
+    pub shader_hdr_gain: u8,
+    /// Host frame sync mode: "auto", "vrr" (G-Sync/FreeSync), or "vsync".
+    pub sync_mode: String,
+    /// Last 3 opened ROM paths (most recent first).
+    pub recent_roms: Vec<String>,
     /// Project-wide emulated audio processing policy; defaults to enabled.
     pub audio_enabled: bool,
     /// Host-side audio DSP and conditioning preferences.
@@ -74,6 +85,27 @@ pub struct Preferences {
     pub ra_enabled: bool,
     pub ra_hardcore: bool,
     pub ra_hud_notifications: bool,
+    /// Customizable emulator hotkeys (keyboard modifier + key, plus gamepad modifier + button).
+    pub hotkey_save_state: String,
+    pub hotkey_load_state: String,
+    pub hotkey_pause: String,
+    pub hotkey_reset: String,
+    pub hotkey_fullscreen: String,
+    pub hotkey_mod_save_state: String,
+    pub hotkey_mod_load_state: String,
+    pub hotkey_mod_fast_forward: String,
+    pub hotkey_mod_rewind: String,
+    pub hotkey_mod_pause: String,
+    pub hotkey_mod_reset: String,
+    pub hotkey_mod_fullscreen: String,
+    pub gamepad_hotkey_modifier: Option<GamepadButton>,
+    pub gamepad_hotkey_save_state: Option<GamepadButton>,
+    pub gamepad_hotkey_load_state: Option<GamepadButton>,
+    pub gamepad_hotkey_fast_forward: Option<GamepadButton>,
+    pub gamepad_hotkey_rewind: Option<GamepadButton>,
+    pub gamepad_hotkey_pause: Option<GamepadButton>,
+    pub gamepad_hotkey_reset: Option<GamepadButton>,
+    pub gamepad_hotkey_fullscreen: Option<GamepadButton>,
 }
 
 /// Keyboard labels accepted by the preferences parser and exposed by the GUI selectors.
@@ -82,16 +114,31 @@ pub const KEY_BINDING_OPTIONS: [&str; 31] = [
     "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "Espaço",
 ];
 
+/// Keyboard labels accepted for emulator hotkeys (adds Function keys and Tab).
+pub const HOTKEY_BINDING_OPTIONS: [&str; 44] = [
+    "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Tab", "Espaço",
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S",
+    "T", "U", "V", "W", "X", "Y", "Z", "↑", "↓", "←", "→",
+];
+
 impl Default for Preferences {
     fn default() -> Self {
         Self {
             aspect_ratio: "4:3".to_owned(),
-            graphics_mode: "vulkan".to_owned(),
+            graphics_mode: "opengl".to_owned(),
             crop_left_column: false,
             sprite_limit_enabled: true,
             integer_scale: false,
             pixel_filter: "nearest".to_owned(),
             show_fps: true,
+            shader_preset: "none".to_owned(),
+            shader_ntsc_filter: true,
+            shader_curvature: true,
+            shader_intensity: 65,
+            shader_hdr_boost: false,
+            shader_hdr_gain: 130,
+            sync_mode: "auto".to_owned(),
+            recent_roms: Vec::new(),
             audio_enabled: true,
             audio_volume: 85,
             audio_muted: false,
@@ -111,9 +158,9 @@ impl Default for Preferences {
             sram_directory: String::new(),
             controls_directory: String::new(),
             shaders_directory: String::new(),
-            firmware_region: "japan".to_owned(),
+            firmware_region: "auto".to_owned(),
             firmware_console: "sms1".to_owned(),
-            firmware_boot_mode: "selected_firmware".to_owned(),
+            firmware_boot_mode: "compatibility_bypass".to_owned(),
             firmware_selections: BTreeMap::new(),
             keyboard_up: "↑".to_owned(),
             keyboard_down: "↓".to_owned(),
@@ -136,6 +183,26 @@ impl Default for Preferences {
             ra_enabled: true,
             ra_hardcore: false,
             ra_hud_notifications: true,
+            hotkey_save_state: "F5".to_owned(),
+            hotkey_load_state: "F7".to_owned(),
+            hotkey_pause: "P".to_owned(),
+            hotkey_reset: "F8".to_owned(),
+            hotkey_fullscreen: "F11".to_owned(),
+            hotkey_mod_save_state: "Nenhum".to_owned(),
+            hotkey_mod_load_state: "Nenhum".to_owned(),
+            hotkey_mod_fast_forward: "Nenhum".to_owned(),
+            hotkey_mod_rewind: "Nenhum".to_owned(),
+            hotkey_mod_pause: "Nenhum".to_owned(),
+            hotkey_mod_reset: "Nenhum".to_owned(),
+            hotkey_mod_fullscreen: "Nenhum".to_owned(),
+            gamepad_hotkey_modifier: None,
+            gamepad_hotkey_save_state: None,
+            gamepad_hotkey_load_state: None,
+            gamepad_hotkey_fast_forward: None,
+            gamepad_hotkey_rewind: None,
+            gamepad_hotkey_pause: None,
+            gamepad_hotkey_reset: None,
+            gamepad_hotkey_fullscreen: None,
         }
     }
 }
@@ -325,6 +392,89 @@ impl Preferences {
                 preferences.ra_hardcore = value == "true";
             } else if key == "ra_hud_notifications" && matches!(value, "true" | "false") {
                 preferences.ra_hud_notifications = value == "true";
+            } else if key == "shader_preset" {
+                let normalized = sun_sms_presenter::ShaderPreset::from_id(value).as_id();
+                preferences.shader_preset = normalized.to_owned();
+            } else if key == "shader_ntsc_filter" && matches!(value, "true" | "false") {
+                preferences.shader_ntsc_filter = value == "true";
+            } else if key == "shader_curvature" && matches!(value, "true" | "false") {
+                preferences.shader_curvature = value == "true";
+            } else if key == "sync_mode" && matches!(value, "auto" | "vrr" | "vsync") {
+                preferences.sync_mode = value.to_owned();
+            } else if key == "shader_intensity" {
+                if let Ok(v) = value.parse::<u8>()
+                    && (10..=100).contains(&v)
+                {
+                    preferences.shader_intensity = v;
+                }
+            } else if key == "shader_hdr_boost" && matches!(value, "true" | "false") {
+                preferences.shader_hdr_boost = value == "true";
+            } else if key == "shader_hdr_gain" {
+                if let Ok(v) = value.parse::<u8>()
+                    && (100..=160).contains(&v)
+                {
+                    preferences.shader_hdr_gain = v;
+                }
+            } else if matches!(key, "recent_rom_0" | "recent_rom_1" | "recent_rom_2")
+                && !value.is_empty()
+                && !preferences.recent_roms.iter().any(|p| p == value)
+                && preferences.recent_roms.len() < 3
+            {
+                preferences.recent_roms.push(value.to_owned());
+            } else if key == "hotkey_save_state" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_save_state = value.to_owned();
+            } else if key == "hotkey_load_state" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_load_state = value.to_owned();
+            } else if key == "hotkey_pause" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_pause = value.to_owned();
+            } else if key == "hotkey_reset" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_reset = value.to_owned();
+            } else if key == "hotkey_fullscreen" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_fullscreen = value.to_owned();
+            } else if key == "hotkey_mod_save_state"
+                && matches!(value, "Nenhum" | "Ctrl" | "Alt" | "Shift")
+            {
+                preferences.hotkey_mod_save_state = value.to_owned();
+            } else if key == "hotkey_mod_load_state"
+                && matches!(value, "Nenhum" | "Ctrl" | "Alt" | "Shift")
+            {
+                preferences.hotkey_mod_load_state = value.to_owned();
+            } else if key == "hotkey_mod_fast_forward"
+                && matches!(value, "Nenhum" | "Ctrl" | "Alt" | "Shift")
+            {
+                preferences.hotkey_mod_fast_forward = value.to_owned();
+            } else if key == "hotkey_mod_rewind"
+                && matches!(value, "Nenhum" | "Ctrl" | "Alt" | "Shift")
+            {
+                preferences.hotkey_mod_rewind = value.to_owned();
+            } else if key == "hotkey_mod_pause"
+                && matches!(value, "Nenhum" | "Ctrl" | "Alt" | "Shift")
+            {
+                preferences.hotkey_mod_pause = value.to_owned();
+            } else if key == "hotkey_mod_reset"
+                && matches!(value, "Nenhum" | "Ctrl" | "Alt" | "Shift")
+            {
+                preferences.hotkey_mod_reset = value.to_owned();
+            } else if key == "hotkey_mod_fullscreen"
+                && matches!(value, "Nenhum" | "Ctrl" | "Alt" | "Shift")
+            {
+                preferences.hotkey_mod_fullscreen = value.to_owned();
+            } else if key == "gamepad_hotkey_modifier" {
+                preferences.gamepad_hotkey_modifier = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_save_state" {
+                preferences.gamepad_hotkey_save_state = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_load_state" {
+                preferences.gamepad_hotkey_load_state = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_fast_forward" {
+                preferences.gamepad_hotkey_fast_forward = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_rewind" {
+                preferences.gamepad_hotkey_rewind = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_pause" {
+                preferences.gamepad_hotkey_pause = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_reset" {
+                preferences.gamepad_hotkey_reset = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_fullscreen" {
+                preferences.gamepad_hotkey_fullscreen = GamepadButton::from_key(value);
             }
         }
         if !preferences.keyboard_bindings_valid() {
@@ -410,7 +560,170 @@ impl Preferences {
             self.ra_hardcore,
             self.ra_hud_notifications
         ));
+        contents.push_str(&format!(
+            "shader_preset={}\nshader_ntsc_filter={}\nshader_curvature={}\nshader_intensity={}\nshader_hdr_boost={}\nshader_hdr_gain={}\nsync_mode={}\n",
+            self.shader_preset,
+            self.shader_ntsc_filter,
+            self.shader_curvature,
+            self.shader_intensity,
+            self.shader_hdr_boost,
+            self.shader_hdr_gain,
+            self.sync_mode,
+        ));
+        for (idx, rom) in self.recent_roms.iter().take(3).enumerate() {
+            contents.push_str(&format!("recent_rom_{idx}={rom}\n"));
+        }
+        contents.push_str(&format!(
+            "hotkey_save_state={}\nhotkey_load_state={}\nhotkey_pause={}\nhotkey_reset={}\nhotkey_fullscreen={}\nhotkey_mod_save_state={}\nhotkey_mod_load_state={}\nhotkey_mod_fast_forward={}\nhotkey_mod_rewind={}\nhotkey_mod_pause={}\nhotkey_mod_reset={}\nhotkey_mod_fullscreen={}\n",
+            self.hotkey_save_state,
+            self.hotkey_load_state,
+            self.hotkey_pause,
+            self.hotkey_reset,
+            self.hotkey_fullscreen,
+            self.hotkey_mod_save_state,
+            self.hotkey_mod_load_state,
+            self.hotkey_mod_fast_forward,
+            self.hotkey_mod_rewind,
+            self.hotkey_mod_pause,
+            self.hotkey_mod_reset,
+            self.hotkey_mod_fullscreen,
+        ));
+        let gp_opt = |b: Option<GamepadButton>| b.map_or("", GamepadButton::key);
+        contents.push_str(&format!(
+            "gamepad_hotkey_modifier={}\ngamepad_hotkey_save_state={}\ngamepad_hotkey_load_state={}\ngamepad_hotkey_fast_forward={}\ngamepad_hotkey_rewind={}\ngamepad_hotkey_pause={}\ngamepad_hotkey_reset={}\ngamepad_hotkey_fullscreen={}\n",
+            gp_opt(self.gamepad_hotkey_modifier),
+            gp_opt(self.gamepad_hotkey_save_state),
+            gp_opt(self.gamepad_hotkey_load_state),
+            gp_opt(self.gamepad_hotkey_fast_forward),
+            gp_opt(self.gamepad_hotkey_rewind),
+            gp_opt(self.gamepad_hotkey_pause),
+            gp_opt(self.gamepad_hotkey_reset),
+            gp_opt(self.gamepad_hotkey_fullscreen),
+        ));
         fs::write(path, contents)
+    }
+
+    /// Record a ROM path in the 3-item recent history (most recent first, deduplicated).
+    pub fn push_recent_rom(&mut self, path: &str) {
+        let trimmed = path.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        self.recent_roms.retain(|existing| existing != trimmed);
+        self.recent_roms.insert(0, trimmed.to_owned());
+        self.recent_roms.truncate(3);
+    }
+
+    /// Build the live GPU post-processing shader configuration from persisted preferences.
+    pub fn shader_config(&self) -> sun_sms_presenter::ShaderConfig {
+        sun_sms_presenter::ShaderConfig {
+            preset: sun_sms_presenter::ShaderPreset::from_id(&self.shader_preset),
+            ntsc_filter: self.shader_ntsc_filter,
+            curvature: self.shader_curvature,
+            hdr_boost: self.shader_hdr_boost,
+            hdr_gain_percent: self.shader_hdr_gain,
+            intensity_percent: self.shader_intensity,
+        }
+    }
+
+    /// Reset all keyboard and gamepad emulator hotkeys to their defaults.
+    pub fn reset_hotkeys_to_defaults(&mut self) {
+        self.hotkey_save_state = "F5".to_owned();
+        self.hotkey_load_state = "F7".to_owned();
+        self.hotkey_pause = "P".to_owned();
+        self.hotkey_reset = "F8".to_owned();
+        self.hotkey_fullscreen = "F11".to_owned();
+        self.fast_forward_key = "L".to_owned();
+        self.rewind_key = "K".to_owned();
+        self.hotkey_mod_save_state = "Nenhum".to_owned();
+        self.hotkey_mod_load_state = "Nenhum".to_owned();
+        self.hotkey_mod_fast_forward = "Nenhum".to_owned();
+        self.hotkey_mod_rewind = "Nenhum".to_owned();
+        self.hotkey_mod_pause = "Nenhum".to_owned();
+        self.hotkey_mod_reset = "Nenhum".to_owned();
+        self.hotkey_mod_fullscreen = "Nenhum".to_owned();
+        self.gamepad_hotkey_modifier = None;
+        self.gamepad_hotkey_save_state = None;
+        self.gamepad_hotkey_load_state = None;
+        self.gamepad_hotkey_fast_forward = None;
+        self.gamepad_hotkey_rewind = None;
+        self.gamepad_hotkey_pause = None;
+        self.gamepad_hotkey_reset = None;
+        self.gamepad_hotkey_fullscreen = None;
+    }
+
+    /// Reset a single configuration panel section back to SUN defaults.
+    pub fn reset_section_to_defaults(&mut self, section: &str) {
+        let d = Self::default();
+        match section {
+            "video" => {
+                self.aspect_ratio = d.aspect_ratio;
+                self.graphics_mode = d.graphics_mode;
+                self.crop_left_column = d.crop_left_column;
+                self.sprite_limit_enabled = d.sprite_limit_enabled;
+                self.integer_scale = d.integer_scale;
+                self.pixel_filter = d.pixel_filter;
+                self.show_fps = d.show_fps;
+                self.shader_preset = d.shader_preset;
+                self.shader_ntsc_filter = d.shader_ntsc_filter;
+                self.shader_curvature = d.shader_curvature;
+                self.shader_intensity = d.shader_intensity;
+                self.shader_hdr_boost = d.shader_hdr_boost;
+                self.shader_hdr_gain = d.shader_hdr_gain;
+                self.sync_mode = d.sync_mode;
+            }
+            "audio" => {
+                self.audio_enabled = d.audio_enabled;
+                self.audio_volume = d.audio_volume;
+                self.audio_muted = d.audio_muted;
+                self.audio_fm_mode = d.audio_fm_mode;
+                self.audio_fm_gain_percent = d.audio_fm_gain_percent;
+                self.audio_transfer_curve = d.audio_transfer_curve;
+                self.audio_channel_enabled = d.audio_channel_enabled;
+                self.audio_high_pass_enabled = d.audio_high_pass_enabled;
+                self.audio_high_pass_hz = d.audio_high_pass_hz;
+                self.audio_low_pass_enabled = d.audio_low_pass_enabled;
+                self.audio_low_pass_hz = d.audio_low_pass_hz;
+                self.audio_soft_clip_enabled = d.audio_soft_clip_enabled;
+                self.audio_soft_clip_knee_hundredths = d.audio_soft_clip_knee_hundredths;
+            }
+            "controls" => {
+                self.player1_input_source = d.player1_input_source;
+                self.player2_input_source = d.player2_input_source;
+                self.player1_gamepad = d.player1_gamepad;
+                self.player2_gamepad = d.player2_gamepad;
+                self.reset_keyboard_bindings();
+            }
+            "firmware" => {
+                self.firmware_region = d.firmware_region;
+                self.firmware_console = d.firmware_console;
+                self.firmware_boot_mode = d.firmware_boot_mode;
+            }
+            "directories" => {
+                self.firmware_directory = d.firmware_directory;
+                self.roms_directory = d.roms_directory;
+                self.save_state_directory = d.save_state_directory;
+                self.sram_directory = d.sram_directory;
+                self.controls_directory = d.controls_directory;
+                self.shaders_directory = d.shaders_directory;
+            }
+            "enhancements" => {
+                self.save_state_slot = d.save_state_slot;
+                self.fast_forward_speed = d.fast_forward_speed;
+                self.rewind_enabled = d.rewind_enabled;
+                self.rewind_seconds = d.rewind_seconds;
+                self.run_ahead_frames = d.run_ahead_frames;
+            }
+            "hotkeys" => {
+                self.reset_hotkeys_to_defaults();
+            }
+            "retroachievements" => {
+                self.ra_enabled = d.ra_enabled;
+                self.ra_hardcore = d.ra_hardcore;
+                self.ra_hud_notifications = d.ra_hud_notifications;
+            }
+            _ => {}
+        }
     }
 
     /// Return the persisted mapping for a specific physical peripheral, or default if new.
@@ -897,12 +1210,12 @@ mod tests {
     fn defaults_preserve_existing_video_settings_and_choose_sms1() {
         let preferences = Preferences::default();
         assert_eq!(preferences.aspect_ratio, "4:3");
-        assert_eq!(preferences.graphics_mode, "vulkan");
+        assert_eq!(preferences.graphics_mode, "opengl");
         assert!(!preferences.crop_left_column);
         assert!(preferences.sprite_limit_enabled);
         assert!(preferences.audio_enabled);
-        assert_eq!(preferences.firmware_region, "japan");
-        assert_eq!(preferences.firmware_boot_mode, "selected_firmware");
+        assert_eq!(preferences.firmware_region, "auto");
+        assert_eq!(preferences.firmware_boot_mode, "compatibility_bypass");
         assert_eq!(preferences.firmware_console, "sms1");
         assert!(preferences.firmware_directory.is_empty());
         assert!(preferences.roms_directory.is_empty());
@@ -952,7 +1265,7 @@ mod tests {
         );
         assert_eq!(
             Preferences::parse("graphics_mode=unknown_backend\n").graphics_mode,
-            "vulkan"
+            "opengl"
         );
         assert!(preferences.crop_left_column);
         assert!(!preferences.sprite_limit_enabled);

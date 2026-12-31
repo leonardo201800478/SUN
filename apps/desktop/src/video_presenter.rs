@@ -5,7 +5,7 @@
 //! module never produces frames, runs the VDP, or advances CHRONOS.
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
-use sun_sms_presenter::{Rgba8Frame, SmsWgpuPresenter};
+use sun_sms_presenter::{Rgba8Frame, ShaderConfig, SmsWgpuPresenter};
 use sun_sms_runtime::{ProfileMode, ProfileSnapshot, SmsRuntimeFrame};
 
 use crate::MainWindow;
@@ -16,7 +16,9 @@ pub struct WgpuFramePresenter {
     opengl_active: bool,
     imported_image: Option<slint::Image>,
     imported_extent: Option<(u32, u32)>,
+    imported_shader_active: bool,
     crop_left_column: bool,
+    shader_config: ShaderConfig,
     profile_mode: ProfileMode,
 }
 
@@ -58,6 +60,25 @@ impl WgpuFramePresenter {
         self.imported_extent = None;
     }
 
+    pub fn set_shader_config(&mut self, config: ShaderConfig, window: Option<&MainWindow>) {
+        let normalized = config.normalized();
+        let active_changed = self.shader_config.is_active() != normalized.is_active();
+        self.shader_config = normalized;
+        if let Some(presenter) = self.presenter.as_mut() {
+            presenter.set_shader_config(normalized);
+            if active_changed {
+                self.imported_image = None;
+                self.imported_extent = None;
+            }
+            if let Some(win) = window {
+                let ext = presenter.presentation_extent();
+                if ext.0 > 0 && ext.1 > 0 {
+                    let _ = self.publish_uploaded_frame(win, ext);
+                }
+            }
+        }
+    }
+
     /// Attaches to the exact device and queue used by Slint's WGPU 30 renderer.
     pub fn initialize(
         &mut self,
@@ -67,10 +88,12 @@ impl WgpuFramePresenter {
         let mut presenter =
             SmsWgpuPresenter::from_shared_device(device, queue, self.crop_left_column);
         presenter.set_profile_mode(self.profile_mode);
+        presenter.set_shader_config(self.shader_config);
         self.presenter = Some(presenter);
         self.opengl_active = false;
         self.imported_image = None;
         self.imported_extent = None;
+        self.imported_shader_active = false;
     }
 
     /// Enables legacy OpenGL (FemtoVG) presentation for GPUs without Vulkan/DX12.
@@ -108,11 +131,16 @@ impl WgpuFramePresenter {
         window: &MainWindow,
         frame: &SmsRuntimeFrame,
     ) -> Result<(), String> {
+        let source_height = frame.scanlines().len() as i32;
+        if window.get_frame_source_height() != source_height {
+            window.set_frame_source_height(source_height);
+        }
         if let Some(presenter) = self.presenter.as_mut() {
-            let report = presenter
+            presenter
                 .present_sms_frame(frame)
                 .map_err(|error| error.to_string())?;
-            return self.publish_uploaded_frame(window, (report.width, report.height));
+            let extent = presenter.presentation_extent();
+            return self.publish_uploaded_frame(window, extent);
         }
         if self.opengl_active {
             let start_x = if self.crop_left_column {
@@ -143,7 +171,11 @@ impl WgpuFramePresenter {
         window: &MainWindow,
         extent: (u32, u32),
     ) -> Result<(), String> {
-        if self.imported_extent != Some(extent) || self.imported_image.is_none() {
+        let shader_active = self.shader_config.is_active();
+        if self.imported_extent != Some(extent)
+            || self.imported_shader_active != shader_active
+            || self.imported_image.is_none()
+        {
             let texture = self
                 .presenter
                 .as_ref()
@@ -153,6 +185,7 @@ impl WgpuFramePresenter {
                 .map_err(|error| format!("Slint rejected WGPU frame texture: {error}"))?;
             self.imported_image = Some(image);
             self.imported_extent = Some(extent);
+            self.imported_shader_active = shader_active;
         }
 
         let image = self

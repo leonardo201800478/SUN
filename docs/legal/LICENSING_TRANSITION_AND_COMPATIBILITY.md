@@ -94,7 +94,7 @@ Consequently:
 
 ## Ownership and scope
 
-The Licensor named in the operative text is Leonardo da Silva Paiva. Covered Materials remain limited to original materials within the SUN V2 root workspace that are owned or controlled by the Licensor and expressly distributed under SUN-CNR. Contributions not authorized under the applicable contribution policy and all Third-Party Materials are excluded and retain their applicable rights and licenses. The owner confirms that third-party review under Brazilian law has been completed; this repository does not reproduce the underlying legal opinion.
+The Licensor named in the operative text is Leonardo Paiva. Covered Materials remain limited to original materials within the SUN V2 root workspace that are owned or controlled by the Licensor and expressly distributed under SUN-CNR. Contributions not authorized under the applicable contribution policy and all Third-Party Materials are excluded and retain their applicable rights and licenses. The owner confirms that third-party review under Brazilian law has been completed; this repository does not reproduce the underlying legal opinion.
 
 ## Dependency and packaging review
 
@@ -120,7 +120,7 @@ Third-party inventory and contributor-rights checks remain release-scoped obliga
 
 ## Activation record
 
-- **Licensor:** Leonardo da Silva Paiva.
+- **Licensor:** Leonardo Paiva.
 - **Venue:** Comarca de Volta Redonda, Estado do Rio de Janeiro, Brasil.
 - **Effective date:** 2026-12-15.
 - **Operative license:** [LICENSE](../../LICENSE).
