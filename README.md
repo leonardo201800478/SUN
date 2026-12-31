@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/leonardo201800478/SUN/releases"><img src="https://img.shields.io/badge/version-0.3.0--beta.1-blue" alt="SUN 0.3.0 Beta 1"></a>
+  <a href="https://github.com/leonardo201800478/SUN/releases"><img src="https://img.shields.io/badge/version-0.4.0-blue" alt="SUN 0.4.0"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/backend-Rust-orange?logo=rust" alt="Backend Rust"></a>
   <a href="https://github.com/leonardo201800478/SUN/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-SUN--CNR%201.0-lightgrey" alt="Licença SUN-CNR 1.0"></a>
   <a href="https://github.com/leonardo201800478/SUN/releases"><img src="https://img.shields.io/badge/status-public%20beta-yellow" alt="Public beta"></a>
@@ -14,7 +14,7 @@
 
 **SUN** (*Strife Uranus Neptune*) é um projeto independente de emulação da família Sega 8-bit. A linha V2 utiliza um backend modular em Rust, execução temporal coordenada pelo CHRONOS e uma aplicação desktop nativa.
 
-> **Estado do projeto:** versão beta em desenvolvimento ativo. A versão 0.3.0 amplia o escopo executável para SG-1000 e SMS, incluindo SMS1, SMS2 e variantes regionais coreanas. A compatibilidade de catálogo continua sendo validada por jogo, perfil, mapper e revisão; não há promessa de compatibilidade universal.
+> **Estado do projeto:** versão beta em desenvolvimento ativo. A versão 0.4.0 consolida a família SMS (SMS1/SMS2 e variantes regionais), SG-1000 e Game Gear, amplia os periféricos SMS e aprimora a calibração da Light Phaser e a integração com controles DualSense. A compatibilidade de catálogo continua sendo validada por jogo, perfil, mapper e revisão; não há promessa de compatibilidade universal.
 
 <p align="center">
   <a href="https://github.com/leonardo201800478/SUN/releases">Baixar versões</a> ·
@@ -71,7 +71,9 @@ A integração da máquina não equivale a compatibilidade universal do catálog
 - **CPU Z80:** execução integrada ao scheduler temporal, com caminhos especializados.
 - **Vídeo:** seleção de backend gráfico Vulkan, Direct3D 12 ou OpenGL. Antes de iniciar, o SUN consulta a disponibilidade da API no ambiente e considera apenas backends suportados; shaders NTSC/CRT em duas etapas, controles de imagem e HDR.
 - **Áudio:** opções de som e processamento DSP variam conforme os recursos de cada sistema; PSG SN76489, YM2413 nos perfis SMS compatíveis e saída host.
-- **Controles:** teclado e gamepads, com configuração de comandos e atalhos.
+- **Controles:** teclado e gamepads SDL3, com configuração por máquina, comandos, atalhos e Rapid Fire.
+- **Periféricos SMS:** SegaScope 3-D com seleção Automático/Esquerdo/Direito; Light Phaser com leitura óptica sincronizada ao raster e entradas por mouse, teclado, analógico ou giroscópio.
+- **DualSense:** efeitos adaptativos no gatilho R2 da Light Phaser com modos Weapon, Continuous, Vibration e Bow, além de ajuste de resistência (1–8).
 - **Recursos de sessão:** save states, avanço rápido, rewind e run-ahead.
 - **RetroAchievements:** integração com conquistas e HUD. O SUN bloqueia Save State, avanço rápido e rewind no modo Hardcore. **Pendente:** cadastrar o User-Agent do SUN com RAdmin e, separadamente, solicitar aprovação Hardcore. Observação: pelas regras oficiais, criar Save States e usar fast-forward são permitidos; carregar Save States e usar rewind são proibidos. O bloqueio de fast-forward é uma restrição adicional do SUN.
 - **SRAM:** persistência de memória de cartucho para identidades e mappers admitidos.
@@ -96,7 +98,7 @@ Recursos integrados não significam que toda combinação de jogo, firmware, map
 | Áudio | PSG SN76489, YM2413 por perfil, DSP e saída host |
 | Interface | Slint 1.19.1 |
 | Renderização host | WGPU e backends gráficos disponíveis |
-| Entrada | Teclado e gamepads |
+| Entrada | Teclado, gamepads SDL3 e periféricos específicos por máquina |
 | Conquistas | Integração RetroAchievements |
 
 ### Princípios técnicos
@@ -121,7 +123,7 @@ A cobertura do Z80, os diferenciais de hardware e a compatibilidade de gameplay 
 
 ## Download e instalação
 
-Acesse [as versões publicadas no GitHub](https://github.com/leonardo201800478/SUN/releases) e leia as notas da versão antes de executar. A versão beta pode apresentar falhas e regressões; mantenha cópias de segurança dos saves e das configurações.
+Acesse [as versões publicadas no GitHub](https://github.com/leonardo201800478/SUN/releases) e leia as [notas da versão 0.4.0](docs/releases/0.4.0.md). O SUN permanece em desenvolvimento ativo; mantenha cópias de segurança dos saves e das configurações.
 
 ROMs, BIOS e firmware protegidos não são fornecidos pelo repositório. Utilize apenas arquivos obtidos legalmente.
 
@@ -164,7 +166,8 @@ git diff --check
 
 - [Instruções do projeto](PROJECT_INSTRUCTIONS.md) — arquitetura, regras permanentes e governança.
 - [Roadmap](ROADMAP.md) — prioridades e etapas atuais das plataformas integradas.
-- [Estado operacional](OPERATIONAL_STATE_20261231.md) — baseline consolidada após as PRs #2257, #2259 e #2260.
+- [Estado operacional](OPERATIONAL_STATE_20261231.md) — baseline da versão 0.4.0, incluindo as PRs #2257, #2259, #2260 e #2263.
+- [Notas de versão 0.4.0](docs/releases/0.4.0.md) — novidades, alterações e limites conhecidos.
 - [Índice documental](docs/PROJECT_DOCUMENTATION_INDEX.md) — hierarquia e catálogo.
 - [Arquitetura regional e plataforma coreana](docs/architecture/SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md).
 - [Memória e mappers SMS](crates/sms-memory/README.md).

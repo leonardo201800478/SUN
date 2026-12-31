@@ -1,7 +1,7 @@
 # Índice e governança da documentação SUN V2
 
 **Atualizado em:** 31/12/2026
-**Baseline corrente:** `718d667caeae5aea2a844ab3332e7a98f4b12f5f` (PR #2260).
+**Baseline corrente:** `8e50c392ed78e49b7ceae006bdf6014259a6f0aa` (main após PR #2263; versão do desktop `0.4.0`).
 **Workspace ativo:** raiz do repositório
 **Legado:** `legacy/v1/` — somente histórico/referência; não é documentação normativa da V2.
 
@@ -24,6 +24,7 @@ Este índice não revoga contratos técnicos. Um resumo operacional não pode al
 | Documento | Finalidade | Manutenção |
 |---|---|---|
 | `README.md` | Visão geral, estado resumido e navegação | Atualizar quando houver mudança integrada de produto/arquitetura |
+| `docs/releases/0.4.0.md` | Notas de versão e limites do release 0.4.0 | Atualizar somente com conteúdo incluído na baseline/tag correspondente |
 | `PROJECT_INSTRUCTIONS.md` | Instruções permanentes e gates | Alterar somente quando decisão permanente mudar; evitar copiar histórico operacional para o topo |
 | `ROADMAP.md` | Prioridades, sequência e critérios de conclusão | Atualizar após mudança real de prioridade ou gate |
 | `OPERATIONAL_STATE_20261231.md` | Snapshot operacional corrente | Criar novo snapshot datado quando o estado confirmado mudar materialmente |
@@ -82,4 +83,4 @@ Antes de concluir uma PR documental:
 
 ## 7. Estado da documentação
 
-O checkpoint `OPERATIONAL_STATE_20261231.md` é a referência operacional corrente desta atualização. Os checkpoints anteriores e planos de sprint preservam contexto histórico; não devem ser usados isoladamente para inferir o estado atual da main.
+O checkpoint `OPERATIONAL_STATE_20261231.md` é a referência operacional corrente da versão 0.4.0 (baseline `8e50c392ed78e49b7ceae006bdf6014259a6f0aa`). Os checkpoints anteriores e planos de sprint preservam contexto histórico; não devem ser usados isoladamente para inferir o estado atual da main.
