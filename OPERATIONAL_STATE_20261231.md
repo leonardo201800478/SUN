@@ -73,7 +73,7 @@ Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fati
 - A camada gráfica oferece shaders e backends OpenGL, Vulkan e Direct3D 12. Antes da inicialização, o SUN consulta se o ambiente suporta a API selecionada/disponível.
 - As opções de áudio e DSP variam por sistema, respeitando os recursos de cada máquina.
 - O HUD em jogo apresenta FPS e informações/notificações de conquistas RetroAchievements.
-- A integração RetroAchievements já está presente no produto. O modo Hardcore desabilita recursos de assistência, incluindo Save State, avanço rápido e rewind.
+- A integração RetroAchievements já está presente no produto. O SUN desabilita Save State, avanço rápido e rewind no modo Hardcore. Nota normativa: RetroAchievements permite criar (mas não carregar) Save States e permite fast-forward; bloquear fast-forward é uma restrição adicional local do SUN. Rewind, slowdown e frame advance são proibidos pelas regras oficiais.
 
 **PENDENTE — RetroAchievements:** o SUN ainda precisa ser registrado/reconhecido pelo serviço como emulador. No estado relatado, ao ativar Hardcore, o serviço pode classificar o SUN como **emulador desconhecido**. Não declarar a elegibilidade Hardcore plenamente reconhecida até concluir esse cadastro e validar a identificação com o serviço. Isso é distinto da existência do runtime de conquistas e do HUD.
 
