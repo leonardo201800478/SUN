@@ -19,6 +19,7 @@ sun-sms-audio-session = { path = "../../crates/sms-audio-session" }
 sun-sms-presenter = { path = "../../crates/sms-presenter" }
 sun-host-sdl3 = { path = "../../crates/host-sdl3" }
 sun-retroachievements = { path = "../../crates/retroachievements" }
+sun-observability = { path = "../../crates/observability" }
 sun-performance = { path = "../../crates/performance" }
 
 [build-dependencies]

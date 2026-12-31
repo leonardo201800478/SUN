@@ -52,6 +52,10 @@ pub struct Preferences {
     /// Optional 1 KiB Game Gear boot BIOS path and enable toggle (disabled by default).
     pub gg_bios_enabled: bool,
     pub gg_bios_path: String,
+    /// Observability & diagnostics settings: `"full"`, `"basic"` (default), or `"zero"`.
+    pub monitoring_level: String,
+    /// User-selected directory for SUN session/panic logs; empty uses default `SUN/logs`.
+    pub logs_directory: String,
     /// User-selected persistent save-state directory (reserved for the snapshot file service).
     pub save_state_directory: String,
     /// User-selected cartridge SRAM directory (reserved for battery-backed persistence).
@@ -169,6 +173,8 @@ impl Default for Preferences {
             gg_region: "export".to_owned(),
             gg_bios_enabled: false,
             gg_bios_path: String::new(),
+            monitoring_level: "basic".to_owned(),
+            logs_directory: String::new(),
             save_state_directory: String::new(),
             sram_directory: String::new(),
             controls_directory: String::new(),
@@ -328,6 +334,10 @@ impl Preferences {
                 preferences.gg_bios_enabled = value == "true";
             } else if key == "gg_bios_path" {
                 preferences.gg_bios_path = value.to_owned();
+            } else if key == "monitoring_level" && matches!(value, "full" | "basic" | "zero") {
+                preferences.monitoring_level = value.to_owned();
+            } else if key == "logs_directory" {
+                preferences.logs_directory = value.to_owned();
             } else if key == "save_state_directory" {
                 preferences.save_state_directory = value.to_owned();
             } else if key == "sram_directory" {
@@ -566,8 +576,8 @@ impl Preferences {
             self.keyboard_pause
         );
         contents.push_str(&format!(
-            "gg_bios_enabled={}\ngg_bios_path={}\n",
-            self.gg_bios_enabled, self.gg_bios_path
+            "gg_bios_enabled={}\ngg_bios_path={}\nmonitoring_level={}\nlogs_directory={}\n",
+            self.gg_bios_enabled, self.gg_bios_path, self.monitoring_level, self.logs_directory
         ));
         for (key, value) in &self.firmware_selections {
             if valid_selection_key(key) {
