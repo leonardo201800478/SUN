@@ -1,6 +1,6 @@
 ## Estado documental vigente — 31/12/2026
 
-**Fonte operacional canônica:** [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).  
+**Fonte operacional canônica:** [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
 **Baseline:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c` — PR #2257, SG-1000 runtime e desktop integrados.
 
 - **SG-1000:** máquina dedicada, TMS9918A, PSG, padrões NTSC/PAL, runtime desktop e ROM ZIP integrados.
