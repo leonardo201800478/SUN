@@ -88,6 +88,45 @@ pub struct Preferences {
     pub player2_gamepad: GamepadMapping,
     /// Separate persisted mappings per distinct physical peripheral (`profile_key` -> mapping).
     pub gamepad_profiles: BTreeMap<String, GamepadMapping>,
+    /// SMS SegaScope 3-D Glasses presentation policy (`"auto"`, `"left"`, `"right"`).
+    pub sms_sega_scope_mode: String,
+    /// SMS Light Phaser peripheral settings (Port 1 optical gun).
+    pub sms_light_phaser_enabled: bool,
+    pub sms_light_phaser_input: String,
+    pub sms_light_phaser_axis_x: String,
+    pub sms_light_phaser_axis_y: String,
+    pub sms_light_phaser_sensitivity: u8,
+    pub sms_light_phaser_deadzone: u8,
+    pub sms_light_phaser_cal_x: i16,
+    pub sms_light_phaser_cal_y: i16,
+    pub sms_light_phaser_show_crosshair: bool,
+    pub sms_light_phaser_fire_key: String,
+    pub sms_light_phaser_fire_gamepad: Option<GamepadButton>,
+    pub sms_rapid_fire_b1: bool,
+    pub sms_rapid_fire_b2: bool,
+    /// Independent SG-1000 control settings (never overwritten by SMS or Game Gear).
+    pub sg1000_player1_input_source: String,
+    pub sg1000_player2_input_source: String,
+    pub sg1000_keyboard_up: String,
+    pub sg1000_keyboard_down: String,
+    pub sg1000_keyboard_left: String,
+    pub sg1000_keyboard_right: String,
+    pub sg1000_keyboard_button_1: String,
+    pub sg1000_keyboard_button_2: String,
+    pub sg1000_keyboard_pause: String,
+    pub sg1000_rapid_fire_b1: bool,
+    pub sg1000_rapid_fire_b2: bool,
+    /// Independent Game Gear control settings (1-player built-in pad + START).
+    pub gg_input_source: String,
+    pub gg_keyboard_up: String,
+    pub gg_keyboard_down: String,
+    pub gg_keyboard_left: String,
+    pub gg_keyboard_right: String,
+    pub gg_keyboard_button_1: String,
+    pub gg_keyboard_button_2: String,
+    pub gg_keyboard_start: String,
+    pub gg_rapid_fire_b1: bool,
+    pub gg_rapid_fire_b2: bool,
     /// Emulation enhancements & RetroAchievements settings.
     pub save_state_slot: u8,
     pub fast_forward_key: String,
@@ -195,6 +234,41 @@ impl Default for Preferences {
             player1_gamepad: GamepadMapping::default(),
             player2_gamepad: GamepadMapping::default(),
             gamepad_profiles: BTreeMap::new(),
+            sms_sega_scope_mode: "auto".to_owned(),
+            sms_light_phaser_enabled: false,
+            sms_light_phaser_input: "mouse".to_owned(),
+            sms_light_phaser_axis_x: "left_x".to_owned(),
+            sms_light_phaser_axis_y: "left_y".to_owned(),
+            sms_light_phaser_sensitivity: 100,
+            sms_light_phaser_deadzone: 15,
+            sms_light_phaser_cal_x: 0,
+            sms_light_phaser_cal_y: 0,
+            sms_light_phaser_show_crosshair: true,
+            sms_light_phaser_fire_key: "Z".to_owned(),
+            sms_light_phaser_fire_gamepad: Some(GamepadButton::RightTrigger),
+            sms_rapid_fire_b1: false,
+            sms_rapid_fire_b2: false,
+            sg1000_player1_input_source: "Automático".to_owned(),
+            sg1000_player2_input_source: "Automático".to_owned(),
+            sg1000_keyboard_up: "↑".to_owned(),
+            sg1000_keyboard_down: "↓".to_owned(),
+            sg1000_keyboard_left: "←".to_owned(),
+            sg1000_keyboard_right: "→".to_owned(),
+            sg1000_keyboard_button_1: "Z".to_owned(),
+            sg1000_keyboard_button_2: "X".to_owned(),
+            sg1000_keyboard_pause: "Espaço".to_owned(),
+            sg1000_rapid_fire_b1: false,
+            sg1000_rapid_fire_b2: false,
+            gg_input_source: "Automático".to_owned(),
+            gg_keyboard_up: "↑".to_owned(),
+            gg_keyboard_down: "↓".to_owned(),
+            gg_keyboard_left: "←".to_owned(),
+            gg_keyboard_right: "→".to_owned(),
+            gg_keyboard_button_1: "Z".to_owned(),
+            gg_keyboard_button_2: "X".to_owned(),
+            gg_keyboard_start: "Espaço".to_owned(),
+            gg_rapid_fire_b1: false,
+            gg_rapid_fire_b2: false,
             save_state_slot: 0,
             fast_forward_key: "L".to_owned(),
             fast_forward_speed: 2,
@@ -338,6 +412,95 @@ impl Preferences {
                 preferences.monitoring_level = value.to_owned();
             } else if key == "logs_directory" {
                 preferences.logs_directory = value.to_owned();
+            } else if key == "sms_sega_scope_mode" && matches!(value, "auto" | "left" | "right") {
+                preferences.sms_sega_scope_mode = value.to_owned();
+            } else if key == "sms_light_phaser_enabled" && matches!(value, "true" | "false") {
+                preferences.sms_light_phaser_enabled = value == "true";
+            } else if key == "sms_light_phaser_input"
+                && matches!(value, "mouse" | "keyboard" | "analog" | "gyro")
+            {
+                preferences.sms_light_phaser_input = value.to_owned();
+            } else if key == "sms_light_phaser_axis_x" && matches!(value, "left_x" | "right_x") {
+                preferences.sms_light_phaser_axis_x = value.to_owned();
+            } else if key == "sms_light_phaser_axis_y" && matches!(value, "left_y" | "right_y") {
+                preferences.sms_light_phaser_axis_y = value.to_owned();
+            } else if key == "sms_light_phaser_sensitivity" {
+                if let Ok(v) = value.parse::<u8>()
+                    && (10..=200).contains(&v)
+                {
+                    preferences.sms_light_phaser_sensitivity = v;
+                }
+            } else if key == "sms_light_phaser_deadzone" {
+                if let Ok(v) = value.parse::<u8>()
+                    && (5..=50).contains(&v)
+                {
+                    preferences.sms_light_phaser_deadzone = v;
+                }
+            } else if key == "sms_light_phaser_cal_x" {
+                if let Ok(v) = value.parse::<i16>()
+                    && (-32..=32).contains(&v)
+                {
+                    preferences.sms_light_phaser_cal_x = v;
+                }
+            } else if key == "sms_light_phaser_cal_y" {
+                if let Ok(v) = value.parse::<i16>()
+                    && (-32..=32).contains(&v)
+                {
+                    preferences.sms_light_phaser_cal_y = v;
+                }
+            } else if key == "sms_light_phaser_show_crosshair" && matches!(value, "true" | "false")
+            {
+                preferences.sms_light_phaser_show_crosshair = value == "true";
+            } else if key == "sms_light_phaser_fire_key" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.sms_light_phaser_fire_key = value.to_owned();
+            } else if key == "sms_light_phaser_fire_gamepad" {
+                preferences.sms_light_phaser_fire_gamepad = GamepadButton::from_key(value);
+            } else if key == "sms_rapid_fire_b1" && matches!(value, "true" | "false") {
+                preferences.sms_rapid_fire_b1 = value == "true";
+            } else if key == "sms_rapid_fire_b2" && matches!(value, "true" | "false") {
+                preferences.sms_rapid_fire_b2 = value == "true";
+            } else if key == "sg1000_player1_input_source" && !value.is_empty() {
+                preferences.sg1000_player1_input_source = value.to_owned();
+            } else if key == "sg1000_player2_input_source" && !value.is_empty() {
+                preferences.sg1000_player2_input_source = value.to_owned();
+            } else if key == "sg1000_keyboard_up" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.sg1000_keyboard_up = value.to_owned();
+            } else if key == "sg1000_keyboard_down" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.sg1000_keyboard_down = value.to_owned();
+            } else if key == "sg1000_keyboard_left" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.sg1000_keyboard_left = value.to_owned();
+            } else if key == "sg1000_keyboard_right" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.sg1000_keyboard_right = value.to_owned();
+            } else if key == "sg1000_keyboard_button_1" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.sg1000_keyboard_button_1 = value.to_owned();
+            } else if key == "sg1000_keyboard_button_2" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.sg1000_keyboard_button_2 = value.to_owned();
+            } else if key == "sg1000_keyboard_pause" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.sg1000_keyboard_pause = value.to_owned();
+            } else if key == "sg1000_rapid_fire_b1" && matches!(value, "true" | "false") {
+                preferences.sg1000_rapid_fire_b1 = value == "true";
+            } else if key == "sg1000_rapid_fire_b2" && matches!(value, "true" | "false") {
+                preferences.sg1000_rapid_fire_b2 = value == "true";
+            } else if key == "gg_input_source" && !value.is_empty() {
+                preferences.gg_input_source = value.to_owned();
+            } else if key == "gg_keyboard_up" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.gg_keyboard_up = value.to_owned();
+            } else if key == "gg_keyboard_down" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.gg_keyboard_down = value.to_owned();
+            } else if key == "gg_keyboard_left" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.gg_keyboard_left = value.to_owned();
+            } else if key == "gg_keyboard_right" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.gg_keyboard_right = value.to_owned();
+            } else if key == "gg_keyboard_button_1" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.gg_keyboard_button_1 = value.to_owned();
+            } else if key == "gg_keyboard_button_2" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.gg_keyboard_button_2 = value.to_owned();
+            } else if key == "gg_keyboard_start" && KEY_BINDING_OPTIONS.contains(&value) {
+                preferences.gg_keyboard_start = value.to_owned();
+            } else if key == "gg_rapid_fire_b1" && matches!(value, "true" | "false") {
+                preferences.gg_rapid_fire_b1 = value == "true";
+            } else if key == "gg_rapid_fire_b2" && matches!(value, "true" | "false") {
+                preferences.gg_rapid_fire_b2 = value == "true";
             } else if key == "save_state_directory" {
                 preferences.save_state_directory = value.to_owned();
             } else if key == "sram_directory" {
@@ -578,6 +741,52 @@ impl Preferences {
         contents.push_str(&format!(
             "gg_bios_enabled={}\ngg_bios_path={}\nmonitoring_level={}\nlogs_directory={}\n",
             self.gg_bios_enabled, self.gg_bios_path, self.monitoring_level, self.logs_directory
+        ));
+        contents.push_str(&format!(
+            "sms_sega_scope_mode={}\nsms_light_phaser_enabled={}\nsms_light_phaser_input={}\nsms_light_phaser_axis_x={}\nsms_light_phaser_axis_y={}\nsms_light_phaser_sensitivity={}\nsms_light_phaser_deadzone={}\nsms_light_phaser_cal_x={}\nsms_light_phaser_cal_y={}\nsms_light_phaser_show_crosshair={}\nsms_light_phaser_fire_key={}\nsms_light_phaser_fire_gamepad={}\nsms_rapid_fire_b1={}\nsms_rapid_fire_b2={}\n",
+            self.sms_sega_scope_mode,
+            self.sms_light_phaser_enabled,
+            self.sms_light_phaser_input,
+            self.sms_light_phaser_axis_x,
+            self.sms_light_phaser_axis_y,
+            self.sms_light_phaser_sensitivity,
+            self.sms_light_phaser_deadzone,
+            self.sms_light_phaser_cal_x,
+            self.sms_light_phaser_cal_y,
+            self.sms_light_phaser_show_crosshair,
+            self.sms_light_phaser_fire_key,
+            self.sms_light_phaser_fire_gamepad
+                .map(|b| b.key())
+                .unwrap_or("none"),
+            self.sms_rapid_fire_b1,
+            self.sms_rapid_fire_b2,
+        ));
+        contents.push_str(&format!(
+            "sg1000_player1_input_source={}\nsg1000_player2_input_source={}\nsg1000_keyboard_up={}\nsg1000_keyboard_down={}\nsg1000_keyboard_left={}\nsg1000_keyboard_right={}\nsg1000_keyboard_button_1={}\nsg1000_keyboard_button_2={}\nsg1000_keyboard_pause={}\nsg1000_rapid_fire_b1={}\nsg1000_rapid_fire_b2={}\n",
+            self.sg1000_player1_input_source,
+            self.sg1000_player2_input_source,
+            self.sg1000_keyboard_up,
+            self.sg1000_keyboard_down,
+            self.sg1000_keyboard_left,
+            self.sg1000_keyboard_right,
+            self.sg1000_keyboard_button_1,
+            self.sg1000_keyboard_button_2,
+            self.sg1000_keyboard_pause,
+            self.sg1000_rapid_fire_b1,
+            self.sg1000_rapid_fire_b2,
+        ));
+        contents.push_str(&format!(
+            "gg_input_source={}\ngg_keyboard_up={}\ngg_keyboard_down={}\ngg_keyboard_left={}\ngg_keyboard_right={}\ngg_keyboard_button_1={}\ngg_keyboard_button_2={}\ngg_keyboard_start={}\ngg_rapid_fire_b1={}\ngg_rapid_fire_b2={}\n",
+            self.gg_input_source,
+            self.gg_keyboard_up,
+            self.gg_keyboard_down,
+            self.gg_keyboard_left,
+            self.gg_keyboard_right,
+            self.gg_keyboard_button_1,
+            self.gg_keyboard_button_2,
+            self.gg_keyboard_start,
+            self.gg_rapid_fire_b1,
+            self.gg_rapid_fire_b2,
         ));
         for (key, value) in &self.firmware_selections {
             if valid_selection_key(key) {
@@ -846,6 +1055,7 @@ impl Preferences {
     }
 
     /// Return the current logical key name for one SMS/SG-1000 keyboard action.
+    #[cfg(test)]
     pub fn keyboard_binding(&self, action: &str) -> Option<&str> {
         match action {
             "up" => Some(self.keyboard_up.as_str()),
@@ -860,6 +1070,7 @@ impl Preferences {
     }
 
     /// Apply one unique supported key binding; duplicate keys are rejected atomically.
+    #[cfg(test)]
     pub fn set_keyboard_binding(&mut self, action: &str, key: &str) -> bool {
         if !KEY_BINDING_OPTIONS.contains(&key) || self.keyboard_binding(action).is_none() {
             return false;
@@ -888,6 +1099,99 @@ impl Preferences {
             "button2" => self.keyboard_button_2 = key.to_owned(),
             "pause" => self.keyboard_pause = key.to_owned(),
             _ => return false,
+        }
+        true
+    }
+
+    /// Return `[up, down, left, right, button1, button2, pause_or_start]` for the active system.
+    pub fn keyboard_bindings_for_system(&self, system: &str) -> [&str; 7] {
+        match system {
+            "sg1000" => [
+                self.sg1000_keyboard_up.as_str(),
+                self.sg1000_keyboard_down.as_str(),
+                self.sg1000_keyboard_left.as_str(),
+                self.sg1000_keyboard_right.as_str(),
+                self.sg1000_keyboard_button_1.as_str(),
+                self.sg1000_keyboard_button_2.as_str(),
+                self.sg1000_keyboard_pause.as_str(),
+            ],
+            "gg" => [
+                self.gg_keyboard_up.as_str(),
+                self.gg_keyboard_down.as_str(),
+                self.gg_keyboard_left.as_str(),
+                self.gg_keyboard_right.as_str(),
+                self.gg_keyboard_button_1.as_str(),
+                self.gg_keyboard_button_2.as_str(),
+                self.gg_keyboard_start.as_str(),
+            ],
+            _ => [
+                self.keyboard_up.as_str(),
+                self.keyboard_down.as_str(),
+                self.keyboard_left.as_str(),
+                self.keyboard_right.as_str(),
+                self.keyboard_button_1.as_str(),
+                self.keyboard_button_2.as_str(),
+                self.keyboard_pause.as_str(),
+            ],
+        }
+    }
+
+    /// Update one keyboard binding strictly for the selected system without
+    /// modifying the other systems' persisted bindings.
+    pub fn set_keyboard_binding_for_system(
+        &mut self,
+        system: &str,
+        action: &str,
+        key: &str,
+    ) -> bool {
+        if !KEY_BINDING_OPTIONS.contains(&key)
+            || !matches!(
+                action,
+                "up" | "down" | "left" | "right" | "button1" | "button2" | "pause"
+            )
+        {
+            return false;
+        }
+        let current = self.keyboard_bindings_for_system(system);
+        let actions = ["up", "down", "left", "right", "button1", "button2", "pause"];
+        if actions
+            .iter()
+            .zip(current.iter())
+            .any(|(other_action, other_key)| *other_action != action && *other_key == key)
+        {
+            return false;
+        }
+        match system {
+            "sg1000" => match action {
+                "up" => self.sg1000_keyboard_up = key.to_owned(),
+                "down" => self.sg1000_keyboard_down = key.to_owned(),
+                "left" => self.sg1000_keyboard_left = key.to_owned(),
+                "right" => self.sg1000_keyboard_right = key.to_owned(),
+                "button1" => self.sg1000_keyboard_button_1 = key.to_owned(),
+                "button2" => self.sg1000_keyboard_button_2 = key.to_owned(),
+                "pause" => self.sg1000_keyboard_pause = key.to_owned(),
+                _ => return false,
+            },
+            "gg" => match action {
+                "up" => self.gg_keyboard_up = key.to_owned(),
+                "down" => self.gg_keyboard_down = key.to_owned(),
+                "left" => self.gg_keyboard_left = key.to_owned(),
+                "right" => self.gg_keyboard_right = key.to_owned(),
+                "button1" => self.gg_keyboard_button_1 = key.to_owned(),
+                "button2" => self.gg_keyboard_button_2 = key.to_owned(),
+                "pause" => self.gg_keyboard_start = key.to_owned(),
+                _ => return false,
+            },
+            _ => match action {
+                "up" => self.keyboard_up = key.to_owned(),
+                "down" => self.keyboard_down = key.to_owned(),
+                "left" => self.keyboard_left = key.to_owned(),
+                "right" => self.keyboard_right = key.to_owned(),
+                "button1" => self.keyboard_button_1 = key.to_owned(),
+                "button2" => self.keyboard_button_2 = key.to_owned(),
+                "pause" => self.keyboard_pause = key.to_owned(),
+                _ => return false,
+            },
         }
         true
     }
@@ -1450,5 +1754,64 @@ mod tests {
 
         let mismatched = parse_firmware_scan_cache(&serialized, r"D:\OTHER");
         assert!(mismatched.is_empty());
+    }
+
+    #[test]
+    fn per_system_controls_and_special_peripherals_persist_independently_and_validate() {
+        use sun_host_sdl3::GamepadButton;
+        let raw = "\
+sms_sega_scope_mode=left
+sms_light_phaser_enabled=true
+sms_light_phaser_input=analog
+sms_light_phaser_axis_x=right_x
+sms_light_phaser_axis_y=right_y
+sms_light_phaser_sensitivity=145
+sms_light_phaser_deadzone=22
+sms_light_phaser_cal_x=-6
+sms_light_phaser_cal_y=9
+sms_light_phaser_show_crosshair=false
+sms_light_phaser_fire_key=C
+sms_light_phaser_fire_gamepad=south
+sms_rapid_fire_b1=true
+sg1000_player1_input_source=Teclado
+sg1000_keyboard_button_1=A
+sg1000_rapid_fire_b2=true
+gg_input_source=Teclado
+gg_keyboard_start=Q
+gg_rapid_fire_b1=true
+";
+        let parsed = Preferences::parse(raw);
+        assert_eq!(parsed.sms_sega_scope_mode, "left");
+        assert!(parsed.sms_light_phaser_enabled);
+        assert_eq!(parsed.sms_light_phaser_input, "analog");
+        assert_eq!(parsed.sms_light_phaser_axis_x, "right_x");
+        assert_eq!(parsed.sms_light_phaser_axis_y, "right_y");
+        assert_eq!(parsed.sms_light_phaser_sensitivity, 145);
+        assert_eq!(parsed.sms_light_phaser_deadzone, 22);
+        assert_eq!(parsed.sms_light_phaser_cal_x, -6);
+        assert_eq!(parsed.sms_light_phaser_cal_y, 9);
+        assert!(!parsed.sms_light_phaser_show_crosshair);
+        assert_eq!(parsed.sms_light_phaser_fire_key, "C");
+        assert_eq!(
+            parsed.sms_light_phaser_fire_gamepad,
+            Some(GamepadButton::South)
+        );
+        assert!(parsed.sms_rapid_fire_b1);
+        // SG-1000 and Game Gear stayed completely isolated from SMS and each other.
+        assert_eq!(parsed.sg1000_player1_input_source, "Teclado");
+        assert_eq!(parsed.sg1000_keyboard_button_1, "A");
+        assert!(parsed.sg1000_rapid_fire_b2);
+        assert_eq!(parsed.keyboard_button_1, "Z");
+        assert_eq!(parsed.gg_keyboard_start, "Q");
+        assert_eq!(parsed.keyboard_pause, "Espaço");
+        assert!(parsed.gg_rapid_fire_b1);
+
+        // Invalid values fall back to safe defaults.
+        let invalid = Preferences::parse(
+            "sms_sega_scope_mode=bogus\nsms_light_phaser_sensitivity=255\nsms_light_phaser_cal_x=999\n",
+        );
+        assert_eq!(invalid.sms_sega_scope_mode, "auto");
+        assert_eq!(invalid.sms_light_phaser_sensitivity, 100);
+        assert_eq!(invalid.sms_light_phaser_cal_x, 0);
     }
 }

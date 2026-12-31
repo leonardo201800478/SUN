@@ -1296,6 +1296,10 @@ const SMS1_VCOUNTER_PORT: PortMatch = PortMatch {
     value: 0x0040,
     mask: 0x00C1,
 };
+const SMS1_HCOUNTER_PORT: PortMatch = PortMatch {
+    value: 0x0041,
+    mask: 0x00C1,
+};
 const SMS1_PSG_PORT_WINDOW: PortMatch = PortMatch {
     value: 0x0040,
     mask: 0x00C0,
@@ -1603,6 +1607,23 @@ const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
             hardware_requirements: None,
             operation: IoOperationId("sms1.vdp.v-counter-read"),
             port: SMS1_VCOUNTER_PORT,
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition: IoReadEffectDisposition::NoStateMutation,
+                drive_disposition: IoReadDriveDisposition::FullByteDriven,
+            },
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    },
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.vdp.h-counter-read"),
+            port: SMS1_HCOUNTER_PORT,
             contract: IoReadOperationContract {
                 sample_boundary: IoReadSampleBoundary::T3Inference,
                 effect_disposition: IoReadEffectDisposition::NoStateMutation,

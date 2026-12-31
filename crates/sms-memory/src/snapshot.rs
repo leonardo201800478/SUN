@@ -114,6 +114,8 @@ pub struct SmsMemorySnapshot {
     cartridge: Option<CartridgeSnapshot>,
     cartridge_sram: Option<Box<[u8]>>,
     mapper_write_generation: u64,
+    sega_scope_shutter_left: bool,
+    sega_scope_shutter_writes: u64,
 }
 
 impl SmsMemorySnapshot {
@@ -259,6 +261,8 @@ impl SmsMemory {
                     .map(|bytes| bytes.to_vec().into_boxed_slice())
             }),
             mapper_write_generation: self.mapper_write_generation,
+            sega_scope_shutter_left: self.sega_scope_shutter_left,
+            sega_scope_shutter_writes: self.sega_scope_shutter_writes,
         }
     }
 
@@ -517,6 +521,8 @@ impl SmsMemory {
         self.memory_control = MemoryControl::from_port_value(snapshot.memory_control);
         self.slot_arbitration = snapshot.slot_arbitration;
         self.mapper_write_generation = next_generation;
+        self.sega_scope_shutter_left = snapshot.sega_scope_shutter_left;
+        self.sega_scope_shutter_writes = snapshot.sega_scope_shutter_writes;
         Ok(reissued_authorization)
     }
 

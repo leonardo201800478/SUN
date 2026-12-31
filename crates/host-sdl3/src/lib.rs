@@ -14,13 +14,15 @@ use std::ffi::{CStr, CString};
 
 use sdl3_sys::events::{SDL_Event, SDL_EventType, SDL_PollEvent};
 use sdl3_sys::gamepad::{
-    SDL_CloseGamepad, SDL_Gamepad, SDL_GamepadAxis, SDL_GamepadButton, SDL_GetGamepadAxis,
-    SDL_GetGamepadButton, SDL_GetGamepadName, SDL_GetGamepadPlayerIndex, SDL_GetGamepadProduct,
-    SDL_GetGamepadVendor, SDL_GetGamepads, SDL_OpenGamepad, SDL_UpdateGamepads,
+    SDL_CloseGamepad, SDL_Gamepad, SDL_GamepadAxis, SDL_GamepadButton, SDL_GamepadHasSensor,
+    SDL_GetGamepadAxis, SDL_GetGamepadButton, SDL_GetGamepadName, SDL_GetGamepadPlayerIndex,
+    SDL_GetGamepadProduct, SDL_GetGamepadSensorData, SDL_GetGamepadVendor, SDL_GetGamepads,
+    SDL_OpenGamepad, SDL_SetGamepadSensorEnabled, SDL_UpdateGamepads,
 };
 use sdl3_sys::hints::SDL_SetHint;
 use sdl3_sys::init::{SDL_INIT_GAMEPAD, SDL_InitSubSystem, SDL_Quit, SDL_QuitSubSystem};
 use sdl3_sys::joystick::SDL_JoystickID;
+use sdl3_sys::sensor::SDL_SensorType;
 use sdl3_sys::stdinc::SDL_free;
 
 /// Opaque SDL3 instance identifier for a connected gamepad.
@@ -36,6 +38,8 @@ pub struct GamepadDeviceInfo {
     pub product_id: u16,
     /// OS/XInput player slot reported by SDL3 (`0, 1, ...`), or `-1` if unassigned.
     pub player_index: i32,
+    /// Whether this gamepad exposes an SDL3 HIDAPI gyroscope (DualSense, DS4, Switch Pro, etc.).
+    pub has_gyro: bool,
 }
 
 impl GamepadDeviceInfo {
@@ -195,18 +199,71 @@ impl GamepadButton {
     }
 }
 
-/// Digitalized snapshot of all buttons and stick/trigger directions on one gamepad.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Selectable analog stick axis for Light Phaser aiming.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GamepadAnalogAxis {
+    LeftX,
+    LeftY,
+    RightX,
+    RightY,
+}
+
+impl GamepadAnalogAxis {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::LeftX => "left_x",
+            Self::LeftY => "left_y",
+            Self::RightX => "right_x",
+            Self::RightY => "right_y",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key.trim().to_ascii_lowercase().as_str() {
+            "left_x" => Some(Self::LeftX),
+            "left_y" => Some(Self::LeftY),
+            "right_x" => Some(Self::RightX),
+            "right_y" => Some(Self::RightY),
+            _ => None,
+        }
+    }
+}
+
+/// Digitalized snapshot of all buttons and stick/trigger directions on one gamepad,
+/// plus raw 16-bit analog stick axes for analog aiming (e.g., Light Phaser).
+#[derive(Debug, Clone, PartialEq)]
 pub struct GamepadSnapshot {
     pub id: GamepadId,
     pub name: String,
     pressed: [bool; GamepadButton::COUNT],
+    pub left_x: i16,
+    pub left_y: i16,
+    pub right_x: i16,
+    pub right_y: i16,
+    /// Gyroscope angular velocity `[pitch, yaw, roll]` in rad/s when supported and active.
+    pub gyro_rad_per_sec: Option<[f32; 3]>,
 }
 
 impl GamepadSnapshot {
     #[inline]
     pub const fn is_pressed(&self, button: GamepadButton) -> bool {
         self.pressed[button as usize]
+    }
+
+    /// Return the raw 16-bit axis reading (`-32768..=32767`).
+    #[inline]
+    pub const fn axis_raw(&self, axis: GamepadAnalogAxis) -> i16 {
+        match axis {
+            GamepadAnalogAxis::LeftX => self.left_x,
+            GamepadAnalogAxis::LeftY => self.left_y,
+            GamepadAnalogAxis::RightX => self.right_x,
+            GamepadAnalogAxis::RightY => self.right_y,
+        }
+    }
+
+    /// Return normalized axis displacement in `[-1.0, 1.0]` with deadzone applied.
+    pub fn axis_normalized(&self, axis: GamepadAnalogAxis, deadzone_percent: u8) -> f32 {
+        normalize_axis_i16(self.axis_raw(axis), deadzone_percent)
     }
 
     /// Return the first currently pressed button (for interactive binding capture).
@@ -216,6 +273,17 @@ impl GamepadSnapshot {
             .copied()
             .find(|&button| self.is_pressed(button))
     }
+}
+
+/// Normalize a raw 16-bit SDL3 axis value to `[-1.0, 1.0]` with linear deadzone rescaling.
+pub fn normalize_axis_i16(raw: i16, deadzone_percent: u8) -> f32 {
+    let norm = (f32::from(raw) / 32_767.0).clamp(-1.0, 1.0);
+    let dz = f32::from(deadzone_percent.clamp(0, 85)) / 100.0;
+    let mag = norm.abs();
+    if mag <= dz || dz >= 1.0 {
+        return 0.0;
+    }
+    ((mag - dz) / (1.0 - dz)).clamp(0.0, 1.0) * norm.signum()
 }
 
 struct OpenGamepad {
@@ -312,12 +380,22 @@ impl Sdl3GamepadHost {
         let product_id = unsafe { SDL_GetGamepadProduct(handle) };
         // SAFETY: handle is non-null and open.
         let player_index = unsafe { SDL_GetGamepadPlayerIndex(handle) };
+        // Enable gyroscope reporting automatically on DualSense, DualShock 4, Switch Pro, etc.
+        // SAFETY: handle is non-null and open.
+        let has_gyro = unsafe {
+            if SDL_GamepadHasSensor(handle, SDL_SensorType::GYRO) {
+                SDL_SetGamepadSensorEnabled(handle, SDL_SensorType::GYRO, true)
+            } else {
+                false
+            }
+        };
         let info = GamepadDeviceInfo {
             id,
             name,
             vendor_id,
             product_id,
             player_index,
+            has_gyro,
         };
         self.open.insert(
             id,
@@ -404,6 +482,7 @@ impl Sdl3GamepadHost {
         let trigger_threshold = 8_192_i16;
 
         let mut pressed = [false; GamepadButton::COUNT];
+        let (left_x, left_y, right_x, right_y, gyro_rad_per_sec);
         // SAFETY: `handle` is an open SDL_Gamepad owned by `self`.
         unsafe {
             pressed[GamepadButton::DpadUp as usize] =
@@ -437,23 +516,41 @@ impl Sdl3GamepadHost {
             pressed[GamepadButton::RightStickPress as usize] =
                 SDL_GetGamepadButton(handle, SDL_GamepadButton::RIGHT_STICK);
 
-            let lx = SDL_GetGamepadAxis(handle, SDL_GamepadAxis::LEFTX);
-            let ly = SDL_GetGamepadAxis(handle, SDL_GamepadAxis::LEFTY);
+            left_x = SDL_GetGamepadAxis(handle, SDL_GamepadAxis::LEFTX);
+            left_y = SDL_GetGamepadAxis(handle, SDL_GamepadAxis::LEFTY);
+            right_x = SDL_GetGamepadAxis(handle, SDL_GamepadAxis::RIGHTX);
+            right_y = SDL_GetGamepadAxis(handle, SDL_GamepadAxis::RIGHTY);
             let lt = SDL_GetGamepadAxis(handle, SDL_GamepadAxis::LEFT_TRIGGER);
             let rt = SDL_GetGamepadAxis(handle, SDL_GamepadAxis::RIGHT_TRIGGER);
 
             pressed[GamepadButton::LeftTrigger as usize] = lt >= trigger_threshold;
             pressed[GamepadButton::RightTrigger as usize] = rt >= trigger_threshold;
-            pressed[GamepadButton::LeftStickLeft as usize] = lx <= -threshold;
-            pressed[GamepadButton::LeftStickRight as usize] = lx >= threshold;
-            pressed[GamepadButton::LeftStickUp as usize] = ly <= -threshold;
-            pressed[GamepadButton::LeftStickDown as usize] = ly >= threshold;
+            pressed[GamepadButton::LeftStickLeft as usize] = left_x <= -threshold;
+            pressed[GamepadButton::LeftStickRight as usize] = left_x >= threshold;
+            pressed[GamepadButton::LeftStickUp as usize] = left_y <= -threshold;
+            pressed[GamepadButton::LeftStickDown as usize] = left_y >= threshold;
+
+            gyro_rad_per_sec = if entry.info.has_gyro {
+                let mut data = [0.0_f32; 3];
+                if SDL_GetGamepadSensorData(handle, SDL_SensorType::GYRO, data.as_mut_ptr(), 3) {
+                    Some(data)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
         }
 
         Some(GamepadSnapshot {
             id,
             name: entry.info.name.clone(),
             pressed,
+            left_x,
+            left_y,
+            right_x,
+            right_y,
+            gyro_rad_per_sec,
         })
     }
 
@@ -498,7 +595,7 @@ fn sdl_error_string() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::GamepadButton;
+    use super::{GamepadAnalogAxis, GamepadButton, normalize_axis_i16};
 
     #[test]
     fn gamepad_button_keys_and_labels_round_trip_uniquely() {
@@ -506,5 +603,21 @@ mod tests {
             assert_eq!(GamepadButton::from_key(button.key()), Some(button));
             assert_eq!(GamepadButton::from_label(button.label()), Some(button));
         }
+    }
+
+    #[test]
+    fn analog_axis_normalization_respects_deadzone_and_endpoints() {
+        assert_eq!(normalize_axis_i16(0, 20), 0.0);
+        assert_eq!(normalize_axis_i16(5_000, 20), 0.0);
+        assert!((normalize_axis_i16(32_767, 20) - 1.0).abs() < 1e-4);
+        assert!((normalize_axis_i16(-32_768, 20) + 1.0).abs() < 1e-4);
+        assert_eq!(
+            GamepadAnalogAxis::from_key("left_x"),
+            Some(GamepadAnalogAxis::LeftX)
+        );
+        assert_eq!(
+            GamepadAnalogAxis::from_key("right_y"),
+            Some(GamepadAnalogAxis::RightY)
+        );
     }
 }

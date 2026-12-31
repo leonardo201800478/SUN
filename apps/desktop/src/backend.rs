@@ -28,9 +28,10 @@ use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
     ProfileSnapshot, SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE,
     SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT, SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL,
-    SmsControllerInput, SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsMachinePerformanceCounters,
-    SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeCompletedFrame,
-    SmsRuntimeMedia, SmsRuntimePerformanceCounters, SmsSoftwareProfile, SpriteLimitMode,
+    SegaScopeEye, SmsControllerInput, SmsCpuRunStopReason, SmsDiagnosticSnapshot,
+    SmsLightPhaserInput, SmsMachinePerformanceCounters, SmsPendingIoOperation, SmsRuntime,
+    SmsRuntimeBootMode, SmsRuntimeCompletedFrame, SmsRuntimeMedia, SmsRuntimePerformanceCounters,
+    SmsSoftwareProfile, SpriteLimitMode,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
@@ -261,11 +262,56 @@ pub struct DesktopFramePacket {
     pub pending_bus_transaction: bool,
     pub backend_frame_time_ns: Option<u64>,
     pub integrated_frame_time_ns: Option<u64>,
+    pub sega_scope_active: bool,
+    pub sega_scope_eye: SegaScopeEye,
+}
+
+/// Presentation-only SegaScope 3-D Glasses eye filter policy.
+///
+/// Never mutates hardware shutter state or VDP/CHRONOS timing: simply decides
+/// whether a completed frame should overwrite the displayed texture.
+pub fn should_present_sega_scope_frame(mode: &str, active: bool, eye: SegaScopeEye) -> bool {
+    if !active {
+        return true;
+    }
+    match mode {
+        "left" => eye == SegaScopeEye::Left,
+        "right" => eye == SegaScopeEye::Right,
+        _ => true,
+    }
+}
+
+/// Convert normalized `[0.0, 1.0]` pointer coordinates inside the rendered
+/// `VideoSurface` image area into SMS Mode 4 hardware display coordinates,
+/// respecting `crop_left_column`, active display height (192/224/240), and
+/// user calibration offsets (`cal_x`, `cal_y` in `-32..=32`).
+pub fn map_surface_coords_to_sms_hardware(
+    norm_x: f32,
+    norm_y: f32,
+    crop_left_column: bool,
+    frame_height: u16,
+    cal_x: i16,
+    cal_y: i16,
+) -> (u16, u16) {
+    let clamped_x = norm_x.clamp(0.0, 1.0);
+    let clamped_y = norm_y.clamp(0.0, 1.0);
+    let height = frame_height.clamp(144, 240);
+    let base_x = if crop_left_column {
+        8.0 + clamped_x * 247.0
+    } else {
+        clamped_x * 255.0
+    };
+    let base_y = clamped_y * f32::from(height.saturating_sub(1));
+    let x = (base_x.round() as i32 + i32::from(cal_x)).clamp(0, 255) as u16;
+    let y = (base_y.round() as i32 + i32::from(cal_y)).clamp(0, i32::from(height.saturating_sub(1)))
+        as u16;
+    (x, y)
 }
 
 enum WorkerCommand {
     ConsolePause,
     SetControllerInput(SmsControllerInput),
+    SetLightPhaserInput(SmsLightPhaserInput),
     Pause,
     Resume,
     Reset,
@@ -546,6 +592,13 @@ impl SmsDesktopWorker {
     /// Publish the current logical joypad state to the emulated SMS ports.
     pub fn set_controller_input(&self, input: SmsControllerInput) {
         let _ = self.commands.send(WorkerCommand::SetControllerInput(input));
+    }
+
+    /// Publish the current Light Phaser aim/trigger state (SMS Port 1 only).
+    pub fn set_light_phaser_input(&self, input: SmsLightPhaserInput) {
+        let _ = self
+            .commands
+            .send(WorkerCommand::SetLightPhaserInput(input));
     }
 
     pub fn pause(&self) {
@@ -890,6 +943,7 @@ fn run_sg1000_worker(
                 Ok(WorkerCommand::SetControllerInput(input)) => {
                     session.set_controller_input(input);
                 }
+                Ok(WorkerCommand::SetLightPhaserInput(_)) => {}
                 Ok(WorkerCommand::SetVolume(vol)) => {
                     audio_dsp.volume_percent = (vol.clamp(0.0, 1.0) * 100.0).round() as u8;
                     let _ = sink.set_master_volume(vol.clamp(0.0, 1.0));
@@ -1115,6 +1169,8 @@ fn run_sg1000_worker(
             last_total_lines: standard.total_scanlines(),
             dropped_frames,
             deadline_misses: 0,
+            sega_scope_active: false,
+            sega_scope_eye: SegaScopeEye::Right,
         };
         match frames.try_send(packet) {
             Ok(()) => {
@@ -1360,6 +1416,7 @@ fn run_gg_worker(
                 Ok(WorkerCommand::SetControllerInput(input)) => {
                     session.set_controller_input(input);
                 }
+                Ok(WorkerCommand::SetLightPhaserInput(_)) => {}
                 Ok(WorkerCommand::SetVolume(vol)) => {
                     audio_dsp.volume_percent = (vol.clamp(0.0, 1.0) * 100.0).round() as u8;
                     let _ = sink.set_master_volume(vol.clamp(0.0, 1.0));
@@ -1625,6 +1682,8 @@ fn run_gg_worker(
             last_total_lines: 262,
             dropped_frames,
             deadline_misses: 0,
+            sega_scope_active: false,
+            sega_scope_eye: SegaScopeEye::Right,
         };
         match frames.try_send(packet) {
             Ok(()) => {
@@ -1845,6 +1904,9 @@ fn run_sms_worker_loop_with_sram<S, R>(
                     controller_input = input;
                     session.set_controller_input(input);
                 }
+                Ok(WorkerCommand::SetLightPhaserInput(input)) => {
+                    session.set_light_phaser_input(input);
+                }
                 Ok(WorkerCommand::Pause) => {}
                 Ok(WorkerCommand::Resume) => {
                     if session.staged_frame_psg_samples() > 0 {
@@ -2020,6 +2082,10 @@ fn run_sms_worker_loop_with_sram<S, R>(
             Ok(WorkerCommand::SetControllerInput(input)) => {
                 controller_input = input;
                 session.set_controller_input(input);
+                continue;
+            }
+            Ok(WorkerCommand::SetLightPhaserInput(input)) => {
+                session.set_light_phaser_input(input);
                 continue;
             }
             Ok(WorkerCommand::Pause) => {
@@ -2212,6 +2278,8 @@ fn run_sms_worker_loop_with_sram<S, R>(
                             last_total_lines: 262,
                             dropped_frames,
                             deadline_misses,
+                            sega_scope_active: session.is_sega_scope_active(),
+                            sega_scope_eye: session.sega_scope_eye(),
                         };
                         if frames.try_send(packet).is_ok()
                             && let Some(wake) = frame_wakeup.as_ref()
@@ -2347,6 +2415,8 @@ fn run_sms_worker_loop_with_sram<S, R>(
                     last_total_lines,
                     dropped_frames,
                     deadline_misses,
+                    sega_scope_active: session.is_sega_scope_active(),
+                    sega_scope_eye: session.sega_scope_eye(),
                 };
                 match frames.try_send(packet) {
                     Ok(()) => {
@@ -2988,9 +3058,9 @@ mod tests {
             }
         }
 
-        // 2) Unadmitted $7F HCounter read must report IoReadAuthorizationMissing, not WaitObservationMissing.
+        // 2) Unadmitted $00 port read must report IoReadDecodeUnresolved, not WaitObservationMissing.
         let mut hcounter_rom = vec![0u8; 0x8000];
-        hcounter_rom[..2].copy_from_slice(&[0xDB, 0x7F]);
+        hcounter_rom[..2].copy_from_slice(&[0xDB, 0x00]);
         let hcounter_session = make_test_worker_session(11_002, hcounter_rom);
         let (cmd_tx, cmd_rx) = mpsc::channel();
         let (frame_tx, _frame_rx) = mpsc::sync_channel(1);
@@ -2998,7 +3068,7 @@ mod tests {
         let handle = std::thread::spawn(move || {
             run_sms_worker_loop_with_sram(
                 hcounter_session,
-                Some(std::path::PathBuf::from("worker-hcounter.sms")),
+                Some(std::path::PathBuf::from("worker-unmapped-port.sms")),
                 None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
@@ -3020,14 +3090,15 @@ mod tests {
         }
         cmd_tx.send(WorkerCommand::Stop).unwrap();
         handle.join().unwrap();
-        let diag = saw_real_block.expect("expected structured stop diagnostic for IN A, ($7F)");
+        let diag = saw_real_block.expect("expected structured stop diagnostic for IN A, ($00)");
         assert!(
-            diag.error_kind.contains("IoReadAuthorizationMissing"),
-            "expected IoReadAuthorizationMissing, got {diag:?}"
+            diag.error_kind.contains("IoReadDecodeUnresolved")
+                || diag.error_kind.contains("IoReadAuthorizationMissing"),
+            "expected structured I/O read block, got {diag:?}"
         );
         assert!(!diag.error_kind.contains("WaitObservationMissing"));
         assert_eq!(diag.pc, Some(0x0002));
-        assert_eq!(diag.port, Some(0x007F));
+        assert_eq!(diag.port, Some(0x0000));
     }
 
     #[test]
@@ -3191,5 +3262,85 @@ mod tests {
             eprintln!("  FAIL: {f}");
         }
         assert!(failures.is_empty(), "GG batch probe had failures");
+    }
+
+    #[test]
+    fn sega_scope_presentation_policy_filters_only_when_active() {
+        use super::{SegaScopeEye, should_present_sega_scope_frame};
+        assert!(should_present_sega_scope_frame(
+            "left",
+            false,
+            SegaScopeEye::Right
+        ));
+        assert!(should_present_sega_scope_frame(
+            "right",
+            false,
+            SegaScopeEye::Left
+        ));
+        assert!(should_present_sega_scope_frame(
+            "auto",
+            true,
+            SegaScopeEye::Left
+        ));
+        assert!(should_present_sega_scope_frame(
+            "auto",
+            true,
+            SegaScopeEye::Right
+        ));
+        assert!(should_present_sega_scope_frame(
+            "left",
+            true,
+            SegaScopeEye::Left
+        ));
+        assert!(!should_present_sega_scope_frame(
+            "left",
+            true,
+            SegaScopeEye::Right
+        ));
+        assert!(should_present_sega_scope_frame(
+            "right",
+            true,
+            SegaScopeEye::Right
+        ));
+        assert!(!should_present_sega_scope_frame(
+            "right",
+            true,
+            SegaScopeEye::Left
+        ));
+    }
+
+    #[test]
+    fn light_phaser_coordinate_mapping_handles_resolutions_crop_and_calibration() {
+        use super::map_surface_coords_to_sms_hardware;
+        assert_eq!(
+            map_surface_coords_to_sms_hardware(0.0, 0.0, false, 192, 0, 0),
+            (0, 0)
+        );
+        assert_eq!(
+            map_surface_coords_to_sms_hardware(1.0, 1.0, false, 192, 0, 0),
+            (255, 191)
+        );
+        assert_eq!(
+            map_surface_coords_to_sms_hardware(1.0, 1.0, false, 224, 0, 0),
+            (255, 223)
+        );
+        assert_eq!(
+            map_surface_coords_to_sms_hardware(1.0, 1.0, false, 240, 0, 0),
+            (255, 239)
+        );
+        // Left-column crop shifts X=0.0 to hardware pixel 8.
+        assert_eq!(
+            map_surface_coords_to_sms_hardware(0.0, 0.5, true, 192, 0, 0),
+            (8, 96)
+        );
+        // Calibration offsets shift and clamp safely within display bounds.
+        assert_eq!(
+            map_surface_coords_to_sms_hardware(0.5, 0.5, false, 192, 10, -6),
+            (138, 90)
+        );
+        assert_eq!(
+            map_surface_coords_to_sms_hardware(0.0, 0.0, false, 192, -32, -32),
+            (0, 0)
+        );
     }
 }

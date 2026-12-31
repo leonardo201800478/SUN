@@ -293,6 +293,31 @@ impl SmsMachineContext {
     }
 }
 
+pub use sun_sms_memory::SegaScopeEye;
+
+/// Logical input state for the SMS Light Phaser optical gun (Controller Port 1).
+///
+/// The desktop frontend only supplies normalized hardware coordinates (`x` in
+/// `0..255`, `y` in `0..239`) and trigger state; optical brightness detection,
+/// TH pin assertion (`$DD` bit 6), and VDP H-counter latching (`$7F`) are
+/// executed deterministically inside the backend synchronized with the raster.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct SmsLightPhaserInput {
+    pub enabled: bool,
+    pub x: u16,
+    pub y: u16,
+    pub trigger: bool,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct SmsLightPhaserState {
+    input: SmsLightPhaserInput,
+    /// Active-low Port A TH sensor state: `true` when bright light is seen on the current scanline.
+    light_detected_th_low: bool,
+    /// VDP H-counter value latched on a TH high-to-low transition (read via `$7F`).
+    latched_h_counter: u8,
+}
+
 /// Logical controller inputs for the two standard SMS joypads.
 ///
 /// Port encoding is performed by the machine, not by the desktop frontend.
@@ -450,6 +475,7 @@ pub struct SmsMachine {
     controller_port_3f: u8,
     export_th_readback: bool,
     controller_input: SmsControllerInput,
+    light_phaser: SmsLightPhaserState,
     active_instruction_id: Option<u64>,
     // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
     pending_wait_sample: Option<WaitSampleInput>,
@@ -534,6 +560,7 @@ impl SmsMachine {
             controller_port_3f: 0xFF,
             export_th_readback: false,
             controller_input: SmsControllerInput::default(),
+            light_phaser: SmsLightPhaserState::default(),
             active_instruction_id: None,
             pending_wait_sample: None,
             wait_sample_cursor: None,
@@ -731,7 +758,13 @@ impl SmsMachine {
                             },
                             IoReadDriveDisposition::SoftwareCompatibilityByte,
                         ),
-                        SmsIoReadTarget::VdpHCounter => return None,
+                        SmsIoReadTarget::VdpHCounter => (
+                            "sms1.vdp.h-counter-read",
+                            0x0041,
+                            0x00C1,
+                            IoReadEffectDisposition::NoStateMutation,
+                            IoReadDriveDisposition::FullByteDriven,
+                        ),
                         // Controller reads are input samples: authorization does not mutate device state.
                         SmsIoReadTarget::ControllerPortA => (
                             "sms1.controller.port-a-read",
@@ -2616,11 +2649,6 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                     });
                 };
-                if matches!(decoded, SmsIoReadTarget::VdpHCounter) {
-                    return Ok(MachineStepOutcome::BlockUnresolved {
-                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
-                    });
-                }
                 match self.pending_io_read_authorization {
                     Some(pending) if pending.matches(pins) => {}
                     Some(_) => {
@@ -2670,11 +2698,13 @@ impl SmsMachine {
                                 },
                                 IoReadDriveDisposition::SoftwareCompatibilityByte,
                             ),
-                            SmsIoReadTarget::VdpHCounter => {
-                                return Ok(MachineStepOutcome::BlockUnresolved {
-                                    reason: MachineStepBlockReason::IoReadAuthorizationMissing,
-                                });
-                            }
+                            SmsIoReadTarget::VdpHCounter => (
+                                "sms1.vdp.h-counter-read",
+                                0x0041,
+                                0x00C1,
+                                IoReadEffectDisposition::NoStateMutation,
+                                IoReadDriveDisposition::FullByteDriven,
+                            ),
                             SmsIoReadTarget::ControllerPortA => (
                                 "sms1.controller.port-a-read",
                                 0x00C0,
@@ -3207,7 +3237,15 @@ impl SmsMachine {
                         })
                         .map_err(SmsMachineError::Bridge)?
                 }
-                Some(SmsIoReadTarget::VdpHCounter) | None => {
+                Some(SmsIoReadTarget::VdpHCounter) => {
+                    let value = self.light_phaser.latched_h_counter;
+                    self.profile_recorder
+                        .measure_work(ProfileMetric::BusIo, 1, || {
+                            self.bridge.sample_read(grant, value)
+                        })
+                        .map_err(SmsMachineError::Bridge)?
+                }
+                None => {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
@@ -3825,8 +3863,82 @@ impl SmsMachine {
         self.controller_input = input;
     }
 
+    /// Replace the logical Light Phaser aim/trigger state (Port 1).
+    pub fn set_light_phaser_input(&mut self, input: SmsLightPhaserInput) {
+        self.light_phaser.input = input;
+        if !input.enabled {
+            self.light_phaser.light_detected_th_low = false;
+        }
+    }
+
+    pub const fn light_phaser_input(&self) -> SmsLightPhaserInput {
+        self.light_phaser.input
+    }
+
+    pub const fn latched_h_counter(&self) -> u8 {
+        self.light_phaser.latched_h_counter
+    }
+
+    pub const fn light_phaser_th_low(&self) -> bool {
+        self.light_phaser.light_detected_th_low
+    }
+
+    /// Current SegaScope 3-D Glasses hardware shutter eye (`$FFF8-$FFFB` bit 0).
+    pub const fn sega_scope_eye(&self) -> SegaScopeEye {
+        self.memory.sega_scope_eye()
+    }
+
+    /// Total `$FFF8-$FFFB` shutter writes observed since boot/restore.
+    pub const fn sega_scope_shutter_writes(&self) -> u64 {
+        self.memory.sega_scope_shutter_writes()
+    }
+
+    /// Evaluate Light Phaser optical luminosity at the given rendered active
+    /// scanline, updating Port A TH (`$DD` bit 6) and latching the VDP H-counter
+    /// (`$7F`) on a TH high-to-low transition.
+    pub fn evaluate_light_phaser_scanline(
+        &mut self,
+        scanline_index: u16,
+        rgb_pixels: &[sun_sms_vdp::Sms1RgbColor; 256],
+    ) {
+        if !self.light_phaser.input.enabled {
+            self.light_phaser.light_detected_th_low = false;
+            return;
+        }
+        let aim_x = self.light_phaser.input.x.min(255) as usize;
+        let aim_y = self.light_phaser.input.y;
+        let detected = if scanline_index.abs_diff(aim_y) <= 4 {
+            let x_start = aim_x.saturating_sub(4);
+            let x_end = (aim_x + 4).min(255);
+            rgb_pixels[x_start..=x_end].iter().any(|c| {
+                let luma = (77u16 * u16::from(c.red)
+                    + 150u16 * u16::from(c.green)
+                    + 29u16 * u16::from(c.blue))
+                    >> 8;
+                luma >= 128
+            })
+        } else {
+            false
+        };
+
+        if detected && !self.light_phaser.light_detected_th_low {
+            // Standard SMS Light Phaser H-counter mapping: active pixels 0..255
+            // map to 2-pixel H-counter counts plus ~20-pixel photodiode latency.
+            self.light_phaser.latched_h_counter = ((aim_x.min(255) + 20) >> 1) as u8;
+        }
+        self.light_phaser.light_detected_th_low = detected;
+    }
+
     fn controller_port_a_value(&self) -> u8 {
         let mut value = self.controller_input.port_dc_value();
+        if self.light_phaser.input.enabled {
+            // Light Phaser trigger is wired to Port A TL ($DC bit 4, active-low).
+            if self.light_phaser.input.trigger {
+                value &= !0x10;
+            } else {
+                value |= 0x10;
+            }
+        }
         // Port A TR is read on $DC bit 5; $3F bit 0 selects direction and
         // bit 4 supplies the output level.
         if self.controller_port_3f & 0x01 == 0 {
@@ -3841,6 +3953,15 @@ impl SmsMachine {
         // bit 6 supplies the output level.
         if self.controller_port_3f & 0x04 == 0 {
             value = (value & !0x08) | ((self.controller_port_3f & 0x40) >> 3);
+        }
+
+        // Light Phaser photodiode drives Port A TH ($DD bit 6, active-low) when
+        // TH is configured as input ($3F bit 1 == 1).
+        if self.light_phaser.input.enabled
+            && (self.controller_port_3f & 0x02 != 0)
+            && self.light_phaser.light_detected_th_low
+        {
+            value &= !0x40;
         }
 
         // The admitted SMS1 NTSC Japan software profile has no usable TH
@@ -10383,7 +10504,14 @@ mod tests {
             wait_sample: true,
             data_sample: false,
         });
-        assert_eq!(machine.software_modeled_wait_sample(hcounter_read), None);
+        // H-counter ($7F) is admitted under SMS1 software compatibility (Light Phaser / TH latch).
+        assert_eq!(
+            machine.software_modeled_wait_sample(hcounter_read),
+            Some(WaitSampleInput {
+                source: WaitSource::SoftwareProfile,
+                asserted: false,
+            })
+        );
     }
 
     #[test]
@@ -11921,5 +12049,142 @@ mod tests {
                 "performance counters diverged for chunk_tstates={chunk_tstates}"
             );
         }
+    }
+
+    #[test]
+    fn sega_scope_3d_shutter_latches_fff8_to_fffb_and_survives_snapshot() {
+        // LD A,$01; LD ($FFF8),A; LD A,$00; LD ($FFFB),A; LD A,$01; LD ($FFF9),A; HALT
+        let program: &[u8] = &[
+            0x3E, 0x01, 0x32, 0xF8, 0xFF, 0x3E, 0x00, 0x32, 0xFB, 0xFF, 0x3E, 0x01, 0x32, 0xF9,
+            0xFF, 0x76,
+        ];
+        let mut rom = vec![0x00; 0x8000];
+        rom[..program.len()].copy_from_slice(program);
+        let mut machine = synthetic_machine_with_context(
+            rom,
+            0x00,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        assert_eq!(machine.sega_scope_eye(), SegaScopeEye::Right);
+        assert_eq!(machine.sega_scope_shutter_writes(), 0);
+
+        machine
+            .run_sms_until_with_audio_policy(
+                AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
+                128,
+                sun_audio_policy::AudioProcessingMode::Disabled,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::External,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        assert_eq!(machine.sega_scope_eye(), SegaScopeEye::Left);
+        assert_eq!(machine.sega_scope_shutter_writes(), 3);
+        // System RAM mirror $DFF8/$DFF9/$DFFB must still preserve the written bytes.
+        assert_eq!(machine.memory().system_ram()[0x1FF8], 0x01);
+        assert_eq!(machine.memory().system_ram()[0x1FFB], 0x00);
+        assert_eq!(machine.memory().system_ram()[0x1FF9], 0x01);
+
+        let snap = machine.snapshot().unwrap();
+        let mut restored = synthetic_machine_with_context(
+            {
+                let mut r = vec![0x00; 0x8000];
+                r[..program.len()].copy_from_slice(program);
+                r
+            },
+            0x00,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        restored.restore_snapshot(&snap).unwrap();
+        assert_eq!(restored.sega_scope_eye(), SegaScopeEye::Left);
+        assert_eq!(restored.sega_scope_shutter_writes(), 3);
+    }
+
+    #[test]
+    fn light_phaser_detects_bright_scanline_drives_th_latches_h_counter_and_survives_snapshot() {
+        // IN A,($DC); LD ($C000),A; IN A,($DD); LD ($C001),A; IN A,($7F); LD ($C002),A; HALT
+        let program: &[u8] = &[
+            0xDB, 0xDC, 0x32, 0x00, 0xC0, 0xDB, 0xDD, 0x32, 0x01, 0xC0, 0xDB, 0x7F, 0x32, 0x02,
+            0xC0, 0x76,
+        ];
+        let mut rom = vec![0x00; 0x8000];
+        rom[..program.len()].copy_from_slice(program);
+        let mut machine = synthetic_machine_with_context(
+            rom.clone(),
+            0x00,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        machine.set_light_phaser_input(SmsLightPhaserInput {
+            enabled: true,
+            x: 100,
+            y: 60,
+            trigger: true,
+        });
+
+        // Dark scanline at aimed Y must NOT trigger TH low or latch H-counter.
+        let dark_line = [sun_sms_vdp::Sms1RgbColor {
+            red: 0,
+            green: 0,
+            blue: 0,
+        }; 256];
+        machine.evaluate_light_phaser_scanline(60, &dark_line);
+        assert!(!machine.light_phaser_th_low());
+        assert_eq!(machine.latched_h_counter(), 0);
+
+        // Bright pixel at aimed (100, 60) must pull TH low and latch H-counter = (100 + 20) >> 1 = 60.
+        let mut bright_line = [sun_sms_vdp::Sms1RgbColor {
+            red: 0,
+            green: 0,
+            blue: 0,
+        }; 256];
+        bright_line[100] = sun_sms_vdp::Sms1RgbColor {
+            red: 255,
+            green: 255,
+            blue: 255,
+        };
+        machine.evaluate_light_phaser_scanline(60, &bright_line);
+        assert!(machine.light_phaser_th_low());
+        assert_eq!(machine.latched_h_counter(), 60);
+
+        machine
+            .run_sms_until_with_audio_policy(
+                AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
+                128,
+                sun_audio_policy::AudioProcessingMode::Disabled,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::External,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        // Port $DC bit 4 (TL trigger) is cleared (active-low).
+        assert_eq!(machine.memory().system_ram()[0] & 0x10, 0x00);
+        // Port $DD bit 6 (TH light sensor) is cleared (active-low).
+        assert_eq!(machine.memory().system_ram()[1] & 0x40, 0x00);
+        // Port $7F (H-counter) returns latched 60.
+        assert_eq!(machine.memory().system_ram()[2], 60);
+
+        // Snapshot/restore preserves Light Phaser optical and latched H-counter state.
+        let snap = machine.snapshot().unwrap();
+        let mut restored = synthetic_machine_with_context(
+            rom,
+            0x00,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        restored.restore_snapshot(&snap).unwrap();
+        assert_eq!(restored.latched_h_counter(), 60);
+        assert!(restored.light_phaser_th_low());
+        assert_eq!(restored.light_phaser_input().x, 100);
+        assert_eq!(restored.light_phaser_input().y, 60);
+        assert!(restored.light_phaser_input().trigger);
     }
 }

@@ -1018,6 +1018,18 @@ where
         self.runtime.set_controller_input(input);
     }
 
+    pub fn set_light_phaser_input(&mut self, input: sun_sms_runtime::SmsLightPhaserInput) {
+        self.runtime.set_light_phaser_input(input);
+    }
+
+    pub const fn sega_scope_eye(&self) -> sun_sms_runtime::SegaScopeEye {
+        self.runtime.sega_scope_eye()
+    }
+
+    pub const fn is_sega_scope_active(&self) -> bool {
+        self.runtime.is_sega_scope_active()
+    }
+
     /// Request the Master System's physical PAUSE-button behavior (Z80 NMI).
     ///
     /// This only latches the input at the current machine boundary. CHRONOS and
