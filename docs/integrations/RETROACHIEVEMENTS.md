@@ -1,8 +1,24 @@
 # RetroAchievements — integração transversal no SUN V2
 
-**Status:** requisito de produto aceito para planejamento; arquitetura detalhada e implementação funcional pendentes.
+**Status atualizado em 31/12/2026:** integração RetroAchievements presente no produto, com HUD de conquistas e modo Hardcore que desabilita Save State, avanço rápido e rewind. O SUN ainda precisa ser reconhecido/cadastrado como emulador pelo serviço; atualmente pode aparecer como emulador desconhecido ao ativar Hardcore. As seções históricas abaixo descrevem requisitos de arquitetura e validação e não devem ser interpretadas como prova de que todas as capacidades listadas estão pendentes.
 **Rastreabilidade:** [Issue #1619](https://github.com/leonardo201800478/SUN/issues/1619).
 **Escopo inicial:** Sega Master System; generalização para todas as máquinas Sega suportadas.
+
+## Estado de implementação conhecido — 31/12/2026
+
+**FACT — informado pelo responsável do projeto:**
+- O SUN já oferece suporte RetroAchievements e exibe informações/conquistas no HUD.
+- O HUD do SUN também apresenta FPS.
+- O modo Hardcore já desabilita Save State, avanço rápido e rewind.
+- A pendência operacional conhecida é o reconhecimento do SUN pelo serviço como emulador: com Hardcore ativo, o serviço informa emulador desconhecido.
+
+**PENDENTE DE VALIDAÇÃO/CONFIGURAÇÃO:**
+- Identificar e concluir o procedimento oficial de cadastro/reconhecimento do SUN como emulador, sem inventar identificadores ou endpoints.
+- Confirmar com o serviço a elegibilidade Hardcore após o cadastro.
+- Validar por testes que os bloqueios de Save State, fast-forward e rewind ocorrem no backend, e não apenas por ocultação de opções na interface.
+- Manter a matriz de conformidade atualizada para qualquer outra ação que possa afetar Hardcore.
+
+A existência da integração e do HUD não implica que o cadastro do emulador ou a aceitação oficial do modo Hardcore já estejam concluídos.
 
 ## 1. Decisão de produto
 
