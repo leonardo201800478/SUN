@@ -1,12 +1,13 @@
 ## Estado documental vigente — 31/12/2026
 
 **Fonte operacional canônica:** [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
-**Baseline:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c` — PR #2257, SG-1000 runtime e desktop integrados.
+**Baseline:** `718d667caeae5aea2a844ab3332e7a98f4b12f5f` — PR #2257 (SG-1000), #2259 (Game Gear) e #2260 (Observabilidade) integradas.
 
 - **SG-1000:** máquina dedicada, TMS9918A, PSG, padrões NTSC/PAL, runtime desktop e ROM ZIP integrados.
 - **SMS1/SMS2:** runtime e caminhos de perfil/região integrados; compatibilidade de software continua sendo avaliada por jogo, mapper e firmware.
 - **Samsung Gam*Boy/Coreia:** variante regional SMS. O mapper coreano e 11 variantes de Korean multi-cartridge estão implementados; não se trata de Nintendo Game Boy.
-- **Game Gear:** próxima plataforma, início imediato após a baseline 0.3.0; máquina própria e contratos separados para VDP/LCD, CRAM, áudio estéreo, I/O, memória/cartucho, input e snapshots.
+- **Game Gear:** máquina dedicada integrada pela PR #2259; estabilizar LCD/VDP, CRAM, PSG estéreo, BIOS opcional, I/O, memória/cartucho, input, snapshots e compatibilidade por jogo/perfil.
+- **Observabilidade/Diagnósticos:** validar em uso contínuo os três níveis, persistência, panic, retenção, limpeza e overhead; corrigir regressões demonstradas sem gerar logging por instrução.
 - **Z80/CHRONOS:** manter gates existentes e não converter suporte de runtime em alegação de cobertura integral.
 - **Estado detalhado:** ver [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
 
@@ -14,13 +15,14 @@
 
 # Prioridades vigentes após SUN 0.3.0-beta.1
 
-1. **Game Gear — iniciar a fatia vertical:** inventariar diferenças de hardware e contratos; estabelecer identidade/perfil, memória/cartucho, VDP/LCD, CRAM, áudio estéreo, I/O, input, snapshots e runtime. Compartilhar componentes somente quando a equivalência contratual estiver demonstrada. A primeira entrega deve ser executável e testável, não apenas documentação.
-2. **SMS regional e coreano:** manter regressões discriminantes para Korean mapper, MSX/Zemina, Nemesis, Janggun e as 11 variantes de multicart; ampliar catálogo de ROMs com hashes e cenários locais reproduzíveis. Não inferir identidade física por CRC.
-3. **SG-1000:** estabilizar a máquina dedicada com testes e gameplay representativo, incluindo mappers/RAM especiais e padrões NTSC/PAL. Não confundir os testes sintéticos da máquina com compatibilidade de catálogo.
-4. **SMS1/SMS2:** preservar diferenciais de VDP, I/O, firmware, região e mapper; reabrir gaps somente com hipótese ou regressão nova. Zoom horizontal e demais UNKNOWNs permanecem sob seus contratos específicos.
-5. **Z80 F2 / E7:** continuar cobertura ampliada; manter E8/ZEXDOC/ZEXALL bloqueados até fechamento dos pré-requisitos de E7.
-6. **YM2413 V2:** manter integração nos perfis SMS admitidos e aprofundar validação de áudio; não aplicar FM a SG-1000 ou GG sem evidência/contrato.
-7. **Performance e estabilidade:** medir workloads reais por sistema, perfil e SHA; não usar probes sintéticos como FPS de gameplay.
+1. **Game Gear — estabilização e compatibilidade:** a máquina dedicada e runtime foram integrados na PR #2259. Ampliar validação por jogo/perfil e investigar apenas gaps reproduzíveis; preservar contratos próprios de LCD/VDP, CRAM, áudio estéreo, I/O, memória/cartucho e snapshots.
+2. **Observabilidade — validação operacional:** acompanhar overhead, integridade e encerramento do worker, comportamento dos níveis `full`/`basic`/`zero`, recuperação após panic e rotação/limpeza de arquivos.
+3. **SMS regional e coreano:** manter regressões discriminantes para Korean mapper, MSX/Zemina, Nemesis, Janggun e as 11 variantes de multicart; ampliar catálogo de ROMs com hashes e cenários locais reproduzíveis. Não inferir identidade física por CRC.
+4. **SG-1000:** estabilizar a máquina dedicada com testes e gameplay representativo, incluindo mappers/RAM especiais e padrões NTSC/PAL. Não confundir os testes sintéticos da máquina com compatibilidade de catálogo.
+5. **SMS1/SMS2:** preservar diferenciais de VDP, I/O, firmware, região e mapper; reabrir gaps somente com hipótese ou regressão nova. Zoom horizontal e demais UNKNOWNs permanecem sob seus contratos específicos.
+6. **Z80 F2 / E7:** continuar cobertura ampliada; manter E8/ZEXDOC/ZEXALL bloqueados até fechamento dos pré-requisitos de E7.
+7. **YM2413 V2:** manter integração nos perfis SMS admitidos e aprofundar validação de áudio; não aplicar FM a SG-1000 ou GG sem evidência/contrato.
+8. **Performance e estabilidade:** medir workloads reais por sistema, perfil e SHA; não usar probes sintéticos como FPS de gameplay.
 
 ## Arquivo de checkpoints históricos
 
