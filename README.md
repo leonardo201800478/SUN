@@ -169,7 +169,6 @@ git diff --check
 - [Arquitetura regional e plataforma coreana](docs/architecture/SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md).
 - [Memória e mappers SMS](crates/sms-memory/README.md).
 - [Matriz de compatibilidade](docs/testing/GAME_COMPATIBILITY_MATRIX.md).
-- [Observabilidade e logs](crates/observability/README.md) — níveis de monitoramento, retenção e persistência.
 - [ADRs e decisões](docs/decisions/) e [verificação](verification/).
 
 ## Reportar bugs e contribuir
