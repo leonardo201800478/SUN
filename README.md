@@ -1,10 +1,6 @@
 # SUN Emulator V2
 
 <p align="center">
-  <img src="assets/sun-logo.webp" alt="SUN — Strife Uranus Neptune, Sega 8/16-bit Emulation Project" width="360">
-</p>
-
-<p align="center">
   <strong>Emulação Sega 8-bit em Rust — SMS, SG-1000 e plataformas regionais.</strong><br>
   Precisão temporal, arquitetura modular e experiência desktop nativa.
 </p>
