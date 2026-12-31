@@ -12,6 +12,7 @@ rfd = { version = "=0.18.0" }
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-18", "backend-winit", "renderer-femtovg", "renderer-femtovg-wgpu", "unstable-wgpu-30"] }
 sun-sms-runtime = { path = "../../crates/sms-runtime" }
 sun-sg1000-machine = { path = "../../crates/sg1000-machine" }
+sun-gg-machine = { path = "../../crates/gg-machine" }
 sun-sms-firmware = { path = "../../crates/sms-firmware" }
 sun-sms-audio-host = { path = "../../crates/sms-audio-host" }
 sun-sms-audio-session = { path = "../../crates/sms-audio-session" }

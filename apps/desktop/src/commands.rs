@@ -7,6 +7,8 @@ pub enum CommandId {
     CloseMenu,
     SelectSms1,
     SelectSg1000,
+    SelectGameGear,
+    SetGgRegion(String),
     ChooseFirmwareDirectory,
     ChooseDirectory(String),
     ResetDirectory(String),
@@ -92,18 +94,28 @@ impl CommandId {
         if let Some(key) = value.strip_prefix("directory.choose:") {
             return match key {
                 "bios" => Some(Self::ChooseFirmwareDirectory),
-                "roms" | "sg1000_roms" | "save_states" | "sram" | "controls" | "shaders" => {
-                    Some(Self::ChooseDirectory(key.to_owned()))
-                }
+                "roms" | "sg1000_roms" | "gg_roms" | "save_states" | "sram" | "controls"
+                | "shaders" => Some(Self::ChooseDirectory(key.to_owned())),
                 _ => None,
             };
         }
         if let Some(key) = value.strip_prefix("directory.reset:") {
             return matches!(
                 key,
-                "roms" | "sg1000_roms" | "bios" | "save_states" | "sram" | "controls" | "shaders"
+                "roms"
+                    | "sg1000_roms"
+                    | "gg_roms"
+                    | "bios"
+                    | "save_states"
+                    | "sram"
+                    | "controls"
+                    | "shaders"
             )
             .then(|| Self::ResetDirectory(key.to_owned()));
+        }
+        if let Some(region) = value.strip_prefix("gg.region:") {
+            return matches!(region, "export" | "japan")
+                .then(|| Self::SetGgRegion(region.to_owned()));
         }
         if let Some(region) = value.strip_prefix("firmware.region:") {
             let key = match region {
@@ -390,6 +402,7 @@ impl CommandId {
             "menu.close" => Self::CloseMenu,
             "system.sms1" => Self::SelectSms1,
             "system.sg1000" => Self::SelectSg1000,
+            "system.gamegear" => Self::SelectGameGear,
             "firmware.directory.choose" => Self::ChooseFirmwareDirectory,
             "firmware.scan" => Self::ScanFirmware,
             "graphics.renderer.vulkan" => Self::SelectRendererVulkan,

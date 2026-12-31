@@ -161,7 +161,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_firmware_directory(preferences.borrow().firmware_directory.clone().into());
     window.set_roms_directory(preferences.borrow().roms_directory.clone().into());
     window.set_sg1000_roms_directory(preferences.borrow().sg1000_roms_directory.clone().into());
+    window.set_gg_roms_directory(preferences.borrow().gg_roms_directory.clone().into());
+    window.set_gg_region(preferences.borrow().gg_region.clone().into());
     window.set_is_sg1000(false);
+    window.set_is_game_gear(false);
     window.set_save_state_directory(preferences.borrow().save_state_directory.clone().into());
     window.set_sram_directory(preferences.borrow().sram_directory.clone().into());
     window.set_controls_directory(preferences.borrow().controls_directory.clone().into());
@@ -221,19 +224,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         match command {
             CommandId::OpenMedia => {
                 let is_sg1000 = window.get_is_sg1000();
+                let is_game_gear = window.get_is_game_gear();
                 let dialog = FileDialog::new()
-                    .set_title(if is_sg1000 {
+                    .set_title(if is_game_gear {
+                        "Selecionar imagem de cartucho Game Gear"
+                    } else if is_sg1000 {
                         "Selecionar imagem de cartucho SG-1000"
                     } else {
                         "Selecionar imagem de cartucho SMS"
                     })
                     .add_filter(
-                        "ROMs Sega (SMS / SG-1000 / ZIP)",
-                        &["sms", "sg", "sc", "bin", "zip"],
+                        "ROMs Sega (SMS / GG / SG-1000 / ZIP)",
+                        &["sms", "gg", "sg", "sc", "bin", "zip"],
                     );
                 let initial_dir = {
                     let prefs = command_preferences.borrow();
-                    if is_sg1000 && !prefs.sg1000_roms_directory.trim().is_empty() {
+                    if is_game_gear && !prefs.gg_roms_directory.trim().is_empty() {
+                        prefs.gg_roms_directory.clone()
+                    } else if is_sg1000 && !prefs.sg1000_roms_directory.trim().is_empty() {
                         prefs.sg1000_roms_directory.clone()
                     } else {
                         prefs.roms_directory.clone()
@@ -336,6 +344,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let title = match key.as_str() {
                     "roms" => "Selecionar diretório de ROMs (Master System)",
                     "sg1000_roms" => "Selecionar diretório de ROMs (SG-1000)",
+                    "gg_roms" => "Selecionar diretório de ROMs (Game Gear)",
                     "save_states" => "Selecionar diretório de Save States",
                     "sram" => "Selecionar diretório de saves SRAM",
                     "controls" => "Selecionar diretório de mapeamento de controles",
@@ -348,6 +357,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         match key.as_str() {
                             "roms" => window.set_roms_directory(directory.into()),
                             "sg1000_roms" => window.set_sg1000_roms_directory(directory.into()),
+                            "gg_roms" => window.set_gg_roms_directory(directory.into()),
                             "save_states" => window.set_save_state_directory(directory.into()),
                             "sram" => window.set_sram_directory(directory.into()),
                             "controls" => window.set_controls_directory(directory.into()),
@@ -367,6 +377,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     match key.as_str() {
                         "roms" => window.set_roms_directory("".into()),
                         "sg1000_roms" => window.set_sg1000_roms_directory("".into()),
+                        "gg_roms" => window.set_gg_roms_directory("".into()),
                         "bios" => {
                             command_firmware_generation.fetch_add(1, Ordering::Relaxed);
                             if let Ok(mut entries) = command_firmware_entries.lock() { entries.clear(); }
@@ -562,19 +573,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
                 window.set_is_sg1000(false);
-                window.set_status_text(
-                    "Master System selecionado.".into(),
-                );
+                window.set_is_game_gear(false);
+                window.set_status_text("Master System selecionado.".into());
             }
             CommandId::SelectSg1000 => {
                 window.set_selected_system("SG-1000".into());
                 window.set_is_sg1000(true);
+                window.set_is_game_gear(false);
                 if window.get_active_config_section() == "firmware" {
                     window.set_active_config_section("system".into());
                 }
                 window.set_can_start(!window.get_rom_path().is_empty());
                 window.set_status_text(
                     "SG-1000 selecionado (Z80 + TMS9918A + SN76489AN · CHRONOS · sem BIOS).".into(),
+                );
+            }
+            CommandId::SelectGameGear => {
+                window.set_selected_system("Game Gear".into());
+                window.set_is_sg1000(false);
+                window.set_is_game_gear(true);
+                if window.get_active_config_section() == "firmware" {
+                    window.set_active_config_section("system".into());
+                }
+                window.set_can_start(!window.get_rom_path().is_empty());
+                window.set_status_text(
+                    "Game Gear selecionado (Z80 + VDP 315-5377 160×144 4.096 cores + PSG Estéreo · CHRONOS)."
+                        .into(),
+                );
+            }
+            CommandId::SetGgRegion(region) => {
+                command_preferences.borrow_mut().gg_region = region.clone();
+                window.set_gg_region(region.clone().into());
+                let _ = command_preferences.borrow().save();
+                let label = if region == "japan" {
+                    "Japão"
+                } else {
+                    "Export / Internacional"
+                };
+                window.set_status_text(
+                    format!("Região do Game Gear alterada para {label} (aplicada no próximo início/reset).").into(),
                 );
             }
             CommandId::SelectRendererVulkan => {
@@ -874,6 +911,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         window.set_firmware_directory(prefs.firmware_directory.clone().into());
                         window.set_roms_directory(prefs.roms_directory.clone().into());
                         window.set_sg1000_roms_directory(prefs.sg1000_roms_directory.clone().into());
+                        window.set_gg_roms_directory(prefs.gg_roms_directory.clone().into());
                         window.set_save_state_directory(prefs.save_state_directory.clone().into());
                         window.set_sram_directory(prefs.sram_directory.clone().into());
                         window.set_controls_directory(prefs.controls_directory.clone().into());
@@ -1012,6 +1050,88 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let initial_controller_input =
                         command_keyboard.borrow().snapshot().into();
                     let is_sg1000 = window.get_selected_system().as_str() == "SG-1000";
+                    let is_game_gear = window.get_selected_system().as_str() == "Game Gear";
+                    if is_game_gear {
+                        let Some(gg_media) = media else {
+                            window.set_status_text(
+                                "Selecione uma ROM Game Gear (.gg / .zip) antes de iniciar.".into(),
+                            );
+                            return;
+                        };
+                        let gg_region = if command_preferences.borrow().gg_region == "japan" {
+                            sun_gg_machine::GgRegion::Japan
+                        } else {
+                            sun_gg_machine::GgRegion::Export
+                        };
+                        let audio_policy = if command_preferences.borrow().audio_enabled {
+                            sun_audio_policy::AudioProcessingMode::Enabled
+                        } else {
+                            sun_audio_policy::AudioProcessingMode::Disabled
+                        };
+                        let gg_ra_rom_bytes = gg_media.rom_bytes().to_vec();
+                        let sram_dir = sram_store::effective_directory(
+                            &command_preferences.borrow().sram_directory,
+                        );
+                        match SmsDesktopWorker::spawn_game_gear(
+                            gg_media,
+                            gg_region,
+                            sprite_mode,
+                            initial_controller_input,
+                            sram_dir,
+                            audio_policy,
+                            command_preferences.borrow().audio_dsp_settings(),
+                        ) {
+                            Ok(worker) => {
+                                worker.set_enhancements(enhancements_from_preferences(
+                                    &command_preferences.borrow(),
+                                ));
+                                let wakeup_pending = Arc::new(AtomicBool::new(false));
+                                let wakeup_flag = Arc::clone(&wakeup_pending);
+                                worker.set_frame_wakeup(Arc::new(move || {
+                                    if !wakeup_flag.swap(true, Ordering::AcqRel) {
+                                        let clear_flag = Arc::clone(&wakeup_flag);
+                                        let _ = slint::invoke_from_event_loop(move || {
+                                            clear_flag.store(false, Ordering::Release);
+                                            FRAME_PRESENT_HOOK.with(|hook| {
+                                                if let Some(cb) = hook.borrow().as_ref() {
+                                                    cb();
+                                                }
+                                            });
+                                        });
+                                    }
+                                }));
+                                *command_worker.borrow_mut() = Some(worker);
+                                if command_preferences.borrow().ra_enabled
+                                    && command_ra.borrow().logged_in
+                                {
+                                    let rom_path_str = window.get_rom_path();
+                                    if !rom_path_str.is_empty() {
+                                        command_ra.borrow().manager.identify_rom(
+                                            PathBuf::from(rom_path_str.as_str()),
+                                            gg_ra_rom_bytes,
+                                            command_preferences.borrow().ra_hardcore,
+                                        );
+                                    }
+                                }
+                                window.set_session_ready(false);
+                                window.set_can_start(false);
+                                window.set_audio_status(if audio_policy.is_enabled() {
+                                    "PSG/WASAPI inicializando (Game Gear)".into()
+                                } else {
+                                    "Áudio desativado (ADR-0014)".into()
+                                });
+                                window.set_status_text(
+                                    format!("Iniciando Game Gear ({})…", gg_region.label()).into(),
+                                );
+                            }
+                            Err(error) => {
+                                window.set_status_text(
+                                    format!("Falha ao iniciar Game Gear: {error}").into(),
+                                );
+                            }
+                        }
+                        return;
+                    }
                     if is_sg1000 {
                         let Some(sg_media) = media else {
                             window.set_status_text(
@@ -3435,15 +3555,27 @@ fn select_media(
             window.set_rom_path(display_path.into());
             window.set_has_media(true);
             window.set_can_start(true);
-            if matches!(ext.as_str(), "sg" | "sc") {
-                window.set_selected_system("SG-1000".into());
-                window.set_is_sg1000(true);
+            if ext == "gg" {
+                window.set_selected_system("Game Gear".into());
+                window.set_is_sg1000(false);
+                window.set_is_game_gear(true);
                 if window.get_active_config_section() == "firmware" {
                     window.set_active_config_section("system".into());
                 }
-            } else if ext == "sms" && window.get_selected_system() == "SG-1000" {
+            } else if matches!(ext.as_str(), "sg" | "sc") {
+                window.set_selected_system("SG-1000".into());
+                window.set_is_sg1000(true);
+                window.set_is_game_gear(false);
+                if window.get_active_config_section() == "firmware" {
+                    window.set_active_config_section("system".into());
+                }
+            } else if ext == "sms"
+                && (window.get_selected_system() == "SG-1000"
+                    || window.get_selected_system() == "Game Gear")
+            {
                 window.set_selected_system("Master System · SMS1".into());
                 window.set_is_sg1000(false);
+                window.set_is_game_gear(false);
             }
             let header_status = header.map_or_else(
                 || "cabeçalho TMR SEGA ausente (não conclusivo)".to_owned(),

@@ -14,7 +14,7 @@ export component VideoSurface inherits Rectangle {
     in property <string> ra-hud-detail: "";
     in property <bool> ra-hud-is-achievement: false;
 
-    private property <length> source-width: root.crop-left-column ? 248px : 256px;
+    private property <length> source-width: root.frame-source-height == 144 ? 160px : (root.crop-left-column ? 248px : 256px);
     private property <length> source-height: root.frame-source-height > 0 ? root.frame-source-height * 1px : 192px;
     private property <float> native-ratio: root.source-width / root.source-height;
     private property <float> target-ratio: root.aspect-ratio == "1:1"
