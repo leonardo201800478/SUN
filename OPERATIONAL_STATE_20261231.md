@@ -1,9 +1,9 @@
 # SUN V2 — estado operacional consolidado
 
-**Data:** 31/12/2026  
-**Branch de referência:** `main`  
-**SHA de referência:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c`  
-**Release:** SUN 0.3.0-beta.1  
+**Data:** 31/12/2026
+**Branch de referência:** `main`
+**SHA de referência:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c`
+**Release:** SUN 0.3.0-beta.1
 **Escopo:** integrações confirmadas até a PR #2257. Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
 
 ## 1. Resumo executivo
