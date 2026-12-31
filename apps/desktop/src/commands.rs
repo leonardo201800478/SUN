@@ -131,6 +131,8 @@ pub enum CommandId {
     SetLightPhaserCrosshair(bool),
     SetLightPhaserCrosshairSize(u8),
     SetLightPhaserDualsenseTrigger(bool),
+    SetLightPhaserDualsenseMode(String),
+    SetLightPhaserDualsenseStrength(u8),
     SetLightPhaserFireKey(String),
     SetLightPhaserFireGamepad(String),
     ResetLightPhaserCalibration,
@@ -237,6 +239,17 @@ impl CommandId {
                 "off" => Some(Self::SetLightPhaserDualsenseTrigger(false)),
                 _ => None,
             };
+        }
+        if let Some(mode) = value.strip_prefix("lightphaser.dualsense.mode:") {
+            return matches!(mode, "weapon" | "continuous" | "vibration")
+                .then(|| Self::SetLightPhaserDualsenseMode(mode.to_owned()));
+        }
+        if let Some(val) = value.strip_prefix("lightphaser.dualsense.strength:") {
+            return val
+                .parse::<u8>()
+                .ok()
+                .filter(|v| (1..=8).contains(v))
+                .map(Self::SetLightPhaserDualsenseStrength);
         }
         if let Some(key) = value.strip_prefix("lightphaser.fire.key:") {
             return (!key.is_empty()).then(|| Self::SetLightPhaserFireKey(key.to_owned()));

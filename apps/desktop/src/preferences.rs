@@ -102,6 +102,8 @@ pub struct Preferences {
     pub sms_light_phaser_show_crosshair: bool,
     pub sms_light_phaser_crosshair_size: u8,
     pub sms_light_phaser_dualsense_trigger: bool,
+    pub sms_light_phaser_dualsense_mode: String,
+    pub sms_light_phaser_dualsense_strength: u8,
     pub sms_light_phaser_fire_key: String,
     pub sms_light_phaser_fire_gamepad: Option<GamepadButton>,
     pub sms_rapid_fire_b1: bool,
@@ -248,6 +250,8 @@ impl Default for Preferences {
             sms_light_phaser_show_crosshair: true,
             sms_light_phaser_crosshair_size: 24,
             sms_light_phaser_dualsense_trigger: false,
+            sms_light_phaser_dualsense_mode: "weapon".to_owned(),
+            sms_light_phaser_dualsense_strength: 6,
             sms_light_phaser_fire_key: "Z".to_owned(),
             sms_light_phaser_fire_gamepad: Some(GamepadButton::RightTrigger),
             sms_rapid_fire_b1: false,
@@ -465,6 +469,16 @@ impl Preferences {
                 && matches!(value, "true" | "false")
             {
                 preferences.sms_light_phaser_dualsense_trigger = value == "true";
+            } else if key == "sms_light_phaser_dualsense_mode"
+                && matches!(value, "weapon" | "continuous" | "vibration")
+            {
+                preferences.sms_light_phaser_dualsense_mode = value.to_owned();
+            } else if key == "sms_light_phaser_dualsense_strength" {
+                if let Ok(v) = value.parse::<u8>()
+                    && (1..=8).contains(&v)
+                {
+                    preferences.sms_light_phaser_dualsense_strength = v;
+                }
             } else if key == "sms_light_phaser_fire_key" && KEY_BINDING_OPTIONS.contains(&value) {
                 preferences.sms_light_phaser_fire_key = value.to_owned();
             } else if key == "sms_light_phaser_fire_gamepad" {
@@ -757,7 +771,7 @@ impl Preferences {
             self.gg_bios_enabled, self.gg_bios_path, self.monitoring_level, self.logs_directory
         ));
         contents.push_str(&format!(
-            "sms_sega_scope_mode={}\nsms_light_phaser_enabled={}\nsms_light_phaser_input={}\nsms_light_phaser_axis_x={}\nsms_light_phaser_axis_y={}\nsms_light_phaser_sensitivity={}\nsms_light_phaser_deadzone={}\nsms_light_phaser_cal_x={}\nsms_light_phaser_cal_y={}\nsms_light_phaser_show_crosshair={}\nsms_light_phaser_crosshair_size={}\nsms_light_phaser_dualsense_trigger={}\nsms_light_phaser_fire_key={}\nsms_light_phaser_fire_gamepad={}\nsms_rapid_fire_b1={}\nsms_rapid_fire_b2={}\n",
+            "sms_sega_scope_mode={}\nsms_light_phaser_enabled={}\nsms_light_phaser_input={}\nsms_light_phaser_axis_x={}\nsms_light_phaser_axis_y={}\nsms_light_phaser_sensitivity={}\nsms_light_phaser_deadzone={}\nsms_light_phaser_cal_x={}\nsms_light_phaser_cal_y={}\nsms_light_phaser_show_crosshair={}\nsms_light_phaser_crosshair_size={}\nsms_light_phaser_dualsense_trigger={}\nsms_light_phaser_dualsense_mode={}\nsms_light_phaser_dualsense_strength={}\nsms_light_phaser_fire_key={}\nsms_light_phaser_fire_gamepad={}\nsms_rapid_fire_b1={}\nsms_rapid_fire_b2={}\n",
             self.sms_sega_scope_mode,
             self.sms_light_phaser_enabled,
             self.sms_light_phaser_input,
@@ -770,6 +784,8 @@ impl Preferences {
             self.sms_light_phaser_show_crosshair,
             self.sms_light_phaser_crosshair_size,
             self.sms_light_phaser_dualsense_trigger,
+            self.sms_light_phaser_dualsense_mode,
+            self.sms_light_phaser_dualsense_strength,
             self.sms_light_phaser_fire_key,
             self.sms_light_phaser_fire_gamepad
                 .map(|b| b.key())

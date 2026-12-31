@@ -30,6 +30,30 @@ use sdl3_sys::stdinc::SDL_free;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GamepadId(pub u32);
 
+/// Sony DualSense / DualSense Edge R2 adaptive trigger simulation profile.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum DualSenseTriggerMode {
+    #[default]
+    Off,
+    /// Crisp mechanical gun-trigger wall + snap break (`0x02` Section/Weapon).
+    Weapon,
+    /// Smooth continuous spring resistance across the full pull (`0x01` Continuous).
+    Continuous,
+    /// Rapid mechanical recoil/burst pulse while pulled (`0x06` Vibration).
+    Vibration,
+}
+
+impl DualSenseTriggerMode {
+    pub fn from_key(key: &str) -> Self {
+        match key.trim().to_ascii_lowercase().as_str() {
+            "weapon" => Self::Weapon,
+            "continuous" => Self::Continuous,
+            "vibration" => Self::Vibration,
+            _ => Self::Off,
+        }
+    }
+}
+
 /// Metadata for one currently connected gamepad.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GamepadDeviceInfo {
@@ -567,22 +591,43 @@ impl Sdl3GamepadHost {
         self.snapshot(id, deadzone_percent)?.first_pressed()
     }
 
-    /// Enable or clear a crisp mechanical gun-trigger snap effect on the R2
-    /// adaptive trigger of any connected Sony DualSense / DualSense Edge via
-    /// SDL3's native `SDL_SendGamepadEffect` (47-byte `DS5EffectsState_t`).
-    pub fn set_dualsense_r2_trigger_effect(&self, enabled: bool) -> bool {
+    /// Configure or clear the R2 adaptive trigger effect on any connected Sony
+    /// DualSense / DualSense Edge via SDL3's native `SDL_SendGamepadEffect`
+    /// (47-byte `DS5EffectsState_t`). `strength` is clamped to `1..=8`.
+    pub fn set_dualsense_r2_trigger_effect(
+        &self,
+        mode: DualSenseTriggerMode,
+        strength: u8,
+    ) -> bool {
         let mut payload = [0u8; 47];
         // ucEnableBits1 bit 2 (0x04): enable Right Trigger (R2) effect block.
         payload[0] = 0x04;
-        if enabled {
-            // Section / Weapon snap mode (0x02): tactile wall + clean break on R2.
-            payload[10] = 0x02;
-            payload[11] = 0x20; // start resistance early in pull
-            payload[12] = 0x68; // break/snap point mid-pull
-            payload[13] = 0xFF; // crisp mechanical resistance force
-        } else {
-            // Off (0x05): release R2 adaptive trigger resistance.
-            payload[10] = 0x05;
+        let force = ((u16::from(strength.clamp(1, 8)) * 255) / 8) as u8;
+        match mode {
+            DualSenseTriggerMode::Off => {
+                // Off (0x05): release R2 adaptive trigger resistance.
+                payload[10] = 0x05;
+            }
+            DualSenseTriggerMode::Weapon => {
+                // Section / Weapon snap mode (0x02): tactile wall + clean break on R2.
+                payload[10] = 0x02;
+                payload[11] = 0x20; // start resistance early in pull
+                payload[12] = 0x68; // break/snap point mid-pull
+                payload[13] = force;
+            }
+            DualSenseTriggerMode::Continuous => {
+                // Continuous resistance mode (0x01): steady spring tension across pull.
+                payload[10] = 0x01;
+                payload[11] = 0x18; // start position
+                payload[12] = force;
+            }
+            DualSenseTriggerMode::Vibration => {
+                // Vibration / Recoil burst mode (0x06): rapid recoil pulse on R2.
+                payload[10] = 0x06;
+                payload[11] = 0x20; // start position
+                payload[12] = force; // amplitude
+                payload[13] = 0x1C; // ~28 Hz mechanical burst frequency
+            }
         }
         let mut any_sent = false;
         for entry in self.open.values() {
@@ -605,7 +650,7 @@ impl Sdl3GamepadHost {
 
 impl Drop for Sdl3GamepadHost {
     fn drop(&mut self) {
-        let _ = self.set_dualsense_r2_trigger_effect(false);
+        let _ = self.set_dualsense_r2_trigger_effect(DualSenseTriggerMode::Off, 1);
         let handles: Vec<*mut SDL_Gamepad> = core::mem::take(&mut self.open)
             .into_values()
             .map(|e| e.handle)

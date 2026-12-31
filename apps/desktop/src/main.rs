@@ -43,7 +43,8 @@ use ra_manager::{RaEvent, RaManager};
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use sun_host_sdl3::{
-    GamepadAnalogAxis, GamepadButton, GamepadDeviceInfo, GamepadHotplugEvent, Sdl3GamepadHost,
+    DualSenseTriggerMode, GamepadAnalogAxis, GamepadButton, GamepadDeviceInfo, GamepadHotplugEvent,
+    Sdl3GamepadHost,
 };
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
 use sun_sms_runtime::{
@@ -2293,13 +2294,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_light_phaser_dualsense_trigger(enabled);
                 if !enabled {
                     let mut c = command_controls.borrow_mut();
-                    if c.dualsense_r2_effect_active {
+                    if c.dualsense_r2_effect_state.0 != DualSenseTriggerMode::Off {
                         if let Some(sdl) = c.sdl.as_ref() {
-                            sdl.set_dualsense_r2_trigger_effect(false);
+                            sdl.set_dualsense_r2_trigger_effect(DualSenseTriggerMode::Off, 1);
                         }
-                        c.dualsense_r2_effect_active = false;
+                        c.dualsense_r2_effect_state = (DualSenseTriggerMode::Off, 0);
                     }
                 }
+            }
+            CommandId::SetLightPhaserDualsenseMode(mode) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_dualsense_mode = mode.clone();
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_dualsense_mode(mode.into());
+            }
+            CommandId::SetLightPhaserDualsenseStrength(strength) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_dualsense_strength = strength;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_dualsense_strength(i32::from(strength));
             }
             CommandId::SetLightPhaserFireKey(key) => {
                 {
@@ -3398,7 +3415,7 @@ struct ControlsManagerState {
     light_phaser_mouse_trigger: bool,
     light_phaser_trigger_hold_until: Option<Instant>,
     last_sent_light_phaser: SmsLightPhaserInput,
-    dualsense_r2_effect_active: bool,
+    dualsense_r2_effect_state: (DualSenseTriggerMode, u8),
     rapid_fire_tick: u32,
 }
 
@@ -3425,7 +3442,7 @@ impl ControlsManagerState {
             light_phaser_mouse_trigger: false,
             light_phaser_trigger_hold_until: None,
             last_sent_light_phaser: SmsLightPhaserInput::default(),
-            dualsense_r2_effect_active: false,
+            dualsense_r2_effect_state: (DualSenseTriggerMode::Off, 0),
             rapid_fire_tick: 0,
         }
     }
@@ -3552,6 +3569,12 @@ fn sync_controls_panel(
     window.set_light_phaser_show_crosshair(preferences.sms_light_phaser_show_crosshair);
     window.set_light_phaser_crosshair_size(i32::from(preferences.sms_light_phaser_crosshair_size));
     window.set_light_phaser_dualsense_trigger(preferences.sms_light_phaser_dualsense_trigger);
+    window.set_light_phaser_dualsense_mode(
+        preferences.sms_light_phaser_dualsense_mode.clone().into(),
+    );
+    window.set_light_phaser_dualsense_strength(i32::from(
+        preferences.sms_light_phaser_dualsense_strength,
+    ));
     window.set_light_phaser_fire_key(preferences.sms_light_phaser_fire_key.clone().into());
     window.set_light_phaser_fire_gamepad(
         preferences
@@ -3809,6 +3832,8 @@ fn poll_sdl3_controls_tick(
     let lp_enabled =
         sys == "sms" && prefs.sms_light_phaser_enabled && window.get_rom_uses_light_phaser();
     let lp_dualsense_trigger = prefs.sms_light_phaser_dualsense_trigger;
+    let lp_dualsense_mode = DualSenseTriggerMode::from_key(&prefs.sms_light_phaser_dualsense_mode);
+    let lp_dualsense_strength = prefs.sms_light_phaser_dualsense_strength;
     let lp_input_mode = prefs.sms_light_phaser_input.clone();
     let lp_axis_x = GamepadAnalogAxis::from_key(&prefs.sms_light_phaser_axis_x)
         .unwrap_or(GamepadAnalogAxis::LeftX);
@@ -3987,13 +4012,17 @@ fn poll_sdl3_controls_tick(
         controls.last_pause_pressed = p1_pause || p2_pause;
     }
 
-    // Apply or clear Sony DualSense R2 adaptive gun-trigger snap effect cleanly on transitions.
-    let want_r2_effect = worker.is_some() && lp_enabled && lp_dualsense_trigger;
-    if want_r2_effect != controls.dualsense_r2_effect_active {
+    // Apply or clear Sony DualSense R2 adaptive gun-trigger effect cleanly on transitions.
+    let desired_r2 = if worker.is_some() && lp_enabled && lp_dualsense_trigger {
+        (lp_dualsense_mode, lp_dualsense_strength)
+    } else {
+        (DualSenseTriggerMode::Off, 0)
+    };
+    if desired_r2 != controls.dualsense_r2_effect_state {
         if let Some(sdl) = controls.sdl.as_ref() {
-            sdl.set_dualsense_r2_trigger_effect(want_r2_effect);
+            sdl.set_dualsense_r2_trigger_effect(desired_r2.0, desired_r2.1.max(1));
         }
-        controls.dualsense_r2_effect_active = want_r2_effect;
+        controls.dualsense_r2_effect_state = desired_r2;
     }
 
     // Evaluate optional gamepad hotkeys from active P1 gamepad (or first connected pad).

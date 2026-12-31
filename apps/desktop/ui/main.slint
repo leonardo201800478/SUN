@@ -49,6 +49,8 @@ export component MainWindow inherits Window {
     in-out property <bool> light-phaser-show-crosshair: true;
     in-out property <int> light-phaser-crosshair-size: 24;
     in-out property <bool> light-phaser-dualsense-trigger: false;
+    in-out property <string> light-phaser-dualsense-mode: "weapon";
+    in-out property <int> light-phaser-dualsense-strength: 6;
     in-out property <bool> rom-uses-light-phaser: false;
     in-out property <string> light-phaser-fire-key: "Z";
     in-out property <string> light-phaser-fire-gamepad: "RT / R2";
@@ -502,6 +504,8 @@ export component MainWindow inherits Window {
                     light-phaser-show-crosshair: root.light-phaser-show-crosshair;
                     light-phaser-crosshair-size: root.light-phaser-crosshair-size;
                     light-phaser-dualsense-trigger: root.light-phaser-dualsense-trigger;
+                    light-phaser-dualsense-mode: root.light-phaser-dualsense-mode;
+                    light-phaser-dualsense-strength: root.light-phaser-dualsense-strength;
                     rom-uses-light-phaser: root.rom-uses-light-phaser;
                     light-phaser-fire-key: root.light-phaser-fire-key;
                     light-phaser-fire-gamepad: root.light-phaser-fire-gamepad;

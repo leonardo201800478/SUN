@@ -181,6 +181,8 @@ export component ConfigurationPanel inherits Rectangle {
     in property <bool> light-phaser-show-crosshair: true;
     in property <int> light-phaser-crosshair-size: 24;
     in property <bool> light-phaser-dualsense-trigger: false;
+    in property <string> light-phaser-dualsense-mode: "weapon";
+    in property <int> light-phaser-dualsense-strength: 6;
     in property <bool> rom-uses-light-phaser: false;
     in property <string> light-phaser-fire-key: "Z";
     in property <string> light-phaser-fire-gamepad: "RT / R2";
@@ -1070,6 +1072,26 @@ export component ConfigurationPanel inherits Rectangle {
                                 text: "Simular gatilho adaptativo no R2 (DualSense)";
                                 checked: root.light-phaser-dualsense-trigger;
                                 toggled => { root.command-requested("lightphaser.dualsense.trigger:" + (self.checked ? "on" : "off")); }
+                            }
+                            if root.light-phaser-dualsense-trigger: VerticalLayout {
+                                spacing: 5px;
+                                Text { text: "Tipo de gatilho R2 (DualSense)"; color: #9fb1c2; font-size: 10px; }
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    Button { text: "Pistola"; primary: root.light-phaser-dualsense-mode == "weapon"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.dualsense.mode:weapon"); } }
+                                    Button { text: "Contínuo"; primary: root.light-phaser-dualsense-mode == "continuous"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.dualsense.mode:continuous"); } }
+                                    Button { text: "Metralhadora"; primary: root.light-phaser-dualsense-mode == "vibration"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.dualsense.mode:vibration"); } }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Resistência do R2:"; color: #9fb1c2; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Text { text: root.light-phaser-dualsense-strength + " / 8"; color: #72d7a7; font-size: 10px; font-weight: 700; vertical-alignment: center; }
+                                }
+                                Slider {
+                                    minimum: 1; maximum: 8; step: 1;
+                                    value: root.light-phaser-dualsense-strength;
+                                    changed(val) => { root.command-requested("lightphaser.dualsense.strength:" + round(val)); }
+                                }
                             }
                             CheckBox {
                                 text: "Exibir mira visual sobre a tela (somente jogos Light Phaser)";
