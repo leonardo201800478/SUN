@@ -191,7 +191,10 @@ pub fn create_desktop_pcm_sink(
         return Ok(DesktopPcmSink::Disabled(DisabledPcmSink));
     }
     const PCM_CAPACITY: usize = 4096;
-    let host_config = OutputConfig::default();
+    let host_config = OutputConfig {
+        ring_capacity_frames: 16_384,
+        event_timeout_ms: 10,
+    };
     let mut sink =
         WasapiPcmSink::new(host_config, PCM_CAPACITY).map_err(|error| error.to_string())?;
     let _ = sink.set_master_volume(f32::from(dsp.volume_percent.min(100)) / 100.0);

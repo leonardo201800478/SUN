@@ -983,25 +983,39 @@ fn run_sg1000_worker(
         if was_step_once {
             continue;
         }
-        if !fast_forward_active {
-            let total_num = frame_period_num_ns + pacing_ns_remainder;
-            let frame_ns = (total_num / frame_period_den) as u64;
-            pacing_ns_remainder = total_num % frame_period_den;
-            let period = Duration::from_nanos(frame_ns);
-            let now = Instant::now();
-            let target = next_frame_deadline.map_or(now + period, |prev| prev + period);
-            if target > now {
-                let remaining = target - now;
-                if remaining > Duration::from_millis(2) {
-                    thread::sleep(remaining - Duration::from_millis(2));
-                }
-                while Instant::now() < target {
-                    std::hint::spin_loop();
-                }
-                next_frame_deadline = Some(target);
-            } else {
-                next_frame_deadline = Some(now);
+        let total_num = frame_period_num_ns + pacing_ns_remainder;
+        let frame_ns = (total_num / frame_period_den) as u64;
+        pacing_ns_remainder = total_num % frame_period_den;
+        let base_period = Duration::from_nanos(frame_ns);
+        let fast_forward_uncapped = fast_forward_active
+            && !enhancements.ra_hardcore
+            && enhancements.fast_forward_speed == 0;
+        let host_frame_period = if fast_forward_active && !enhancements.ra_hardcore {
+            match enhancements.fast_forward_speed {
+                2 => base_period / 2,
+                4 => base_period / 4,
+                _ => Duration::ZERO,
             }
+        } else {
+            base_period
+        };
+        if !paused && !fast_forward_uncapped {
+            let now = Instant::now();
+            let deadline = match next_frame_deadline {
+                Some(previous) => {
+                    let target = previous + host_frame_period;
+                    if now.saturating_duration_since(target) > host_frame_period * 3 {
+                        now + host_frame_period
+                    } else {
+                        target
+                    }
+                }
+                None => frame_started + host_frame_period,
+            };
+            next_frame_deadline = Some(deadline);
+            pace_until_deadline(deadline);
+        } else {
+            next_frame_deadline = None;
         }
     }
 
