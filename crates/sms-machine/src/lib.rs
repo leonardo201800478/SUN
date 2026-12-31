@@ -467,6 +467,9 @@ pub struct SmsMachine {
     profile_recorder: ProfileRecorder,
     deep_prefix_state: u8,
     is_sms1_software_compat: bool,
+    cached_vdp_data_write_auth: Option<IoCommitAuthorization>,
+    cached_vdp_control_write_auth: Option<IoCommitAuthorization>,
+    cached_psg_write_auth: Option<IoCommitAuthorization>,
 }
 
 impl SmsMachine {
@@ -517,7 +520,7 @@ impl SmsMachine {
         let bridge = Z80ChronosBridge::new(clock, cpu, adapter);
         let is_sms1_software_compat = compute_is_sms1_software_compatibility_context(&context);
 
-        Self {
+        let mut machine = Self {
             context,
             bridge,
             memory,
@@ -547,6 +550,29 @@ impl SmsMachine {
             profile_recorder: ProfileRecorder::default(),
             deep_prefix_state: 0,
             is_sms1_software_compat,
+            cached_vdp_data_write_auth: None,
+            cached_vdp_control_write_auth: None,
+            cached_psg_write_auth: None,
+        };
+        machine.refresh_cached_io_write_authorizations();
+        machine
+    }
+
+    fn refresh_cached_io_write_authorizations(&mut self) {
+        if self.is_sms1_software_compat {
+            self.cached_vdp_data_write_auth = IoOperationId::new("sms1.vdp.data-write")
+                .zip(PortMatch::new(0x0080, 0x00C1))
+                .and_then(|(op, port)| self.resolve_io_write_authorization(op, port).ok());
+            self.cached_vdp_control_write_auth = IoOperationId::new("sms1.vdp.control-write")
+                .zip(PortMatch::new(0x0081, 0x00C1))
+                .and_then(|(op, port)| self.resolve_io_write_authorization(op, port).ok());
+            self.cached_psg_write_auth = IoOperationId::new("sms1.psg.data-write")
+                .zip(PortMatch::new(0x0040, 0x00C0))
+                .and_then(|(op, port)| self.resolve_io_write_authorization(op, port).ok());
+        } else {
+            self.cached_vdp_data_write_auth = None;
+            self.cached_vdp_control_write_auth = None;
+            self.cached_psg_write_auth = None;
         }
     }
 
@@ -775,13 +801,8 @@ impl SmsMachine {
                             && self.io_write_is_authorized(pins, pending.authorization)
                     }
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let port = Self::io_write_port_match(decoded, pins.port_address)?;
-                        let operation = IoOperationId::new(decoded.operation_id())?;
-                        let Ok(authorization) =
-                            self.resolve_io_write_authorization(operation, port)
-                        else {
-                            return None;
-                        };
+                        let authorization = self
+                            .resolve_decoded_io_write_authorization(decoded, pins.port_address)?;
                         self.io_write_is_authorized(pins, authorization)
                     }
                     None => false,
@@ -881,6 +902,35 @@ fn compute_is_sms1_software_compatibility_context(context: &SmsMachineContext) -
 }
 
 impl SmsMachine {
+    #[inline]
+    fn resolve_decoded_io_write_authorization(
+        &self,
+        decoded: SmsIoWriteTarget,
+        port_address: u16,
+    ) -> Option<IoCommitAuthorization> {
+        match decoded {
+            SmsIoWriteTarget::VdpData => {
+                if let Some(auth) = self.cached_vdp_data_write_auth {
+                    return Some(auth);
+                }
+            }
+            SmsIoWriteTarget::VdpControl => {
+                if let Some(auth) = self.cached_vdp_control_write_auth {
+                    return Some(auth);
+                }
+            }
+            SmsIoWriteTarget::PsgSoftwareCompatibility => {
+                if let Some(auth) = self.cached_psg_write_auth {
+                    return Some(auth);
+                }
+            }
+            _ => {}
+        }
+        let port = Self::io_write_port_match(decoded, port_address)?;
+        let operation = IoOperationId::new(decoded.operation_id())?;
+        self.resolve_io_write_authorization(operation, port).ok()
+    }
+
     /// Resolve an exact operation capability from this immutable machine context.
     /// Software compatibility uses its separate registry and leaves all physical
     /// identity fields UNKNOWN; hardware-backed operations retain the nine-field path.
@@ -1046,6 +1096,7 @@ impl SmsMachine {
         let receipt = self.bridge.reset_cpu(SMS1_NTSC_JAPAN.z80_reset_policy())?;
 
         self.context.generation = new_generation;
+        self.refresh_cached_io_write_authorizations();
         authority.next_generation = new_generation.checked_add(1);
         self.active_instruction_id = None;
         self.deep_prefix_state = 0;
@@ -1481,6 +1532,14 @@ impl SmsMachine {
                         data: u8,
                         effect_id: u64,
                     },
+                    IoWrite {
+                        transaction_id: u64,
+                        port_address: u16,
+                        data: u8,
+                        effect_id: u64,
+                        target: SmsIoWriteTarget,
+                        authorization: IoCommitAuthorization,
+                    },
                 }
                 let candidate = match action {
                     Z80Action::M1(pins) if pins.phase == M1Phase::T1 && remaining >= 4 => {
@@ -1532,6 +1591,34 @@ impl SmsMachine {
                                 },
                             )
                         })
+                    }
+                    Z80Action::IoWrite(pins)
+                        if pins.phase == sun_z80_core::IoCyclePhase::T1
+                            && remaining >= 4
+                            && self.pending_io_write_authorization.is_none() =>
+                    {
+                        match self.decode_io_write(pins.port_address, pins.data) {
+                            Some(
+                                target @ (SmsIoWriteTarget::VdpData | SmsIoWriteTarget::VdpControl),
+                            ) => self
+                                .resolve_decoded_io_write_authorization(target, pins.port_address)
+                                .and_then(|authorization| {
+                                    pins.transaction_id.checked_add(1).map(|effect_id| {
+                                        (
+                                            4_u8,
+                                            FastMCycle::IoWrite {
+                                                transaction_id: pins.transaction_id,
+                                                port_address: pins.port_address,
+                                                data: pins.data,
+                                                effect_id,
+                                                target,
+                                                authorization,
+                                            },
+                                        )
+                                    })
+                                }),
+                            _ => None,
+                        }
                     }
                     _ => None,
                 };
@@ -1684,6 +1771,44 @@ impl SmsMachine {
                                 )
                                 .map_err(SmsMachineError::Bridge)?
                         }
+                        FastMCycle::IoWrite {
+                            transaction_id,
+                            port_address,
+                            data,
+                            effect_id,
+                            target,
+                            authorization,
+                        } => {
+                            let vdp = &mut self.vdp;
+                            self.bridge
+                                .try_execute_uninterrupted_io_write_infallible(
+                                    transaction_id,
+                                    port_address,
+                                    data,
+                                    effect_id,
+                                    CommitPlan {
+                                        marker_id: 0,
+                                        boundary: BusBoundary::IoWriteOperationCompletion,
+                                        evidence: BusEvidenceClass::Observation,
+                                        authorization: Some(authorization),
+                                    },
+                                    WaitSource::SoftwareProfile,
+                                    constraints,
+                                    preflight,
+                                    || match target {
+                                        SmsIoWriteTarget::VdpData => {
+                                            let _ = vdp.write_data_port(data);
+                                        }
+                                        SmsIoWriteTarget::VdpControl => {
+                                            let _ = vdp.write_control_port(data);
+                                        }
+                                        _ => unreachable!(
+                                            "only VdpData and VdpControl use the infallible IoWrite fast path"
+                                        ),
+                                    },
+                                )
+                                .map_err(SmsMachineError::Bridge)?
+                        }
                     };
 
                     if let Some(elapsed_ns) = psg_profile_ns {
@@ -1757,7 +1882,13 @@ impl SmsMachine {
                             self.performance_counters.wait_samples_recorded = self
                                 .performance_counters
                                 .wait_samples_recorded
-                                .saturating_add(1);
+                                .saturating_add(
+                                    if matches!(fast_cycle, FastMCycle::IoWrite { .. }) {
+                                        2
+                                    } else {
+                                        1
+                                    },
+                                );
                             self.performance_counters.bus_transactions_completed = self
                                 .performance_counters
                                 .bus_transactions_completed
@@ -1782,6 +1913,12 @@ impl SmsMachine {
                                     self.performance_counters.memory_write_transactions = self
                                         .performance_counters
                                         .memory_write_transactions
+                                        .saturating_add(1);
+                                }
+                                FastMCycle::IoWrite { .. } => {
+                                    self.performance_counters.io_write_transactions = self
+                                        .performance_counters
+                                        .io_write_transactions
                                         .saturating_add(1);
                                 }
                             }
@@ -2623,27 +2760,15 @@ impl SmsMachine {
                 let pending = match self.pending_io_write_authorization {
                     Some(pending) => pending,
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let port = Self::io_write_port_match(decoded, pins.port_address)
-                            .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
                         #[cfg(test)]
                         let authorization = if decoded.is_software_compatibility() {
-                            self.resolve_io_write_authorization(
-                                IoOperationId::new(decoded.operation_id())
-                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
-                                port,
-                            )
-                            .ok()
+                            self.resolve_decoded_io_write_authorization(decoded, pins.port_address)
                         } else {
                             self.io_commit_authorization
                         };
                         #[cfg(not(test))]
-                        let authorization = self
-                            .resolve_io_write_authorization(
-                                IoOperationId::new(decoded.operation_id())
-                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
-                                port,
-                            )
-                            .ok();
+                        let authorization =
+                            self.resolve_decoded_io_write_authorization(decoded, pins.port_address);
                         let Some(authorization) = authorization else {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
@@ -11662,6 +11787,133 @@ mod tests {
                 stepped.memory().read(0xC000),
                 fast.memory().read(0xC000),
                 "memory diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.performance_counters(),
+                fast.performance_counters(),
+                "performance counters diverged for chunk_tstates={chunk_tstates}"
+            );
+        }
+    }
+
+    #[test]
+    fn chronos_io_write_fast_path_matches_single_tstate_stepping_bit_for_bit() {
+        // Exercises uninterrupted 4T IoWrite fast path for VdpControl ($BF) and
+        // VdpData ($BE), including OUT (n),A and OTIR block transfers to VRAM.
+        let program: &[u8] = &[
+            0x3E, 0x00, // LD A,$00 (VRAM address low)
+            0xD3, 0xBF, // OUT ($BF),A
+            0x3E, 0x40, // LD A,$40 (VRAM write command, addr $0000)
+            0xD3, 0xBF, // OUT ($BF),A
+            0x3E, 0x5A, // LD A,$5A
+            0xD3, 0xBE, // OUT ($BE),A -> VRAM[$0000] = $5A
+            0x21, 0x00, 0x00, // LD HL,$0000
+            0x0E, 0xBE, // LD C,$BE (VdpData)
+            0x06, 0x04, // LD B,4
+            0xED, 0xB3, // OTIR -> writes 4 bytes to VRAM[$0001..=$0004]
+            0x00, // NOP
+        ];
+        let make_machine = || {
+            let mut rom = vec![0; 8 * 0x4000];
+            rom[..program.len()].copy_from_slice(program);
+            let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+            let memory = SmsMemory::new(
+                cartridge,
+                MemoryControl::from_port_value(0xAB),
+                [0; SYSTEM_RAM_BYTES],
+            );
+            let vdp = SmsVdp::new(sun_sms_vdp::SmsVdpInitialState {
+                part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+                registers: [0; sun_sms_vdp::REGISTER_COUNT],
+                vram: Box::new([0; sun_sms_vdp::VRAM_BYTES]),
+                cram: [0; sun_sms_vdp::CRAM_BYTES],
+                address: 0,
+                code: 0,
+                read_buffer: 0,
+                control_pending: false,
+                first_control_byte: 0,
+                frame_interrupt_pending: false,
+                line_interrupt_pending: false,
+                sprite_overflow: false,
+                sprite_collision: false,
+                line_counter: 0,
+            })
+            .unwrap();
+            let psg = SmsPsg::new(sun_sms_psg::SmsPsgSnapshotV1 {
+                tone_periods: [1; 3],
+                attenuation: [15; 4],
+                noise_control: 0,
+                latched_register: 0,
+                input_divider_phase: 0,
+                tone_counters: [1; 3],
+                tone_outputs: [false; 3],
+                noise_counter: 1,
+                noise_counter_output: false,
+                lfsr: 0x8000,
+                noise_clock_model: sun_sms_psg::NoiseClockModel::SmsPowerCounterObservation,
+                tone_counter_write_policy:
+                    sun_sms_psg::ToneCounterWritePolicy::PreserveCurrentCounter,
+                noise_divider_write_policy:
+                    sun_sms_psg::NoiseDividerWritePolicy::PreserveCurrentPhase,
+                tone2_noise_clock_policy: sun_sms_psg::Tone2NoiseClockPolicy::BlockUnresolved,
+            })
+            .unwrap();
+            SmsMachine::new_with_architectural_state(
+                software_compatibility_context(),
+                ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO),
+                Z80Registers::default(),
+                Z80ArchitecturalState::synthetic_zeroed(),
+                memory,
+                vdp,
+                psg,
+            )
+        };
+
+        let total_tstates: u64 = 160;
+        let mut fast = make_machine();
+        let fast_target = MachineTime::from_ticks(u128::from(total_tstates) * 3);
+        let fast_report = fast
+            .run_sms_until_with_audio_policy_and_software_wait(
+                AdvanceConstraints::new(fast_target),
+                total_tstates,
+                sun_audio_policy::AudioProcessingMode::Enabled,
+            )
+            .unwrap();
+        assert_eq!(fast_report.tstates_completed, total_tstates);
+        assert_eq!(fast.vdp().vram()[0], 0x5A);
+        assert_eq!(&fast.vdp().vram()[1..5], &program[0..4]);
+        assert_eq!(fast.performance_counters().io_write_transactions, 7);
+
+        for chunk_tstates in [1_u64, 2, 3, 5, 7] {
+            let mut stepped = make_machine();
+            let mut done = 0_u64;
+            while done < total_tstates {
+                let step = chunk_tstates.min(total_tstates - done);
+                let target = MachineTime::from_ticks(u128::from(done + step) * 3);
+                let report = stepped
+                    .run_sms_until_with_audio_policy_and_software_wait(
+                        AdvanceConstraints::new(target),
+                        step,
+                        sun_audio_policy::AudioProcessingMode::Enabled,
+                    )
+                    .unwrap();
+                assert_eq!(report.tstates_completed, step);
+                done += step;
+            }
+            assert_eq!(
+                stepped.bridge().snapshot(),
+                fast.bridge().snapshot(),
+                "bridge snapshot diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.psg().snapshot(),
+                fast.psg().snapshot(),
+                "psg snapshot diverged for chunk_tstates={chunk_tstates}"
+            );
+            assert_eq!(
+                stepped.vdp().snapshot(),
+                fast.vdp().snapshot(),
+                "vdp snapshot diverged for chunk_tstates={chunk_tstates}"
             );
             assert_eq!(
                 stepped.performance_counters(),

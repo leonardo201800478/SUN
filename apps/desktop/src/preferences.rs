@@ -161,8 +161,8 @@ impl Preferences {
             };
             if key == "aspect_ratio" && matches!(value, "4:3" | "native" | "1:1" | "16:9") {
                 preferences.aspect_ratio = value.to_owned();
-            } else if key == "graphics_mode" && value == "vulkan" {
-                preferences.graphics_mode = "vulkan".to_owned();
+            } else if key == "graphics_mode" && matches!(value, "vulkan" | "dx12" | "opengl") {
+                preferences.graphics_mode = value.to_owned();
             } else if key == "crop_left_column" && matches!(value, "true" | "false") {
                 preferences.crop_left_column = value == "true";
             } else if key == "sprite_limit_enabled" && matches!(value, "true" | "false") {
@@ -945,7 +945,15 @@ mod tests {
             "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\naudio_enabled=false\nfirmware_directory=C:\\BIOS\nfirmware_region=europe\nfirmware_console=sms2\nfirmware_boot_mode=compatibility_bypass\nfirmware_selection_sms2_europe=sms2-sonic-europe|C:\\BIOS\\sonic.sms\nunknown=value\n",
         );
         assert_eq!(preferences.aspect_ratio, "16:9");
-        assert_eq!(preferences.graphics_mode, "vulkan");
+        assert_eq!(preferences.graphics_mode, "opengl");
+        assert_eq!(
+            Preferences::parse("graphics_mode=dx12\n").graphics_mode,
+            "dx12"
+        );
+        assert_eq!(
+            Preferences::parse("graphics_mode=unknown_backend\n").graphics_mode,
+            "vulkan"
+        );
         assert!(preferences.crop_left_column);
         assert!(!preferences.sprite_limit_enabled);
         assert!(!preferences.audio_enabled);

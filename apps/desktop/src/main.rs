@@ -18,7 +18,7 @@ use std::{
     rc::Rc,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -53,20 +53,25 @@ use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
 
+thread_local! {
+    static FRAME_PRESENT_HOOK: RefCell<Option<Rc<dyn Fn()>>> = const { RefCell::new(None) };
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let observability_config = ObservabilityConfig::from_env();
     let operational_log = Rc::new(RefCell::new(OperationalLog::open().ok()));
     ensure_default_directories()?;
     let preferences = Rc::new(RefCell::new(Preferences::load()));
-    let graphics_backend = match select_graphics_backend() {
+    let requested_graphics_mode = preferences.borrow().graphics_mode.clone();
+    let graphics_backend = match select_graphics_backend(&requested_graphics_mode) {
         Ok(selection) => selection,
         Err(error) => {
             let message = format!(
-                "O SUN V2 requer Slint WGPU 30 com Vulkan para apresentar frames SMS.\n\nO renderer não pôde ser inicializado: {error}\n\nAtualize o driver da GPU e confirme que o Vulkan está disponível. OpenGL não é um fallback válido para o runtime SMS."
+                "O SUN V2 não conseguiu inicializar nenhum renderer gráfico (Vulkan, DirectX 12 ou OpenGL legado).\n\nDetalhes: {error}\n\nAtualize o driver da GPU e tente novamente."
             );
             let _ = rfd::MessageDialog::new()
                 .set_level(rfd::MessageLevel::Error)
-                .set_title("SUN V2 — Vulkan indisponível")
+                .set_title("SUN V2 — Renderer gráfico indisponível")
                 .set_description(&message)
                 .set_buttons(rfd::MessageButtons::Ok)
                 .show();
@@ -102,6 +107,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let presenter = Rc::clone(&video_presenter);
     let weak_window = window.as_weak();
+    let backend_label_for_notifier = graphics_backend;
     window
         .window()
         .set_rendering_notifier(move |state, graphics_api| match (state, graphics_api) {
@@ -111,7 +117,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ) => {
                 presenter.borrow_mut().initialize(device, queue);
                 if let Some(window) = weak_window.upgrade() {
-                    window.set_graphics_backend("WGPU 30 / Vulkan".into());
+                    window.set_graphics_backend(backend_label_for_notifier.into());
+                }
+            }
+            (slint::RenderingState::RenderingSetup, slint::GraphicsAPI::NativeOpenGL { .. }) => {
+                presenter.borrow_mut().initialize_opengl();
+                if let Some(window) = weak_window.upgrade() {
+                    window.set_graphics_backend("OpenGL (Legado)".into());
                 }
             }
             (slint::RenderingState::RenderingTeardown, _) => {
@@ -519,7 +531,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_status_text(format!("Preferência não salva: {error}").into());
                 } else {
                     window.set_status_text(
-                        "Vulkan selecionado. A alteração do renderer será aplicada ao reiniciar o SUN.".into(),
+                        "Vulkan (WGPU 30) selecionado. A alteração do renderer será aplicada ao reiniciar o SUN.".into(),
+                    );
+                }
+            }
+            CommandId::SelectRendererDx12 => {
+                command_preferences.borrow_mut().graphics_mode = "dx12".to_owned();
+                window.set_graphics_mode("dx12".into());
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(
+                        "DirectX 12 (WGPU 30) selecionado. A alteração do renderer será aplicada ao reiniciar o SUN.".into(),
+                    );
+                }
+            }
+            CommandId::SelectRendererOpenGl => {
+                command_preferences.borrow_mut().graphics_mode = "opengl".to_owned();
+                window.set_graphics_mode("opengl".into());
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(
+                        "OpenGL (Legado) selecionado para GPUs antigas. A alteração será aplicada ao reiniciar o SUN.".into(),
                     );
                 }
             }
@@ -722,6 +756,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     worker.set_enhancements(enhancements_from_preferences(
                                         &command_preferences.borrow(),
                                     ));
+                                    let wakeup_pending = Arc::new(AtomicBool::new(false));
+                                    let wakeup_flag = Arc::clone(&wakeup_pending);
+                                    worker.set_frame_wakeup(Arc::new(move || {
+                                        if !wakeup_flag.swap(true, Ordering::AcqRel) {
+                                            let clear_flag = Arc::clone(&wakeup_flag);
+                                            let _ = slint::invoke_from_event_loop(move || {
+                                                clear_flag.store(false, Ordering::Release);
+                                                FRAME_PRESENT_HOOK.with(|hook| {
+                                                    if let Some(cb) = hook.borrow().as_ref() {
+                                                        cb();
+                                                    }
+                                                });
+                                            });
+                                        }
+                                    }));
                                     *command_worker.borrow_mut() = Some(worker);
                                     if command_preferences.borrow().ra_enabled
                                         && command_ra.borrow().logged_in
@@ -1409,6 +1458,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .login(user.to_string(), pass.to_string());
     });
 
+    // Register event-driven frame presentation hook (eliminates 0-5 ms timer jitter).
+    {
+        let hook_worker = Rc::clone(&session_worker);
+        let hook_presenter = Rc::clone(&video_presenter);
+        let hook_telemetry = Rc::clone(&gui_telemetry);
+        let hook_log = Rc::clone(&operational_log);
+        let hook_config = observability_config;
+        let hook_window = window.as_weak();
+        let present_cb: Rc<dyn Fn()> = Rc::new(move || {
+            let Some(window) = hook_window.upgrade() else {
+                return;
+            };
+            let worker_borrow = hook_worker.borrow();
+            let Some(worker) = worker_borrow.as_ref() else {
+                return;
+            };
+            while let Ok(packet) = worker.try_recv_frame() {
+                present_desktop_frame_packet(
+                    &window,
+                    packet,
+                    &hook_presenter,
+                    &hook_telemetry,
+                    &hook_log,
+                    hook_config,
+                );
+            }
+        });
+        FRAME_PRESENT_HOOK.with(|slot| {
+            *slot.borrow_mut() = Some(present_cb);
+        });
+    }
+
     let poll_worker = Rc::clone(&session_worker);
     let poll_presenter = Rc::clone(&video_presenter);
     let poll_telemetry = Rc::clone(&gui_telemetry);
@@ -1574,173 +1655,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         if let Ok(packet) = worker.try_recv_frame() {
-            let mut telemetry = poll_telemetry.borrow_mut();
-            let mut submission_rate_hz = 0.0_f64;
-            let status_message = match &packet.frame {
-                SmsRuntimeCompletedFrame::Mode4(frame) => {
-                    let frame_index = frame.frame_index();
-                    let present_result = poll_presenter
-                        .borrow_mut()
-                        .present_sms_frame(&window, frame);
-                    match present_result {
-                        Ok(()) => {
-                            telemetry.frames_submitted_to_presenter =
-                                telemetry.frames_submitted_to_presenter.saturating_add(1);
-                            let now = Instant::now();
-                            if let Some(previous) = telemetry.last_submission_at {
-                                let interval = now.duration_since(previous).as_secs_f64();
-                                if interval > 0.0 {
-                                    submission_rate_hz = 1.0 / interval;
-                                }
-                            }
-                            telemetry.last_submission_at = Some(now);
-                            format!(
-                                "Frame {frame_index} (Mode4) enviado ao presenter; runtime e vídeo avançaram no mesmo CHRONOS, áudio conforme a política da sessão."
-                            )
-                        }
-                        Err(error) => {
-                            telemetry.presenter_submission_failures =
-                                telemetry.presenter_submission_failures.saturating_add(1);
-                            format!("Falha ao enviar frame {frame_index} ao presenter: {error}")
-                        }
-                    }
-                }
-                SmsRuntimeCompletedFrame::Unconfigured {
-                    frame_index,
-                    unconfigured_lines,
-                    mode4_lines,
-                    total_lines,
-                } => format!(
-                    "Frame {frame_index} (Unconfigured): {unconfigured_lines} linhas fora de Mode 4, \
-                     {mode4_lines} em Mode 4 (total {total_lines}); áudio conforme a política da sessão, sem fabricar pixels."
-                ),
-            };
-
-            let total_dropped = packet
-                .dropped_frames
-                .saturating_add(telemetry.presenter_submission_failures);
-            window.set_video_counters_text(format!(
-                "Mode4: {} · Unconfigured: {} · linhas fora Mode4: {} (Mode4: {}, total: {})",
-                packet.mode4_frames,
-                packet.unconfigured_frames,
-                packet.last_unconfigured_lines,
-                packet.last_mode4_lines,
-                packet.last_total_lines,
-            ).into());
-            window.set_fps_text(format!("{submission_rate_hz:.1} FPS").into());
-            window.set_telemetry_text(format!(
-                "SUBMIT/s {submission_rate_hz:.1} · worker slice {:.2} ms · backend frame {} ms · integrated {} ms · gerados {} (M4 {} / Uncfg {}) · submetidos {} (display=N/A) · descartados {} · PSG {}/{} · PCM accepted {} · endpoint written {} · dropped {} · underruns {} · overflows {}",
-                packet.emulation_time.as_secs_f64() * 1000.0,
-                format_optional_ms(packet.backend_frame_time_ns),
-                format_optional_ms(packet.integrated_frame_time_ns),
-                packet.produced_frames,
-                packet.mode4_frames,
-                packet.unconfigured_frames,
-                telemetry.frames_submitted_to_presenter,
-                total_dropped,
-                packet.audio.psg_samples_captured,
-                packet.audio.psg_samples_consumed,
-                packet.audio.pcm_frames_delivered,
-                packet.sink.rendered_frames,
-                packet.audio.pcm_frames_dropped,
-                packet.sink.underrun_frames,
-                packet.sink.overflow_frames,
-            ).into());
-            window.set_audio_status(format!(
-                "PSG → WASAPI ({:?}) · capturados {} · DSP {} · PCM aceitos {} · endpoint escritos {} · descartados {} · fila {} · underruns {} · overflows {}",
-                packet.sink.status,
-                packet.audio.psg_samples_captured,
-                packet.audio.psg_samples_consumed,
-                packet.audio.pcm_frames_delivered,
-                packet.sink.rendered_frames,
-                packet.audio.pcm_frames_dropped,
-                packet.sink.queued_frames,
-                packet.sink.underrun_frames,
-                packet.sink.overflow_frames,
-            ).into());
-            window.set_status_text(status_message.into());
-
-            telemetry.deadline_misses = packet.deadline_misses;
-            let mut current_profile = packet.profile;
-            current_profile.merge(&poll_presenter.borrow().profile_snapshot());
-            let current_machine = packet.machine_performance;
-            let current_runtime = packet.runtime_performance;
-            let current_audio = packet.audio;
-            let current_sink = packet.sink;
-            telemetry.latest_profile = current_profile;
-            telemetry.latest_machine = current_machine;
-            telemetry.latest_runtime = current_runtime;
-            telemetry.latest_audio = current_audio;
-            telemetry.latest_sink = current_sink;
-            telemetry.latest_emulation_time = packet.emulation_time;
-            telemetry.latest_backend_frame_time_ns = packet.backend_frame_time_ns;
-            telemetry.latest_integrated_frame_time_ns = packet.integrated_frame_time_ns;
-
-            let now = Instant::now();
-            if let Some(previous_report) = telemetry.last_reported_at {
-                let interval = now.duration_since(previous_report);
-                if interval >= poll_config.interval {
-                    let profile_delta = current_profile.delta_since(&telemetry.previous_profile);
-                    let machine_delta =
-                        delta_machine_counters(current_machine, telemetry.previous_machine);
-                    let runtime_delta =
-                        delta_runtime_counters(current_runtime, telemetry.previous_runtime);
-                    let audio_delta = delta_audio_counters(current_audio, telemetry.previous_audio);
-                    let sink_delta = delta_sink_stats(current_sink, telemetry.previous_sink);
-                    let produced_delta = packet
-                        .produced_frames
-                        .saturating_sub(telemetry.previous_produced_frames);
-                    let submitted_delta = telemetry
-                        .frames_submitted_to_presenter
-                        .saturating_sub(telemetry.previous_submitted_frames);
-                    let dropped_delta =
-                        total_dropped.saturating_sub(telemetry.previous_dropped_frames);
-                    let deadline_delta = telemetry
-                        .deadline_misses
-                        .saturating_sub(telemetry.previous_deadline_misses);
-                    let summary = operational_summary(OperationalSummaryInput {
-                        config: poll_config,
-                        elapsed: interval,
-                        profile: &profile_delta,
-                        machine: machine_delta,
-                        runtime: runtime_delta,
-                        audio: audio_delta,
-                        sink: sink_delta,
-                        chronos_ticks: packet.chronos_ticks,
-                        pending_psg_samples: packet.pending_psg_samples,
-                        pending_bus_transaction: packet.pending_bus_transaction,
-                        produced_frames: produced_delta,
-                        submitted_frames: submitted_delta,
-                        dropped_frames: dropped_delta,
-                        deadline_misses: telemetry.deadline_misses,
-                        interval_deadline_misses: deadline_delta,
-                    });
-                    if let Some(log) = poll_log.borrow_mut().as_mut() {
-                        let _ = log.write_line(&summary);
-                    }
-                    telemetry.previous_profile = current_profile;
-                    telemetry.previous_machine = current_machine;
-                    telemetry.previous_runtime = current_runtime;
-                    telemetry.previous_audio = current_audio;
-                    telemetry.previous_sink = current_sink;
-                    telemetry.previous_produced_frames = packet.produced_frames;
-                    telemetry.previous_submitted_frames = telemetry.frames_submitted_to_presenter;
-                    telemetry.previous_dropped_frames = total_dropped;
-                    telemetry.previous_deadline_misses = telemetry.deadline_misses;
-                    telemetry.last_reported_at = Some(now);
-                }
-            } else {
-                telemetry.last_reported_at = Some(now);
-                telemetry.previous_profile = current_profile;
-                telemetry.previous_machine = current_machine;
-                telemetry.previous_runtime = current_runtime;
-                telemetry.previous_audio = current_audio;
-                telemetry.previous_sink = current_sink;
-                telemetry.previous_produced_frames = packet.produced_frames;
-                telemetry.previous_submitted_frames = telemetry.frames_submitted_to_presenter;
-                telemetry.previous_dropped_frames = total_dropped;
-                telemetry.previous_deadline_misses = telemetry.deadline_misses;
-            }
+            present_desktop_frame_packet(
+                &window,
+                packet,
+                &poll_presenter,
+                &poll_telemetry,
+                &poll_log,
+                poll_config,
+            );
         }
 
         if worker.is_finished() {
@@ -1800,6 +1722,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let event_loop_result = window.run();
+    FRAME_PRESENT_HOOK.with(|slot| {
+        *slot.borrow_mut() = None;
+    });
 
     // The event loop has stopped, so it is now safe to wait for the worker's
     // bounded shutdown and reap its thread before process teardown.
@@ -2634,19 +2559,233 @@ fn poll_sdl3_controls_tick(
     }
 }
 
-fn select_graphics_backend() -> Result<&'static str, Box<dyn std::error::Error>> {
-    let mut settings = slint::wgpu_30::WGPUSettings::default();
-    settings.backends = slint::wgpu_30::wgpu::Backends::VULKAN;
-    slint::BackendSelector::new()
-        .require_wgpu_30(slint::wgpu_30::WGPUConfiguration::Automatic(settings))
-        .select()
-        .map(|()| "WGPU 30 / Vulkan")
-        .map_err(|error| {
-            std::io::Error::other(format!(
-                "Slint não conseguiu iniciar WGPU 30/Vulkan: {error}"
-            ))
-            .into()
-        })
+fn select_graphics_backend(mode: &str) -> Result<&'static str, Box<dyn std::error::Error>> {
+    match mode {
+        "opengl" => slint::BackendSelector::new()
+            .renderer_name("femtovg".into())
+            .select()
+            .map(|()| "OpenGL (Legado)")
+            .map_err(|error| {
+                std::io::Error::other(format!(
+                    "Slint não conseguiu iniciar OpenGL (Legado): {error}"
+                ))
+                .into()
+            }),
+        "dx12" => {
+            let mut settings = slint::wgpu_30::WGPUSettings::default();
+            settings.backends = slint::wgpu_30::wgpu::Backends::DX12;
+            if slint::BackendSelector::new()
+                .require_wgpu_30(slint::wgpu_30::WGPUConfiguration::Automatic(settings))
+                .select()
+                .is_ok()
+            {
+                return Ok("WGPU 30 / DirectX 12");
+            }
+            select_graphics_backend("opengl")
+        }
+        _ => {
+            let mut settings = slint::wgpu_30::WGPUSettings::default();
+            settings.backends = slint::wgpu_30::wgpu::Backends::VULKAN;
+            if slint::BackendSelector::new()
+                .require_wgpu_30(slint::wgpu_30::WGPUConfiguration::Automatic(settings))
+                .select()
+                .is_ok()
+            {
+                return Ok("WGPU 30 / Vulkan");
+            }
+            let mut dx12 = slint::wgpu_30::WGPUSettings::default();
+            dx12.backends = slint::wgpu_30::wgpu::Backends::DX12;
+            if slint::BackendSelector::new()
+                .require_wgpu_30(slint::wgpu_30::WGPUConfiguration::Automatic(dx12))
+                .select()
+                .is_ok()
+            {
+                return Ok("WGPU 30 / DirectX 12 (fallback)");
+            }
+            select_graphics_backend("opengl").map(|_| "OpenGL (Legado · fallback)")
+        }
+    }
+}
+
+fn present_desktop_frame_packet(
+    window: &MainWindow,
+    packet: backend::DesktopFramePacket,
+    presenter: &Rc<RefCell<WgpuFramePresenter>>,
+    gui_telemetry: &Rc<RefCell<GuiTelemetry>>,
+    operational_log: &Rc<RefCell<Option<OperationalLog>>>,
+    config: ObservabilityConfig,
+) {
+    let mut telemetry = gui_telemetry.borrow_mut();
+    let mut submission_rate_hz = 0.0_f64;
+    let status_message = match &packet.frame {
+        SmsRuntimeCompletedFrame::Mode4(frame) => {
+            let frame_index = frame.frame_index();
+            let present_result = presenter.borrow_mut().present_sms_frame(window, frame);
+            match present_result {
+                Ok(()) => {
+                    telemetry.frames_submitted_to_presenter =
+                        telemetry.frames_submitted_to_presenter.saturating_add(1);
+                    let now = Instant::now();
+                    if let Some(previous) = telemetry.last_submission_at {
+                        let interval = now.duration_since(previous).as_secs_f64();
+                        if interval > 0.0 {
+                            submission_rate_hz = 1.0 / interval;
+                        }
+                    }
+                    telemetry.last_submission_at = Some(now);
+                    format!(
+                        "Frame {frame_index} (Mode4) enviado ao presenter; runtime e vídeo avançaram no mesmo CHRONOS, áudio conforme a política da sessão."
+                    )
+                }
+                Err(error) => {
+                    telemetry.presenter_submission_failures =
+                        telemetry.presenter_submission_failures.saturating_add(1);
+                    format!("Falha ao enviar frame {frame_index} ao presenter: {error}")
+                }
+            }
+        }
+        SmsRuntimeCompletedFrame::Unconfigured {
+            frame_index,
+            unconfigured_lines,
+            mode4_lines,
+            total_lines,
+        } => format!(
+            "Frame {frame_index} (Unconfigured): {unconfigured_lines} linhas fora de Mode 4, \
+             {mode4_lines} em Mode 4 (total {total_lines}); áudio conforme a política da sessão, sem fabricar pixels."
+        ),
+    };
+
+    let total_dropped = packet
+        .dropped_frames
+        .saturating_add(telemetry.presenter_submission_failures);
+    window.set_video_counters_text(
+        format!(
+            "Mode4: {} · Unconfigured: {} · linhas fora Mode4: {} (Mode4: {}, total: {})",
+            packet.mode4_frames,
+            packet.unconfigured_frames,
+            packet.last_unconfigured_lines,
+            packet.last_mode4_lines,
+            packet.last_total_lines,
+        )
+        .into(),
+    );
+    window.set_fps_text(format!("{submission_rate_hz:.1} FPS").into());
+    window.set_telemetry_text(
+        format!(
+            "SUBMIT/s {submission_rate_hz:.1} · worker slice {:.2} ms · backend frame {} ms · integrated {} ms · gerados {} (M4 {} / Uncfg {}) · submetidos {} (display=N/A) · descartados {} · PSG {}/{} · PCM accepted {} · endpoint written {} · dropped {} · underruns {} · overflows {}",
+            packet.emulation_time.as_secs_f64() * 1000.0,
+            format_optional_ms(packet.backend_frame_time_ns),
+            format_optional_ms(packet.integrated_frame_time_ns),
+            packet.produced_frames,
+            packet.mode4_frames,
+            packet.unconfigured_frames,
+            telemetry.frames_submitted_to_presenter,
+            total_dropped,
+            packet.audio.psg_samples_captured,
+            packet.audio.psg_samples_consumed,
+            packet.audio.pcm_frames_delivered,
+            packet.sink.rendered_frames,
+            packet.audio.pcm_frames_dropped,
+            packet.sink.underrun_frames,
+            packet.sink.overflow_frames,
+        )
+        .into(),
+    );
+    window.set_audio_status(
+        format!(
+            "PSG → WASAPI ({:?}) · capturados {} · DSP {} · PCM aceitos {} · endpoint escritos {} · descartados {} · fila {} · underruns {} · overflows {}",
+            packet.sink.status,
+            packet.audio.psg_samples_captured,
+            packet.audio.psg_samples_consumed,
+            packet.audio.pcm_frames_delivered,
+            packet.sink.rendered_frames,
+            packet.audio.pcm_frames_dropped,
+            packet.sink.queued_frames,
+            packet.sink.underrun_frames,
+            packet.sink.overflow_frames,
+        )
+        .into(),
+    );
+    window.set_status_text(status_message.into());
+
+    telemetry.deadline_misses = packet.deadline_misses;
+    let mut current_profile = packet.profile;
+    current_profile.merge(&presenter.borrow().profile_snapshot());
+    let current_machine = packet.machine_performance;
+    let current_runtime = packet.runtime_performance;
+    let current_audio = packet.audio;
+    let current_sink = packet.sink;
+    telemetry.latest_profile = current_profile;
+    telemetry.latest_machine = current_machine;
+    telemetry.latest_runtime = current_runtime;
+    telemetry.latest_audio = current_audio;
+    telemetry.latest_sink = current_sink;
+    telemetry.latest_emulation_time = packet.emulation_time;
+    telemetry.latest_backend_frame_time_ns = packet.backend_frame_time_ns;
+    telemetry.latest_integrated_frame_time_ns = packet.integrated_frame_time_ns;
+
+    let now = Instant::now();
+    if let Some(previous_report) = telemetry.last_reported_at {
+        let interval = now.duration_since(previous_report);
+        if interval >= config.interval {
+            let profile_delta = current_profile.delta_since(&telemetry.previous_profile);
+            let machine_delta = delta_machine_counters(current_machine, telemetry.previous_machine);
+            let runtime_delta = delta_runtime_counters(current_runtime, telemetry.previous_runtime);
+            let audio_delta = delta_audio_counters(current_audio, telemetry.previous_audio);
+            let sink_delta = delta_sink_stats(current_sink, telemetry.previous_sink);
+            let produced_delta = packet
+                .produced_frames
+                .saturating_sub(telemetry.previous_produced_frames);
+            let submitted_delta = telemetry
+                .frames_submitted_to_presenter
+                .saturating_sub(telemetry.previous_submitted_frames);
+            let dropped_delta = total_dropped.saturating_sub(telemetry.previous_dropped_frames);
+            let deadline_delta = telemetry
+                .deadline_misses
+                .saturating_sub(telemetry.previous_deadline_misses);
+            let summary = operational_summary(OperationalSummaryInput {
+                config,
+                elapsed: interval,
+                profile: &profile_delta,
+                machine: machine_delta,
+                runtime: runtime_delta,
+                audio: audio_delta,
+                sink: sink_delta,
+                chronos_ticks: packet.chronos_ticks,
+                pending_psg_samples: packet.pending_psg_samples,
+                pending_bus_transaction: packet.pending_bus_transaction,
+                produced_frames: produced_delta,
+                submitted_frames: submitted_delta,
+                dropped_frames: dropped_delta,
+                deadline_misses: telemetry.deadline_misses,
+                interval_deadline_misses: deadline_delta,
+            });
+            if let Some(log) = operational_log.borrow_mut().as_mut() {
+                let _ = log.write_line(&summary);
+            }
+            telemetry.previous_profile = current_profile;
+            telemetry.previous_machine = current_machine;
+            telemetry.previous_runtime = current_runtime;
+            telemetry.previous_audio = current_audio;
+            telemetry.previous_sink = current_sink;
+            telemetry.previous_produced_frames = packet.produced_frames;
+            telemetry.previous_submitted_frames = telemetry.frames_submitted_to_presenter;
+            telemetry.previous_dropped_frames = total_dropped;
+            telemetry.previous_deadline_misses = telemetry.deadline_misses;
+            telemetry.last_reported_at = Some(now);
+        }
+    } else {
+        telemetry.last_reported_at = Some(now);
+        telemetry.previous_profile = current_profile;
+        telemetry.previous_machine = current_machine;
+        telemetry.previous_runtime = current_runtime;
+        telemetry.previous_audio = current_audio;
+        telemetry.previous_sink = current_sink;
+        telemetry.previous_produced_frames = packet.produced_frames;
+        telemetry.previous_submitted_frames = telemetry.frames_submitted_to_presenter;
+        telemetry.previous_dropped_frames = total_dropped;
+        telemetry.previous_deadline_misses = telemetry.deadline_misses;
+    }
 }
 
 /// Return true if either a ROM is loaded or a valid catalog BIOS is ready to boot.

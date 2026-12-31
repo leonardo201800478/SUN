@@ -1784,6 +1784,32 @@ impl SmsRuntimeFrameAssembler {
             total_lines,
         })
     }
+
+    fn skip_speculative_frame(
+        &mut self,
+        expected_frame: u64,
+    ) -> Result<(), SmsRuntimeFrameAssemblyError> {
+        if self.poisoned {
+            return Err(SmsRuntimeFrameAssemblyError::SessionPoisonedAfterDispatchFailure);
+        }
+        let Some(current_frame) = self.next_frame_index else {
+            return Err(SmsRuntimeFrameAssemblyError::FrameIndexExhausted);
+        };
+        if current_frame != expected_frame {
+            return Err(SmsRuntimeFrameAssemblyError::OutOfOrderBoundary {
+                expected_frame: current_frame,
+                expected_scanline: self.next_scanline_index,
+                actual_frame: expected_frame,
+                actual_scanline: 0,
+            });
+        }
+        self.scanlines.clear();
+        self.mode4_lines = 0;
+        self.unconfigured_lines = 0;
+        self.next_frame_index = expected_frame.checked_add(1);
+        self.next_scanline_index = 0;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -2285,6 +2311,81 @@ impl SmsRuntime {
             return Ok(SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame });
         }
         Err(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
+    }
+
+    /// Advance one intermediate speculative Run-Ahead frame without audio or RGB8 scanline rendering.
+    ///
+    /// CHRONOS, CPU, memory, and VDP raster/IRQ timing advance identically to a full frame,
+    /// while skipping pixel composition for frames whose image is immediately discarded.
+    pub fn run_speculative_frame_skip_video_without_audio(
+        &mut self,
+    ) -> Result<bool, SmsRuntimeSoftwareFrameError> {
+        const MAX_TSTATES_PER_LINE: u64 = 229;
+        if self.frame_assembler.is_none() {
+            return Err(SmsRuntimeSoftwareFrameError::SoftwareRasterNotEnabled);
+        }
+
+        let start_cursor =
+            self.machine
+                .vdp_raster_cursor()
+                .ok_or(SmsRuntimeSoftwareFrameError::Raster(
+                    VdpRasterDispatchError::NotConfigured,
+                ))?;
+        let target_frame = start_cursor.next_position().0;
+
+        loop {
+            let cursor =
+                self.machine
+                    .vdp_raster_cursor()
+                    .ok_or(SmsRuntimeSoftwareFrameError::Raster(
+                        VdpRasterDispatchError::NotConfigured,
+                    ))?;
+            let (frame_index, _) = cursor.next_position();
+            if frame_index != target_frame {
+                break;
+            }
+
+            let boundary = self
+                .machine
+                .next_software_modeled_line_boundary()
+                .map_err(SmsRuntimeSoftwareFrameError::Raster)?;
+            let outcome = self
+                .machine
+                .run_until_vdp_line_boundary_with_audio_policy_and_software_wait(
+                    boundary,
+                    boundary.at(),
+                    MAX_TSTATES_PER_LINE,
+                    sun_audio_policy::AudioProcessingMode::Disabled,
+                )
+                .map_err(SmsRuntimeSoftwareFrameError::Boundary)?;
+            match outcome {
+                SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => return Ok(false),
+                SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
+                    self.performance_counters.scanlines_dispatched = self
+                        .performance_counters
+                        .scanlines_dispatched
+                        .saturating_add(1);
+                }
+            }
+
+            let next =
+                self.machine
+                    .vdp_raster_cursor()
+                    .ok_or(SmsRuntimeSoftwareFrameError::Raster(
+                        VdpRasterDispatchError::NotConfigured,
+                    ))?;
+            if next.next_position().0 != target_frame {
+                break;
+            }
+        }
+
+        self.pending_completed_frame = None;
+        if let Some(assembler) = self.frame_assembler.as_mut() {
+            assembler
+                .skip_speculative_frame(target_frame)
+                .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
+        }
+        Ok(true)
     }
 
     /// Run one complete raster frame while applying the shared audio-processing policy.

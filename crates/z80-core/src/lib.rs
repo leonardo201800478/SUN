@@ -7532,6 +7532,55 @@ impl Z80 {
     /// The receipt boundary is a CPU/bridge rendezvous, not a physical device
     /// edge, T3 latch, or WR-deassertion claim. The adapter/ledger validates the
     /// opaque authorization and exact transaction descriptor before issuing it.
+    /// Complete an uninterrupted 4-T-state IoWrite (T1 -> T2[no WAIT] -> TwAutomatic[no WAIT] -> T3[commit])
+    /// directly without intermediate enum round-trips.
+    #[inline]
+    pub fn complete_uninterrupted_io_write(
+        &mut self,
+        wait_observation_t2: WaitObservation,
+        wait_observation_tw: WaitObservation,
+        io_commit: CommitReceipt,
+    ) -> Result<(), Z80Error> {
+        let Execution::IoWrite(write) = self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+        if write.phase != IoCyclePhase::T1 {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        let expected_key = self.transaction_key(write.transaction_id);
+        validate_wait_observation(expected_key, wait_observation_t2, false)?;
+        if wait_observation_t2.asserted() {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        validate_wait_observation(expected_key, wait_observation_tw, true)?;
+        if wait_observation_tw.asserted() {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        if io_commit.key() != expected_key {
+            return Err(Z80Error::WrongTransactionKey {
+                expected: expected_key,
+                received: io_commit.key(),
+            });
+        }
+        if io_commit.marker_id() != 0
+            || io_commit.boundary() != BusBoundary::IoWriteOperationCompletion
+        {
+            return Err(Z80Error::InvalidIoCommit);
+        }
+        let saved_execution = self.execution;
+        if let Execution::IoWrite(active_write) = &mut self.execution {
+            active_write.phase = IoCyclePhase::T3;
+        }
+        let result = self.complete_io_write_tstate(Z80TStateInput {
+            io_commit: Some(io_commit),
+            ..Z80TStateInput::default()
+        });
+        if result.is_err() {
+            self.execution = saved_execution;
+        }
+        result
+    }
+
     pub fn complete_io_write_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::IoWrite(mut write) = self.execution else {
             return Err(Z80Error::NoInstructionActive);

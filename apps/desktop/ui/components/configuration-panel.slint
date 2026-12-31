@@ -136,29 +136,38 @@ export component ConfigurationPanel inherits Rectangle {
             Button {
                 text: "Diagnóstico";
                 primary: root.active-section == "diagnostics";
-                clicked => { root.active-section = "diagnostics"; }
+                clicked => { root.active-section = "diagnostics"; section-scroll.content-y = 0px; }
             }
         }
 
         HorizontalLayout {
             spacing: 4px;
-            Button { text: "Sistema"; horizontal-stretch: 1; primary: root.active-section == "system"; clicked => { root.active-section = "system"; } }
-            Button { text: "Vídeo"; horizontal-stretch: 1; primary: root.active-section == "video"; clicked => { root.active-section = "video"; } }
-            Button { text: "Áudio"; horizontal-stretch: 1; primary: root.active-section == "audio"; clicked => { root.active-section = "audio"; } }
-            Button { text: "Controles"; horizontal-stretch: 1; primary: root.active-section == "controls"; clicked => { root.active-section = "controls"; } }
+            Button { text: "Sistema"; horizontal-stretch: 1; primary: root.active-section == "system"; clicked => { root.active-section = "system"; section-scroll.content-y = 0px; } }
+            Button { text: "Vídeo"; horizontal-stretch: 1; primary: root.active-section == "video"; clicked => { root.active-section = "video"; section-scroll.content-y = 0px; } }
+            Button { text: "Áudio"; horizontal-stretch: 1; primary: root.active-section == "audio"; clicked => { root.active-section = "audio"; section-scroll.content-y = 0px; } }
+            Button { text: "Controles"; horizontal-stretch: 1; primary: root.active-section == "controls"; clicked => { root.active-section = "controls"; section-scroll.content-y = 0px; } }
         }
 
         HorizontalLayout {
             spacing: 4px;
-            Button { text: "BIOS"; horizontal-stretch: 1; primary: root.active-section == "firmware"; clicked => { root.active-section = "firmware"; } }
-            Button { text: "Diretórios"; horizontal-stretch: 1; primary: root.active-section == "directories"; clicked => { root.active-section = "directories"; } }
-            Button { text: "Recursos"; horizontal-stretch: 1; primary: root.active-section == "enhancements"; clicked => { root.active-section = "enhancements"; } }
-            Button { text: "Conquistas"; horizontal-stretch: 1; primary: root.active-section == "retroachievements"; clicked => { root.active-section = "retroachievements"; } }
+            Button { text: "BIOS"; horizontal-stretch: 1; primary: root.active-section == "firmware"; clicked => { root.active-section = "firmware"; section-scroll.content-y = 0px; } }
+            Button { text: "Diretórios"; horizontal-stretch: 1; primary: root.active-section == "directories"; clicked => { root.active-section = "directories"; section-scroll.content-y = 0px; } }
+            Button { text: "Recursos"; horizontal-stretch: 1; primary: root.active-section == "enhancements"; clicked => { root.active-section = "enhancements"; section-scroll.content-y = 0px; } }
+            Button { text: "Conquistas"; horizontal-stretch: 1; primary: root.active-section == "retroachievements"; clicked => { root.active-section = "retroachievements"; section-scroll.content-y = 0px; } }
         }
 
-        ScrollView {
+        section-scroll := ScrollView {
             vertical-stretch: 1;
-            content-width: self.width - 10px;
+            horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: as-needed;
+            content-width: self.visible-width;
+            content-height: section-content.preferred-height;
+
+            section-content := VerticalLayout {
+                width: section-scroll.visible-width;
+                padding-right: 4px;
+                spacing: 8px;
+                alignment: start;
 
             if root.active-section == "system": VerticalLayout {
                 width: 100%;
@@ -196,12 +205,28 @@ export component ConfigurationPanel inherits Rectangle {
                             Text { text: root.graphics-backend; color: #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
                         }
                         Text { text: "Modo salvo para a próxima inicialização"; color: #9fb1c2; font-size: 10px; }
-                        Button {
-                            text: "WGPU 30 · Vulkan obrigatório";
-                            primary: true;
-                            clicked => { root.command-requested("graphics.renderer.vulkan"); }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button {
+                                text: "Vulkan";
+                                primary: root.graphics-mode == "vulkan";
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("graphics.renderer.vulkan"); }
+                            }
+                            Button {
+                                text: "DirectX 12";
+                                primary: root.graphics-mode == "dx12";
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("graphics.renderer.dx12"); }
+                            }
+                            Button {
+                                text: "OpenGL (Legado)";
+                                primary: root.graphics-mode == "opengl";
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("graphics.renderer.opengl"); }
+                            }
                         }
-                        Text { text: "O runtime SMS exige WGPU 30/Vulkan. OpenGL não apresenta frames SMS e não é usado como fallback. Se Vulkan não inicializar, o SUN informa o erro e bloqueia a sessão."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Vulkan (WGPU 30) é o padrão recomendado para GPUs modernas. OpenGL (Legado) oferece compatibilidade para GPUs antigas sem Vulkan (ex.: Intel HD 4000). A troca é aplicada ao reiniciar o SUN."; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Proporção da superfície"; color: #edf4fb; font-size: 12px; font-weight: 600; }
                         HorizontalLayout {
@@ -1047,6 +1072,7 @@ export component ConfigurationPanel inherits Rectangle {
                         Text { text: root.telemetry-text; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                     }
                 }
+            }
             }
         }
     }

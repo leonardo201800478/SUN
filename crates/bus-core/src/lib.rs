@@ -2162,6 +2162,94 @@ impl PendingBusTransaction {
         Ok((wait_obs, receipt, snapshot))
     }
 
+    /// Construct a completed uninterrupted 4-T-state infallible IoWrite transaction directly
+    /// (T1 -> T2[no WAIT] -> TwAutomatic[no WAIT] -> T3[commit at IoWriteOperationCompletion]).
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn completed_uninterrupted_io_write_infallible<F>(
+        key: TransactionKey,
+        port_address: u16,
+        data: u8,
+        effect_id: u64,
+        commit_plan: CommitPlan,
+        wait_source: WaitSource,
+        apply_effect: F,
+    ) -> Result<
+        (
+            WaitObservation,
+            WaitObservation,
+            CommitReceipt,
+            BusTransactionSnapshot,
+        ),
+        TransactionError,
+    >
+    where
+        F: FnOnce(),
+    {
+        if wait_source == WaitSource::AutomaticTw {
+            return Err(TransactionError::InvalidWaitSource);
+        }
+        if commit_plan.marker_id != 0
+            || commit_plan.boundary != BusBoundary::IoWriteOperationCompletion
+        {
+            return Err(TransactionError::WrongBoundary);
+        }
+        let descriptor = TransactionDescriptor::io_write(key, port_address, data, commit_plan)?;
+        apply_effect();
+        let wait_obs_t2 = WaitObservation {
+            key,
+            sample_id: 0,
+            source: wait_source,
+            boundary: WaitBoundary::T2Falling,
+            asserted: false,
+        };
+        let wait_obs_tw = WaitObservation {
+            key,
+            sample_id: 1,
+            source: wait_source,
+            boundary: WaitBoundary::TwFalling,
+            asserted: false,
+        };
+        let receipt = CommitReceipt {
+            key,
+            marker_id: 0,
+            boundary: BusBoundary::IoWriteOperationCompletion,
+            effect_id,
+        };
+        let snapshot = BusTransactionSnapshot {
+            descriptor,
+            state: TransactionState::Completed,
+            wait: WaitState {
+                sample_count: 2,
+                last_sample: Some(WaitSampleRecord {
+                    sample_id: 1,
+                    source: wait_source,
+                    boundary: WaitBoundary::TwFalling,
+                    asserted: false,
+                }),
+                asserted: false,
+                t2_wait_asserted: false,
+                external_wait_pending: false,
+                automatic_tw_count: 1,
+            },
+            samples: [None; MAX_MARKERS],
+            commits: [
+                Some(CommitRecord {
+                    marker_id: 0,
+                    boundary: BusBoundary::IoWriteOperationCompletion,
+                    effect_id,
+                }),
+                None,
+                None,
+                None,
+            ],
+            failure_code: None,
+            last_failure_code: None,
+            ambiguous_effect: None,
+        };
+        Ok((wait_obs_t2, wait_obs_tw, receipt, snapshot))
+    }
+
     pub fn restore(snapshot: BusTransactionSnapshot) -> Result<Self, TransactionError> {
         if !snapshot_is_valid(&snapshot) {
             return Err(TransactionError::SnapshotIncompatible);

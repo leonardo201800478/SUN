@@ -4,6 +4,7 @@
 //! texture upload live in the GUI-independent sun-sms-presenter crate. This
 //! module never produces frames, runs the VDP, or advances CHRONOS.
 
+use slint::{Rgba8Pixel, SharedPixelBuffer};
 use sun_sms_presenter::{Rgba8Frame, SmsWgpuPresenter};
 use sun_sms_runtime::{ProfileMode, ProfileSnapshot, SmsRuntimeFrame};
 
@@ -12,6 +13,7 @@ use crate::MainWindow;
 #[derive(Default)]
 pub struct WgpuFramePresenter {
     presenter: Option<SmsWgpuPresenter>,
+    opengl_active: bool,
     imported_image: Option<slint::Image>,
     imported_extent: Option<(u32, u32)>,
     crop_left_column: bool,
@@ -19,9 +21,9 @@ pub struct WgpuFramePresenter {
 }
 
 impl WgpuFramePresenter {
-    /// Reports whether Slint's WGPU 30 rendering device has been attached.
+    /// Reports whether Slint's WGPU 30 or legacy OpenGL rendering backend has been attached.
     pub fn is_initialized(&self) -> bool {
-        self.presenter.is_some()
+        self.presenter.is_some() || self.opengl_active
     }
 
     /// Selects presentation-only cropping of the first eight pixels per SMS line.
@@ -66,6 +68,15 @@ impl WgpuFramePresenter {
             SmsWgpuPresenter::from_shared_device(device, queue, self.crop_left_column);
         presenter.set_profile_mode(self.profile_mode);
         self.presenter = Some(presenter);
+        self.opengl_active = false;
+        self.imported_image = None;
+        self.imported_extent = None;
+    }
+
+    /// Enables legacy OpenGL (FemtoVG) presentation for GPUs without Vulkan/DX12.
+    pub fn initialize_opengl(&mut self) {
+        self.presenter = None;
+        self.opengl_active = true;
         self.imported_image = None;
         self.imported_extent = None;
     }
@@ -97,13 +108,34 @@ impl WgpuFramePresenter {
         window: &MainWindow,
         frame: &SmsRuntimeFrame,
     ) -> Result<(), String> {
-        let report = self
-            .presenter
-            .as_mut()
-            .ok_or_else(|| "Slint WGPU renderer has not initialized".to_owned())?
-            .present_sms_frame(frame)
-            .map_err(|error| error.to_string())?;
-        self.publish_uploaded_frame(window, (report.width, report.height))
+        if let Some(presenter) = self.presenter.as_mut() {
+            let report = presenter
+                .present_sms_frame(frame)
+                .map_err(|error| error.to_string())?;
+            return self.publish_uploaded_frame(window, (report.width, report.height));
+        }
+        if self.opengl_active {
+            let start_x = if self.crop_left_column {
+                8usize
+            } else {
+                0usize
+            };
+            let width = (256usize - start_x) as u32;
+            let height = frame.scanlines().len() as u32;
+            let mut buffer = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
+            let dst = buffer.make_mut_slice();
+            let mut out_idx = 0usize;
+            for line in frame.scanlines() {
+                for color in &line.pixels[start_x..] {
+                    dst[out_idx] = Rgba8Pixel::new(color.red, color.green, color.blue, u8::MAX);
+                    out_idx += 1;
+                }
+            }
+            window.set_frame_image(slint::Image::from_rgba8(buffer));
+            window.set_has_frame(true);
+            return Ok(());
+        }
+        Err("Slint graphics renderer has not initialized".to_owned())
     }
 
     fn publish_uploaded_frame(
@@ -135,6 +167,7 @@ impl WgpuFramePresenter {
     /// Drops host-side WGPU and imported-image resources during renderer teardown.
     pub fn reset_without_window(&mut self) {
         self.presenter = None;
+        self.opengl_active = false;
         self.imported_image = None;
         self.imported_extent = None;
     }

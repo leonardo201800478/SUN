@@ -837,6 +837,53 @@ impl Z80BusAdapter {
         Ok((wait_obs, receipt))
     }
 
+    /// Record a complete uninterrupted 4-T-state infallible IoWrite
+    /// transaction with inactive T2 and TW WAIT samples and T3 completion commit.
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_completed_io_write_infallible<F>(
+        &mut self,
+        transaction_id: u64,
+        port_address: u16,
+        data: u8,
+        effect_id: u64,
+        commit_plan: sun_bus_core::CommitPlan,
+        wait_source: WaitSource,
+        apply_effect: F,
+    ) -> Result<(WaitObservation, WaitObservation, CommitReceipt), AdapterError>
+    where
+        F: FnOnce(),
+    {
+        if self.pending.is_some() {
+            return Err(AdapterError::PendingTransactionActive);
+        }
+        if self
+            .terminal_through
+            .is_some_and(|terminal| transaction_id <= terminal)
+        {
+            return Err(AdapterError::TransactionAlreadyTerminal);
+        }
+        let key = TransactionKey {
+            owner: self.owner,
+            id: transaction_id,
+            generation: self.generation,
+        };
+        let (wait_obs_t2, wait_obs_tw, receipt, snapshot) =
+            PendingBusTransaction::completed_uninterrupted_io_write_infallible(
+                key,
+                port_address,
+                data,
+                effect_id,
+                commit_plan,
+                wait_source,
+                apply_effect,
+            )
+            .map_err(AdapterError::Ledger)?;
+        self.terminal = Some(snapshot);
+        self.terminal_through = Some(transaction_id);
+        Ok((wait_obs_t2, wait_obs_tw, receipt))
+    }
+
     /// Local ledger cancellation test hook. Production cancellation stays
     /// unavailable until a coordinator supplies the global A(E) admission.
     #[cfg(test)]
