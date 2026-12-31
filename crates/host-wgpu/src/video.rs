@@ -2,6 +2,8 @@
 
 use std::{error::Error, fmt, sync::mpsc};
 
+use crate::shader::{PostShaderPipeline, ShaderConfig};
+
 const BYTES_PER_PIXEL: u32 = 4;
 const COPY_ALIGNMENT: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
 
@@ -111,6 +113,8 @@ pub struct WgpuVideoOutput {
     extent: (u32, u32),
     readback: Option<wgpu::Buffer>,
     readback_capacity: u64,
+    shader_config: ShaderConfig,
+    post_shader: Option<PostShaderPipeline>,
 }
 
 impl WgpuVideoOutput {
@@ -143,6 +147,8 @@ impl WgpuVideoOutput {
             extent: (0, 0),
             readback: None,
             readback_capacity: 0,
+            shader_config: ShaderConfig::default(),
+            post_shader: None,
         })
     }
 
@@ -159,6 +165,8 @@ impl WgpuVideoOutput {
             extent: (0, 0),
             readback: None,
             readback_capacity: 0,
+            shader_config: ShaderConfig::default(),
+            post_shader: None,
         }
     }
 
@@ -167,9 +175,54 @@ impl WgpuVideoOutput {
         self.adapter_info.as_ref()
     }
 
-    /// Returns the current upload texture for compatible host presentation.
+    /// Updates the live GPU post-processing shader configuration.
+    pub fn set_shader_config(&mut self, config: ShaderConfig) {
+        let normalized = config.normalized();
+        self.shader_config = normalized;
+        if normalized.is_active()
+            && let Some(src_texture) = self.texture.as_ref()
+        {
+            let post = self
+                .post_shader
+                .get_or_insert_with(|| PostShaderPipeline::new(&self.device));
+            post.render(
+                &self.device,
+                &self.queue,
+                src_texture,
+                self.extent,
+                normalized,
+            );
+        }
+    }
+
+    pub const fn shader_config(&self) -> ShaderConfig {
+        self.shader_config
+    }
+
+    /// Returns the current presentation texture (post-processed when a shader is active).
     pub fn texture(&self) -> Option<&wgpu::Texture> {
+        if self.shader_config.is_active()
+            && let Some(tex) = self
+                .post_shader
+                .as_ref()
+                .and_then(PostShaderPipeline::output_texture)
+        {
+            return Some(tex);
+        }
         self.texture.as_ref()
+    }
+
+    /// Returns the dimensions of the texture returned by `texture()`.
+    pub fn presentation_extent(&self) -> (u32, u32) {
+        if self.shader_config.is_active()
+            && let Some(post) = self.post_shader.as_ref()
+        {
+            let ext = post.output_extent();
+            if ext.0 > 0 && ext.1 > 0 {
+                return ext;
+            }
+        }
+        self.extent
     }
 
     /// Uploads a complete tightly packed RGBA8 frame to the GPU texture.
@@ -197,6 +250,9 @@ impl WgpuVideoOutput {
                 view_formats: &[],
             }));
             self.extent = (frame.width, frame.height);
+            if let Some(post) = self.post_shader.as_mut() {
+                post.invalidate_bind_group();
+            }
         }
         let texture = self
             .texture
@@ -221,6 +277,18 @@ impl WgpuVideoOutput {
                 depth_or_array_layers: 1,
             },
         );
+        if self.shader_config.is_active() {
+            let post = self
+                .post_shader
+                .get_or_insert_with(|| PostShaderPipeline::new(&self.device));
+            post.render(
+                &self.device,
+                &self.queue,
+                texture,
+                self.extent,
+                self.shader_config,
+            );
+        }
         Ok(())
     }
 

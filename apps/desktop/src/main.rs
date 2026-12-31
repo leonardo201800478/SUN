@@ -136,6 +136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             _ => {}
         })?;
 
+    window.set_app_version(env!("CARGO_PKG_VERSION").into());
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
     window.set_crop_left_column(preferences.borrow().crop_left_column);
     window.set_sprite_limit_enabled(preferences.borrow().sprite_limit_enabled);
@@ -144,9 +145,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_show_fps(preferences.borrow().show_fps);
     apply_audio_dsp_to_window(&window, &preferences.borrow());
     apply_enhancements_to_window(&window, &preferences.borrow());
-    video_presenter
-        .borrow_mut()
-        .set_crop_left_column(preferences.borrow().crop_left_column);
+    apply_recent_roms_to_window(&window, &preferences.borrow());
+    apply_hotkeys_to_window(&window, &preferences.borrow(), None);
+    {
+        let mut presenter = video_presenter.borrow_mut();
+        presenter.set_crop_left_column(preferences.borrow().crop_left_column);
+        apply_shader_to_window_and_presenter(&window, &preferences.borrow(), &mut presenter);
+    }
     window.set_graphics_backend(graphics_backend.into());
     window.set_graphics_mode(preferences.borrow().graphics_mode.clone().into());
     window.set_firmware_directory(preferences.borrow().firmware_directory.clone().into());
@@ -225,6 +230,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     });
                     window.set_session_ready(false);
                     select_media(&window, &command_media, &path);
+                    if command_media.borrow().is_some() {
+                        let path_str = path.to_string_lossy().into_owned();
+                        command_preferences.borrow_mut().push_recent_rom(&path_str);
+                        let _ = command_preferences.borrow().save();
+                        apply_recent_roms_to_window(&window, &command_preferences.borrow());
+                    }
                     if stopping_worker {
                         window.set_can_start(false);
                     }
@@ -237,6 +248,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 });
                 window.set_session_ready(false);
                 select_media(&window, &command_media, Path::new(&path));
+                if command_media.borrow().is_some() {
+                    command_preferences.borrow_mut().push_recent_rom(&path);
+                    let _ = command_preferences.borrow().save();
+                    apply_recent_roms_to_window(&window, &command_preferences.borrow());
+                }
                 if stopping_worker {
                     window.set_can_start(false);
                 }
@@ -593,6 +609,126 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let Err(error) = command_preferences.borrow().save() {
                     window.set_status_text(format!("Preferência não salva: {error}").into());
                 }
+            }
+            CommandId::SetShaderPreset(preset) => {
+                command_preferences.borrow_mut().shader_preset = preset.clone();
+                apply_shader_to_window_and_presenter(
+                    &window,
+                    &command_preferences.borrow(),
+                    &mut command_presenter.borrow_mut(),
+                );
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(format!("Shader GPU aplicado ao vivo: {preset}.").into());
+                }
+            }
+            CommandId::SetShaderIntensity(val) => {
+                command_preferences.borrow_mut().shader_intensity = val;
+                apply_shader_to_window_and_presenter(
+                    &window,
+                    &command_preferences.borrow(),
+                    &mut command_presenter.borrow_mut(),
+                );
+                let _ = command_preferences.borrow().save();
+            }
+            CommandId::SetShaderHdrBoost(enabled) => {
+                command_preferences.borrow_mut().shader_hdr_boost = enabled;
+                apply_shader_to_window_and_presenter(
+                    &window,
+                    &command_preferences.borrow(),
+                    &mut command_presenter.borrow_mut(),
+                );
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(if enabled {
+                        "Compensação de brilho HDR (CRT) ativada ao vivo.".into()
+                    } else {
+                        "Compensação de brilho HDR (CRT) desativada.".into()
+                    });
+                }
+            }
+            CommandId::SetShaderHdrGain(val) => {
+                command_preferences.borrow_mut().shader_hdr_gain = val;
+                apply_shader_to_window_and_presenter(
+                    &window,
+                    &command_preferences.borrow(),
+                    &mut command_presenter.borrow_mut(),
+                );
+                let _ = command_preferences.borrow().save();
+            }
+            CommandId::SetHotkeyKey { action, key } => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    match action.as_str() {
+                        "save_state" => prefs.hotkey_save_state = key.clone(),
+                        "load_state" => prefs.hotkey_load_state = key.clone(),
+                        "fast_forward" => prefs.fast_forward_key = key.clone(),
+                        "rewind" => prefs.rewind_key = key.clone(),
+                        "pause" => prefs.hotkey_pause = key.clone(),
+                        "reset" => prefs.hotkey_reset = key.clone(),
+                        "fullscreen" => prefs.hotkey_fullscreen = key.clone(),
+                        _ => {}
+                    }
+                    let _ = prefs.save();
+                }
+                apply_enhancements_to_window(&window, &command_preferences.borrow());
+                apply_hotkeys_to_window(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_controls.borrow().hotkey_capture.as_deref(),
+                );
+                window.set_status_text(format!("Atalho '{action}' alterado para '{key}'.").into());
+            }
+            CommandId::BeginHotkeyGamepadCapture(action) => {
+                {
+                    let mut controls = command_controls.borrow_mut();
+                    controls.capture = None;
+                    controls.hotkey_capture = Some(action.clone());
+                }
+                apply_hotkeys_to_window(
+                    &window,
+                    &command_preferences.borrow(),
+                    Some(action.as_str()),
+                );
+                window.set_status_text(
+                    "Pressione qualquer botão no controle para atribuir o atalho…".into(),
+                );
+            }
+            CommandId::ClearHotkeyGamepad(action) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    set_gamepad_hotkey(&mut prefs, &action, None);
+                    let _ = prefs.save();
+                }
+                apply_hotkeys_to_window(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_controls.borrow().hotkey_capture.as_deref(),
+                );
+                window.set_status_text(format!("Botão de controle removido de '{action}'.").into());
+            }
+            CommandId::CancelHotkeyGamepadCapture => {
+                command_controls.borrow_mut().hotkey_capture = None;
+                apply_hotkeys_to_window(&window, &command_preferences.borrow(), None);
+            }
+            CommandId::ResetHotkeys => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.reset_hotkeys_to_defaults();
+                    let _ = prefs.save();
+                }
+                command_controls.borrow_mut().hotkey_capture = None;
+                apply_enhancements_to_window(&window, &command_preferences.borrow());
+                apply_hotkeys_to_window(&window, &command_preferences.borrow(), None);
+                window.set_status_text("Atalhos restaurados para o padrão.".into());
+            }
+            CommandId::OpenGithubUrl => {
+                open_external_url("https://github.com/leonardo201800478/SUN");
+            }
+            CommandId::OpenLicenseUrl => {
+                open_external_url("https://github.com/leonardo201800478/SUN/blob/main/LICENSE");
             }
             CommandId::SetCropLeftColumn(enabled) => {
                 command_preferences.borrow_mut().crop_left_column = enabled;
@@ -2216,6 +2352,8 @@ struct ControlsManagerState {
     sdl_error: Option<String>,
     active_player: u8,
     capture: Option<(u8, String)>,
+    hotkey_capture: Option<String>,
+    last_gp_hotkeys: [bool; 7],
     last_p1_gamepad: ControllerSnapshot,
     last_p2_gamepad: ControllerSnapshot,
     last_sent_input: SmsControllerInput,
@@ -2234,6 +2372,8 @@ impl ControlsManagerState {
             sdl_error,
             active_player: 1,
             capture: None,
+            hotkey_capture: None,
+            last_gp_hotkeys: [false; 7],
             last_p1_gamepad: ControllerSnapshot::default(),
             last_p2_gamepad: ControllerSnapshot::default(),
             last_sent_input: SmsControllerInput::default(),
@@ -2439,6 +2579,39 @@ fn poll_sdl3_controls_tick(
         sync_controls_panel(window, &preferences_cell.borrow(), &controls);
     }
 
+    // Handle interactive gamepad hotkey capture if active.
+    if let Some(hotkey_action) = controls.hotkey_capture.clone()
+        && let Some(sdl) = controls.sdl.as_ref()
+    {
+        let captured = devices.iter().find_map(|dev| {
+            let dz = preferences_cell
+                .borrow()
+                .gamepad_mapping_for_profile(&dev.profile_key())
+                .deadzone_percent;
+            sdl.first_pressed_on(dev.id, dz)
+                .map(|btn| (dev.clone(), btn))
+        });
+        if let Some((dev, button)) = captured {
+            {
+                let mut prefs = preferences_cell.borrow_mut();
+                set_gamepad_hotkey(&mut prefs, &hotkey_action, Some(button));
+                let _ = prefs.save();
+            }
+            controls.hotkey_capture = None;
+            apply_hotkeys_to_window(window, &preferences_cell.borrow(), None);
+            window.set_status_text(
+                format!(
+                    "Atalho '{}' atribuído a '{}' ({}).",
+                    hotkey_action,
+                    button.label(),
+                    dev.name
+                )
+                .into(),
+            );
+            return;
+        }
+    }
+
     // Handle interactive live button capture if active (saves to the specific peripheral's profile).
     if let Some((capture_player, capture_action)) = controls.capture.clone()
         && let Some(sdl) = controls.sdl.as_ref()
@@ -2556,6 +2729,145 @@ fn poll_sdl3_controls_tick(
     } else {
         controls.last_sent_input = combined;
         controls.last_pause_pressed = p1_pause || p2_pause;
+    }
+
+    // Evaluate optional gamepad hotkeys from active P1 gamepad (or first connected pad).
+    if let Some(sdl) = controls.sdl.as_ref()
+        && let Some(hotkey_dev) = p1_dev.or_else(|| devices.first())
+    {
+        let prefs = preferences_cell.borrow();
+        let dz = prefs
+            .gamepad_mapping_for_profile(&hotkey_dev.profile_key())
+            .deadzone_percent;
+        let hk_buttons = [
+            prefs.gamepad_hotkey_save_state,
+            prefs.gamepad_hotkey_load_state,
+            prefs.gamepad_hotkey_fast_forward,
+            prefs.gamepad_hotkey_rewind,
+            prefs.gamepad_hotkey_pause,
+            prefs.gamepad_hotkey_reset,
+            prefs.gamepad_hotkey_fullscreen,
+        ];
+        let ra_hardcore = prefs.ra_hardcore;
+        drop(prefs);
+
+        if let Some(snap) = sdl.snapshot(hotkey_dev.id, dz) {
+            let now: [bool; 7] =
+                std::array::from_fn(|i| hk_buttons[i].is_some_and(|b| snap.is_pressed(b)));
+            let prev = controls.last_gp_hotkeys;
+            controls.last_gp_hotkeys = now;
+
+            if now[0] && !prev[0] && window.get_session_ready() {
+                window.invoke_command_requested("savestate.save".into());
+            }
+            if now[1] && !prev[1] && window.get_session_ready() && !ra_hardcore {
+                window.invoke_command_requested("savestate.load".into());
+            }
+            if now[2] != prev[2] {
+                window.invoke_fast_forward_changed(now[2]);
+            }
+            if now[3] != prev[3] {
+                window.invoke_rewind_changed(now[3]);
+            }
+            if now[4] && !prev[4] && window.get_session_ready() {
+                window.invoke_command_requested("session.pause".into());
+            }
+            if now[5] && !prev[5] && window.get_session_ready() {
+                window.invoke_command_requested("session.reset".into());
+            }
+            if now[6] && !prev[6] {
+                window.invoke_command_requested("view.fullscreen".into());
+            }
+        }
+    }
+}
+
+fn apply_shader_to_window_and_presenter(
+    window: &MainWindow,
+    preferences: &Preferences,
+    presenter: &mut WgpuFramePresenter,
+) {
+    window.set_shader_preset(preferences.shader_preset.clone().into());
+    window.set_shader_intensity(i32::from(preferences.shader_intensity));
+    window.set_shader_hdr_boost(preferences.shader_hdr_boost);
+    window.set_shader_hdr_gain(i32::from(preferences.shader_hdr_gain));
+    presenter.set_shader_config(preferences.shader_config(), Some(window));
+}
+
+fn apply_recent_roms_to_window(window: &MainWindow, preferences: &Preferences) {
+    let entry = |idx: usize| -> (String, String) {
+        preferences
+            .recent_roms
+            .get(idx)
+            .map(|p| {
+                let name = Path::new(p)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(p.as_str())
+                    .to_owned();
+                (name, p.clone())
+            })
+            .unwrap_or_default()
+    };
+    let (n0, p0) = entry(0);
+    let (n1, p1) = entry(1);
+    let (n2, p2) = entry(2);
+    window.set_recent_rom_0_name(n0.into());
+    window.set_recent_rom_0_path(p0.into());
+    window.set_recent_rom_1_name(n1.into());
+    window.set_recent_rom_1_path(p1.into());
+    window.set_recent_rom_2_name(n2.into());
+    window.set_recent_rom_2_path(p2.into());
+}
+
+fn apply_hotkeys_to_window(
+    window: &MainWindow,
+    preferences: &Preferences,
+    capture_action: Option<&str>,
+) {
+    let label = |b: Option<GamepadButton>| b.map_or("Nenhum", GamepadButton::label);
+    window.set_hotkey_save_state(preferences.hotkey_save_state.clone().into());
+    window.set_hotkey_load_state(preferences.hotkey_load_state.clone().into());
+    window.set_hotkey_pause(preferences.hotkey_pause.clone().into());
+    window.set_hotkey_reset(preferences.hotkey_reset.clone().into());
+    window.set_hotkey_fullscreen(preferences.hotkey_fullscreen.clone().into());
+    window.set_hotkey_gp_save_state(label(preferences.gamepad_hotkey_save_state).into());
+    window.set_hotkey_gp_load_state(label(preferences.gamepad_hotkey_load_state).into());
+    window.set_hotkey_gp_fast_forward(label(preferences.gamepad_hotkey_fast_forward).into());
+    window.set_hotkey_gp_rewind(label(preferences.gamepad_hotkey_rewind).into());
+    window.set_hotkey_gp_pause(label(preferences.gamepad_hotkey_pause).into());
+    window.set_hotkey_gp_reset(label(preferences.gamepad_hotkey_reset).into());
+    window.set_hotkey_gp_fullscreen(label(preferences.gamepad_hotkey_fullscreen).into());
+    window.set_hotkey_gp_capture_action(capture_action.unwrap_or("").into());
+}
+
+fn set_gamepad_hotkey(preferences: &mut Preferences, action: &str, button: Option<GamepadButton>) {
+    match action {
+        "save_state" => preferences.gamepad_hotkey_save_state = button,
+        "load_state" => preferences.gamepad_hotkey_load_state = button,
+        "fast_forward" => preferences.gamepad_hotkey_fast_forward = button,
+        "rewind" => preferences.gamepad_hotkey_rewind = button,
+        "pause" => preferences.gamepad_hotkey_pause = button,
+        "reset" => preferences.gamepad_hotkey_reset = button,
+        "fullscreen" => preferences.gamepad_hotkey_fullscreen = button,
+        _ => {}
+    }
+}
+
+fn open_external_url(url: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(url).spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
     }
 }
 

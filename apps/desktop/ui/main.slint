@@ -7,7 +7,9 @@ import { ConfigurationPanel, RaAchievementRow } from "components/configuration-p
 export { RaAchievementRow }
 
 export component MainWindow inherits Window {
-    title: "SUN Emulator V2";
+    in-out property <string> app-version: "0.2.0";
+    title: "SUN v" + root.app-version;
+    icon: @image-url("../assets/sun.png");
     preferred-width: 1440px;
     preferred-height: 900px;
     min-width: 900px;
@@ -62,6 +64,30 @@ export component MainWindow inherits Window {
     in-out property <bool> sprite-limit-enabled: true;
     in-out property <bool> integer-scale: false;
     in-out property <string> pixel-filter: "nearest";
+    in-out property <string> shader-preset: "none";
+    in-out property <int> shader-intensity: 45;
+    in-out property <bool> shader-hdr-boost: false;
+    in-out property <int> shader-hdr-gain: 125;
+    in-out property <int> frame-source-height: 192;
+    in-out property <string> recent-rom-0-name: "";
+    in-out property <string> recent-rom-0-path: "";
+    in-out property <string> recent-rom-1-name: "";
+    in-out property <string> recent-rom-1-path: "";
+    in-out property <string> recent-rom-2-name: "";
+    in-out property <string> recent-rom-2-path: "";
+    in-out property <string> hotkey-save-state: "F5";
+    in-out property <string> hotkey-load-state: "F7";
+    in-out property <string> hotkey-pause: "P";
+    in-out property <string> hotkey-reset: "F8";
+    in-out property <string> hotkey-fullscreen: "F11";
+    in-out property <string> hotkey-gp-save-state: "Nenhum";
+    in-out property <string> hotkey-gp-load-state: "Nenhum";
+    in-out property <string> hotkey-gp-fast-forward: "Nenhum";
+    in-out property <string> hotkey-gp-rewind: "Nenhum";
+    in-out property <string> hotkey-gp-pause: "Nenhum";
+    in-out property <string> hotkey-gp-reset: "Nenhum";
+    in-out property <string> hotkey-gp-fullscreen: "Nenhum";
+    in-out property <string> hotkey-gp-capture-action: "";
     in-out property <bool> show-fps: true;
     in-out property <string> fps-text: "";
     in-out property <string> hud-notice: "";
@@ -137,6 +163,19 @@ export component MainWindow inherits Window {
 
     // Translate persisted display labels into Slint key codes for press/release matching.
     function key-code(name: string) -> string {
+        if (name == "F1") { return Key.F1; }
+        if (name == "F2") { return Key.F2; }
+        if (name == "F3") { return Key.F3; }
+        if (name == "F4") { return Key.F4; }
+        if (name == "F5") { return Key.F5; }
+        if (name == "F6") { return Key.F6; }
+        if (name == "F7") { return Key.F7; }
+        if (name == "F8") { return Key.F8; }
+        if (name == "F9") { return Key.F9; }
+        if (name == "F10") { return Key.F10; }
+        if (name == "F11") { return Key.F11; }
+        if (name == "F12") { return Key.F12; }
+        if (name == "Tab") { return Key.Tab; }
         if (name == "↑") { return Key.UpArrow; }
         if (name == "↓") { return Key.DownArrow; }
         if (name == "←") { return Key.LeftArrow; }
@@ -185,6 +224,11 @@ export component MainWindow inherits Window {
             else if (event.text == root.key-code(root.input-key-button-2)) { root.key-pressed("button2"); accept; }
             else if (event.text == root.key-code(root.fast-forward-key)) { root.fast-forward-changed(true); accept; }
             else if (event.text == root.key-code(root.rewind-key)) { root.rewind-changed(true); accept; }
+            else if (event.text == root.key-code(root.hotkey-save-state) && root.session-ready) { root.command-requested("savestate.save"); accept; }
+            else if (event.text == root.key-code(root.hotkey-load-state) && root.session-ready && !root.ra-hardcore) { root.command-requested("savestate.load"); accept; }
+            else if (event.text == root.key-code(root.hotkey-pause) && root.session-ready) { root.command-requested("session.pause"); accept; }
+            else if (event.text == root.key-code(root.hotkey-reset) && root.session-ready) { root.command-requested("session.reset"); accept; }
+            else if (event.text == root.key-code(root.hotkey-fullscreen)) { root.command-requested("view.fullscreen"); accept; }
             else { reject; }
         }
         key-released(event) => {
@@ -211,20 +255,6 @@ export component MainWindow inherits Window {
             activated => { root.command-requested("session.console-pause"); }
         }
         KeyBinding {
-            keys: @keys(F5);
-            enabled: root.session-ready;
-            activated => { root.command-requested("savestate.save"); }
-        }
-        KeyBinding {
-            keys: @keys(F7);
-            enabled: root.session-ready && !root.ra-hardcore;
-            activated => { root.command-requested("savestate.load"); }
-        }
-        KeyBinding {
-            keys: @keys(F11);
-            activated => { root.command-requested("view.fullscreen"); }
-        }
-        KeyBinding {
             keys: @keys(Escape);
             activated => { root.command-requested("menu.close"); }
         }
@@ -240,8 +270,15 @@ export component MainWindow inherits Window {
             if !root.fullscreen: MenuBar {
                 z: 20;
                 width: 100%;
+                app-version: root.app-version;
                 selected-system: root.selected-system;
                 has-media: root.has-media;
+                recent-rom-0-name: root.recent-rom-0-name;
+                recent-rom-0-path: root.recent-rom-0-path;
+                recent-rom-1-name: root.recent-rom-1-name;
+                recent-rom-1-path: root.recent-rom-1-path;
+                recent-rom-2-name: root.recent-rom-2-name;
+                recent-rom-2-path: root.recent-rom-2-path;
                 open-menu <=> root.active-menu;
                 command-requested(command) => { root.command-requested(command); }
             }
@@ -266,10 +303,12 @@ export component MainWindow inherits Window {
                         height: 100%;
                         frame-image: root.frame-image;
                         has-frame: root.has-frame;
+                        frame-source-height: root.frame-source-height;
                         aspect-ratio: root.aspect-ratio;
                         crop-left-column: root.crop-left-column;
                         integer-scale: root.integer-scale;
                         pixel-filter: root.pixel-filter;
+                        shader-preset: root.shader-preset;
                         show-fps: root.show-fps;
                         fps-text: root.fps-text;
                         hud-notice: root.hud-notice;
@@ -288,6 +327,23 @@ export component MainWindow inherits Window {
                     sprite-limit-enabled: root.sprite-limit-enabled;
                     integer-scale: root.integer-scale;
                     pixel-filter: root.pixel-filter;
+                    shader-preset: root.shader-preset;
+                    shader-intensity: root.shader-intensity;
+                    shader-hdr-boost: root.shader-hdr-boost;
+                    shader-hdr-gain: root.shader-hdr-gain;
+                    hotkey-save-state: root.hotkey-save-state;
+                    hotkey-load-state: root.hotkey-load-state;
+                    hotkey-pause: root.hotkey-pause;
+                    hotkey-reset: root.hotkey-reset;
+                    hotkey-fullscreen: root.hotkey-fullscreen;
+                    hotkey-gp-save-state: root.hotkey-gp-save-state;
+                    hotkey-gp-load-state: root.hotkey-gp-load-state;
+                    hotkey-gp-fast-forward: root.hotkey-gp-fast-forward;
+                    hotkey-gp-rewind: root.hotkey-gp-rewind;
+                    hotkey-gp-pause: root.hotkey-gp-pause;
+                    hotkey-gp-reset: root.hotkey-gp-reset;
+                    hotkey-gp-fullscreen: root.hotkey-gp-fullscreen;
+                    hotkey-gp-capture-action: root.hotkey-gp-capture-action;
                     show-fps: root.show-fps;
                     audio-enabled: root.audio-enabled;
                     audio-volume: root.audio-volume;

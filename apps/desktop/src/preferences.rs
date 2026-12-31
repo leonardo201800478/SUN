@@ -13,6 +13,13 @@ pub struct Preferences {
     pub integer_scale: bool,
     pub pixel_filter: String,
     pub show_fps: bool,
+    /// Single-pass WGSL post-processing shader preset and HDR brightness compensation.
+    pub shader_preset: String,
+    pub shader_intensity: u8,
+    pub shader_hdr_boost: bool,
+    pub shader_hdr_gain: u8,
+    /// Last 3 opened ROM paths (most recent first).
+    pub recent_roms: Vec<String>,
     /// Project-wide emulated audio processing policy; defaults to enabled.
     pub audio_enabled: bool,
     /// Host-side audio DSP and conditioning preferences.
@@ -74,12 +81,32 @@ pub struct Preferences {
     pub ra_enabled: bool,
     pub ra_hardcore: bool,
     pub ra_hud_notifications: bool,
+    /// Customizable emulator hotkeys (keyboard + optional gamepad buttons).
+    pub hotkey_save_state: String,
+    pub hotkey_load_state: String,
+    pub hotkey_pause: String,
+    pub hotkey_reset: String,
+    pub hotkey_fullscreen: String,
+    pub gamepad_hotkey_save_state: Option<GamepadButton>,
+    pub gamepad_hotkey_load_state: Option<GamepadButton>,
+    pub gamepad_hotkey_fast_forward: Option<GamepadButton>,
+    pub gamepad_hotkey_rewind: Option<GamepadButton>,
+    pub gamepad_hotkey_pause: Option<GamepadButton>,
+    pub gamepad_hotkey_reset: Option<GamepadButton>,
+    pub gamepad_hotkey_fullscreen: Option<GamepadButton>,
 }
 
 /// Keyboard labels accepted by the preferences parser and exposed by the GUI selectors.
 pub const KEY_BINDING_OPTIONS: [&str; 31] = [
     "↑", "↓", "←", "→", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O",
     "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "Espaço",
+];
+
+/// Keyboard labels accepted for emulator hotkeys (adds Function keys and Tab).
+pub const HOTKEY_BINDING_OPTIONS: [&str; 44] = [
+    "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Tab", "Espaço",
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S",
+    "T", "U", "V", "W", "X", "Y", "Z", "↑", "↓", "←", "→",
 ];
 
 impl Default for Preferences {
@@ -92,6 +119,11 @@ impl Default for Preferences {
             integer_scale: false,
             pixel_filter: "nearest".to_owned(),
             show_fps: true,
+            shader_preset: "none".to_owned(),
+            shader_intensity: 45,
+            shader_hdr_boost: false,
+            shader_hdr_gain: 125,
+            recent_roms: Vec::new(),
             audio_enabled: true,
             audio_volume: 85,
             audio_muted: false,
@@ -136,6 +168,18 @@ impl Default for Preferences {
             ra_enabled: true,
             ra_hardcore: false,
             ra_hud_notifications: true,
+            hotkey_save_state: "F5".to_owned(),
+            hotkey_load_state: "F7".to_owned(),
+            hotkey_pause: "P".to_owned(),
+            hotkey_reset: "F8".to_owned(),
+            hotkey_fullscreen: "F11".to_owned(),
+            gamepad_hotkey_save_state: None,
+            gamepad_hotkey_load_state: None,
+            gamepad_hotkey_fast_forward: None,
+            gamepad_hotkey_rewind: None,
+            gamepad_hotkey_pause: None,
+            gamepad_hotkey_reset: None,
+            gamepad_hotkey_fullscreen: None,
         }
     }
 }
@@ -325,6 +369,57 @@ impl Preferences {
                 preferences.ra_hardcore = value == "true";
             } else if key == "ra_hud_notifications" && matches!(value, "true" | "false") {
                 preferences.ra_hud_notifications = value == "true";
+            } else if key == "shader_preset"
+                && matches!(
+                    value,
+                    "none" | "crt_scanlines" | "crt_aperture" | "crt_shadow_mask" | "lcd_grid"
+                )
+            {
+                preferences.shader_preset = value.to_owned();
+            } else if key == "shader_intensity" {
+                if let Ok(v) = value.parse::<u8>()
+                    && (10..=100).contains(&v)
+                {
+                    preferences.shader_intensity = v;
+                }
+            } else if key == "shader_hdr_boost" && matches!(value, "true" | "false") {
+                preferences.shader_hdr_boost = value == "true";
+            } else if key == "shader_hdr_gain" {
+                if let Ok(v) = value.parse::<u8>()
+                    && (100..=160).contains(&v)
+                {
+                    preferences.shader_hdr_gain = v;
+                }
+            } else if matches!(key, "recent_rom_0" | "recent_rom_1" | "recent_rom_2")
+                && !value.is_empty()
+                && !preferences.recent_roms.iter().any(|p| p == value)
+                && preferences.recent_roms.len() < 3
+            {
+                preferences.recent_roms.push(value.to_owned());
+            } else if key == "hotkey_save_state" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_save_state = value.to_owned();
+            } else if key == "hotkey_load_state" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_load_state = value.to_owned();
+            } else if key == "hotkey_pause" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_pause = value.to_owned();
+            } else if key == "hotkey_reset" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_reset = value.to_owned();
+            } else if key == "hotkey_fullscreen" && HOTKEY_BINDING_OPTIONS.contains(&value) {
+                preferences.hotkey_fullscreen = value.to_owned();
+            } else if key == "gamepad_hotkey_save_state" {
+                preferences.gamepad_hotkey_save_state = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_load_state" {
+                preferences.gamepad_hotkey_load_state = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_fast_forward" {
+                preferences.gamepad_hotkey_fast_forward = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_rewind" {
+                preferences.gamepad_hotkey_rewind = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_pause" {
+                preferences.gamepad_hotkey_pause = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_reset" {
+                preferences.gamepad_hotkey_reset = GamepadButton::from_key(value);
+            } else if key == "gamepad_hotkey_fullscreen" {
+                preferences.gamepad_hotkey_fullscreen = GamepadButton::from_key(value);
             }
         }
         if !preferences.keyboard_bindings_valid() {
@@ -410,7 +505,72 @@ impl Preferences {
             self.ra_hardcore,
             self.ra_hud_notifications
         ));
+        contents.push_str(&format!(
+            "shader_preset={}\nshader_intensity={}\nshader_hdr_boost={}\nshader_hdr_gain={}\n",
+            self.shader_preset, self.shader_intensity, self.shader_hdr_boost, self.shader_hdr_gain
+        ));
+        for (idx, rom) in self.recent_roms.iter().take(3).enumerate() {
+            contents.push_str(&format!("recent_rom_{idx}={rom}\n"));
+        }
+        contents.push_str(&format!(
+            "hotkey_save_state={}\nhotkey_load_state={}\nhotkey_pause={}\nhotkey_reset={}\nhotkey_fullscreen={}\n",
+            self.hotkey_save_state,
+            self.hotkey_load_state,
+            self.hotkey_pause,
+            self.hotkey_reset,
+            self.hotkey_fullscreen,
+        ));
+        let gp_opt = |b: Option<GamepadButton>| b.map_or("", GamepadButton::key);
+        contents.push_str(&format!(
+            "gamepad_hotkey_save_state={}\ngamepad_hotkey_load_state={}\ngamepad_hotkey_fast_forward={}\ngamepad_hotkey_rewind={}\ngamepad_hotkey_pause={}\ngamepad_hotkey_reset={}\ngamepad_hotkey_fullscreen={}\n",
+            gp_opt(self.gamepad_hotkey_save_state),
+            gp_opt(self.gamepad_hotkey_load_state),
+            gp_opt(self.gamepad_hotkey_fast_forward),
+            gp_opt(self.gamepad_hotkey_rewind),
+            gp_opt(self.gamepad_hotkey_pause),
+            gp_opt(self.gamepad_hotkey_reset),
+            gp_opt(self.gamepad_hotkey_fullscreen),
+        ));
         fs::write(path, contents)
+    }
+
+    /// Record a ROM path in the 3-item recent history (most recent first, deduplicated).
+    pub fn push_recent_rom(&mut self, path: &str) {
+        let trimmed = path.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        self.recent_roms.retain(|existing| existing != trimmed);
+        self.recent_roms.insert(0, trimmed.to_owned());
+        self.recent_roms.truncate(3);
+    }
+
+    /// Build the live GPU post-processing shader configuration from persisted preferences.
+    pub fn shader_config(&self) -> sun_sms_presenter::ShaderConfig {
+        sun_sms_presenter::ShaderConfig {
+            preset: sun_sms_presenter::ShaderPreset::from_id(&self.shader_preset),
+            hdr_boost: self.shader_hdr_boost,
+            hdr_gain_percent: self.shader_hdr_gain,
+            intensity_percent: self.shader_intensity,
+        }
+    }
+
+    /// Reset all keyboard and gamepad emulator hotkeys to their defaults.
+    pub fn reset_hotkeys_to_defaults(&mut self) {
+        self.hotkey_save_state = "F5".to_owned();
+        self.hotkey_load_state = "F7".to_owned();
+        self.hotkey_pause = "P".to_owned();
+        self.hotkey_reset = "F8".to_owned();
+        self.hotkey_fullscreen = "F11".to_owned();
+        self.fast_forward_key = "L".to_owned();
+        self.rewind_key = "K".to_owned();
+        self.gamepad_hotkey_save_state = None;
+        self.gamepad_hotkey_load_state = None;
+        self.gamepad_hotkey_fast_forward = None;
+        self.gamepad_hotkey_rewind = None;
+        self.gamepad_hotkey_pause = None;
+        self.gamepad_hotkey_reset = None;
+        self.gamepad_hotkey_fullscreen = None;
     }
 
     /// Return the persisted mapping for a specific physical peripheral, or default if new.

@@ -26,6 +26,17 @@ pub enum CommandId {
     SetIntegerScale(bool),
     SetPixelFilter(String),
     SetShowFps(bool),
+    SetShaderPreset(String),
+    SetShaderIntensity(u8),
+    SetShaderHdrBoost(bool),
+    SetShaderHdrGain(u8),
+    SetHotkeyKey { action: String, key: String },
+    BeginHotkeyGamepadCapture(String),
+    ClearHotkeyGamepad(String),
+    CancelHotkeyGamepadCapture,
+    ResetHotkeys,
+    OpenGithubUrl,
+    OpenLicenseUrl,
     ToggleFullscreen,
     Start,
     ConsolePause,
@@ -259,6 +270,70 @@ impl CommandId {
                 .filter(|v| *v <= 3)
                 .map(Self::SetRunAheadFrames);
         }
+        if let Some(preset) = value.strip_prefix("video.shader:") {
+            return matches!(
+                preset,
+                "none" | "crt_scanlines" | "crt_aperture" | "crt_shadow_mask" | "lcd_grid"
+            )
+            .then(|| Self::SetShaderPreset(preset.to_owned()));
+        }
+        if let Some(val) = value.strip_prefix("video.shader.intensity:") {
+            return val
+                .parse::<u8>()
+                .ok()
+                .filter(|v| (10..=100).contains(v))
+                .map(Self::SetShaderIntensity);
+        }
+        if let Some(val) = value.strip_prefix("video.shader.hdr.gain:") {
+            return val
+                .parse::<u8>()
+                .ok()
+                .filter(|v| (100..=160).contains(v))
+                .map(Self::SetShaderHdrGain);
+        }
+        if let Some(rest) = value.strip_prefix("hotkey.key:") {
+            let (action, key) = rest.split_once(':')?;
+            return (matches!(
+                action,
+                "save_state"
+                    | "load_state"
+                    | "fast_forward"
+                    | "rewind"
+                    | "pause"
+                    | "reset"
+                    | "fullscreen"
+            ) && !key.is_empty())
+            .then(|| Self::SetHotkeyKey {
+                action: action.to_owned(),
+                key: key.to_owned(),
+            });
+        }
+        if let Some(action) = value.strip_prefix("hotkey.gamepad.capture:") {
+            return matches!(
+                action,
+                "save_state"
+                    | "load_state"
+                    | "fast_forward"
+                    | "rewind"
+                    | "pause"
+                    | "reset"
+                    | "fullscreen"
+            )
+            .then(|| Self::BeginHotkeyGamepadCapture(action.to_owned()));
+        }
+        if let Some(action) = value.strip_prefix("hotkey.gamepad.clear:") {
+            return matches!(
+                action,
+                "save_state"
+                    | "load_state"
+                    | "fast_forward"
+                    | "rewind"
+                    | "pause"
+                    | "reset"
+                    | "fullscreen"
+            )
+            .then(|| Self::ClearHotkeyGamepad(action.to_owned()));
+        }
 
         Some(match value {
             "media.open" => Self::OpenMedia,
@@ -283,6 +358,12 @@ impl CommandId {
             "video.integer-scale.off" => Self::SetIntegerScale(false),
             "video.filter.nearest" => Self::SetPixelFilter("nearest".to_owned()),
             "video.filter.linear" => Self::SetPixelFilter("linear".to_owned()),
+            "video.shader.hdr.on" => Self::SetShaderHdrBoost(true),
+            "video.shader.hdr.off" => Self::SetShaderHdrBoost(false),
+            "hotkey.gamepad.cancel" => Self::CancelHotkeyGamepadCapture,
+            "hotkey.reset_defaults" => Self::ResetHotkeys,
+            "help.open_github" => Self::OpenGithubUrl,
+            "help.open_license" => Self::OpenLicenseUrl,
             "view.fps.on" => Self::SetShowFps(true),
             "view.fps.off" => Self::SetShowFps(false),
             "view.fullscreen" => Self::ToggleFullscreen,

@@ -9,7 +9,7 @@
 
 use std::time::Instant;
 
-pub use sun_host_wgpu::Rgba8Frame;
+pub use sun_host_wgpu::{Rgba8Frame, ShaderConfig, ShaderPreset};
 use sun_host_wgpu::{VideoOutputError, WgpuVideoOutput};
 use sun_performance::{ProfileMetric, ProfileMode, ProfileRecorder, ProfileSnapshot};
 use sun_sms_runtime::SmsRuntimeFrame;
@@ -186,6 +186,18 @@ impl SmsWgpuPresenter {
 
     pub const fn crop_left_column(&self) -> bool {
         self.crop_left_column
+    }
+
+    pub fn set_shader_config(&mut self, config: ShaderConfig) {
+        self.output.set_shader_config(config);
+    }
+
+    pub const fn shader_config(&self) -> ShaderConfig {
+        self.output.shader_config()
+    }
+
+    pub fn presentation_extent(&self) -> (u32, u32) {
+        self.output.presentation_extent()
     }
 
     pub fn set_profile_mode(&mut self, mode: ProfileMode) {
