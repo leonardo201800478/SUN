@@ -66,9 +66,12 @@ export component ConfigurationPanel inherits Rectangle {
     in property <bool> integer-scale: false;
     in property <string> pixel-filter: "nearest";
     in property <string> shader-preset: "none";
-    in property <int> shader-intensity: 45;
+    in property <bool> shader-ntsc-filter: true;
+    in property <bool> shader-curvature: true;
+    in property <int> shader-intensity: 65;
     in property <bool> shader-hdr-boost: false;
-    in property <int> shader-hdr-gain: 125;
+    in property <int> shader-hdr-gain: 130;
+    in property <string> sync-mode: "auto";
     in property <bool> show-fps: true;
     in property <string> firmware-directory: "";
     in property <string> roms-directory: "";
@@ -113,7 +116,8 @@ export component ConfigurationPanel inherits Rectangle {
     in property <[RaAchievementRow]> ra-achievements: [];
     private property <string> ra-login-user-input: "";
     private property <string> ra-login-pass-input: "";
-    // Hotkeys (keyboard + optional gamepad)
+    // Hotkeys (keyboard modifier + key, plus gamepad combo modifier + button)
+    in property <[string]> hotkey-mod-options: ["Nenhum", "Ctrl", "Alt", "Shift"];
     in property <[string]> hotkey-key-options: [
         "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Tab", "Espaço",
         "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R",
@@ -124,6 +128,14 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> hotkey-pause: "P";
     in property <string> hotkey-reset: "F8";
     in property <string> hotkey-fullscreen: "F11";
+    in property <string> hotkey-mod-save-state: "Nenhum";
+    in property <string> hotkey-mod-load-state: "Nenhum";
+    in property <string> hotkey-mod-fast-forward: "Nenhum";
+    in property <string> hotkey-mod-rewind: "Nenhum";
+    in property <string> hotkey-mod-pause: "Nenhum";
+    in property <string> hotkey-mod-reset: "Nenhum";
+    in property <string> hotkey-mod-fullscreen: "Nenhum";
+    in property <string> hotkey-gp-modifier: "Nenhum";
     in property <string> hotkey-gp-save-state: "Nenhum";
     in property <string> hotkey-gp-load-state: "Nenhum";
     in property <string> hotkey-gp-fast-forward: "Nenhum";
@@ -193,7 +205,7 @@ export component ConfigurationPanel inherits Rectangle {
 
             section-content := VerticalLayout {
                 width: section-scroll.visible-width;
-                padding-right: 4px;
+                padding-right: 12px;
                 spacing: 8px;
                 alignment: start;
 
@@ -286,23 +298,55 @@ export component ConfigurationPanel inherits Rectangle {
                             clicked => { root.command-requested("view.fullscreen"); }
                         }
                         Rectangle { height: 1px; background: #2b4054; }
-                        Text { text: "SHADERS GPU (WGSL · SINGLE-PASS)"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
-                        Text { text: "Renderização 100% na GPU em 1 passo (inspirado no Gearsystem) — sem latência adicional na CPU."; color: #8da7bd; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "SINCRONIZAÇÃO (VRR / G-SYNC / VSYNC)"; color: #72d7a7; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Button { text: "Automático"; horizontal-stretch: 1; primary: root.sync-mode == "auto"; clicked => { root.command-requested("video.sync:auto"); } }
+                            Button { text: "VRR / G-Sync"; horizontal-stretch: 1; primary: root.sync-mode == "vrr"; clicked => { root.command-requested("video.sync:vrr"); } }
+                            Button { text: "VSync"; horizontal-stretch: 1; primary: root.sync-mode == "vsync"; clicked => { root.command-requested("video.sync:vsync"); } }
+                        }
+                        Text {
+                            text: root.sync-mode == "vrr"
+                                ? "VRR / G-Sync / FreeSync ativo: entrega imediata sincronizada ao clock exato do console (59,92 Hz NTSC / 49,70 Hz PAL) para latência mínima e zero judder em monitores VRR."
+                                : (root.sync-mode == "vsync"
+                                    ? "VSync ativo: apresentação sincronizada à taxa de atualização fixa do monitor."
+                                    : "Automático: pacing sub-nanossegundo do host orientado a eventos.");
+                            color: #8da7bd;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "SHADERS GPU (WGSL · CRT + NTSC COMPOSITE)"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
+                        Text { text: "Pipeline GPU 2-passos (YIQ NTSC Composite + reconstrução CRT Gaussiana/Máscara), sem latência na CPU."; color: #8da7bd; font-size: 10px; wrap: word-wrap; }
                         HorizontalLayout {
                             spacing: 4px;
                             Button { text: "Nenhum"; horizontal-stretch: 1; primary: root.shader-preset == "none"; clicked => { root.command-requested("video.shader:none"); } }
-                            Button { text: "Scanlines"; horizontal-stretch: 1; primary: root.shader-preset == "crt_scanlines"; clicked => { root.command-requested("video.shader:crt_scanlines"); } }
-                            Button { text: "Trinitron"; horizontal-stretch: 1; primary: root.shader-preset == "crt_aperture"; clicked => { root.command-requested("video.shader:crt_aperture"); } }
+                            Button { text: "NTSC Puro"; horizontal-stretch: 1; primary: root.shader-preset == "ntsc_composite"; clicked => { root.command-requested("video.shader:ntsc_composite"); } }
+                            Button { text: "LCD Grid v2"; horizontal-stretch: 1; primary: root.shader-preset == "lcd_grid"; clicked => { root.command-requested("video.shader:lcd_grid"); } }
                         }
                         HorizontalLayout {
                             spacing: 4px;
-                            Button { text: "Shadow Mask"; horizontal-stretch: 1; primary: root.shader-preset == "crt_shadow_mask"; clicked => { root.command-requested("video.shader:crt_shadow_mask"); } }
-                            Button { text: "LCD Grid"; horizontal-stretch: 1; primary: root.shader-preset == "lcd_grid"; clicked => { root.command-requested("video.shader:lcd_grid"); } }
+                            Button { text: "CRT Consumer"; horizontal-stretch: 1; primary: root.shader-preset == "crt_consumer"; clicked => { root.command-requested("video.shader:crt_consumer"); } }
+                            Button { text: "CRT Lottes"; horizontal-stretch: 1; primary: root.shader-preset == "crt_lottes"; clicked => { root.command-requested("video.shader:crt_lottes"); } }
+                            Button { text: "CRT Guest"; horizontal-stretch: 1; primary: root.shader-preset == "crt_guest"; clicked => { root.command-requested("video.shader:crt_guest"); } }
                         }
                         if root.shader-preset != "none": VerticalLayout {
                             spacing: 6px;
+                            if root.shader-preset == "crt_consumer" || root.shader-preset == "crt_lottes" || root.shader-preset == "crt_guest": VerticalLayout {
+                                spacing: 4px;
+                                CheckBox {
+                                    text: "Filtro NTSC Composite (YIQ · dithering + chroma bleed)";
+                                    checked: root.shader-ntsc-filter;
+                                    toggled => { root.command-requested(self.checked ? "video.shader.ntsc.on" : "video.shader.ntsc.off"); }
+                                }
+                                CheckBox {
+                                    text: "Curvatura de tubo CRT + moldura";
+                                    checked: root.shader-curvature;
+                                    toggled => { root.command-requested(self.checked ? "video.shader.curvature.on" : "video.shader.curvature.off"); }
+                                }
+                            }
                             HorizontalLayout {
-                                Text { text: "Intensidade do shader"; color: #edf4fb; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
+                                Text { text: "Intensidade scanlines / máscara"; color: #edf4fb; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
                                 Text { text: root.shader-intensity + "%"; color: #f2ad5c; font-size: 11px; font-weight: 700; vertical-alignment: center; }
                             }
                             Slider {
@@ -1125,8 +1169,8 @@ export component ConfigurationPanel inherits Rectangle {
                     VerticalLayout {
                         padding: 12px;
                         spacing: 8px;
-                        Text { text: "ATALHOS (TECLADO E CONTROLE)"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
-                        Text { text: "Personalize as teclas de atalho do teclado e atribua botões do controle (SDL3) para controlar o emulador sem sair do sofá."; color: #8da7bd; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "ATALHOS (TECLADO E CONTROLE · ATÉ 2 TECLAS)"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
+                        Text { text: "Combine Modificador + Tecla no teclado (ex.: Ctrl + F5) e defina um Botão Modificador opcional no controle (ex.: segure Select + R1 para Salvar Estado)."; color: #8da7bd; font-size: 10px; wrap: word-wrap; }
                         if root.hotkey-gp-capture-action != "": Rectangle {
                             background: #2b2314;
                             border-radius: 6px;
@@ -1152,12 +1196,36 @@ export component ConfigurationPanel inherits Rectangle {
                         }
                         Rectangle { height: 1px; background: #2b4054; }
 
+                        // Botão modificador global do controle (Combo: segurar modificador + ação)
+                        Text { text: "Modificador do Controle (Combo — segurar + ação)"; color: #72d7a7; font-size: 11px; font-weight: 700; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Button {
+                                horizontal-stretch: 1;
+                                text: root.hotkey-gp-capture-action == "modifier" ? "Aguardando botão…" : ("Segurar: " + root.hotkey-gp-modifier);
+                                primary: root.hotkey-gp-capture-action == "modifier";
+                                clicked => { root.command-requested("hotkey.gamepad.capture:modifier"); }
+                            }
+                            Button {
+                                text: "✕";
+                                width: 32px;
+                                clicked => { root.command-requested("hotkey.gamepad.clear:modifier"); }
+                            }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+
                         // Salvar Estado
                         Text { text: "Salvar Estado"; color: #edf4fb; font-size: 11px; font-weight: 700; }
                         HorizontalLayout {
                             spacing: 4px;
                             ComboBox {
-                                horizontal-stretch: 1;
+                                width: 88px;
+                                model: root.hotkey-mod-options;
+                                current-value: root.hotkey-mod-save-state;
+                                selected(v) => { root.command-requested("hotkey.mod:save_state:" + v); }
+                            }
+                            ComboBox {
+                                width: 84px;
                                 model: root.hotkey-key-options;
                                 current-value: root.hotkey-save-state;
                                 selected(v) => { root.command-requested("hotkey.key:save_state:" + v); }
@@ -1180,7 +1248,13 @@ export component ConfigurationPanel inherits Rectangle {
                         HorizontalLayout {
                             spacing: 4px;
                             ComboBox {
-                                horizontal-stretch: 1;
+                                width: 88px;
+                                model: root.hotkey-mod-options;
+                                current-value: root.hotkey-mod-load-state;
+                                selected(v) => { root.command-requested("hotkey.mod:load_state:" + v); }
+                            }
+                            ComboBox {
+                                width: 84px;
                                 model: root.hotkey-key-options;
                                 current-value: root.hotkey-load-state;
                                 selected(v) => { root.command-requested("hotkey.key:load_state:" + v); }
@@ -1203,7 +1277,13 @@ export component ConfigurationPanel inherits Rectangle {
                         HorizontalLayout {
                             spacing: 4px;
                             ComboBox {
-                                horizontal-stretch: 1;
+                                width: 88px;
+                                model: root.hotkey-mod-options;
+                                current-value: root.hotkey-mod-fast-forward;
+                                selected(v) => { root.command-requested("hotkey.mod:fast_forward:" + v); }
+                            }
+                            ComboBox {
+                                width: 84px;
                                 model: root.hotkey-key-options;
                                 current-value: root.fast-forward-key;
                                 selected(v) => { root.command-requested("hotkey.key:fast_forward:" + v); }
@@ -1226,7 +1306,13 @@ export component ConfigurationPanel inherits Rectangle {
                         HorizontalLayout {
                             spacing: 4px;
                             ComboBox {
-                                horizontal-stretch: 1;
+                                width: 88px;
+                                model: root.hotkey-mod-options;
+                                current-value: root.hotkey-mod-rewind;
+                                selected(v) => { root.command-requested("hotkey.mod:rewind:" + v); }
+                            }
+                            ComboBox {
+                                width: 84px;
                                 model: root.hotkey-key-options;
                                 current-value: root.rewind-key;
                                 selected(v) => { root.command-requested("hotkey.key:rewind:" + v); }
@@ -1249,7 +1335,13 @@ export component ConfigurationPanel inherits Rectangle {
                         HorizontalLayout {
                             spacing: 4px;
                             ComboBox {
-                                horizontal-stretch: 1;
+                                width: 88px;
+                                model: root.hotkey-mod-options;
+                                current-value: root.hotkey-mod-pause;
+                                selected(v) => { root.command-requested("hotkey.mod:pause:" + v); }
+                            }
+                            ComboBox {
+                                width: 84px;
                                 model: root.hotkey-key-options;
                                 current-value: root.hotkey-pause;
                                 selected(v) => { root.command-requested("hotkey.key:pause:" + v); }
@@ -1272,7 +1364,13 @@ export component ConfigurationPanel inherits Rectangle {
                         HorizontalLayout {
                             spacing: 4px;
                             ComboBox {
-                                horizontal-stretch: 1;
+                                width: 88px;
+                                model: root.hotkey-mod-options;
+                                current-value: root.hotkey-mod-reset;
+                                selected(v) => { root.command-requested("hotkey.mod:reset:" + v); }
+                            }
+                            ComboBox {
+                                width: 84px;
                                 model: root.hotkey-key-options;
                                 current-value: root.hotkey-reset;
                                 selected(v) => { root.command-requested("hotkey.key:reset:" + v); }
@@ -1295,7 +1393,13 @@ export component ConfigurationPanel inherits Rectangle {
                         HorizontalLayout {
                             spacing: 4px;
                             ComboBox {
-                                horizontal-stretch: 1;
+                                width: 88px;
+                                model: root.hotkey-mod-options;
+                                current-value: root.hotkey-mod-fullscreen;
+                                selected(v) => { root.command-requested("hotkey.mod:fullscreen:" + v); }
+                            }
+                            ComboBox {
+                                width: 84px;
                                 model: root.hotkey-key-options;
                                 current-value: root.hotkey-fullscreen;
                                 selected(v) => { root.command-requested("hotkey.key:fullscreen:" + v); }

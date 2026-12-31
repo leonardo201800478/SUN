@@ -65,9 +65,12 @@ export component MainWindow inherits Window {
     in-out property <bool> integer-scale: false;
     in-out property <string> pixel-filter: "nearest";
     in-out property <string> shader-preset: "none";
-    in-out property <int> shader-intensity: 45;
+    in-out property <bool> shader-ntsc-filter: true;
+    in-out property <bool> shader-curvature: true;
+    in-out property <int> shader-intensity: 65;
     in-out property <bool> shader-hdr-boost: false;
-    in-out property <int> shader-hdr-gain: 125;
+    in-out property <int> shader-hdr-gain: 130;
+    in-out property <string> sync-mode: "auto";
     in-out property <int> frame-source-height: 192;
     in-out property <string> recent-rom-0-name: "";
     in-out property <string> recent-rom-0-path: "";
@@ -80,6 +83,14 @@ export component MainWindow inherits Window {
     in-out property <string> hotkey-pause: "P";
     in-out property <string> hotkey-reset: "F8";
     in-out property <string> hotkey-fullscreen: "F11";
+    in-out property <string> hotkey-mod-save-state: "Nenhum";
+    in-out property <string> hotkey-mod-load-state: "Nenhum";
+    in-out property <string> hotkey-mod-fast-forward: "Nenhum";
+    in-out property <string> hotkey-mod-rewind: "Nenhum";
+    in-out property <string> hotkey-mod-pause: "Nenhum";
+    in-out property <string> hotkey-mod-reset: "Nenhum";
+    in-out property <string> hotkey-mod-fullscreen: "Nenhum";
+    in-out property <string> hotkey-gp-modifier: "Nenhum";
     in-out property <string> hotkey-gp-save-state: "Nenhum";
     in-out property <string> hotkey-gp-load-state: "Nenhum";
     in-out property <string> hotkey-gp-fast-forward: "Nenhum";
@@ -210,11 +221,25 @@ export component MainWindow inherits Window {
         return "";
     }
 
+    function mod-matches(name: string, mods: KeyboardModifiers) -> bool {
+        if (name == "Ctrl") { return mods.control && !mods.alt && !mods.shift && !mods.meta; }
+        if (name == "Alt") { return mods.alt && !mods.control && !mods.shift && !mods.meta; }
+        if (name == "Shift") { return mods.shift && !mods.control && !mods.alt && !mods.meta; }
+        return !mods.control && !mods.alt && !mods.shift && !mods.meta;
+    }
+
     FocusScope {
         width: 100%;
         height: 100%;
         key-pressed(event) => {
-            if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta || event.modifiers.shift) {
+            if (event.text == root.key-code(root.hotkey-save-state) && root.mod-matches(root.hotkey-mod-save-state, event.modifiers) && root.session-ready) { root.command-requested("savestate.save"); accept; }
+            else if (event.text == root.key-code(root.hotkey-load-state) && root.mod-matches(root.hotkey-mod-load-state, event.modifiers) && root.session-ready && !root.ra-hardcore) { root.command-requested("savestate.load"); accept; }
+            else if (event.text == root.key-code(root.hotkey-pause) && root.mod-matches(root.hotkey-mod-pause, event.modifiers) && root.session-ready) { root.command-requested("session.pause"); accept; }
+            else if (event.text == root.key-code(root.hotkey-reset) && root.mod-matches(root.hotkey-mod-reset, event.modifiers) && root.session-ready) { root.command-requested("session.reset"); accept; }
+            else if (event.text == root.key-code(root.hotkey-fullscreen) && root.mod-matches(root.hotkey-mod-fullscreen, event.modifiers)) { root.command-requested("view.fullscreen"); accept; }
+            else if (event.text == root.key-code(root.fast-forward-key) && root.mod-matches(root.hotkey-mod-fast-forward, event.modifiers)) { root.fast-forward-changed(true); accept; }
+            else if (event.text == root.key-code(root.rewind-key) && root.mod-matches(root.hotkey-mod-rewind, event.modifiers)) { root.rewind-changed(true); accept; }
+            else if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta || event.modifiers.shift) {
                 reject;
             } else if (event.text == root.key-code(root.input-key-up)) { root.key-pressed("up"); accept; }
             else if (event.text == root.key-code(root.input-key-down)) { root.key-pressed("down"); accept; }
@@ -222,13 +247,6 @@ export component MainWindow inherits Window {
             else if (event.text == root.key-code(root.input-key-right)) { root.key-pressed("right"); accept; }
             else if (event.text == root.key-code(root.input-key-button-1)) { root.key-pressed("button1"); accept; }
             else if (event.text == root.key-code(root.input-key-button-2)) { root.key-pressed("button2"); accept; }
-            else if (event.text == root.key-code(root.fast-forward-key)) { root.fast-forward-changed(true); accept; }
-            else if (event.text == root.key-code(root.rewind-key)) { root.rewind-changed(true); accept; }
-            else if (event.text == root.key-code(root.hotkey-save-state) && root.session-ready) { root.command-requested("savestate.save"); accept; }
-            else if (event.text == root.key-code(root.hotkey-load-state) && root.session-ready && !root.ra-hardcore) { root.command-requested("savestate.load"); accept; }
-            else if (event.text == root.key-code(root.hotkey-pause) && root.session-ready) { root.command-requested("session.pause"); accept; }
-            else if (event.text == root.key-code(root.hotkey-reset) && root.session-ready) { root.command-requested("session.reset"); accept; }
-            else if (event.text == root.key-code(root.hotkey-fullscreen)) { root.command-requested("view.fullscreen"); accept; }
             else { reject; }
         }
         key-released(event) => {
@@ -320,7 +338,7 @@ export component MainWindow inherits Window {
 
                 if !root.fullscreen: ConfigurationPanel {
                     z: 20;
-                    width: root.width >= 1440px ? 350px : (root.width >= 1120px ? 320px : 280px);
+                    width: root.width >= 1440px ? 430px : (root.width >= 1120px ? 390px : 350px);
                     vertical-stretch: 1;
                     aspect-ratio: root.aspect-ratio;
                     crop-left-column: root.crop-left-column;
@@ -328,14 +346,25 @@ export component MainWindow inherits Window {
                     integer-scale: root.integer-scale;
                     pixel-filter: root.pixel-filter;
                     shader-preset: root.shader-preset;
+                    shader-ntsc-filter: root.shader-ntsc-filter;
+                    shader-curvature: root.shader-curvature;
                     shader-intensity: root.shader-intensity;
                     shader-hdr-boost: root.shader-hdr-boost;
                     shader-hdr-gain: root.shader-hdr-gain;
+                    sync-mode: root.sync-mode;
                     hotkey-save-state: root.hotkey-save-state;
                     hotkey-load-state: root.hotkey-load-state;
                     hotkey-pause: root.hotkey-pause;
                     hotkey-reset: root.hotkey-reset;
                     hotkey-fullscreen: root.hotkey-fullscreen;
+                    hotkey-mod-save-state: root.hotkey-mod-save-state;
+                    hotkey-mod-load-state: root.hotkey-mod-load-state;
+                    hotkey-mod-fast-forward: root.hotkey-mod-fast-forward;
+                    hotkey-mod-rewind: root.hotkey-mod-rewind;
+                    hotkey-mod-pause: root.hotkey-mod-pause;
+                    hotkey-mod-reset: root.hotkey-mod-reset;
+                    hotkey-mod-fullscreen: root.hotkey-mod-fullscreen;
+                    hotkey-gp-modifier: root.hotkey-gp-modifier;
                     hotkey-gp-save-state: root.hotkey-gp-save-state;
                     hotkey-gp-load-state: root.hotkey-gp-load-state;
                     hotkey-gp-fast-forward: root.hotkey-gp-fast-forward;

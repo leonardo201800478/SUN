@@ -193,7 +193,7 @@ existing MIT grants, or replace qualified legal review.
 
 The owner confirmed that the complete SUN-CNR 1.0 text was reviewed by third parties against applicable Brazilian legal requirements and expressly approved its activation. This record reflects the owner's confirmation; the underlying third-party legal opinion is not reproduced in this repository.
 
-- **Licensor named in the operative text:** Leonardo da Silva Paiva.
+- **Licensor named in the operative text:** Leonardo Paiva.
 - **Selected venue:** Comarca de Volta Redonda, Estado do Rio de Janeiro, Brasil.
 - **Effective date:** 2026-12-15.
 - **Operative text:** [SUN-V2/LICENSE](../../LICENSE).

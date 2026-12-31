@@ -142,6 +142,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_sprite_limit_enabled(preferences.borrow().sprite_limit_enabled);
     window.set_integer_scale(preferences.borrow().integer_scale);
     window.set_pixel_filter(preferences.borrow().pixel_filter.clone().into());
+    window.set_sync_mode(preferences.borrow().sync_mode.clone().into());
     window.set_show_fps(preferences.borrow().show_fps);
     apply_audio_dsp_to_window(&window, &preferences.borrow());
     apply_enhancements_to_window(&window, &preferences.borrow());
@@ -623,6 +624,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_status_text(format!("Shader GPU aplicado ao vivo: {preset}.").into());
                 }
             }
+            CommandId::SetShaderNtscFilter(enabled) => {
+                command_preferences.borrow_mut().shader_ntsc_filter = enabled;
+                apply_shader_to_window_and_presenter(
+                    &window,
+                    &command_preferences.borrow(),
+                    &mut command_presenter.borrow_mut(),
+                );
+                let _ = command_preferences.borrow().save();
+                window.set_status_text(if enabled {
+                    "Filtro NTSC Composite (YIQ) ativado ao vivo.".into()
+                } else {
+                    "Filtro NTSC Composite (YIQ) desativado.".into()
+                });
+            }
+            CommandId::SetShaderCurvature(enabled) => {
+                command_preferences.borrow_mut().shader_curvature = enabled;
+                apply_shader_to_window_and_presenter(
+                    &window,
+                    &command_preferences.borrow(),
+                    &mut command_presenter.borrow_mut(),
+                );
+                let _ = command_preferences.borrow().save();
+            }
+            CommandId::SetSyncMode(mode) => {
+                command_preferences.borrow_mut().sync_mode = mode.clone();
+                window.set_sync_mode(mode.clone().into());
+                let _ = command_preferences.borrow().save();
+                window.set_status_text(match mode.as_str() {
+                    "vrr" => "Modo VRR / G-Sync / FreeSync ativo: entrega imediata sincronizada ao clock do console (59,92 Hz / 49,70 Hz).".into(),
+                    "vsync" => "VSync do monitor selecionado.".into(),
+                    _ => "Sincronização ajustada para Automático (pacing SUN).".into(),
+                });
+            }
             CommandId::SetShaderIntensity(val) => {
                 command_preferences.borrow_mut().shader_intensity = val;
                 apply_shader_to_window_and_presenter(
@@ -680,6 +714,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     command_controls.borrow().hotkey_capture.as_deref(),
                 );
                 window.set_status_text(format!("Atalho '{action}' alterado para '{key}'.").into());
+            }
+            CommandId::SetHotkeyModifier { action, modifier } => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    match action.as_str() {
+                        "save_state" => prefs.hotkey_mod_save_state = modifier.clone(),
+                        "load_state" => prefs.hotkey_mod_load_state = modifier.clone(),
+                        "fast_forward" => prefs.hotkey_mod_fast_forward = modifier.clone(),
+                        "rewind" => prefs.hotkey_mod_rewind = modifier.clone(),
+                        "pause" => prefs.hotkey_mod_pause = modifier.clone(),
+                        "reset" => prefs.hotkey_mod_reset = modifier.clone(),
+                        "fullscreen" => prefs.hotkey_mod_fullscreen = modifier.clone(),
+                        _ => {}
+                    }
+                    let _ = prefs.save();
+                }
+                apply_hotkeys_to_window(
+                    &window,
+                    &command_preferences.borrow(),
+                    command_controls.borrow().hotkey_capture.as_deref(),
+                );
+                window.set_status_text(
+                    format!("Modificador de '{action}' alterado para '{modifier}'.").into(),
+                );
             }
             CommandId::BeginHotkeyGamepadCapture(action) => {
                 {
@@ -2739,6 +2797,7 @@ fn poll_sdl3_controls_tick(
         let dz = prefs
             .gamepad_mapping_for_profile(&hotkey_dev.profile_key())
             .deadzone_percent;
+        let hk_modifier = prefs.gamepad_hotkey_modifier;
         let hk_buttons = [
             prefs.gamepad_hotkey_save_state,
             prefs.gamepad_hotkey_load_state,
@@ -2752,8 +2811,10 @@ fn poll_sdl3_controls_tick(
         drop(prefs);
 
         if let Some(snap) = sdl.snapshot(hotkey_dev.id, dz) {
-            let now: [bool; 7] =
-                std::array::from_fn(|i| hk_buttons[i].is_some_and(|b| snap.is_pressed(b)));
+            let mod_active = hk_modifier.is_none_or(|m| snap.is_pressed(m));
+            let now: [bool; 7] = std::array::from_fn(|i| {
+                mod_active && hk_buttons[i].is_some_and(|b| snap.is_pressed(b))
+            });
             let prev = controls.last_gp_hotkeys;
             controls.last_gp_hotkeys = now;
 
@@ -2788,6 +2849,8 @@ fn apply_shader_to_window_and_presenter(
     presenter: &mut WgpuFramePresenter,
 ) {
     window.set_shader_preset(preferences.shader_preset.clone().into());
+    window.set_shader_ntsc_filter(preferences.shader_ntsc_filter);
+    window.set_shader_curvature(preferences.shader_curvature);
     window.set_shader_intensity(i32::from(preferences.shader_intensity));
     window.set_shader_hdr_boost(preferences.shader_hdr_boost);
     window.set_shader_hdr_gain(i32::from(preferences.shader_hdr_gain));
@@ -2831,6 +2894,14 @@ fn apply_hotkeys_to_window(
     window.set_hotkey_pause(preferences.hotkey_pause.clone().into());
     window.set_hotkey_reset(preferences.hotkey_reset.clone().into());
     window.set_hotkey_fullscreen(preferences.hotkey_fullscreen.clone().into());
+    window.set_hotkey_mod_save_state(preferences.hotkey_mod_save_state.clone().into());
+    window.set_hotkey_mod_load_state(preferences.hotkey_mod_load_state.clone().into());
+    window.set_hotkey_mod_fast_forward(preferences.hotkey_mod_fast_forward.clone().into());
+    window.set_hotkey_mod_rewind(preferences.hotkey_mod_rewind.clone().into());
+    window.set_hotkey_mod_pause(preferences.hotkey_mod_pause.clone().into());
+    window.set_hotkey_mod_reset(preferences.hotkey_mod_reset.clone().into());
+    window.set_hotkey_mod_fullscreen(preferences.hotkey_mod_fullscreen.clone().into());
+    window.set_hotkey_gp_modifier(label(preferences.gamepad_hotkey_modifier).into());
     window.set_hotkey_gp_save_state(label(preferences.gamepad_hotkey_save_state).into());
     window.set_hotkey_gp_load_state(label(preferences.gamepad_hotkey_load_state).into());
     window.set_hotkey_gp_fast_forward(label(preferences.gamepad_hotkey_fast_forward).into());
@@ -2843,6 +2914,7 @@ fn apply_hotkeys_to_window(
 
 fn set_gamepad_hotkey(preferences: &mut Preferences, action: &str, button: Option<GamepadButton>) {
     match action {
+        "modifier" => preferences.gamepad_hotkey_modifier = button,
         "save_state" => preferences.gamepad_hotkey_save_state = button,
         "load_state" => preferences.gamepad_hotkey_load_state = button,
         "fast_forward" => preferences.gamepad_hotkey_fast_forward = button,
