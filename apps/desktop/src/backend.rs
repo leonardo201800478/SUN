@@ -836,7 +836,7 @@ fn run_sg1000_worker(
                     }
                 }
                 Ok(WorkerCommand::ConsolePause) => {
-                    // SG-1000 hardware has no console PAUSE (NMI) button.
+                    session.request_console_pause();
                 }
                 Ok(WorkerCommand::SetControllerInput(input)) => {
                     session.set_controller_input(input);

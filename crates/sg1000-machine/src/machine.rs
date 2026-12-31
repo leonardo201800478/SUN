@@ -349,6 +349,13 @@ impl Sg1000Machine {
         self.controller_input = input;
     }
 
+    /// Latch one SG-1000 console PAUSE press as an NMI edge at the current CHRONOS boundary.
+    pub fn request_console_pause(&mut self) {
+        let irq = self.vdp.irq_line_asserted();
+        self.bridge.set_interrupt_lines(irq, true);
+        self.bridge.set_interrupt_lines(irq, false);
+    }
+
     pub fn snapshot(&self) -> Sg1000SnapshotV1 {
         Sg1000SnapshotV1 {
             bridge: self.bridge.snapshot(),

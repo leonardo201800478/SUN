@@ -73,6 +73,11 @@ impl Sg1000Session {
         self.machine.set_controller_input(input);
     }
 
+    /// Trigger the SG-1000 console PAUSE button (NMI edge at the current CHRONOS boundary).
+    pub fn request_console_pause(&mut self) {
+        self.machine.request_console_pause();
+    }
+
     pub fn system_ram(&self) -> &[u8] {
         self.machine.system_ram()
     }

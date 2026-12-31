@@ -756,7 +756,7 @@ export component ConfigurationPanel inherits Rectangle {
                                 clicked => { root.command-requested("controls.capture:" + root.controls-active-player + ":button2"); }
                             }
                         }
-                        if !root.is-sg1000: HorizontalLayout {
+                        HorizontalLayout {
                             Text { text: "PAUSE (NMI)"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
                             Button {
                                 width: 155px;
