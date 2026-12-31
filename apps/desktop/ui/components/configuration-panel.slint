@@ -29,6 +29,17 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> diagnostic-operation: "";
     in property <string> diagnostic-chronos: "";
     in property <string> telemetry-text: "";
+    // Observability & Logging controls (Diagnostics tab)
+    in property <string> monitoring-level: "basic";
+    in property <string> logs-directory: "";
+    in property <string> logs-worker-state: "Ativo (RAM)";
+    in property <string> logs-ram-summary: "0 / 1024 eventos em RAM";
+    in property <int> logs-dropped-count: 0;
+    in property <int> logs-file-count: 0;
+    in property <string> logs-last-persisted: "Nenhum log persistido ainda";
+    in property <string> logs-last-error: "";
+    in property <bool> logs-clear-confirm-open: false;
+    in property <string> logs-action-feedback: "";
     in property <string> audio-status: "Saída de áudio não conectada";
     in property <bool> audio-enabled: true;
     in property <int> audio-volume: 85;
@@ -1567,6 +1578,101 @@ export component ConfigurationPanel inherits Rectangle {
             if root.active-section == "diagnostics": VerticalLayout {
                 width: 100%;
                 spacing: 8px;
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "NÍVEL DE MONITORAMENTO"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "Total"; primary: root.monitoring-level == "full"; horizontal-stretch: 1; clicked => { root.command-requested("diagnostics.level:full"); } }
+                            Button { text: "Básico"; primary: root.monitoring-level == "basic"; horizontal-stretch: 1; clicked => { root.command-requested("diagnostics.level:basic"); } }
+                            Button { text: "Zero"; primary: root.monitoring-level == "zero"; horizontal-stretch: 1; clicked => { root.command-requested("diagnostics.level:zero"); } }
+                        }
+                        Text {
+                            text: root.monitoring-level == "full"
+                                ? "Monitoramento total: coleta detalhada em RAM de subsistemas, métricas e eventos para investigação técnica, persistida no encerramento."
+                                : (root.monitoring-level == "zero"
+                                    ? "Zero monitoramento: sem coleta operacional nem métricas periódicas. Somente um panic fatal gera relatório de emergência."
+                                    : "Monitoramento básico (padrão): ciclo de vida, avisos, falhas, recuperações e resumos moderados em RAM, persistidos ao encerrar.");
+                            color: #9fb1c2;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "ARMAZENAMENTO DE LOGS"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text {
+                            text: root.logs-directory == "" ? "Pasta padrão do SUN" : root.logs-directory;
+                            color: #edf4fb;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "Selecionar pasta…"; horizontal-stretch: 1; clicked => { root.command-requested("diagnostics.logs.choose"); } }
+                            Button { text: "Padrão"; clicked => { root.command-requested("diagnostics.logs.reset"); } }
+                            Button { text: "Abrir pasta"; clicked => { root.command-requested("diagnostics.logs.open"); } }
+                        }
+                        if !root.logs-clear-confirm-open: Button {
+                            text: "Limpar todos os logs (" + root.logs-file-count + " arquivo(s) do SUN)";
+                            enabled: root.logs-file-count > 0;
+                            clicked => { root.command-requested("diagnostics.logs.clear-request"); }
+                        }
+                        if root.logs-clear-confirm-open: Rectangle {
+                            background: #332015;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: #f2ad5c;
+                            VerticalLayout {
+                                padding: 8px;
+                                spacing: 6px;
+                                Text {
+                                    text: "Remover " + root.logs-file-count + " arquivo(s) de log do SUN? Arquivos externos e o log da sessão ativa nunca serão removidos.";
+                                    color: #f3d5b5;
+                                    font-size: 10px;
+                                    wrap: word-wrap;
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Button { text: "Confirmar limpeza"; primary: true; horizontal-stretch: 1; clicked => { root.command-requested("diagnostics.logs.clear-confirm"); } }
+                                    Button { text: "Cancelar"; horizontal-stretch: 1; clicked => { root.command-requested("diagnostics.logs.clear-cancel"); } }
+                                }
+                            }
+                        }
+                        if root.logs-action-feedback != "": Text {
+                            text: root.logs-action-feedback;
+                            color: #78d7bd;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+                        Text { text: "ESTADO OPERACIONAL DO LOGGING"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: "Worker: " + root.logs-worker-state; color: #72d7a7; font-size: 10px; font-weight: 700; }
+                        Text { text: "Memória RAM: " + root.logs-ram-summary + " · Descartados: " + root.logs-dropped-count; color: #9fc5e8; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Último log persistido: " + root.logs-last-persisted; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        if root.logs-last-error != "": Text { text: "Erro de persistência: " + root.logs-last-error; color: #f08c7d; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+
                 Rectangle {
                     background: #152333;
                     border-radius: 8px;

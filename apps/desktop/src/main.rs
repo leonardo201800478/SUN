@@ -48,7 +48,10 @@ use sun_sms_runtime::{
     ProfileMetric, ProfileSnapshot, SmsControllerInput, SmsMachinePerformanceCounters,
     SmsRuntimeCompletedFrame, SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
 };
-use telemetry::{ObservabilityConfig, OperationalLog};
+use telemetry::{
+    LogManager, LogRetentionLimits, LogSeverity, LogSubsystem, MonitoringLevel,
+    ObservabilityConfig, clear_sun_log_files, count_sun_log_files, effective_log_directory,
+};
 use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
@@ -59,9 +62,23 @@ thread_local! {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let observability_config = ObservabilityConfig::from_env();
-    let operational_log = Rc::new(RefCell::new(OperationalLog::open().ok()));
     ensure_default_directories()?;
     let preferences = Rc::new(RefCell::new(Preferences::load()));
+    let initial_log_level =
+        MonitoringLevel::from_key(&preferences.borrow().monitoring_level).unwrap_or_default();
+    let initial_log_dir = effective_log_directory(&preferences.borrow().logs_directory)?;
+    let operational_log = Rc::new(RefCell::new(
+        LogManager::start(
+            initial_log_dir,
+            initial_log_level,
+            env!("CARGO_PKG_VERSION"),
+            LogRetentionLimits::default(),
+        )
+        .ok(),
+    ));
+    if let Some(log) = operational_log.borrow().as_ref() {
+        log.install_panic_hook();
+    }
     let requested_graphics_mode = preferences.borrow().graphics_mode.clone();
     let graphics_backend = match select_graphics_backend(&requested_graphics_mode) {
         Ok(selection) => selection,
@@ -192,9 +209,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let log_path = operational_log
         .borrow()
         .as_ref()
-        .map(|log| log.path().display().to_string())
+        .map(|log| log.directory().display().to_string())
         .unwrap_or_else(|| "indisponível".to_owned());
-    window.set_backend_status(format!("{} · log: {}", backend.status(), log_path).into());
+    window.set_backend_status(format!("{} · logs: {}", backend.status(), log_path).into());
+    if let Some(log) = operational_log.borrow().as_ref() {
+        log.record(
+            LogSeverity::Info,
+            LogSubsystem::Video,
+            "HOST",
+            None,
+            None,
+            "RENDERER_INIT",
+            format!("Renderer gráfico inicializado: {graphics_backend}"),
+            format!("requested={requested_graphics_mode}"),
+        );
+        sync_diagnostics_log_ui(&window, log);
+    }
     window.set_session_ready(backend.sms_session);
     window.set_status_text(
         "Interface pronta. Selecione uma ROM SMS; a sessão só será marcada como pronta após a confirmação do worker."
@@ -214,6 +244,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let command_ra = Rc::clone(&ra_state);
     let command_firmware_entries = Arc::clone(&firmware_entries);
     let command_firmware_generation = Arc::clone(&firmware_scan_generation);
+    let command_log = Rc::clone(&operational_log);
     window.on_command_requested(move |raw_command| {
         let Some(window) = weak_window.upgrade() else {
             return;
@@ -1907,6 +1938,211 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     worker.set_ra_evaluator(None);
                 }
             }
+            CommandId::SetMonitoringLevel(level_key) => {
+                if let Some(level) = MonitoringLevel::from_key(&level_key) {
+                    {
+                        let mut prefs = command_preferences.borrow_mut();
+                        prefs.monitoring_level = level.as_key().to_owned();
+                        let _ = prefs.save();
+                    }
+                    if let Some(log) = command_log.borrow().as_ref() {
+                        log.set_level(level);
+                        log.record(
+                            LogSeverity::Info,
+                            LogSubsystem::Observability,
+                            "HOST",
+                            None,
+                            None,
+                            "MONITORING_LEVEL_CHANGED",
+                            format!("Nível de monitoramento alterado para {}", level.label()),
+                            format!("level={}", level.as_key()),
+                        );
+                        sync_diagnostics_log_ui(&window, log);
+                    }
+                    window.set_monitoring_level(level.as_key().into());
+                    window.set_logs_action_feedback(
+                        format!("Nível ativo: {}.", level.label()).into(),
+                    );
+                }
+            }
+            CommandId::ChooseLogsDirectory => {
+                let current_dir = command_log
+                    .borrow()
+                    .as_ref()
+                    .map(|log| log.directory())
+                    .unwrap_or_default();
+                let mut dialog = FileDialog::new();
+                if current_dir.is_dir() {
+                    dialog = dialog.set_directory(&current_dir);
+                }
+                if let Some(selected) = dialog.pick_folder() {
+                    let result = if let Some(log) = command_log.borrow().as_ref() {
+                        log.set_directory(selected.clone())
+                    } else {
+                        telemetry::validate_log_directory(&selected)
+                    };
+                    match result {
+                        Ok(()) => {
+                            {
+                                let mut prefs = command_preferences.borrow_mut();
+                                prefs.logs_directory = selected.display().to_string();
+                                let _ = prefs.save();
+                            }
+                            if let Some(log) = command_log.borrow().as_ref() {
+                                log.record(
+                                    LogSeverity::Info,
+                                    LogSubsystem::Observability,
+                                    "HOST",
+                                    None,
+                                    None,
+                                    "LOGS_DIR_CHANGED",
+                                    "Pasta de logs alterada sem interromper a sessão.",
+                                    format!("dir={}", selected.display()),
+                                );
+                                sync_diagnostics_log_ui(&window, log);
+                            }
+                            window.set_logs_action_feedback(
+                                format!(
+                                    "Pasta de logs atualizada: {}",
+                                    selected.display()
+                                )
+                                .into(),
+                            );
+                        }
+                        Err(error) => {
+                            window.set_logs_action_feedback(
+                                format!("Erro de permissão/escrita na pasta: {error}").into(),
+                            );
+                        }
+                    }
+                }
+            }
+            CommandId::ResetLogsDirectory => {
+                match effective_log_directory("") {
+                    Ok(default_dir) => {
+                        let result = if let Some(log) = command_log.borrow().as_ref() {
+                            log.set_directory(default_dir.clone())
+                        } else {
+                            telemetry::validate_log_directory(&default_dir)
+                        };
+                        match result {
+                            Ok(()) => {
+                                {
+                                    let mut prefs = command_preferences.borrow_mut();
+                                    prefs.logs_directory.clear();
+                                    let _ = prefs.save();
+                                }
+                                if let Some(log) = command_log.borrow().as_ref() {
+                                    sync_diagnostics_log_ui(&window, log);
+                                }
+                                window.set_logs_action_feedback(
+                                    format!(
+                                        "Pasta padrão restaurada: {}",
+                                        default_dir.display()
+                                    )
+                                    .into(),
+                                );
+                            }
+                            Err(error) => {
+                                window.set_logs_action_feedback(
+                                    format!("Falha ao restaurar pasta padrão: {error}").into(),
+                                );
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        window.set_logs_action_feedback(
+                            format!("Falha ao resolver pasta padrão: {error}").into(),
+                        );
+                    }
+                }
+            }
+            CommandId::OpenLogsDirectory => {
+                let dir = command_log
+                    .borrow()
+                    .as_ref()
+                    .map(|log| log.directory())
+                    .or_else(|| effective_log_directory(&command_preferences.borrow().logs_directory).ok());
+                if let Some(dir) = dir {
+                    let _ = std::fs::create_dir_all(&dir);
+                    #[cfg(target_os = "windows")]
+                    let open_result = std::process::Command::new("explorer").arg(&dir).spawn();
+                    #[cfg(target_os = "macos")]
+                    let open_result = std::process::Command::new("open").arg(&dir).spawn();
+                    #[cfg(all(unix, not(target_os = "macos")))]
+                    let open_result = std::process::Command::new("xdg-open").arg(&dir).spawn();
+                    match open_result {
+                        Ok(_) => {
+                            window.set_logs_action_feedback(
+                                format!("Pasta aberta: {}", dir.display()).into(),
+                            );
+                        }
+                        Err(error) => {
+                            window.set_logs_action_feedback(
+                                format!("Não foi possível abrir a pasta: {error}").into(),
+                            );
+                        }
+                    }
+                }
+            }
+            CommandId::RequestClearLogs => {
+                if let Some(log) = command_log.borrow().as_ref() {
+                    let count = count_sun_log_files(&log.directory()).unwrap_or(0);
+                    window.set_logs_file_count(count as i32);
+                    window.set_logs_clear_confirm_open(true);
+                    window.set_logs_action_feedback(
+                        format!(
+                            "Confirme a remoção de {count} arquivo(s) de log do SUN."
+                        )
+                        .into(),
+                    );
+                }
+            }
+            CommandId::CancelClearLogs => {
+                window.set_logs_clear_confirm_open(false);
+                window.set_logs_action_feedback("Limpeza cancelada.".into());
+            }
+            CommandId::ConfirmClearLogs => {
+                window.set_logs_clear_confirm_open(false);
+                if let Some(log) = command_log.borrow().as_ref() {
+                    let dir = log.directory();
+                    let active_file = log.status_snapshot().last_persisted_path;
+                    match clear_sun_log_files(&dir, active_file.as_deref()) {
+                        Ok(report) => {
+                            log.record(
+                                LogSeverity::Info,
+                                LogSubsystem::Observability,
+                                "HOST",
+                                None,
+                                None,
+                                "LOGS_CLEARED",
+                                format!(
+                                    "Limpeza de logs concluída: {} removido(s), {} preservado(s), {} erro(s).",
+                                    report.removed,
+                                    report.skipped_active + report.skipped_external,
+                                    report.errors
+                                ),
+                                format!("dir={}", dir.display()),
+                            );
+                            sync_diagnostics_log_ui(&window, log);
+                            window.set_logs_action_feedback(
+                                format!(
+                                    "Removidos: {} · preservados: {} · falhas: {}.",
+                                    report.removed,
+                                    report.skipped_active + report.skipped_external,
+                                    report.errors
+                                )
+                                .into(),
+                            );
+                        }
+                        Err(error) => {
+                            window.set_logs_action_feedback(
+                                format!("Falha ao limpar logs: {error}").into(),
+                            );
+                        }
+                    }
+                }
+            }
 
         }
     });
@@ -2158,7 +2394,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let log_path = poll_log
                         .borrow()
                         .as_ref()
-                        .map(|log| log.path().display().to_string())
+                        .map(|log| log.directory().display().to_string())
                         .unwrap_or_else(|| "indisponível".to_owned());
                     let audio_disabled = message.contains("processamento de áudio totalmente desativado");
                     window.set_audio_status(if audio_disabled {
@@ -2166,21 +2402,57 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     } else {
                         "PSG/WASAPI conectado".into()
                     });
+                    let active_machine = if window.get_is_game_gear() {
+                        "GAMEGEAR"
+                    } else if window.get_is_sg1000() {
+                        "SG1000"
+                    } else {
+                        "SMS"
+                    };
                     if startup {
-                        if let Some(log) = poll_log.borrow_mut().as_mut() {
-                            let _ = log.write_line(&format!(
-                                "SUN V2 | SMS | SOFTWARE_PROFILE=SMS1_NTSC_JAPAN | PHYSICAL_IDENTITY=UNKNOWN | RUNNING | Z80=active | VDP=software raster Mode4 | PSG=SN76489 | CHRONOS=serial | PRESENT=WGPU30 | AUDIO={} | OBSERVABILITY={} | INTERVAL_MS={} | BACKEND_BUDGET_US={} | LOG={}",
-                                if audio_disabled { "DISABLED" } else { "WASAPI" },
-                                poll_config.mode_label(),
-                                poll_config.interval.as_millis(),
-                                poll_config.frame_budget.as_micros(),
-                                log_path,
-                            ));
+                        if let Some(log) = poll_log.borrow().as_ref() {
+                            log.update_session_context(
+                                1,
+                                active_machine,
+                                window.get_rom_path().as_str(),
+                                0,
+                            );
+                            if log.level() != MonitoringLevel::Zero {
+                                log.record(
+                                    LogSeverity::Info,
+                                    LogSubsystem::Session,
+                                    active_machine,
+                                    Some(0),
+                                    Some(0),
+                                    "SESSION_START",
+                                    format!(
+                                        "Sessão iniciada ({active_machine}) · {message}"
+                                    ),
+                                    format!(
+                                        "audio={} observability={} interval_ms={} budget_us={} dir={}",
+                                        if audio_disabled { "DISABLED" } else { "WASAPI" },
+                                        poll_config.mode_label(),
+                                        poll_config.interval.as_millis(),
+                                        poll_config.frame_budget.as_micros(),
+                                        log_path,
+                                    ),
+                                );
+                            }
+                            sync_diagnostics_log_ui(&window, log);
                         }
-                    } else if let Some(log) = poll_log.borrow_mut().as_mut() {
-                        let _ = log.write_line(&format!("WORKER STATUS: {message}"));
+                    } else if let Some(log) = poll_log.borrow().as_ref() {
+                        log.record(
+                            LogSeverity::Info,
+                            LogSubsystem::Session,
+                            active_machine,
+                            None,
+                            None,
+                            "WORKER_STATUS",
+                            message.clone(),
+                            "",
+                        );
                     }
-                    window.set_backend_status(format!("{message} · log: {log_path}").into());
+                    window.set_backend_status(format!("{message} · logs: {log_path}").into());
                 }
                 WorkerStatus::ResetComplete => {
                     poll_presenter.borrow_mut().reset_profile();
@@ -2192,12 +2464,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         latest_profile: presenter_profile,
                         ..GuiTelemetry::default()
                     };
-                    if let Some(log) = poll_log.borrow_mut().as_mut() {
-                        let _ = log.write_line(
+                    if let Some(log) = poll_log.borrow().as_ref() {
+                        log.record(
+                            LogSeverity::Info,
+                            LogSubsystem::Session,
+                            "SESSION",
+                            Some(0),
+                            Some(0),
+                            "SESSION_RESET",
                             "SESSION RESET | counters and profile interval restarted",
+                            "",
                         );
                     }
-                    window.set_backend_status("Sessão SMS1 reiniciada.".into());
+                    window.set_backend_status("Sessão reiniciada.".into());
                     window.set_diagnostic_error("".into());
                     window.set_diagnostic_pc("".into());
                     window.set_diagnostic_operation("".into());
@@ -2207,8 +2486,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
                 WorkerStatus::InitFailed(diagnostic) => {
-                    if let Some(log) = poll_log.borrow_mut().as_mut() {
-                        let _ = log.write_line(&format!("INIT FAILED: {}", diagnostic.summary()));
+                    if let Some(log) = poll_log.borrow().as_ref() {
+                        log.record(
+                            LogSeverity::Error,
+                            LogSubsystem::Session,
+                            "SESSION",
+                            None,
+                            None,
+                            "INIT_FAILED",
+                            diagnostic.summary(),
+                            format!("kind={}", diagnostic.error_kind),
+                        );
+                        sync_diagnostics_log_ui(&window, log);
                     }
                     window.set_session_ready(false);
                     window.set_can_start(false);
@@ -2221,11 +2510,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 WorkerStatus::Stopped(diagnostic)
                 | WorkerStatus::RuntimeError(diagnostic)
                 | WorkerStatus::AudioError(diagnostic) => {
-                    if let Some(log) = poll_log.borrow_mut().as_mut() {
-                        let _ = log.write_line(&format!(
-                            "RUNTIME STATUS: {}",
-                            diagnostic.summary()
-                        ));
+                    if let Some(log) = poll_log.borrow().as_ref() {
+                        let subsystem = if diagnostic.error_kind.contains("Audio") {
+                            LogSubsystem::Audio
+                        } else {
+                            LogSubsystem::Session
+                        };
+                        let severity = if diagnostic.error_kind == "Stopped" {
+                            LogSeverity::Info
+                        } else {
+                            LogSeverity::Warn
+                        };
+                        log.record(
+                            severity,
+                            subsystem,
+                            "SESSION",
+                            None,
+                            None,
+                            "RUNTIME_STATUS",
+                            diagnostic.summary(),
+                            format!("kind={}", diagnostic.error_kind),
+                        );
+                        sync_diagnostics_log_ui(&window, log);
                     }
                     // The session still exists but is paused; keep Stop/Reset available.
                     window.set_session_ready(true);
@@ -2262,34 +2568,47 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             {
                 let mut telemetry = poll_telemetry.borrow_mut();
                 if telemetry.session_started {
-                    if let Some(log) = poll_log.borrow_mut().as_mut() {
-                        let _ = log.write_line(&format!(
-                            "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | endpoint written={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
-                            telemetry.frames_submitted_to_presenter,
-                            telemetry.presenter_submission_failures,
-                            telemetry.deadline_misses,
-                            telemetry.latest_runtime.frames_completed,
-                            telemetry.latest_machine.z80_instructions_completed,
-                            telemetry.latest_machine.chronos_clock_cycles_advanced,
-                            telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
-                            telemetry
-                                .latest_backend_frame_time_ns
-                                .map(|value| value as f64 / 1_000_000.0),
-                            telemetry
-                                .latest_integrated_frame_time_ns
-                                .map(|value| value as f64 / 1_000_000.0),
-                            telemetry.latest_audio.pcm_frames_delivered,
-                            telemetry.latest_audio.pcm_frames_dropped,
-                            telemetry.latest_sink.rendered_frames,
-                            telemetry.latest_sink.status,
-                            telemetry.latest_sink.underrun_frames,
-                            telemetry.latest_sink.overflow_frames,
-                            telemetry.latest_sink.queued_frames,
-                            metric_summary(
-                        &telemetry.latest_profile,
-                        ProfileMetric::IntegratedMachineFrame,
-                    ),
-                        ));
+                    if let Some(log) = poll_log.borrow().as_ref() {
+                        if log.level() != MonitoringLevel::Zero {
+                            let summary = format!(
+                                "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | endpoint written={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
+                                telemetry.frames_submitted_to_presenter,
+                                telemetry.presenter_submission_failures,
+                                telemetry.deadline_misses,
+                                telemetry.latest_runtime.frames_completed,
+                                telemetry.latest_machine.z80_instructions_completed,
+                                telemetry.latest_machine.chronos_clock_cycles_advanced,
+                                telemetry.latest_emulation_time.as_secs_f64() * 1_000.0,
+                                telemetry
+                                    .latest_backend_frame_time_ns
+                                    .map(|value| value as f64 / 1_000_000.0),
+                                telemetry
+                                    .latest_integrated_frame_time_ns
+                                    .map(|value| value as f64 / 1_000_000.0),
+                                telemetry.latest_audio.pcm_frames_delivered,
+                                telemetry.latest_audio.pcm_frames_dropped,
+                                telemetry.latest_sink.rendered_frames,
+                                telemetry.latest_sink.status,
+                                telemetry.latest_sink.underrun_frames,
+                                telemetry.latest_sink.overflow_frames,
+                                telemetry.latest_sink.queued_frames,
+                                metric_summary(
+                                    &telemetry.latest_profile,
+                                    ProfileMetric::IntegratedMachineFrame,
+                                ),
+                            );
+                            log.record(
+                                LogSeverity::Info,
+                                LogSubsystem::Session,
+                                "SESSION",
+                                Some(telemetry.latest_runtime.frames_completed),
+                                Some(telemetry.latest_machine.chronos_clock_cycles_advanced),
+                                "SESSION_FINAL",
+                                summary,
+                                "",
+                            );
+                        }
+                        sync_diagnostics_log_ui(&window, log);
                     }
                     telemetry.session_started = false;
                     telemetry.last_reported_at = None;
@@ -2323,8 +2642,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let mut telemetry = gui_telemetry.borrow_mut();
         if telemetry.session_started {
-            if let Some(log) = operational_log.borrow_mut().as_mut() {
-                let _ = log.write_line(&format!(
+            if let Some(log) = operational_log.borrow().as_ref()
+                && log.level() != MonitoringLevel::Zero
+            {
+                let summary = format!(
                     "SESSION FINAL | submitted={} | display_presented=N/A | presenter_submission_failures={} | deadline_misses={} | machine_frames={} | Z80 instructions={} | CHRONOS cycles={} | last_worker_slice_ms={:.2} | backend_frame_ms={:?} | integrated_frame_ms={:?} | PCM accepted/dropped={}/{} | endpoint written={} | sink_status={:?} underruns={} overflows={} queue={} | integrated profile={}",
                     telemetry.frames_submitted_to_presenter,
                     telemetry.presenter_submission_failures,
@@ -2350,7 +2671,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         &telemetry.latest_profile,
                         ProfileMetric::IntegratedMachineFrame,
                     ),
-                ));
+                );
+                log.record(
+                    LogSeverity::Info,
+                    LogSubsystem::Session,
+                    "SESSION",
+                    Some(telemetry.latest_runtime.frames_completed),
+                    Some(telemetry.latest_machine.chronos_clock_cycles_advanced),
+                    "SESSION_FINAL",
+                    summary,
+                    "",
+                );
             }
             telemetry.session_started = false;
         }
@@ -3391,7 +3722,7 @@ fn present_desktop_frame_packet(
     packet: backend::DesktopFramePacket,
     presenter: &Rc<RefCell<WgpuFramePresenter>>,
     gui_telemetry: &Rc<RefCell<GuiTelemetry>>,
-    operational_log: &Rc<RefCell<Option<OperationalLog>>>,
+    operational_log: &Rc<RefCell<Option<LogManager>>>,
     config: ObservabilityConfig,
 ) {
     let mut telemetry = gui_telemetry.borrow_mut();
@@ -3522,25 +3853,61 @@ fn present_desktop_frame_packet(
             let deadline_delta = telemetry
                 .deadline_misses
                 .saturating_sub(telemetry.previous_deadline_misses);
-            let summary = operational_summary(OperationalSummaryInput {
-                config,
-                elapsed: interval,
-                profile: &profile_delta,
-                machine: machine_delta,
-                runtime: runtime_delta,
-                audio: audio_delta,
-                sink: sink_delta,
-                chronos_ticks: packet.chronos_ticks,
-                pending_psg_samples: packet.pending_psg_samples,
-                pending_bus_transaction: packet.pending_bus_transaction,
-                produced_frames: produced_delta,
-                submitted_frames: submitted_delta,
-                dropped_frames: dropped_delta,
-                deadline_misses: telemetry.deadline_misses,
-                interval_deadline_misses: deadline_delta,
-            });
-            if let Some(log) = operational_log.borrow_mut().as_mut() {
-                let _ = log.write_line(&summary);
+            if let Some(log) = operational_log.borrow().as_ref() {
+                let active_machine = if window.get_is_game_gear() {
+                    "GAMEGEAR"
+                } else if window.get_is_sg1000() {
+                    "SG1000"
+                } else {
+                    "SMS"
+                };
+                log.update_session_context(
+                    1,
+                    active_machine,
+                    window.get_rom_path().as_str(),
+                    packet.produced_frames,
+                );
+                let level = log.level();
+                if level != MonitoringLevel::Zero {
+                    let severity = if sink_delta.underrun_frames > 0 || deadline_delta > 0 {
+                        LogSeverity::Warn
+                    } else if level == MonitoringLevel::Full {
+                        LogSeverity::Debug
+                    } else {
+                        LogSeverity::Info
+                    };
+                    let summary = operational_summary(OperationalSummaryInput {
+                        config,
+                        elapsed: interval,
+                        profile: &profile_delta,
+                        machine: machine_delta,
+                        runtime: runtime_delta,
+                        audio: audio_delta,
+                        sink: sink_delta,
+                        chronos_ticks: packet.chronos_ticks,
+                        pending_psg_samples: packet.pending_psg_samples,
+                        pending_bus_transaction: packet.pending_bus_transaction,
+                        produced_frames: produced_delta,
+                        submitted_frames: submitted_delta,
+                        dropped_frames: dropped_delta,
+                        deadline_misses: telemetry.deadline_misses,
+                        interval_deadline_misses: deadline_delta,
+                    });
+                    log.record(
+                        severity,
+                        LogSubsystem::Session,
+                        active_machine,
+                        Some(packet.produced_frames),
+                        Some(packet.chronos_ticks.min(u128::from(u64::MAX)) as u64),
+                        "PERIODIC_SUMMARY",
+                        summary,
+                        format!(
+                            "underruns_delta={} overflows_delta={} dropped_frames={}",
+                            sink_delta.underrun_frames, sink_delta.overflow_frames, dropped_delta
+                        ),
+                    );
+                }
+                sync_diagnostics_log_ui(window, log);
             }
             telemetry.previous_profile = current_profile;
             telemetry.previous_machine = current_machine;
@@ -3565,6 +3932,36 @@ fn present_desktop_frame_packet(
         telemetry.previous_dropped_frames = total_dropped;
         telemetry.previous_deadline_misses = telemetry.deadline_misses;
     }
+}
+
+fn sync_diagnostics_log_ui(window: &MainWindow, log: &LogManager) {
+    let snap = log.status_snapshot();
+    window.set_monitoring_level(snap.level.as_key().into());
+    window.set_logs_directory(snap.directory.display().to_string().into());
+    let worker_state = if !snap.worker_running {
+        "Encerrado"
+    } else if snap.level == MonitoringLevel::Zero {
+        "Ativo (modo Zero — somente panic)"
+    } else {
+        "Ativo (assíncrono em RAM)"
+    };
+    window.set_logs_worker_state(worker_state.into());
+    window.set_logs_ram_summary(
+        format!(
+            "{} / {} eventos ({} registrados)",
+            snap.stored_in_ram, snap.ram_capacity, snap.total_recorded
+        )
+        .into(),
+    );
+    window.set_logs_dropped_count(snap.dropped_events as i32);
+    window.set_logs_file_count(snap.sun_log_file_count as i32);
+    let last_persisted = snap
+        .last_persisted_path
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|| "Em RAM (será persistido ao encerrar)".to_owned());
+    window.set_logs_last_persisted(last_persisted.into());
+    let last_error = snap.last_error.unwrap_or_else(|| "Nenhum erro".to_owned());
+    window.set_logs_last_error(last_error.into());
 }
 
 /// Return true if either a ROM is loaded or a valid catalog BIOS is ready to boot.

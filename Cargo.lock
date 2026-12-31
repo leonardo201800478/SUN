@@ -4143,6 +4143,7 @@ dependencies = [
  "sun-audio-policy",
  "sun-gg-machine",
  "sun-host-sdl3",
+ "sun-observability",
  "sun-performance",
  "sun-retroachievements",
  "sun-sg1000-machine",

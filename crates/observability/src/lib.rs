@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod logging;
+
 /// Stable high-level category for a selected diagnostic event.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]

@@ -12,6 +12,13 @@ pub enum CommandId {
     SetGgBiosEnabled(bool),
     ChooseGgBiosFile,
     ClearGgBiosFile,
+    SetMonitoringLevel(String),
+    ChooseLogsDirectory,
+    ResetLogsDirectory,
+    OpenLogsDirectory,
+    RequestClearLogs,
+    ConfirmClearLogs,
+    CancelClearLogs,
     ChooseFirmwareDirectory,
     ChooseDirectory(String),
     ResetDirectory(String),
@@ -116,6 +123,10 @@ impl CommandId {
                     | "shaders"
             )
             .then(|| Self::ResetDirectory(key.to_owned()));
+        }
+        if let Some(level) = value.strip_prefix("diagnostics.level:") {
+            return matches!(level, "full" | "basic" | "zero")
+                .then(|| Self::SetMonitoringLevel(level.to_owned()));
         }
         if let Some(region) = value.strip_prefix("gg.region:") {
             return matches!(region, "export" | "japan")
@@ -411,6 +422,12 @@ impl CommandId {
             "gg.bios.off" => Self::SetGgBiosEnabled(false),
             "gg.bios.choose" => Self::ChooseGgBiosFile,
             "gg.bios.clear" => Self::ClearGgBiosFile,
+            "diagnostics.logs.choose" => Self::ChooseLogsDirectory,
+            "diagnostics.logs.reset" => Self::ResetLogsDirectory,
+            "diagnostics.logs.open" => Self::OpenLogsDirectory,
+            "diagnostics.logs.clear-request" => Self::RequestClearLogs,
+            "diagnostics.logs.clear-confirm" => Self::ConfirmClearLogs,
+            "diagnostics.logs.clear-cancel" => Self::CancelClearLogs,
             "firmware.directory.choose" => Self::ChooseFirmwareDirectory,
             "firmware.scan" => Self::ScanFirmware,
             "graphics.renderer.vulkan" => Self::SelectRendererVulkan,
