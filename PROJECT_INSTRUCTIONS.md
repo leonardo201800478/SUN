@@ -9,7 +9,7 @@
 - **Game Gear:** próxima fase autorizada, com início imediato após a baseline 0.3.0; arquitetura e perfil próprios, sem reutilizar o SMS como máquina GG.
 - **Áudio:** opções de som e DSP variam por máquina; PSG SN76489 nas plataformas compatíveis; YM2413 somente nos perfis SMS que o admitem, conforme contrato.
 - **Desktop:** menus/configurações adaptados a cada máquina; shaders e backends OpenGL/Vulkan/Direct3D 12, com verificação de disponibilidade da API antes da inicialização.
-- **HUD:** FPS e informações de conquistas RetroAchievements. O modo Hardcore bloqueia Save State, avanço rápido e rewind; o reconhecimento/cadastro do SUN como emulador no serviço permanece pendente.
+- **HUD:** FPS e informações de conquistas RetroAchievements. O SUN bloqueia Save State, avanço rápido e rewind em Hardcore; bloquear fast-forward é uma política local mais restritiva que a regra oficial. O User-Agent ainda precisa ser reconhecido por RAdmin, e a aprovação Hardcore é uma etapa separada.
 - **Z80/CHRONOS:** manter os gates e limitações de cobertura documentados; F1 limitada não equivale à cobertura total do Z80.
 - **Compatibilidade:** distinguir runtime integrado, testes automatizados, observação manual e validação de gameplay por ROM/perfil.
 - **Histórico:** os checkpoints abaixo preservam proveniência; não os utilizar como status atual quando divergirem do estado operacional de 31/12.
