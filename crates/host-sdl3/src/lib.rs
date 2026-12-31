@@ -41,6 +41,8 @@ pub enum DualSenseTriggerMode {
     Continuous,
     /// Rapid mechanical recoil/burst pulse while pulled (`0x06` Vibration).
     Vibration,
+    /// Progressive bowstring tension with elastic snap-back (`0x22` Bow).
+    Bow,
 }
 
 impl DualSenseTriggerMode {
@@ -49,6 +51,7 @@ impl DualSenseTriggerMode {
             "weapon" => Self::Weapon,
             "continuous" => Self::Continuous,
             "vibration" => Self::Vibration,
+            "bow" => Self::Bow,
             _ => Self::Off,
         }
     }
@@ -627,6 +630,15 @@ impl Sdl3GamepadHost {
                 payload[11] = 0x20; // start position
                 payload[12] = force; // amplitude
                 payload[13] = 0x1C; // ~28 Hz mechanical burst frequency
+            }
+            DualSenseTriggerMode::Bow => {
+                // Official DualSense Bow mode (0x22): progressive bowstring draw
+                // from zone 2 to zone 7 with matching elastic snap-back force (0..=7).
+                let level = strength.clamp(1, 8) - 1;
+                payload[10] = 0x22;
+                payload[11] = (1 << 2) | (1 << 7); // start zone 2, end zone 7
+                payload[12] = 0x00;
+                payload[13] = (level << 3) | level; // snap-back force | draw force
             }
         }
         let mut any_sent = false;

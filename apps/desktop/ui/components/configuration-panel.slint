@@ -1079,6 +1079,10 @@ export component ConfigurationPanel inherits Rectangle {
                                 HorizontalLayout {
                                     spacing: 4px;
                                     Button { text: "Pistola"; primary: root.light-phaser-dualsense-mode == "weapon"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.dualsense.mode:weapon"); } }
+                                    Button { text: "Arco"; primary: root.light-phaser-dualsense-mode == "bow"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.dualsense.mode:bow"); } }
+                                }
+                                HorizontalLayout {
+                                    spacing: 4px;
                                     Button { text: "Contínuo"; primary: root.light-phaser-dualsense-mode == "continuous"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.dualsense.mode:continuous"); } }
                                     Button { text: "Metralhadora"; primary: root.light-phaser-dualsense-mode == "vibration"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.dualsense.mode:vibration"); } }
                                 }

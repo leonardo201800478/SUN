@@ -470,7 +470,7 @@ impl Preferences {
             {
                 preferences.sms_light_phaser_dualsense_trigger = value == "true";
             } else if key == "sms_light_phaser_dualsense_mode"
-                && matches!(value, "weapon" | "continuous" | "vibration")
+                && matches!(value, "weapon" | "continuous" | "vibration" | "bow")
             {
                 preferences.sms_light_phaser_dualsense_mode = value.to_owned();
             } else if key == "sms_light_phaser_dualsense_strength" {

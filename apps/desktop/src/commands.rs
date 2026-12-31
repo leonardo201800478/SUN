@@ -241,7 +241,7 @@ impl CommandId {
             };
         }
         if let Some(mode) = value.strip_prefix("lightphaser.dualsense.mode:") {
-            return matches!(mode, "weapon" | "continuous" | "vibration")
+            return matches!(mode, "weapon" | "continuous" | "vibration" | "bow")
                 .then(|| Self::SetLightPhaserDualsenseMode(mode.to_owned()));
         }
         if let Some(val) = value.strip_prefix("lightphaser.dualsense.strength:") {
