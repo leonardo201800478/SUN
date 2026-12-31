@@ -225,6 +225,10 @@ impl SmsRuntime {
         self.machine.sega_scope_shutter_writes() > 0
     }
 
+    pub const fn light_phaser_h_counter_reads(&self) -> u64 {
+        self.machine.light_phaser_h_counter_reads()
+    }
+
     /// Current sprite-line compatibility policy.
     pub const fn sprite_limit_mode(&self) -> SpriteLimitMode {
         self.sprite_limit_mode
@@ -2287,6 +2291,9 @@ impl SmsRuntime {
                         frame_display_height = self.machine.active_vdp_display_height();
                         assembler.set_expected_display_height(frame_display_height);
                     }
+                    if scanline_index == frame_display_height.lines() {
+                        self.machine.clear_light_phaser_th();
+                    }
                     if scanline_index < frame_display_height.lines() {
                         let render_started = self.machine.profile_enabled().then(Instant::now);
                         let scanline_result = Self::render_mode4_rgb8_scanline(
@@ -2523,6 +2530,9 @@ impl SmsRuntime {
                     if scanline_index == 0 {
                         frame_display_height = self.machine.active_vdp_display_height();
                         assembler.set_expected_display_height(frame_display_height);
+                    }
+                    if scanline_index == frame_display_height.lines() {
+                        self.machine.clear_light_phaser_th();
                     }
                     if scanline_index < frame_display_height.lines() {
                         let render_started = self.machine.profile_enabled().then(Instant::now);
@@ -2823,6 +2833,9 @@ impl SmsRuntime {
                     if scanline_index == 0 {
                         frame_display_height = self.machine.active_vdp_display_height();
                         assembler.set_expected_display_height(frame_display_height);
+                    }
+                    if scanline_index == frame_display_height.lines() {
+                        self.machine.clear_light_phaser_th();
                     }
                     if scanline_index < frame_display_height.lines() {
                         let render_started = self.machine.profile_enabled().then(Instant::now);

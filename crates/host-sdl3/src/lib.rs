@@ -15,9 +15,10 @@ use std::ffi::{CStr, CString};
 use sdl3_sys::events::{SDL_Event, SDL_EventType, SDL_PollEvent};
 use sdl3_sys::gamepad::{
     SDL_CloseGamepad, SDL_Gamepad, SDL_GamepadAxis, SDL_GamepadButton, SDL_GamepadHasSensor,
-    SDL_GetGamepadAxis, SDL_GetGamepadButton, SDL_GetGamepadName, SDL_GetGamepadPlayerIndex,
-    SDL_GetGamepadProduct, SDL_GetGamepadSensorData, SDL_GetGamepadVendor, SDL_GetGamepads,
-    SDL_OpenGamepad, SDL_SetGamepadSensorEnabled, SDL_UpdateGamepads,
+    SDL_GamepadType, SDL_GetGamepadAxis, SDL_GetGamepadButton, SDL_GetGamepadName,
+    SDL_GetGamepadPlayerIndex, SDL_GetGamepadProduct, SDL_GetGamepadSensorData, SDL_GetGamepadType,
+    SDL_GetGamepadVendor, SDL_GetGamepads, SDL_OpenGamepad, SDL_SendGamepadEffect,
+    SDL_SetGamepadSensorEnabled, SDL_UpdateGamepads,
 };
 use sdl3_sys::hints::SDL_SetHint;
 use sdl3_sys::init::{SDL_INIT_GAMEPAD, SDL_InitSubSystem, SDL_Quit, SDL_QuitSubSystem};
@@ -28,6 +29,33 @@ use sdl3_sys::stdinc::SDL_free;
 /// Opaque SDL3 instance identifier for a connected gamepad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GamepadId(pub u32);
+
+/// Sony DualSense / DualSense Edge R2 adaptive trigger simulation profile.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum DualSenseTriggerMode {
+    #[default]
+    Off,
+    /// Crisp mechanical gun-trigger wall + snap break (`0x02` Section/Weapon).
+    Weapon,
+    /// Smooth continuous spring resistance across the full pull (`0x01` Continuous).
+    Continuous,
+    /// Rapid mechanical recoil/burst pulse while pulled (`0x06` Vibration).
+    Vibration,
+    /// Progressive bowstring tension with elastic snap-back (`0x22` Bow).
+    Bow,
+}
+
+impl DualSenseTriggerMode {
+    pub fn from_key(key: &str) -> Self {
+        match key.trim().to_ascii_lowercase().as_str() {
+            "weapon" => Self::Weapon,
+            "continuous" => Self::Continuous,
+            "vibration" => Self::Vibration,
+            "bow" => Self::Bow,
+            _ => Self::Off,
+        }
+    }
+}
 
 /// Metadata for one currently connected gamepad.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +68,8 @@ pub struct GamepadDeviceInfo {
     pub player_index: i32,
     /// Whether this gamepad exposes an SDL3 HIDAPI gyroscope (DualSense, DS4, Switch Pro, etc.).
     pub has_gyro: bool,
+    /// Whether this gamepad is a Sony DualSense / DualSense Edge supporting R2 adaptive triggers.
+    pub is_dualsense: bool,
 }
 
 impl GamepadDeviceInfo {
@@ -389,6 +419,9 @@ impl Sdl3GamepadHost {
                 false
             }
         };
+        // SAFETY: handle is non-null and open.
+        let is_dualsense = unsafe { SDL_GetGamepadType(handle) == SDL_GamepadType::PS5 }
+            || (vendor_id == 0x054C && matches!(product_id, 0x0CE6 | 0x0DF2));
         let info = GamepadDeviceInfo {
             id,
             name,
@@ -396,6 +429,7 @@ impl Sdl3GamepadHost {
             product_id,
             player_index,
             has_gyro,
+            is_dualsense,
         };
         self.open.insert(
             id,
@@ -559,10 +593,76 @@ impl Sdl3GamepadHost {
     pub fn first_pressed_on(&self, id: GamepadId, deadzone_percent: u8) -> Option<GamepadButton> {
         self.snapshot(id, deadzone_percent)?.first_pressed()
     }
+
+    /// Configure or clear the R2 adaptive trigger effect on any connected Sony
+    /// DualSense / DualSense Edge via SDL3's native `SDL_SendGamepadEffect`
+    /// (47-byte `DS5EffectsState_t`). `strength` is clamped to `1..=8`.
+    pub fn set_dualsense_r2_trigger_effect(
+        &self,
+        mode: DualSenseTriggerMode,
+        strength: u8,
+    ) -> bool {
+        let mut payload = [0u8; 47];
+        // ucEnableBits1 bit 2 (0x04): enable Right Trigger (R2) effect block.
+        payload[0] = 0x04;
+        let force = ((u16::from(strength.clamp(1, 8)) * 255) / 8) as u8;
+        match mode {
+            DualSenseTriggerMode::Off => {
+                // Off (0x05): release R2 adaptive trigger resistance.
+                payload[10] = 0x05;
+            }
+            DualSenseTriggerMode::Weapon => {
+                // Section / Weapon snap mode (0x02): tactile wall + clean break on R2.
+                payload[10] = 0x02;
+                payload[11] = 0x20; // start resistance early in pull
+                payload[12] = 0x68; // break/snap point mid-pull
+                payload[13] = force;
+            }
+            DualSenseTriggerMode::Continuous => {
+                // Continuous resistance mode (0x01): steady spring tension across pull.
+                payload[10] = 0x01;
+                payload[11] = 0x18; // start position
+                payload[12] = force;
+            }
+            DualSenseTriggerMode::Vibration => {
+                // Vibration / Recoil burst mode (0x06): rapid recoil pulse on R2.
+                payload[10] = 0x06;
+                payload[11] = 0x20; // start position
+                payload[12] = force; // amplitude
+                payload[13] = 0x1C; // ~28 Hz mechanical burst frequency
+            }
+            DualSenseTriggerMode::Bow => {
+                // Official DualSense Bow mode (0x22): progressive bowstring draw
+                // from zone 2 to zone 7 with matching elastic snap-back force (0..=7).
+                let level = strength.clamp(1, 8) - 1;
+                payload[10] = 0x22;
+                payload[11] = (1 << 2) | (1 << 7); // start zone 2, end zone 7
+                payload[12] = 0x00;
+                payload[13] = (level << 3) | level; // snap-back force | draw force
+            }
+        }
+        let mut any_sent = false;
+        for entry in self.open.values() {
+            if !entry.info.is_dualsense {
+                continue;
+            }
+            // SAFETY: `entry.handle` is an open PS5 SDL_Gamepad and `payload` is 47 bytes.
+            let ok = unsafe {
+                SDL_SendGamepadEffect(
+                    entry.handle,
+                    payload.as_ptr().cast(),
+                    payload.len() as core::ffi::c_int,
+                )
+            };
+            any_sent |= ok;
+        }
+        any_sent
+    }
 }
 
 impl Drop for Sdl3GamepadHost {
     fn drop(&mut self) {
+        let _ = self.set_dualsense_r2_trigger_effect(DualSenseTriggerMode::Off, 1);
         let handles: Vec<*mut SDL_Gamepad> = core::mem::take(&mut self.open)
             .into_values()
             .map(|e| e.handle)

@@ -312,10 +312,23 @@ pub struct SmsLightPhaserInput {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct SmsLightPhaserState {
     input: SmsLightPhaserInput,
-    /// Active-low Port A TH sensor state: `true` when bright light is seen on the current scanline.
-    light_detected_th_low: bool,
+    /// Remaining Z80 T-states for which active-low Port A TH (`$DD` bit 6) is
+    /// asserted on the current scanline (software-compatibility pulse model;
+    /// physical CRT phosphor/photodiode pulse width remains hardware-dependent/UNKNOWN).
+    th_low_tstates_remaining: u16,
     /// VDP H-counter value latched on a TH high-to-low transition (read via `$7F`).
     latched_h_counter: u8,
+    /// Count of `$7F` H-counter reads observed since boot/restore (for dynamic Light Phaser detection).
+    h_counter_reads: u64,
+}
+
+impl SmsLightPhaserState {
+    #[inline]
+    fn advance_tstates(&mut self, tstates: u16) {
+        if self.th_low_tstates_remaining > 0 {
+            self.th_low_tstates_remaining = self.th_low_tstates_remaining.saturating_sub(tstates);
+        }
+    }
 }
 
 /// Logical controller inputs for the two standard SMS joypads.
@@ -1904,6 +1917,7 @@ impl SmsMachine {
                                 output[*capture_written] = sample;
                                 *capture_written += 1;
                             }
+                            self.light_phaser.advance_tstates(u16::from(cycle_tstates));
                             self.performance_counters.z80_tstates_completed = self
                                 .performance_counters
                                 .z80_tstates_completed
@@ -2146,6 +2160,7 @@ impl SmsMachine {
                                 .psg_input_clocks_advanced
                                 .saturating_add(u64::from(batch_tstates));
                         }
+                        self.light_phaser.advance_tstates(u16::from(batch_tstates));
                         self.performance_counters.z80_tstates_completed = self
                             .performance_counters
                             .z80_tstates_completed
@@ -3238,6 +3253,8 @@ impl SmsMachine {
                         .map_err(SmsMachineError::Bridge)?
                 }
                 Some(SmsIoReadTarget::VdpHCounter) => {
+                    self.light_phaser.h_counter_reads =
+                        self.light_phaser.h_counter_reads.saturating_add(1);
                     let value = self.light_phaser.latched_h_counter;
                     self.profile_recorder
                         .measure_work(ProfileMetric::BusIo, 1, || {
@@ -3454,6 +3471,7 @@ impl SmsMachine {
         {
             self.observe_deep_opcode_sample(sample.value() as u8);
         }
+        self.light_phaser.advance_tstates(1);
         self.performance_counters.z80_tstates_completed = self
             .performance_counters
             .z80_tstates_completed
@@ -3867,7 +3885,7 @@ impl SmsMachine {
     pub fn set_light_phaser_input(&mut self, input: SmsLightPhaserInput) {
         self.light_phaser.input = input;
         if !input.enabled {
-            self.light_phaser.light_detected_th_low = false;
+            self.light_phaser.th_low_tstates_remaining = 0;
         }
     }
 
@@ -3880,7 +3898,16 @@ impl SmsMachine {
     }
 
     pub const fn light_phaser_th_low(&self) -> bool {
-        self.light_phaser.light_detected_th_low
+        self.light_phaser.th_low_tstates_remaining > 0
+    }
+
+    pub const fn light_phaser_h_counter_reads(&self) -> u64 {
+        self.light_phaser.h_counter_reads
+    }
+
+    /// Clear active-low Port A TH at VBlank entry so the sensor never stays stuck low.
+    pub fn clear_light_phaser_th(&mut self) {
+        self.light_phaser.th_low_tstates_remaining = 0;
     }
 
     /// Current SegaScope 3-D Glasses hardware shutter eye (`$FFF8-$FFFB` bit 0).
@@ -3894,49 +3921,58 @@ impl SmsMachine {
     }
 
     /// Evaluate Light Phaser optical luminosity at the given rendered active
-    /// scanline, updating Port A TH (`$DD` bit 6) and latching the VDP H-counter
-    /// (`$7F`) on a TH high-to-low transition.
+    /// scanline, asserting a bounded per-scanline Port A TH low pulse (`$DD` bit 6)
+    /// and latching the VDP H-counter (`$7F`) on each lit scanline.
     pub fn evaluate_light_phaser_scanline(
         &mut self,
         scanline_index: u16,
         rgb_pixels: &[sun_sms_vdp::Sms1RgbColor; 256],
     ) {
         if !self.light_phaser.input.enabled {
-            self.light_phaser.light_detected_th_low = false;
+            self.light_phaser.th_low_tstates_remaining = 0;
             return;
         }
         let aim_x = self.light_phaser.input.x.min(255) as usize;
         let aim_y = self.light_phaser.input.y;
-        let detected = if scanline_index.abs_diff(aim_y) <= 4 {
-            let x_start = aim_x.saturating_sub(4);
-            let x_end = (aim_x + 4).min(255);
+        // Center the 6-scanline optical aperture around `aim_y` (accounting for
+        // scanline-boundary delivery so the V-Counter average lands directly on `aim_y`).
+        let y_start = aim_y.saturating_sub(3);
+        let y_end = aim_y.saturating_add(2);
+        let detected = if scanline_index >= y_start && scanline_index <= y_end {
+            let x_start = aim_x.saturating_sub(6);
+            let x_end = (aim_x + 6).min(255);
             rgb_pixels[x_start..=x_end].iter().any(|c| {
                 let luma = (77u16 * u16::from(c.red)
                     + 150u16 * u16::from(c.green)
                     + 29u16 * u16::from(c.blue))
                     >> 8;
-                luma >= 128
+                luma >= 120
             })
         } else {
             false
         };
 
-        if detected && !self.light_phaser.light_detected_th_low {
-            // Standard SMS Light Phaser H-counter mapping: active pixels 0..255
-            // map to 2-pixel H-counter counts plus ~20-pixel photodiode latency.
-            self.light_phaser.latched_h_counter = ((aim_x.min(255) + 20) >> 1) as u8;
+        if detected {
+            // Software-compatibility SMS Light Phaser H-counter latch: active pixels
+            // 0..255 map to 2-pixel H-counter counts plus +28px (+0x0E) sensor offset.
+            self.light_phaser.latched_h_counter = ((aim_x.min(255) + 28) >> 1) as u8;
+            // Assert TH low for 64 Z80 T-states (~28% of a 228-T-state scanline) so
+            // multi-sample Light Phaser polling routines observe both TH=0 and TH=1
+            // on every lit scanline.
+            self.light_phaser.th_low_tstates_remaining = 64;
+        } else {
+            self.light_phaser.th_low_tstates_remaining = 0;
         }
-        self.light_phaser.light_detected_th_low = detected;
     }
 
     fn controller_port_a_value(&self) -> u8 {
         let mut value = self.controller_input.port_dc_value();
         if self.light_phaser.input.enabled {
-            // Light Phaser trigger is wired to Port A TL ($DC bit 4, active-low).
+            // When the Light Phaser is plugged into Port 1, joypad directions and
+            // TR are released (high) and only Port A TL ($DC bit 4) carries the trigger.
+            value |= 0x3F;
             if self.light_phaser.input.trigger {
                 value &= !0x10;
-            } else {
-                value |= 0x10;
             }
         }
         // Port A TR is read on $DC bit 5; $3F bit 0 selects direction and
@@ -3959,7 +3995,7 @@ impl SmsMachine {
         // TH is configured as input ($3F bit 1 == 1).
         if self.light_phaser.input.enabled
             && (self.controller_port_3f & 0x02 != 0)
-            && self.light_phaser.light_detected_th_low
+            && self.light_phaser.th_low_tstates_remaining > 0
         {
             value &= !0x40;
         }
@@ -12137,7 +12173,7 @@ mod tests {
         assert!(!machine.light_phaser_th_low());
         assert_eq!(machine.latched_h_counter(), 0);
 
-        // Bright pixel at aimed (100, 60) must pull TH low and latch H-counter = (100 + 20) >> 1 = 60.
+        // Bright pixel at aimed (100, 60) must pull TH low and latch H-counter = (100 + 28) >> 1 = 64.
         let mut bright_line = [sun_sms_vdp::Sms1RgbColor {
             red: 0,
             green: 0,
@@ -12150,7 +12186,7 @@ mod tests {
         };
         machine.evaluate_light_phaser_scanline(60, &bright_line);
         assert!(machine.light_phaser_th_low());
-        assert_eq!(machine.latched_h_counter(), 60);
+        assert_eq!(machine.latched_h_counter(), 64);
 
         machine
             .run_sms_until_with_audio_policy(
@@ -12169,8 +12205,9 @@ mod tests {
         assert_eq!(machine.memory().system_ram()[0] & 0x10, 0x00);
         // Port $DD bit 6 (TH light sensor) is cleared (active-low).
         assert_eq!(machine.memory().system_ram()[1] & 0x40, 0x00);
-        // Port $7F (H-counter) returns latched 60.
-        assert_eq!(machine.memory().system_ram()[2], 60);
+        // Port $7F (H-counter) returns latched 64 and increments dynamic read counter.
+        assert_eq!(machine.memory().system_ram()[2], 64);
+        assert_eq!(machine.light_phaser_h_counter_reads(), 1);
 
         // Snapshot/restore preserves Light Phaser optical and latched H-counter state.
         let snap = machine.snapshot().unwrap();
@@ -12181,10 +12218,17 @@ mod tests {
             software_compatibility_context(),
         );
         restored.restore_snapshot(&snap).unwrap();
-        assert_eq!(restored.latched_h_counter(), 60);
-        assert!(restored.light_phaser_th_low());
+        assert_eq!(restored.latched_h_counter(), 64);
+        // After executing the 128-T-state block above, the 64-T-state per-scanline TH
+        // pulse has cleanly returned HIGH (1), matching real CRT beam behavior so
+        // multi-sample Light Phaser polling loops can sample every lit scanline.
+        assert!(!restored.light_phaser_th_low());
         assert_eq!(restored.light_phaser_input().x, 100);
         assert_eq!(restored.light_phaser_input().y, 60);
         assert!(restored.light_phaser_input().trigger);
+        restored.evaluate_light_phaser_scanline(61, &bright_line);
+        assert!(restored.light_phaser_th_low());
+        restored.clear_light_phaser_th();
+        assert!(!restored.light_phaser_th_low());
     }
 }

@@ -7,7 +7,7 @@ import { ConfigurationPanel, RaAchievementRow } from "components/configuration-p
 export { RaAchievementRow }
 
 export component MainWindow inherits Window {
-    in-out property <string> app-version: "0.2.0";
+    in-out property <string> app-version: "0.4.0";
     title: "SUN v" + root.app-version;
     icon: @image-url("../assets/sun.png");
     preferred-width: 1440px;
@@ -47,6 +47,11 @@ export component MainWindow inherits Window {
     in-out property <int> light-phaser-cal-x: 0;
     in-out property <int> light-phaser-cal-y: 0;
     in-out property <bool> light-phaser-show-crosshair: true;
+    in-out property <int> light-phaser-crosshair-size: 24;
+    in-out property <bool> light-phaser-dualsense-trigger: false;
+    in-out property <string> light-phaser-dualsense-mode: "weapon";
+    in-out property <int> light-phaser-dualsense-strength: 6;
+    in-out property <bool> rom-uses-light-phaser: false;
     in-out property <string> light-phaser-fire-key: "Z";
     in-out property <string> light-phaser-fire-gamepad: "RT / R2";
     in-out property <float> light-phaser-norm-x: 0.5;
@@ -377,8 +382,9 @@ export component MainWindow inherits Window {
                         ra-hud-title: root.ra-hud-title;
                         ra-hud-detail: root.ra-hud-detail;
                         ra-hud-is-achievement: root.ra-hud-is-achievement;
-                        light-phaser-enabled: root.light-phaser-enabled && !root.is-sg1000 && !root.is-game-gear;
+                        light-phaser-enabled: root.session-ready && !root.is-sg1000 && !root.is-game-gear && root.rom-uses-light-phaser && root.light-phaser-enabled;
                         light-phaser-show-crosshair: root.light-phaser-show-crosshair;
+                        light-phaser-crosshair-size: root.light-phaser-crosshair-size;
                         light-phaser-norm-x: root.light-phaser-norm-x;
                         light-phaser-norm-y: root.light-phaser-norm-y;
                         pointer-moved(nx, ny) => { root.pointer-moved(nx, ny); }
@@ -496,6 +502,11 @@ export component MainWindow inherits Window {
                     light-phaser-cal-x: root.light-phaser-cal-x;
                     light-phaser-cal-y: root.light-phaser-cal-y;
                     light-phaser-show-crosshair: root.light-phaser-show-crosshair;
+                    light-phaser-crosshair-size: root.light-phaser-crosshair-size;
+                    light-phaser-dualsense-trigger: root.light-phaser-dualsense-trigger;
+                    light-phaser-dualsense-mode: root.light-phaser-dualsense-mode;
+                    light-phaser-dualsense-strength: root.light-phaser-dualsense-strength;
+                    rom-uses-light-phaser: root.rom-uses-light-phaser;
                     light-phaser-fire-key: root.light-phaser-fire-key;
                     light-phaser-fire-gamepad: root.light-phaser-fire-gamepad;
                     light-phaser-norm-x: root.light-phaser-norm-x;

@@ -264,6 +264,35 @@ pub struct DesktopFramePacket {
     pub integrated_frame_time_ns: Option<u64>,
     pub sega_scope_active: bool,
     pub sega_scope_eye: SegaScopeEye,
+    pub light_phaser_detected: bool,
+}
+
+/// Identify known Master System Light Phaser ROMs from their filename/title
+/// so the visual crosshair is only shown for games that actually require the
+/// Light Phaser (never on regular SMS games, SG-1000, or Game Gear).
+pub fn is_light_phaser_sms_rom(rom_path: &str) -> bool {
+    let lower = rom_path.to_ascii_lowercase();
+    const PATTERNS: [&str; 15] = [
+        "safari hunt",
+        "gangster town",
+        "space gun",
+        "rescue mission",
+        "operation wolf",
+        "missile defense 3-d",
+        "missile defense 3d",
+        "marksman shooting",
+        "trap shooting",
+        "shooting gallery",
+        "laser ghost",
+        "rambo iii",
+        "rambo 3",
+        "wanted",
+        "light phaser",
+    ];
+    if PATTERNS.iter().any(|p| lower.contains(p)) {
+        return true;
+    }
+    lower.contains("assault city") && lower.contains("phaser")
 }
 
 /// Presentation-only SegaScope 3-D Glasses eye filter policy.
@@ -1171,6 +1200,7 @@ fn run_sg1000_worker(
             deadline_misses: 0,
             sega_scope_active: false,
             sega_scope_eye: SegaScopeEye::Right,
+            light_phaser_detected: false,
         };
         match frames.try_send(packet) {
             Ok(()) => {
@@ -1684,6 +1714,7 @@ fn run_gg_worker(
             deadline_misses: 0,
             sega_scope_active: false,
             sega_scope_eye: SegaScopeEye::Right,
+            light_phaser_detected: false,
         };
         match frames.try_send(packet) {
             Ok(()) => {
@@ -2280,6 +2311,7 @@ fn run_sms_worker_loop_with_sram<S, R>(
                             deadline_misses,
                             sega_scope_active: session.is_sega_scope_active(),
                             sega_scope_eye: session.sega_scope_eye(),
+                            light_phaser_detected: session.light_phaser_h_counter_reads() > 0,
                         };
                         if frames.try_send(packet).is_ok()
                             && let Some(wake) = frame_wakeup.as_ref()
@@ -2417,6 +2449,7 @@ fn run_sms_worker_loop_with_sram<S, R>(
                     deadline_misses,
                     sega_scope_active: session.is_sega_scope_active(),
                     sega_scope_eye: session.sega_scope_eye(),
+                    light_phaser_detected: session.light_phaser_h_counter_reads() > 0,
                 };
                 match frames.try_send(packet) {
                     Ok(()) => {
@@ -3342,5 +3375,22 @@ mod tests {
             map_surface_coords_to_sms_hardware(0.0, 0.0, false, 192, -32, -32),
             (0, 0)
         );
+    }
+
+    #[test]
+    fn light_phaser_rom_detection_matches_only_light_phaser_titles() {
+        use super::is_light_phaser_sms_rom;
+        assert!(is_light_phaser_sms_rom("C:\\ROMS\\Safari Hunt (USA).sms"));
+        assert!(is_light_phaser_sms_rom("Gangster Town (USA, Europe).sms"));
+        assert!(is_light_phaser_sms_rom("Operation Wolf (Europe).sms"));
+        assert!(is_light_phaser_sms_rom("Rescue Mission (USA, Europe).sms"));
+        assert!(is_light_phaser_sms_rom(
+            "Assault City (Europe) (Light Phaser).sms"
+        ));
+        assert!(!is_light_phaser_sms_rom(
+            "Assault City (Europe) (Joypad).sms"
+        ));
+        assert!(!is_light_phaser_sms_rom("Sonic The Hedgehog (USA).sms"));
+        assert!(!is_light_phaser_sms_rom("Phantasy Star (USA).sms"));
     }
 }

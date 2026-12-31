@@ -3,7 +3,7 @@
 **Data:** 31/12/2026
 **Branch de referência:** `main`
 **SHA de referência:** `718d667caeae5aea2a844ab3332e7a98f4b12f5f`
-**Release:** SUN 0.3.0-beta.1
+**Release:** SUN 0.4.0
 **Escopo:** integrações confirmadas até a PR #2260 (inclui #2257 SG-1000 e #2259 Game Gear). Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
 
 ## 1. Resumo executivo

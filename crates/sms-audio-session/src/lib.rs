@@ -1030,6 +1030,10 @@ where
         self.runtime.is_sega_scope_active()
     }
 
+    pub const fn light_phaser_h_counter_reads(&self) -> u64 {
+        self.runtime.light_phaser_h_counter_reads()
+    }
+
     /// Request the Master System's physical PAUSE-button behavior (Z80 NMI).
     ///
     /// This only latches the input at the current machine boundary. CHRONOS and
