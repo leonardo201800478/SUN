@@ -92,7 +92,7 @@ impl CommandId {
         if let Some(key) = value.strip_prefix("directory.choose:") {
             return match key {
                 "bios" => Some(Self::ChooseFirmwareDirectory),
-                "roms" | "save_states" | "sram" | "controls" | "shaders" => {
+                "roms" | "sg1000_roms" | "save_states" | "sram" | "controls" | "shaders" => {
                     Some(Self::ChooseDirectory(key.to_owned()))
                 }
                 _ => None,
@@ -101,7 +101,7 @@ impl CommandId {
         if let Some(key) = value.strip_prefix("directory.reset:") {
             return matches!(
                 key,
-                "roms" | "bios" | "save_states" | "sram" | "controls" | "shaders"
+                "roms" | "sg1000_roms" | "bios" | "save_states" | "sram" | "controls" | "shaders"
             )
             .then(|| Self::ResetDirectory(key.to_owned()));
         }

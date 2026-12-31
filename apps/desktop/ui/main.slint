@@ -140,6 +140,8 @@ export component MainWindow inherits Window {
     in-out property <bool> audio-soft-clip-enabled: false;
     in-out property <int> audio-soft-clip-knee: 100;
     in-out property <string> selected-system: "Master System · SMS1";
+    in-out property <bool> is-sg1000: false;
+    in-out property <string> active-config-section: "video";
     in-out property <bool> has-media: false;
     in-out property <image> frame-image;
     in-out property <bool> has-frame: false;
@@ -153,6 +155,7 @@ export component MainWindow inherits Window {
     in-out property <bool> dx12-available: true;
     in-out property <string> firmware-directory: "";
     in-out property <string> roms-directory: "";
+    in-out property <string> sg1000-roms-directory: "";
     in-out property <string> save-state-directory: "";
     in-out property <string> sram-directory: "";
     in-out property <string> controls-directory: "";
@@ -394,12 +397,15 @@ export component MainWindow inherits Window {
                     audio-soft-clip-enabled: root.audio-soft-clip-enabled;
                     audio-soft-clip-knee: root.audio-soft-clip-knee;
                     selected-system: root.selected-system;
+                    is-sg1000: root.is-sg1000;
+                    active-section <=> root.active-config-section;
                     graphics-backend: root.graphics-backend;
                     graphics-mode: root.graphics-mode;
                     vulkan-available: root.vulkan-available;
                     dx12-available: root.dx12-available;
                     firmware-directory: root.firmware-directory;
                     roms-directory: root.roms-directory;
+                    sg1000-roms-directory: root.sg1000-roms-directory;
                     save-state-directory: root.save-state-directory;
                     sram-directory: root.sram-directory;
                     controls-directory: root.controls-directory;

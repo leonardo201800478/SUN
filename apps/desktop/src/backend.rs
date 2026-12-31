@@ -11,9 +11,9 @@ use std::{
 };
 
 use crate::audio_output::{
-    AudioDspSettings, DesktopPcmSink, OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters,
-    SmsAudioSession, SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome,
-    create_desktop_pcm_sink, create_sms1_session_with_audio_policy,
+    AudioDspSettings, DesktopPcmSink, OutputConfig, PcmSink, PcmSinkStats, PsgDigitalFrame,
+    SmsAudioCounters, SmsAudioSession, SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome,
+    create_desktop_pcm_sink, create_sg1000_psg_pipeline, create_sms1_session_with_audio_policy,
 };
 use crate::sram_store;
 use crate::telemetry::ObservabilityConfig;
@@ -652,10 +652,34 @@ fn run_sg1000_worker(
     let mut frame_wakeup: Option<Arc<dyn Fn() + Send + Sync>> = None;
     let mut next_frame_deadline: Option<Instant> = None;
     let mut pacing_ns_remainder: u128 = 0;
-    let mut pcm_scratch: Vec<f32> = Vec::with_capacity(2048);
-    let mut psg_phase_acc: f64 = 0.0;
-    let mut hpf_prev_in: f32 = 0.0;
-    let mut hpf_prev_out: f32 = 0.0;
+    const SG_CAPTURE_CAPACITY: usize = 1024;
+    const SG_PCM_CAPACITY: usize = 4096;
+    let z80_clock_hz = match standard {
+        Sg1000VideoStandard::Ntsc60 => 3_579_545_u64,
+        Sg1000VideoStandard::Pal50 => 3_546_893_u64,
+    };
+    let mut sg_pipeline = if audio_policy.is_enabled() {
+        match create_sg1000_psg_pipeline(
+            z80_clock_hz,
+            sink.output_rate(),
+            &audio_dsp,
+            SG_CAPTURE_CAPACITY,
+            SG_PCM_CAPACITY,
+        ) {
+            Ok(pipeline) => Some(pipeline),
+            Err(err) => {
+                let _ = statuses.send(WorkerStatus::InitFailed(sg_diag(
+                    "Sg1000AudioPipelineInitError",
+                    err,
+                )));
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    let mut digital_scratch: Vec<PsgDigitalFrame> = Vec::with_capacity(SG_CAPTURE_CAPACITY);
+    let mut pcm_scratch: Vec<f32> = vec![0.0_f32; SG_PCM_CAPACITY];
     let mut total_pcm_produced: u64 = 0;
     let mut total_pcm_accepted: u64 = 0;
     let mut total_pcm_dropped: u64 = 0;
@@ -663,18 +687,6 @@ fn run_sg1000_worker(
     let (fps_num, fps_den) = standard.nominal_fps_num_den();
     let frame_period_num_ns: u128 = u128::from(fps_den) * 1_000_000_000_u128;
     let frame_period_den: u128 = u128::from(fps_num);
-    let output_rate_hz = (sink.output_rate().numerator().max(1)) as f64;
-    let source_rate_hz = match standard {
-        Sg1000VideoStandard::Ntsc60 => 3_579_545.0 / 16.0,
-        Sg1000VideoStandard::Pal50 => 3_546_895.0 / 16.0,
-    };
-    let psg_step_per_out = source_rate_hz / output_rate_hz;
-
-    // Classic SN76489 2 dB per attenuation step volume table (0 = max, 15 = silence).
-    const PSG_VOL: [f32; 16] = [
-        1.0, 0.7943, 0.6310, 0.5012, 0.3981, 0.3162, 0.2512, 0.1995, 0.1585, 0.1259, 0.1000,
-        0.0794, 0.0631, 0.0501, 0.0398, 0.0,
-    ];
 
     'worker: loop {
         loop {
@@ -743,6 +755,17 @@ fn run_sg1000_worker(
                     let _ = sink
                         .set_master_volume(f32::from(audio_dsp.volume_percent.min(100)) / 100.0);
                     sink.set_muted(audio_dsp.muted);
+                    if audio_policy.is_enabled()
+                        && let Ok(rebuilt) = create_sg1000_psg_pipeline(
+                            z80_clock_hz,
+                            sink.output_rate(),
+                            &audio_dsp,
+                            SG_CAPTURE_CAPACITY,
+                            SG_PCM_CAPACITY,
+                        )
+                    {
+                        sg_pipeline = Some(rebuilt);
+                    }
                 }
                 Ok(WorkerCommand::SetSpriteLimitMode(mode)) => {
                     sprite_limit_mode = mode;
@@ -846,48 +869,32 @@ fn run_sg1000_worker(
             }
         }
 
-        // Convert CHRONOS-captured SN76489 samples to host 48 kHz mono PCM and submit to CPAL/WASAPI.
-        if audio_policy.is_enabled() && !out.psg_samples.is_empty() && !fast_forward_active {
-            pcm_scratch.clear();
-            let count = out.psg_samples.len();
-            let mut idx_f = psg_phase_acc;
-            while (idx_f as usize) < count {
-                let s = out.psg_samples[idx_f as usize].output;
-                let mut sum = 0.0_f32;
-                for ch in 0..4 {
-                    if audio_dsp.channel_enabled[ch] {
-                        let amp = PSG_VOL[usize::from(s.attenuation[ch].min(15))];
-                        sum += if s.channel_logic_levels[ch] {
-                            amp
-                        } else {
-                            -amp
-                        };
+        // Convert CHRONOS-captured SN76489 samples through the shared 32-tap 64-phase
+        // anti-alias polyphase FIR + transfer curve + analog conditioning stage.
+        if audio_policy.is_enabled()
+            && !out.psg_samples.is_empty()
+            && !fast_forward_active
+            && let Some(pipeline) = sg_pipeline.as_mut()
+        {
+            for chunk in out.psg_samples.chunks(SG_CAPTURE_CAPACITY) {
+                digital_scratch.clear();
+                digital_scratch.extend(chunk.iter().map(|sample| sample.output));
+                if let Ok(report) = pipeline.process_into(&digital_scratch, &mut pcm_scratch)
+                    && report.output_frames > 0
+                {
+                    let submitted = report.output_frames as u64;
+                    total_pcm_produced = total_pcm_produced.saturating_add(submitted);
+                    match sink.try_submit(&pcm_scratch[..report.output_frames]) {
+                        Ok(write) => {
+                            total_pcm_accepted =
+                                total_pcm_accepted.saturating_add(write.accepted_frames as u64);
+                            total_pcm_dropped =
+                                total_pcm_dropped.saturating_add(write.dropped_frames as u64);
+                        }
+                        Err(_) => {
+                            total_pcm_dropped = total_pcm_dropped.saturating_add(submitted);
+                        }
                     }
-                }
-                let raw = sum * 0.22;
-                let filtered = if audio_dsp.high_pass_enabled {
-                    let y = raw - hpf_prev_in + 0.995 * hpf_prev_out;
-                    hpf_prev_in = raw;
-                    hpf_prev_out = y;
-                    y
-                } else {
-                    raw
-                };
-                pcm_scratch.push(filtered.clamp(-1.0, 1.0));
-                idx_f += psg_step_per_out;
-            }
-            psg_phase_acc = idx_f - (count as f64);
-            let submitted = pcm_scratch.len() as u64;
-            total_pcm_produced = total_pcm_produced.saturating_add(submitted);
-            match sink.try_submit(&pcm_scratch) {
-                Ok(report) => {
-                    total_pcm_accepted =
-                        total_pcm_accepted.saturating_add(report.accepted_frames as u64);
-                    total_pcm_dropped =
-                        total_pcm_dropped.saturating_add(report.dropped_frames as u64);
-                }
-                Err(_) => {
-                    total_pcm_dropped = total_pcm_dropped.saturating_add(submitted);
                 }
             }
         }

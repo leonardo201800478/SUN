@@ -19,7 +19,7 @@ pub enum RaRequest {
     },
     Logout,
     IdentifyRom {
-        path: PathBuf,
+        rom_bytes: Vec<u8>,
         hardcore: bool,
     },
     ClearGame,
@@ -95,8 +95,11 @@ impl RaManager {
         let _ = self.tx.send(RaRequest::Logout);
     }
 
-    pub fn identify_rom(&self, path: PathBuf, hardcore: bool) {
-        let _ = self.tx.send(RaRequest::IdentifyRom { path, hardcore });
+    pub fn identify_rom(&self, _path: PathBuf, rom_bytes: Vec<u8>, hardcore: bool) {
+        let _ = self.tx.send(RaRequest::IdentifyRom {
+            rom_bytes,
+            hardcore,
+        });
     }
 
     pub fn clear_game(&self) {
@@ -207,20 +210,14 @@ fn run_ra_worker(requests: Receiver<RaRequest>, events: Sender<RaEvent>) {
                 let _ = clear_credentials(&creds_path);
                 let _ = events.send(RaEvent::LoggedOut);
             }
-            RaRequest::IdentifyRom { path, hardcore } => {
+            RaRequest::IdentifyRom {
+                rom_bytes,
+                hardcore,
+            } => {
                 let Some(creds) = active_credentials.as_ref() else {
                     continue;
                 };
-                let bytes = match std::fs::read(&path) {
-                    Ok(b) => b,
-                    Err(err) => {
-                        let _ = events.send(RaEvent::GameLookupFailed(format!(
-                            "Erro ao ler ROM para hash RA: {err}"
-                        )));
-                        continue;
-                    }
-                };
-                let md5 = sms_rom_md5_hex(&bytes);
+                let md5 = sms_rom_md5_hex(&rom_bytes);
                 match lookup_game_id(&md5) {
                     Ok(0) => {
                         active_rom_md5.clear();
