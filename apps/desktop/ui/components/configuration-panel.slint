@@ -11,6 +11,7 @@ export struct RaAchievementRow {
 export component ConfigurationPanel inherits Rectangle {
     in property <string> aspect-ratio: "4:3";
     in property <string> selected-system: "Master System · SMS1";
+    in property <bool> is-sg1000: false;
     in property <string> graphics-backend: "Não inicializado";
     in property <string> graphics-mode: "opengl";
     in property <bool> vulkan-available: true;
@@ -77,6 +78,7 @@ export component ConfigurationPanel inherits Rectangle {
     in property <bool> show-fps: true;
     in property <string> firmware-directory: "";
     in property <string> roms-directory: "";
+    in property <string> sg1000-roms-directory: "";
     in property <string> save-state-directory: "";
     in property <string> sram-directory: "";
     in property <string> controls-directory: "";
@@ -98,6 +100,7 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> keyboard-right: "→";
     in property <string> keyboard-button-1: "Z";
     in property <string> keyboard-button-2: "X";
+    in property <string> keyboard-pause: "Espaço";
     // Enhancements (Save State, Fast Forward, Rewind, Run-Ahead)
     in property <int> save-state-slot: 0;
     in property <string> fast-forward-key: "L";
@@ -192,7 +195,7 @@ export component ConfigurationPanel inherits Rectangle {
 
         HorizontalLayout {
             spacing: 4px;
-            Button { text: "BIOS"; horizontal-stretch: 1; primary: root.active-section == "firmware"; clicked => { root.active-section = "firmware"; section-scroll.content-y = 0px; } }
+            Button { text: "BIOS"; horizontal-stretch: 1; enabled: !root.is-sg1000; primary: root.active-section == "firmware"; clicked => { root.active-section = "firmware"; section-scroll.content-y = 0px; } }
             Button { text: "Diretórios"; horizontal-stretch: 1; primary: root.active-section == "directories"; clicked => { root.active-section = "directories"; section-scroll.content-y = 0px; } }
             Button { text: "Recursos"; horizontal-stretch: 1; primary: root.active-section == "enhancements"; clicked => { root.active-section = "enhancements"; section-scroll.content-y = 0px; } }
             Button { text: "Conquistas"; horizontal-stretch: 1; primary: root.active-section == "retroachievements"; clicked => { root.active-section = "retroachievements"; section-scroll.content-y = 0px; } }
@@ -247,9 +250,23 @@ export component ConfigurationPanel inherits Rectangle {
                         Text { text: root.selected-system; color: #edf4fb; font-size: 13px; font-weight: 700; }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Perfil de hardware"; color: #9fb1c2; font-size: 11px; }
-                        Text { text: "SMS1 NTSC Japan · software-modeled"; color: #e6b66e; font-size: 11px; wrap: word-wrap; }
-                        Text { text: "O boot usa o firmware catalogado selecionado ou, somente por escolha explícita, o bypass de compatibilidade. A identidade física continua UNKNOWN; mapper e I/O não admitidos permanecem bloqueados."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
-                        Text { text: "Região e padrão de vídeo dependem de um perfil de hardware aceito. Nenhum valor físico é presumido."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Text {
+                            text: root.is-sg1000
+                                ? "Sega SG-1000 · Z80 3,58 MHz · VDP TMS9918A · PSG SN76489AN · CHRONOS"
+                                : "Master System · Z80 · VDP Mode 4/TMS · PSG SN76489 + YM2413 · CHRONOS";
+                            color: #e6b66e;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: root.is-sg1000
+                                ? "O SG-1000 executa cartuchos diretamente sem BIOS, com detecção automática de mappers (Standard, Castle 8K, Othello 2K e Taiwan Dahjee A/B) e suporte nativo a arquivos .sg, .sc e .zip."
+                                : "O boot usa o firmware catalogado selecionado ou, somente por escolha explícita, o bypass de compatibilidade. A identidade física continua UNKNOWN; mapper e I/O não admitidos permanecem bloqueados.";
+                            color: #8197aa;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                        if !root.is-sg1000: Text { text: "Região e padrão de vídeo dependem de um perfil de hardware aceito. Nenhum valor físico é presumido."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }
@@ -402,13 +419,13 @@ export component ConfigurationPanel inherits Rectangle {
                         }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "APRESENTAÇÃO SMS"; color: #8da7bd; font-size: 10px; font-weight: 800; }
-                        CheckBox {
+                        if !root.is-sg1000: CheckBox {
                             text: "Ocultar coluna esquerda (8 px)";
                             checked: root.crop-left-column;
                             toggled => { root.command-requested(self.checked ? "video.crop-left.on" : "video.crop-left.off"); }
                         }
                         CheckBox {
-                            text: "Limite de sprites por linha (8)";
+                            text: root.is-sg1000 ? "Limite de sprites por linha (4 · TMS9918A)" : "Limite de sprites por linha (8)";
                             checked: root.sprite-limit-enabled;
                             toggled => { root.command-requested(self.checked ? "video.sprite-limit.on" : "video.sprite-limit.off"); }
                         }
@@ -427,7 +444,7 @@ export component ConfigurationPanel inherits Rectangle {
                     VerticalLayout {
                         padding: 12px;
                         spacing: 8px;
-                        Text { text: "ÁUDIO & DSP (PSG SN76489)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: root.is-sg1000 ? "ÁUDIO & DSP (PSG SN76489AN · SG-1000)" : "ÁUDIO & DSP (PSG SN76489)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
                         Text { text: root.audio-status; color: #78d7bd; font-size: 12px; font-weight: 700; }
                         CheckBox {
                             text: "Desativar totalmente o processamento de áudio";
@@ -467,33 +484,42 @@ export component ConfigurationPanel inherits Rectangle {
                         }
                         Rectangle { height: 1px; background: #2b4054; }
 
-                        Text { text: "SOM FM (YM2413 / OPLL)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
-                        HorizontalLayout {
-                            spacing: 5px;
-                            Button { text: "Desligado"; primary: root.audio-fm-mode == "off"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:off"); } }
-                            Button { text: "Automático"; primary: root.audio-fm-mode == "auto"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:auto"); } }
-                            Button { text: "Ativado"; primary: root.audio-fm-mode == "on"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:on"); } }
-                        }
-                        HorizontalLayout {
-                            spacing: 6px;
-                            Text { text: "Ganho FM (ao vivo)"; color: #edf4fb; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
-                            Text { text: root.audio-fm-gain + "%"; color: root.audio-fm-mode == "off" ? #8197aa : #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
-                        }
-                        Slider {
-                            minimum: 50;
-                            maximum: 200;
-                            step: 5;
-                            value: root.audio-fm-gain;
-                            enabled: root.audio-enabled && root.audio-fm-mode != "off";
-                            changed(val) => { root.command-requested("audio.fm.gain:" + round(val)); }
-                        }
-                        Text {
-                            text: root.session-active
-                                ? "Ganho FM e todos os controles DSP abaixo atuam ao vivo. Trocar Desligado ↔ Automático/Ativado exige Reset do jogo para a ROM refazer a detecção FM no boot."
-                                : "Automático: ativa FM em ROMs com suporte ($F2) em qualquer região e usa somente PSG nas demais. Ativado: força FM+PSG híbrido.";
-                            color: root.session-active ? #9fb1c2 : #8197aa;
+                        if root.is-sg1000: Text {
+                            text: "O Sega SG-1000 usa exclusivamente o chip PSG SN76489AN (3 canais de tom + 1 ruído), sem unidade FM YM2413. Todos os filtros DSP e canais abaixo atuam ao vivo.";
+                            color: #9fb1c2;
                             font-size: 10px;
                             wrap: word-wrap;
+                        }
+                        if !root.is-sg1000: VerticalLayout {
+                            spacing: 8px;
+                            Text { text: "SOM FM (YM2413 / OPLL)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                            HorizontalLayout {
+                                spacing: 5px;
+                                Button { text: "Desligado"; primary: root.audio-fm-mode == "off"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:off"); } }
+                                Button { text: "Automático"; primary: root.audio-fm-mode == "auto"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:auto"); } }
+                                Button { text: "Ativado"; primary: root.audio-fm-mode == "on"; enabled: root.audio-enabled; horizontal-stretch: 1; clicked => { root.command-requested("audio.fm.mode:on"); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "Ganho FM (ao vivo)"; color: #edf4fb; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
+                                Text { text: root.audio-fm-gain + "%"; color: root.audio-fm-mode == "off" ? #8197aa : #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                            }
+                            Slider {
+                                minimum: 50;
+                                maximum: 200;
+                                step: 5;
+                                value: root.audio-fm-gain;
+                                enabled: root.audio-enabled && root.audio-fm-mode != "off";
+                                changed(val) => { root.command-requested("audio.fm.gain:" + round(val)); }
+                            }
+                            Text {
+                                text: root.session-active
+                                    ? "Ganho FM e todos os controles DSP abaixo atuam ao vivo. Trocar Desligado ↔ Automático/Ativado exige Reset do jogo para a ROM refazer a detecção FM no boot."
+                                    : "Automático: ativa FM em ROMs com suporte ($F2) em qualquer região e usa somente PSG nas demais. Ativado: força FM+PSG híbrido.";
+                                color: root.session-active ? #9fb1c2 : #8197aa;
+                                font-size: 10px;
+                                wrap: word-wrap;
+                            }
                         }
                         Rectangle { height: 1px; background: #2b4054; }
 
@@ -587,7 +613,7 @@ export component ConfigurationPanel inherits Rectangle {
                         spacing: 8px;
                         HorizontalLayout {
                             spacing: 6px;
-                            Text { text: "CONTROLES SMS · SDL3"; color: #8da7bd; font-size: 10px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: root.is-sg1000 ? "CONTROLES SG-1000 · SDL3" : "CONTROLES SMS · SDL3"; color: #8da7bd; font-size: 10px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; }
                             Button { text: "Atualizar"; clicked => { root.command-requested("controls.rescan"); } }
                         }
                         Text { text: root.controls-sdl-status; color: #78d7bd; font-size: 11px; font-weight: 700; wrap: word-wrap; }
@@ -615,7 +641,7 @@ export component ConfigurationPanel inherits Rectangle {
                         }
                         Rectangle { height: 1px; background: #2b4054; }
 
-                        Text { text: "TESTE AO VIVO (CONTROLE SMS)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: root.is-sg1000 ? "TESTE AO VIVO (JOYSTICK SG-1000)" : "TESTE AO VIVO (CONTROLE SMS)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
                         HorizontalLayout {
                             spacing: 4px;
                             Rectangle {
@@ -787,6 +813,10 @@ export component ConfigurationPanel inherits Rectangle {
                                 Text { text: "Botão 2"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
                                 ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-button-2; selected(value) => { root.keyboard-mapping-changed("button2", value); } }
                             }
+                            HorizontalLayout {
+                                Text { text: "PAUSE (NMI)"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-pause; selected(value) => { root.keyboard-mapping-changed("pause", value); } }
+                            }
                         }
 
                         Rectangle { height: 1px; background: #2b4054; }
@@ -808,8 +838,9 @@ export component ConfigurationPanel inherits Rectangle {
                         Text { text: "DIRETÓRIOS DO SUN"; color: #8da7bd; font-size: 10px; font-weight: 800; }
                         Text { text: "Os caminhos são salvos nas preferências do desktop. Campos vazios usam o diretório padrão do seletor do sistema."; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
                         for entry in [
-                            { key: "roms", label: "ROMs", path: root.roms-directory },
-                            { key: "bios", label: "BIOS e firmware", path: root.firmware-directory },
+                            { key: "roms", label: "ROMs (Master System)", path: root.roms-directory },
+                            { key: "sg1000_roms", label: "ROMs (SG-1000)", path: root.sg1000-roms-directory },
+                            { key: "bios", label: "BIOS e firmware (Master System)", path: root.firmware-directory },
                             { key: "save_states", label: "Save States", path: root.save-state-directory },
                             { key: "sram", label: "Saves (SRAM)", path: root.sram-directory },
                             { key: "controls", label: "Mapeamento de controles", path: root.controls-directory },

@@ -26,7 +26,7 @@ use std::{
 use audio_output::{PcmSinkStats, SmsAudioCounters};
 use backend::{
     BackendCapabilities, EmulationEnhancementsConfig, SmsDesktopBootMode, SmsDesktopWorker,
-    WorkerStatus, resolve_desktop_profile,
+    WorkerStatus, is_europe_pal_rom_name, resolve_desktop_profile_for_media,
 };
 use commands::CommandId;
 use firmware_manager::{
@@ -34,7 +34,7 @@ use firmware_manager::{
     format_scan_report, resolve_selected_firmware_boot_mode,
 };
 use input::{ControllerSnapshot, KeyboardInput, combine_sms_controller_input};
-use media::load_rom;
+use media::{load_rom, load_rom_with_extension_hint};
 use preferences::{
     Preferences, clear_firmware_scan_cache, ensure_default_directories, load_firmware_scan_cache,
     save_firmware_scan_cache,
@@ -160,6 +160,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_dx12_available(dx12_available);
     window.set_firmware_directory(preferences.borrow().firmware_directory.clone().into());
     window.set_roms_directory(preferences.borrow().roms_directory.clone().into());
+    window.set_sg1000_roms_directory(preferences.borrow().sg1000_roms_directory.clone().into());
+    window.set_is_sg1000(false);
     window.set_save_state_directory(preferences.borrow().save_state_directory.clone().into());
     window.set_sram_directory(preferences.borrow().sram_directory.clone().into());
     window.set_controls_directory(preferences.borrow().controls_directory.clone().into());
@@ -218,13 +220,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         match command {
             CommandId::OpenMedia => {
+                let is_sg1000 = window.get_is_sg1000();
                 let dialog = FileDialog::new()
-                    .set_title("Selecionar imagem de cartucho SMS")
-                    .add_filter("ROM Sega Master System", &["sms", "bin"]);
-                let dialog = if command_preferences.borrow().roms_directory.trim().is_empty() {
+                    .set_title(if is_sg1000 {
+                        "Selecionar imagem de cartucho SG-1000"
+                    } else {
+                        "Selecionar imagem de cartucho SMS"
+                    })
+                    .add_filter(
+                        "ROMs Sega (SMS / SG-1000 / ZIP)",
+                        &["sms", "sg", "sc", "bin", "zip"],
+                    );
+                let initial_dir = {
+                    let prefs = command_preferences.borrow();
+                    if is_sg1000 && !prefs.sg1000_roms_directory.trim().is_empty() {
+                        prefs.sg1000_roms_directory.clone()
+                    } else {
+                        prefs.roms_directory.clone()
+                    }
+                };
+                let dialog = if initial_dir.trim().is_empty() {
                     dialog
                 } else {
-                    dialog.set_directory(&command_preferences.borrow().roms_directory)
+                    dialog.set_directory(&initial_dir)
                 };
                 if let Some(path) = dialog.pick_file()
                 {
@@ -316,7 +334,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             CommandId::ChooseDirectory(key) => {
                 let title = match key.as_str() {
-                    "roms" => "Selecionar diretório de ROMs",
+                    "roms" => "Selecionar diretório de ROMs (Master System)",
+                    "sg1000_roms" => "Selecionar diretório de ROMs (SG-1000)",
                     "save_states" => "Selecionar diretório de Save States",
                     "sram" => "Selecionar diretório de saves SRAM",
                     "controls" => "Selecionar diretório de mapeamento de controles",
@@ -328,6 +347,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if command_preferences.borrow_mut().set_directory(&key, directory.clone()) {
                         match key.as_str() {
                             "roms" => window.set_roms_directory(directory.into()),
+                            "sg1000_roms" => window.set_sg1000_roms_directory(directory.into()),
                             "save_states" => window.set_save_state_directory(directory.into()),
                             "sram" => window.set_sram_directory(directory.into()),
                             "controls" => window.set_controls_directory(directory.into()),
@@ -346,6 +366,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if command_preferences.borrow_mut().set_directory(&key, String::new()) {
                     match key.as_str() {
                         "roms" => window.set_roms_directory("".into()),
+                        "sg1000_roms" => window.set_sg1000_roms_directory("".into()),
                         "bios" => {
                             command_firmware_generation.fetch_add(1, Ordering::Relaxed);
                             if let Ok(mut entries) = command_firmware_entries.lock() { entries.clear(); }
@@ -540,8 +561,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
+                window.set_is_sg1000(false);
                 window.set_status_text(
-                    "SMS1 selecionado na interface; perfil físico e sessão ainda não inicializados.".into(),
+                    "Master System selecionado.".into(),
+                );
+            }
+            CommandId::SelectSg1000 => {
+                window.set_selected_system("SG-1000".into());
+                window.set_is_sg1000(true);
+                if window.get_active_config_section() == "firmware" {
+                    window.set_active_config_section("system".into());
+                }
+                window.set_can_start(!window.get_rom_path().is_empty());
+                window.set_status_text(
+                    "SG-1000 selecionado (Z80 + TMS9918A + SN76489AN · CHRONOS · sem BIOS).".into(),
                 );
             }
             CommandId::SelectRendererVulkan => {
@@ -819,6 +852,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         window.set_input_key_right(prefs.keyboard_right.clone().into());
                         window.set_input_key_button_1(prefs.keyboard_button_1.clone().into());
                         window.set_input_key_button_2(prefs.keyboard_button_2.clone().into());
+                        window.set_input_key_pause(prefs.keyboard_pause.clone().into());
                         sync_controls_panel(&window, &prefs, &command_controls.borrow());
                     }
                     "firmware" => {
@@ -839,6 +873,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "directories" => {
                         window.set_firmware_directory(prefs.firmware_directory.clone().into());
                         window.set_roms_directory(prefs.roms_directory.clone().into());
+                        window.set_sg1000_roms_directory(prefs.sg1000_roms_directory.clone().into());
                         window.set_save_state_directory(prefs.save_state_directory.clone().into());
                         window.set_sram_directory(prefs.sram_directory.clone().into());
                         window.set_controls_directory(prefs.controls_directory.clone().into());
@@ -976,11 +1011,97 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     };
                     let initial_controller_input =
                         command_keyboard.borrow().snapshot().into();
+                    let is_sg1000 = window.get_selected_system().as_str() == "SG-1000";
+                    if is_sg1000 {
+                        let Some(sg_media) = media else {
+                            window.set_status_text(
+                                "Selecione uma ROM SG-1000 (.sg / .sc / .bin) antes de iniciar.".into(),
+                            );
+                            return;
+                        };
+                        let sg_file_name = sg_media
+                            .source()
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("");
+                        let sg_standard = if command_preferences.borrow().firmware_region == "europe"
+                            || is_europe_pal_rom_name(sg_file_name)
+                        {
+                            sun_sg1000_machine::Sg1000VideoStandard::Pal50
+                        } else {
+                            sun_sg1000_machine::Sg1000VideoStandard::Ntsc60
+                        };
+                        let audio_policy = if command_preferences.borrow().audio_enabled {
+                            sun_audio_policy::AudioProcessingMode::Enabled
+                        } else {
+                            sun_audio_policy::AudioProcessingMode::Disabled
+                        };
+                        let sg_ra_rom_bytes = sg_media.rom_bytes().to_vec();
+                        match SmsDesktopWorker::spawn_sg1000(
+                            sg_media,
+                            sg_standard,
+                            sprite_mode,
+                            initial_controller_input,
+                            audio_policy,
+                            command_preferences.borrow().audio_dsp_settings(),
+                        ) {
+                            Ok(worker) => {
+                                worker.set_enhancements(enhancements_from_preferences(
+                                    &command_preferences.borrow(),
+                                ));
+                                let wakeup_pending = Arc::new(AtomicBool::new(false));
+                                let wakeup_flag = Arc::clone(&wakeup_pending);
+                                worker.set_frame_wakeup(Arc::new(move || {
+                                    if !wakeup_flag.swap(true, Ordering::AcqRel) {
+                                        let clear_flag = Arc::clone(&wakeup_flag);
+                                        let _ = slint::invoke_from_event_loop(move || {
+                                            clear_flag.store(false, Ordering::Release);
+                                            FRAME_PRESENT_HOOK.with(|hook| {
+                                                if let Some(cb) = hook.borrow().as_ref() {
+                                                    cb();
+                                                }
+                                            });
+                                        });
+                                    }
+                                }));
+                                *command_worker.borrow_mut() = Some(worker);
+                                if command_preferences.borrow().ra_enabled
+                                    && command_ra.borrow().logged_in
+                                {
+                                    let rom_path_str = window.get_rom_path();
+                                    if !rom_path_str.is_empty() {
+                                        command_ra.borrow().manager.identify_rom(
+                                            PathBuf::from(rom_path_str.as_str()),
+                                            sg_ra_rom_bytes,
+                                            command_preferences.borrow().ra_hardcore,
+                                        );
+                                    }
+                                }
+                                window.set_session_ready(false);
+                                window.set_can_start(false);
+                                window.set_audio_status(if audio_policy.is_enabled() {
+                                    "PSG/WASAPI inicializando (SG-1000)".into()
+                                } else {
+                                    "Áudio desativado (ADR-0014)".into()
+                                });
+                                window.set_status_text(
+                                    format!("Iniciando SG-1000 ({})…", sg_standard.label()).into(),
+                                );
+                            }
+                            Err(error) => {
+                                window.set_status_text(
+                                    format!("Falha ao iniciar SG-1000: {error}").into(),
+                                );
+                            }
+                        }
+                        return;
+                    }
                     let active_profile = {
                         let prefs = command_preferences.borrow();
-                        resolve_desktop_profile(
+                        resolve_desktop_profile_for_media(
                             prefs.firmware_console.as_str(),
                             prefs.firmware_region.as_str(),
+                            media.as_ref(),
                         )
                     };
                     let boot_mode = {
@@ -1017,6 +1138,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 SmsDesktopBootMode::SelectedFirmware { .. } => "firmware catalogado",
                                 SmsDesktopBootMode::ExplicitCompatibilityBypass => "bypass explícito",
                             };
+                            let ra_rom_bytes: Option<Vec<u8>> =
+                                media.as_ref().map(|m| m.rom_bytes().to_vec());
                             match SmsDesktopWorker::start_with_boot_mode(
                                 media,
                                 active_profile,
@@ -1053,11 +1176,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     *command_worker.borrow_mut() = Some(worker);
                                     if command_preferences.borrow().ra_enabled
                                         && command_ra.borrow().logged_in
+                                        && let Some(rom_bytes) = ra_rom_bytes
                                     {
                                         let rom_path_str = window.get_rom_path();
                                         if !rom_path_str.is_empty() {
                                             command_ra.borrow().manager.identify_rom(
                                                 PathBuf::from(rom_path_str.as_str()),
+                                                rom_bytes,
                                                 command_preferences.borrow().ra_hardcore,
                                             );
                                         }
@@ -3300,8 +3425,8 @@ fn select_media(
     loaded_media: &Rc<RefCell<Option<SmsRuntimeMedia>>>,
     path: &Path,
 ) {
-    match load_rom(path) {
-        Ok(media) => {
+    match load_rom_with_extension_hint(path) {
+        Ok((media, ext)) => {
             let display_path = media.source().to_string_lossy().into_owned();
             let size_bytes = media.size_bytes();
             let sha256 = media.sha256_hex();
@@ -3310,6 +3435,16 @@ fn select_media(
             window.set_rom_path(display_path.into());
             window.set_has_media(true);
             window.set_can_start(true);
+            if matches!(ext.as_str(), "sg" | "sc") {
+                window.set_selected_system("SG-1000".into());
+                window.set_is_sg1000(true);
+                if window.get_active_config_section() == "firmware" {
+                    window.set_active_config_section("system".into());
+                }
+            } else if ext == "sms" && window.get_selected_system() == "SG-1000" {
+                window.set_selected_system("Master System · SMS1".into());
+                window.set_is_sg1000(false);
+            }
             let header_status = header.map_or_else(
                 || "cabeçalho TMR SEGA ausente (não conclusivo)".to_owned(),
                 |value| {
@@ -3339,6 +3474,7 @@ fn apply_keyboard_mapping(window: &MainWindow, preferences: &Preferences) {
     window.set_input_key_right(preferences.keyboard_right.clone().into());
     window.set_input_key_button_1(preferences.keyboard_button_1.clone().into());
     window.set_input_key_button_2(preferences.keyboard_button_2.clone().into());
+    window.set_input_key_pause(preferences.keyboard_pause.clone().into());
 }
 
 fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, aspect: &str) {
@@ -3505,9 +3641,15 @@ fn poll_ra_events(
                 }
                 if prefs.ra_enabled && worker.is_some() {
                     let rom_path = window.get_rom_path();
-                    if !rom_path.is_empty() {
-                        ra.manager
-                            .identify_rom(PathBuf::from(rom_path.as_str()), prefs.ra_hardcore);
+                    if !rom_path.is_empty()
+                        && let Ok((loaded, _)) =
+                            load_rom_with_extension_hint(Path::new(rom_path.as_str()))
+                    {
+                        ra.manager.identify_rom(
+                            PathBuf::from(rom_path.as_str()),
+                            loaded.rom_bytes().to_vec(),
+                            prefs.ra_hardcore,
+                        );
                     }
                 }
             }

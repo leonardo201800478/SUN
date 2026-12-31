@@ -41,8 +41,10 @@ pub struct Preferences {
     pub audio_soft_clip_knee_hundredths: u32,
     /// User-selected directory scanned explicitly by the host firmware manager.
     pub firmware_directory: String,
-    /// User-selected ROM library directory; empty keeps the native dialog default.
+    /// User-selected ROM library directory for Master System; empty keeps the native dialog default.
     pub roms_directory: String,
+    /// User-selected ROM library directory for SG-1000; empty keeps the native dialog default.
+    pub sg1000_roms_directory: String,
     /// User-selected persistent save-state directory (reserved for the snapshot file service).
     pub save_state_directory: String,
     /// User-selected cartridge SRAM directory (reserved for battery-backed persistence).
@@ -66,6 +68,7 @@ pub struct Preferences {
     pub keyboard_right: String,
     pub keyboard_button_1: String,
     pub keyboard_button_2: String,
+    pub keyboard_pause: String,
     /// Per-player input source selection: "Automático", "Teclado", "Desativado", or gamepad label.
     pub player1_input_source: String,
     pub player2_input_source: String,
@@ -154,6 +157,7 @@ impl Default for Preferences {
             audio_soft_clip_knee_hundredths: 100,
             firmware_directory: String::new(),
             roms_directory: String::new(),
+            sg1000_roms_directory: String::new(),
             save_state_directory: String::new(),
             sram_directory: String::new(),
             controls_directory: String::new(),
@@ -168,6 +172,7 @@ impl Default for Preferences {
             keyboard_right: "→".to_owned(),
             keyboard_button_1: "Z".to_owned(),
             keyboard_button_2: "X".to_owned(),
+            keyboard_pause: "Espaço".to_owned(),
             player1_input_source: "Automático".to_owned(),
             player2_input_source: "Automático".to_owned(),
             player1_gamepad: GamepadMapping::default(),
@@ -301,6 +306,8 @@ impl Preferences {
                 preferences.firmware_directory = value.to_owned();
             } else if key == "roms_directory" {
                 preferences.roms_directory = value.to_owned();
+            } else if key == "sg1000_roms_directory" {
+                preferences.sg1000_roms_directory = value.to_owned();
             } else if key == "save_state_directory" {
                 preferences.save_state_directory = value.to_owned();
             } else if key == "sram_directory" {
@@ -337,6 +344,7 @@ impl Preferences {
                     "right" => preferences.keyboard_right = value.to_owned(),
                     "button_1" => preferences.keyboard_button_1 = value.to_owned(),
                     "button_2" => preferences.keyboard_button_2 = value.to_owned(),
+                    "pause" => preferences.keyboard_pause = value.to_owned(),
                     _ => {}
                 }
             } else if key == "player1_input_source" && !value.trim().is_empty() {
@@ -493,7 +501,7 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nroms_directory={}\nsave_state_directory={}\nsram_directory={}\ncontrols_directory={}\nshaders_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nroms_directory={}\nsg1000_roms_directory={}\nsave_state_directory={}\nsram_directory={}\ncontrols_directory={}\nshaders_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\nkeyboard_pause={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
@@ -519,6 +527,7 @@ impl Preferences {
             self.audio_soft_clip_knee_hundredths,
             self.firmware_directory,
             self.roms_directory,
+            self.sg1000_roms_directory,
             self.save_state_directory,
             self.sram_directory,
             self.controls_directory,
@@ -531,7 +540,8 @@ impl Preferences {
             self.keyboard_left,
             self.keyboard_right,
             self.keyboard_button_1,
-            self.keyboard_button_2
+            self.keyboard_button_2,
+            self.keyboard_pause
         );
         for (key, value) in &self.firmware_selections {
             if valid_selection_key(key) {
@@ -702,6 +712,7 @@ impl Preferences {
             "directories" => {
                 self.firmware_directory = d.firmware_directory;
                 self.roms_directory = d.roms_directory;
+                self.sg1000_roms_directory = d.sg1000_roms_directory;
                 self.save_state_directory = d.save_state_directory;
                 self.sram_directory = d.sram_directory;
                 self.controls_directory = d.controls_directory;
@@ -797,7 +808,7 @@ impl Preferences {
         }
     }
 
-    /// Return the current logical key name for one SMS keyboard action.
+    /// Return the current logical key name for one SMS/SG-1000 keyboard action.
     pub fn keyboard_binding(&self, action: &str) -> Option<&str> {
         match action {
             "up" => Some(self.keyboard_up.as_str()),
@@ -806,6 +817,7 @@ impl Preferences {
             "right" => Some(self.keyboard_right.as_str()),
             "button1" => Some(self.keyboard_button_1.as_str()),
             "button2" => Some(self.keyboard_button_2.as_str()),
+            "pause" => Some(self.keyboard_pause.as_str()),
             _ => None,
         }
     }
@@ -822,6 +834,7 @@ impl Preferences {
             ("right", self.keyboard_right.as_str()),
             ("button1", self.keyboard_button_1.as_str()),
             ("button2", self.keyboard_button_2.as_str()),
+            ("pause", self.keyboard_pause.as_str()),
         ];
         if bindings
             .iter()
@@ -836,12 +849,13 @@ impl Preferences {
             "right" => self.keyboard_right = key.to_owned(),
             "button1" => self.keyboard_button_1 = key.to_owned(),
             "button2" => self.keyboard_button_2 = key.to_owned(),
+            "pause" => self.keyboard_pause = key.to_owned(),
             _ => return false,
         }
         true
     }
 
-    /// Verify that all six actions use supported, distinct key labels.
+    /// Verify that all seven actions use supported, distinct key labels.
     fn keyboard_bindings_valid(&self) -> bool {
         let bindings = [
             self.keyboard_up.as_str(),
@@ -850,13 +864,14 @@ impl Preferences {
             self.keyboard_right.as_str(),
             self.keyboard_button_1.as_str(),
             self.keyboard_button_2.as_str(),
+            self.keyboard_pause.as_str(),
         ];
         bindings.iter().enumerate().all(|(index, key)| {
             KEY_BINDING_OPTIONS.contains(key) && !bindings[..index].contains(key)
         })
     }
 
-    /// Restore the default arrow-key and Z/X button layout.
+    /// Restore the default arrow-key, Z/X and Space (PAUSE NMI) layout.
     fn reset_keyboard_bindings(&mut self) {
         self.keyboard_up = "↑".to_owned();
         self.keyboard_down = "↓".to_owned();
@@ -864,12 +879,14 @@ impl Preferences {
         self.keyboard_right = "→".to_owned();
         self.keyboard_button_1 = "Z".to_owned();
         self.keyboard_button_2 = "X".to_owned();
+        self.keyboard_pause = "Espaço".to_owned();
     }
 
     /// Update one managed directory. Empty values restore the application default.
     pub fn set_directory(&mut self, key: &str, path: String) -> bool {
         let target = match key {
             "roms" => &mut self.roms_directory,
+            "sg1000_roms" => &mut self.sg1000_roms_directory,
             "bios" => &mut self.firmware_directory,
             "save_states" => &mut self.save_state_directory,
             "sram" => &mut self.sram_directory,

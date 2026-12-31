@@ -6,6 +6,7 @@ pub enum CommandId {
     Quit,
     CloseMenu,
     SelectSms1,
+    SelectSg1000,
     ChooseFirmwareDirectory,
     ChooseDirectory(String),
     ResetDirectory(String),
@@ -91,7 +92,7 @@ impl CommandId {
         if let Some(key) = value.strip_prefix("directory.choose:") {
             return match key {
                 "bios" => Some(Self::ChooseFirmwareDirectory),
-                "roms" | "save_states" | "sram" | "controls" | "shaders" => {
+                "roms" | "sg1000_roms" | "save_states" | "sram" | "controls" | "shaders" => {
                     Some(Self::ChooseDirectory(key.to_owned()))
                 }
                 _ => None,
@@ -100,7 +101,7 @@ impl CommandId {
         if let Some(key) = value.strip_prefix("directory.reset:") {
             return matches!(
                 key,
-                "roms" | "bios" | "save_states" | "sram" | "controls" | "shaders"
+                "roms" | "sg1000_roms" | "bios" | "save_states" | "sram" | "controls" | "shaders"
             )
             .then(|| Self::ResetDirectory(key.to_owned()));
         }
@@ -388,6 +389,7 @@ impl CommandId {
             "app.quit" => Self::Quit,
             "menu.close" => Self::CloseMenu,
             "system.sms1" => Self::SelectSms1,
+            "system.sg1000" => Self::SelectSg1000,
             "firmware.directory.choose" => Self::ChooseFirmwareDirectory,
             "firmware.scan" => Self::ScanFirmware,
             "graphics.renderer.vulkan" => Self::SelectRendererVulkan,
@@ -563,7 +565,11 @@ mod tests {
             Some(CommandId::SetAudioProcessingEnabled(false))
         );
         assert_eq!(CommandId::parse("audio.volume:101"), None);
-        assert_eq!(CommandId::parse("system.sg1000"), None);
+        assert_eq!(
+            CommandId::parse("system.sg1000"),
+            Some(CommandId::SelectSg1000)
+        );
+        assert_eq!(CommandId::parse("system.megadrive"), None);
         assert_eq!(CommandId::parse("unknown"), None);
     }
 

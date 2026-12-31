@@ -223,14 +223,22 @@ export component MenuBar inherits Rectangle {
                 spacing: 4px;
                 Button {
                     text: "Master System (SMS)";
-                    primary: true;
+                    primary: root.selected-system != "SG-1000";
                     clicked => {
                         root.command-requested("system.sms1");
                         root.open-menu = "none";
                         menu-popup.close();
                     }
                 }
-                Button { text: "SG-1000 · em breve"; enabled: false; }
+                Button {
+                    text: "SG-1000";
+                    primary: root.selected-system == "SG-1000";
+                    clicked => {
+                        root.command-requested("system.sg1000");
+                        root.open-menu = "none";
+                        menu-popup.close();
+                    }
+                }
                 Button { text: "Game Gear · em breve"; enabled: false; }
                 Button { text: "Mega Drive · em breve"; enabled: false; }
                 Button { text: "Sega CD · em breve"; enabled: false; }

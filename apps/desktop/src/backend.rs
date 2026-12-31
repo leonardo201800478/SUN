@@ -11,14 +11,15 @@ use std::{
 };
 
 use crate::audio_output::{
-    AudioDspSettings, DesktopPcmSink, OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters,
-    SmsAudioSession, SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome,
-    create_sms1_session_with_audio_policy,
+    AudioDspSettings, DesktopPcmSink, OutputConfig, PcmSink, PcmSinkStats, PsgDigitalFrame,
+    SmsAudioCounters, SmsAudioSession, SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome,
+    create_desktop_pcm_sink, create_sg1000_psg_pipeline, create_sms1_session_with_audio_policy,
 };
 use crate::sram_store;
 use crate::telemetry::ObservabilityConfig;
 use sun_audio_policy::AudioProcessingMode;
 use sun_retroachievements::{RaRuntimeEvaluator, RaTriggeredAchievement};
+use sun_sg1000_machine::{Sg1000Session, Sg1000SnapshotV1, Sg1000VideoStandard};
 use sun_sms_audio_session::SmsRuntimeSnapshotV3;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
@@ -289,6 +290,77 @@ pub struct SmsDesktopWorker {
     stop_requested: Arc<AtomicBool>,
 }
 
+/// Inspect parenthesized/bracketed territory tags in a ROM filename to detect
+/// strictly European/PAL-50Hz releases (including `(Europe)`, `(Europe, Brazil)`,
+/// `(Australia)`, `(UK)`, `(France)`, `(Germany)`, `(Spain)`, `(Italy)`, `(PAL)`, `(E)`).
+///
+/// Multi-region NTSC+PAL titles such as `(USA, Europe)` or `(World)` return `false`
+/// so they remain 60 Hz NTSC in Auto mode unless the user explicitly selects Europe.
+pub fn is_europe_pal_rom_name(name: &str) -> bool {
+    let mut has_pal_region = false;
+    let mut has_ntsc_region = false;
+    for group in name.split(['(', '[']).skip(1) {
+        let Some(content) = group.split([')', ']']).next() else {
+            continue;
+        };
+        for token in content.split(',') {
+            let t = token.trim().to_ascii_lowercase();
+            match t.as_str() {
+                "europe" | "australia" | "uk" | "france" | "germany" | "spain" | "italy"
+                | "netherlands" | "sweden" | "pal" | "50hz" | "e" => {
+                    has_pal_region = true;
+                }
+                "usa" | "world" | "japan" | "ntsc" | "60hz" | "u" | "w" | "j" => {
+                    has_ntsc_region = true;
+                }
+                _ => {}
+            }
+        }
+    }
+    has_pal_region && !has_ntsc_region
+}
+
+fn detect_auto_rom_region(media: &SmsRuntimeMedia) -> Option<&'static str> {
+    let file_name = media
+        .source()
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("");
+    if is_europe_pal_rom_name(file_name) {
+        return Some("europe");
+    }
+    let mut has_japan = false;
+    let mut has_brazil = false;
+    let mut has_export = false;
+    for group in file_name.split(['(', '[']).skip(1) {
+        let Some(content) = group.split([')', ']']).next() else {
+            continue;
+        };
+        for token in content.split(',') {
+            let t = token.trim().to_ascii_lowercase();
+            match t.as_str() {
+                "japan" | "j" => has_japan = true,
+                "brazil" | "br" => has_brazil = true,
+                "usa" | "world" | "europe" | "u" | "w" | "e" => has_export = true,
+                _ => {}
+            }
+        }
+    }
+    if has_japan && !has_export {
+        return Some("japan");
+    }
+    if has_brazil && !has_export {
+        return Some("brazil");
+    }
+    if let Some(header) = media.header()
+        && let Some(&region_and_size) = media.rom_bytes().get(header.offset() + 15)
+        && (region_and_size >> 4) == 0x3
+    {
+        return Some("japan");
+    }
+    None
+}
+
 /// Resolve the active desktop console + region selection into its SMS software profile.
 pub fn resolve_desktop_profile(console: &str, region: &str) -> SmsSoftwareProfile {
     match (console, region) {
@@ -301,6 +373,34 @@ pub fn resolve_desktop_profile(console: &str, region: &str) -> SmsSoftwareProfil
         ("sms2" | "samsung", _) => SMS2_NTSC_EXPORT,
         _ => SMS1_NTSC_JAPAN,
     }
+}
+
+/// Resolve the active SMS software profile considering the loaded ROM.
+///
+/// European PAL-only ROMs always execute in PAL 50 Hz (`SMS1_PAL_EUROPE` /
+/// `SMS2_PAL_EUROPE`) so 50 Hz-only timing/raster titles never glitch in NTSC 60 Hz.
+/// In `"auto"` mode, Japanese and Brazilian ROMs also select their matching profile.
+pub fn resolve_desktop_profile_for_media(
+    console: &str,
+    region: &str,
+    media: Option<&SmsRuntimeMedia>,
+) -> SmsSoftwareProfile {
+    if let Some(rom) = media {
+        let file_name = rom
+            .source()
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("");
+        if is_europe_pal_rom_name(file_name) {
+            return resolve_desktop_profile(console, "europe");
+        }
+        if region == "auto"
+            && let Some(detected) = detect_auto_rom_region(rom)
+        {
+            return resolve_desktop_profile(console, detected);
+        }
+    }
+    resolve_desktop_profile(console, region)
 }
 
 impl SmsDesktopWorker {
@@ -344,6 +444,45 @@ impl SmsDesktopWorker {
                 );
             })
             .map_err(|error| format!("Não foi possível iniciar o worker SMS: {error}"))?;
+        Ok(Self {
+            commands: command_tx,
+            frames: frame_rx,
+            statuses: status_rx,
+            join: Some(join),
+            stop_requested,
+        })
+    }
+
+    /// Spawn a dedicated SG-1000 runtime worker using the shared Z80, CHRONOS, TMS9918A VDP, and SN76489 PSG.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_sg1000(
+        media: SmsRuntimeMedia,
+        standard: Sg1000VideoStandard,
+        sprite_limit_mode: SpriteLimitMode,
+        initial_controller_input: SmsControllerInput,
+        audio_policy: AudioProcessingMode,
+        audio_dsp: AudioDspSettings,
+    ) -> Result<Self, String> {
+        let (command_tx, command_rx) = mpsc::channel();
+        let (frame_tx, frame_rx) = mpsc::sync_channel(1);
+        let (status_tx, status_rx) = mpsc::channel();
+        let stop_requested = Arc::new(AtomicBool::new(false));
+        let join = thread::Builder::new()
+            .name("sun-sg1000-runtime".to_owned())
+            .spawn(move || {
+                run_sg1000_worker(
+                    media,
+                    standard,
+                    sprite_limit_mode,
+                    initial_controller_input,
+                    audio_policy,
+                    audio_dsp,
+                    command_rx,
+                    frame_tx,
+                    status_tx,
+                );
+            })
+            .map_err(|error| format!("Não foi possível iniciar o worker SG-1000: {error}"))?;
         Ok(Self {
             commands: command_tx,
             frames: frame_rx,
@@ -546,6 +685,444 @@ struct SmsWorkerStartupConfig {
     audio_policy: AudioProcessingMode,
     audio_dsp: AudioDspSettings,
     sram_directory: PathBuf,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_sg1000_worker(
+    media: SmsRuntimeMedia,
+    standard: Sg1000VideoStandard,
+    mut sprite_limit_mode: SpriteLimitMode,
+    initial_controller_input: SmsControllerInput,
+    audio_policy: AudioProcessingMode,
+    mut audio_dsp: AudioDspSettings,
+    commands: Receiver<WorkerCommand>,
+    frames: SyncSender<DesktopFramePacket>,
+    statuses: Sender<WorkerStatus>,
+) {
+    let sg_diag = |kind: &str, detail: String| StructuredRuntimeDiagnostic {
+        error_kind: kind.to_owned(),
+        detail,
+        pc: None,
+        operation: None,
+        port: None,
+        chronos_ticks: None,
+        frame_index: None,
+        scanline_index: None,
+        staged_psg_samples: 0,
+    };
+    let rom_bytes = media.rom_bytes().to_vec();
+    let mut session =
+        match Sg1000Session::new(rom_bytes.clone(), standard, audio_policy, sprite_limit_mode) {
+            Ok(s) => s,
+            Err(error) => {
+                let _ = statuses.send(WorkerStatus::InitFailed(sg_diag("Sg1000InitError", error)));
+                return;
+            }
+        };
+    session.set_controller_input(initial_controller_input);
+
+    let mut sink = match create_desktop_pcm_sink(audio_policy, &audio_dsp) {
+        Ok(s) => s,
+        Err(error) => {
+            let _ = statuses.send(WorkerStatus::InitFailed(sg_diag(
+                "Sg1000AudioInitError",
+                error,
+            )));
+            return;
+        }
+    };
+
+    let _ = statuses.send(WorkerStatus::Info(format!(
+        "SG-1000 em execução · {} · {}",
+        standard.label(),
+        session.mapper().display_name()
+    )));
+
+    let mut paused = false;
+    let mut step_once = false;
+    let mut produced_frames = 0_u64;
+    let mut dropped_frames = 0_u64;
+    let mut save_states: Vec<Option<Sg1000SnapshotV1>> = vec![None; 10];
+    let mut rewind_buffer: VecDeque<Sg1000SnapshotV1> = VecDeque::new();
+    let mut enhancements = EmulationEnhancementsConfig::default();
+    let mut fast_forward_active = false;
+    let mut rewind_active = false;
+    let mut ra_evaluator: Option<RaRuntimeEvaluator> = None;
+    let mut frame_wakeup: Option<Arc<dyn Fn() + Send + Sync>> = None;
+    let mut next_frame_deadline: Option<Instant> = None;
+    let mut pacing_ns_remainder: u128 = 0;
+    const SG_CAPTURE_CAPACITY: usize = 1024;
+    const SG_PCM_CAPACITY: usize = 4096;
+    let z80_clock_hz = match standard {
+        Sg1000VideoStandard::Ntsc60 => 3_579_545_u64,
+        Sg1000VideoStandard::Pal50 => 3_546_893_u64,
+    };
+    let mut sg_pipeline = if audio_policy.is_enabled() {
+        match create_sg1000_psg_pipeline(
+            z80_clock_hz,
+            sink.output_rate(),
+            &audio_dsp,
+            SG_CAPTURE_CAPACITY,
+            SG_PCM_CAPACITY,
+        ) {
+            Ok(pipeline) => Some(pipeline),
+            Err(err) => {
+                let _ = statuses.send(WorkerStatus::InitFailed(sg_diag(
+                    "Sg1000AudioPipelineInitError",
+                    err,
+                )));
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    let mut digital_scratch: Vec<PsgDigitalFrame> = Vec::with_capacity(SG_CAPTURE_CAPACITY);
+    let mut pcm_scratch: Vec<f32> = vec![0.0_f32; SG_PCM_CAPACITY];
+    let mut total_pcm_produced: u64 = 0;
+    let mut total_pcm_accepted: u64 = 0;
+    let mut total_pcm_dropped: u64 = 0;
+
+    let (fps_num, fps_den) = standard.nominal_fps_num_den();
+    let frame_period_num_ns: u128 = u128::from(fps_den) * 1_000_000_000_u128;
+    let frame_period_den: u128 = u128::from(fps_num);
+
+    'worker: loop {
+        loop {
+            let cmd = if paused && !step_once {
+                match commands.recv() {
+                    Ok(c) => Ok(c),
+                    Err(_) => break 'worker,
+                }
+            } else {
+                commands.try_recv()
+            };
+            match cmd {
+                Ok(WorkerCommand::Stop) => break 'worker,
+                Ok(WorkerCommand::Pause) => {
+                    paused = true;
+                    next_frame_deadline = None;
+                    let _ = statuses.send(WorkerStatus::Info("SG-1000 pausado.".to_owned()));
+                }
+                Ok(WorkerCommand::Resume) => {
+                    paused = false;
+                    next_frame_deadline = None;
+                    let _ = statuses.send(WorkerStatus::Info("SG-1000 em execução.".to_owned()));
+                }
+                Ok(WorkerCommand::StepFrame) => {
+                    paused = true;
+                    step_once = true;
+                    break;
+                }
+                Ok(WorkerCommand::Reset) => {
+                    match Sg1000Session::new(
+                        rom_bytes.clone(),
+                        standard,
+                        audio_policy,
+                        sprite_limit_mode,
+                    ) {
+                        Ok(new_session) => {
+                            session = new_session;
+                            session.set_controller_input(initial_controller_input);
+                            rewind_buffer.clear();
+                            next_frame_deadline = None;
+                            let _ = statuses.send(WorkerStatus::ResetComplete);
+                        }
+                        Err(err) => {
+                            let _ = statuses
+                                .send(WorkerStatus::RuntimeError(sg_diag("Sg1000ResetError", err)));
+                            break 'worker;
+                        }
+                    }
+                }
+                Ok(WorkerCommand::ConsolePause) => {
+                    session.request_console_pause();
+                }
+                Ok(WorkerCommand::SetControllerInput(input)) => {
+                    session.set_controller_input(input);
+                }
+                Ok(WorkerCommand::SetVolume(vol)) => {
+                    audio_dsp.volume_percent = (vol.clamp(0.0, 1.0) * 100.0).round() as u8;
+                    let _ = sink.set_master_volume(vol.clamp(0.0, 1.0));
+                }
+                Ok(WorkerCommand::SetMuted(muted)) => {
+                    audio_dsp.muted = muted;
+                    sink.set_muted(muted);
+                }
+                Ok(WorkerCommand::SetAudioDsp(dsp)) => {
+                    audio_dsp = dsp;
+                    let _ = sink
+                        .set_master_volume(f32::from(audio_dsp.volume_percent.min(100)) / 100.0);
+                    sink.set_muted(audio_dsp.muted);
+                    if audio_policy.is_enabled()
+                        && let Ok(rebuilt) = create_sg1000_psg_pipeline(
+                            z80_clock_hz,
+                            sink.output_rate(),
+                            &audio_dsp,
+                            SG_CAPTURE_CAPACITY,
+                            SG_PCM_CAPACITY,
+                        )
+                    {
+                        sg_pipeline = Some(rebuilt);
+                    }
+                }
+                Ok(WorkerCommand::SetSpriteLimitMode(mode)) => {
+                    sprite_limit_mode = mode;
+                    session.set_sprite_limit_mode(mode);
+                }
+                Ok(WorkerCommand::SaveState(slot)) => {
+                    if let Some(entry) = save_states.get_mut(usize::from(slot)) {
+                        *entry = Some(session.snapshot());
+                        let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                            "Save State salvo · Slot {slot}"
+                        )));
+                    }
+                }
+                Ok(WorkerCommand::LoadState(slot)) => {
+                    if enhancements.ra_hardcore {
+                        let _ = statuses.send(WorkerStatus::HudNotice(
+                            "Save State bloqueado (RetroAchievements Hardcore)".to_owned(),
+                        ));
+                    } else if let Some(Some(snap)) = save_states.get(usize::from(slot)) {
+                        if session.restore_snapshot(snap).is_ok() {
+                            rewind_buffer.clear();
+                            next_frame_deadline = None;
+                            let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                                "Save State carregado · Slot {slot}"
+                            )));
+                        }
+                    } else {
+                        let _ =
+                            statuses.send(WorkerStatus::HudNotice(format!("Slot {slot} vazio")));
+                    }
+                }
+                Ok(WorkerCommand::SetFastForwardActive(active)) => {
+                    fast_forward_active = active && !enhancements.ra_hardcore;
+                    next_frame_deadline = None;
+                }
+                Ok(WorkerCommand::SetRewindActive(active)) => {
+                    rewind_active =
+                        active && enhancements.rewind_enabled && !enhancements.ra_hardcore;
+                    next_frame_deadline = None;
+                }
+                Ok(WorkerCommand::SetEnhancements(cfg)) => {
+                    enhancements = cfg;
+                    if enhancements.ra_hardcore || !enhancements.rewind_enabled {
+                        rewind_buffer.clear();
+                        rewind_active = false;
+                    }
+                    if enhancements.ra_hardcore {
+                        fast_forward_active = false;
+                    }
+                    next_frame_deadline = None;
+                }
+                Ok(WorkerCommand::SetRaEvaluator(eval)) => {
+                    ra_evaluator = eval;
+                }
+                Ok(WorkerCommand::SetFrameWakeup(wake)) => {
+                    frame_wakeup = Some(wake);
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => break 'worker,
+            }
+        }
+
+        if paused && !step_once {
+            continue;
+        }
+        let was_step_once = step_once;
+        step_once = false;
+
+        let frame_started = Instant::now();
+
+        if rewind_active && let Some(prev_snap) = rewind_buffer.pop_back() {
+            let _ = session.restore_snapshot(&prev_snap);
+        } else if enhancements.rewind_enabled && !enhancements.ra_hardcore {
+            let max_frames = usize::from(enhancements.rewind_seconds.clamp(3, 5)) * 60;
+            if rewind_buffer.len() >= max_frames {
+                rewind_buffer.pop_front();
+            }
+            rewind_buffer.push_back(session.snapshot());
+        }
+
+        let out = match session.step_frame() {
+            Ok(o) => o,
+            Err(err) => {
+                let _ = statuses.send(WorkerStatus::RuntimeError(sg_diag(
+                    "Sg1000RuntimeError",
+                    err,
+                )));
+                break 'worker;
+            }
+        };
+
+        if let Some(eval) = ra_evaluator.as_mut() {
+            let mut ram_8k = [0u8; 8192];
+            let src_ram = session.system_ram();
+            let copy_len = src_ram.len().min(ram_8k.len());
+            ram_8k[..copy_len].copy_from_slice(&src_ram[..copy_len]);
+            let mut triggered = Vec::new();
+            eval.evaluate_frame(&ram_8k, &mut triggered);
+            for ach in triggered {
+                let _ = statuses.send(WorkerStatus::RaAchievementUnlocked(ach));
+            }
+        }
+
+        // Convert CHRONOS-captured SN76489 samples through the shared 32-tap 64-phase
+        // anti-alias polyphase FIR + transfer curve + analog conditioning stage.
+        if audio_policy.is_enabled()
+            && !out.psg_samples.is_empty()
+            && !fast_forward_active
+            && let Some(pipeline) = sg_pipeline.as_mut()
+        {
+            for chunk in out.psg_samples.chunks(SG_CAPTURE_CAPACITY) {
+                digital_scratch.clear();
+                digital_scratch.extend(chunk.iter().map(|sample| sample.output));
+                if let Ok(report) = pipeline.process_into(&digital_scratch, &mut pcm_scratch)
+                    && report.output_frames > 0
+                {
+                    let submitted = report.output_frames as u64;
+                    total_pcm_produced = total_pcm_produced.saturating_add(submitted);
+                    match sink.try_submit(&pcm_scratch[..report.output_frames]) {
+                        Ok(write) => {
+                            total_pcm_accepted =
+                                total_pcm_accepted.saturating_add(write.accepted_frames as u64);
+                            total_pcm_dropped =
+                                total_pcm_dropped.saturating_add(write.dropped_frames as u64);
+                        }
+                        Err(_) => {
+                            total_pcm_dropped = total_pcm_dropped.saturating_add(submitted);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Optional Run-Ahead (0..=3 frames) with intermediate RGB8 video skip.
+        let mut display_frame = out.frame;
+        let ahead = enhancements.run_ahead_frames.min(3);
+        if ahead > 0 && !fast_forward_active && !rewind_active {
+            let canonical_snap = session.snapshot();
+            let mut speculative = None;
+            for step_idx in 0..ahead {
+                if step_idx + 1 < ahead {
+                    if session
+                        .run_speculative_frame_skip_video_without_audio()
+                        .is_err()
+                    {
+                        break;
+                    }
+                } else if let Ok(spec) = session.run_speculative_frame_without_audio() {
+                    speculative = Some(spec);
+                }
+            }
+            if session.restore_snapshot(&canonical_snap).is_ok()
+                && let Some(spec_frame) = speculative
+            {
+                display_frame = spec_frame;
+            }
+        }
+
+        produced_frames = produced_frames.saturating_add(1);
+        let emulation_time = frame_started.elapsed();
+        let sg_counters = session.counters();
+        let machine_perf = SmsMachinePerformanceCounters {
+            z80_instructions_completed: sg_counters.z80_instructions_completed,
+            z80_tstates_completed: sg_counters.z80_tstates_completed,
+            psg_input_clocks_advanced: sg_counters.psg_input_clocks_advanced,
+            ..SmsMachinePerformanceCounters::default()
+        };
+        let runtime_perf = SmsRuntimePerformanceCounters {
+            frames_completed: sg_counters.frames_completed,
+            scanlines_dispatched: sg_counters.scanlines_dispatched,
+            vdp_scanlines_rendered: sg_counters.frames_completed.saturating_mul(192),
+            ..SmsRuntimePerformanceCounters::default()
+        };
+
+        let packet = DesktopFramePacket {
+            frame: SmsRuntimeCompletedFrame::Mode4(display_frame),
+            audio: SmsAudioCounters {
+                psg_samples_captured: sg_counters.psg_samples_captured,
+                psg_samples_consumed: sg_counters.psg_samples_captured,
+                pcm_frames_produced: total_pcm_produced,
+                pcm_frames_delivered: total_pcm_accepted,
+                pcm_frames_dropped: total_pcm_dropped,
+            },
+            sink: sink.stats(),
+            emulation_time,
+            profile: ProfileSnapshot::default(),
+            machine_performance: machine_perf,
+            runtime_performance: runtime_perf,
+            chronos_ticks: sg_counters.z80_tstates_completed.saturating_mul(3) as u128,
+            pending_psg_samples: 0,
+            pending_bus_transaction: false,
+            backend_frame_time_ns: None,
+            integrated_frame_time_ns: None,
+            produced_frames,
+            mode4_frames: produced_frames,
+            unconfigured_frames: 0,
+            last_unconfigured_lines: 0,
+            last_mode4_lines: 192,
+            last_total_lines: standard.total_scanlines(),
+            dropped_frames,
+            deadline_misses: 0,
+        };
+        match frames.try_send(packet) {
+            Ok(()) => {
+                if let Some(wake) = frame_wakeup.as_ref() {
+                    wake();
+                }
+            }
+            Err(TrySendError::Full(_)) => {
+                dropped_frames = dropped_frames.saturating_add(1);
+            }
+            Err(TrySendError::Disconnected(_)) => break 'worker,
+        }
+
+        if was_step_once {
+            continue;
+        }
+        let total_num = frame_period_num_ns + pacing_ns_remainder;
+        let frame_ns = (total_num / frame_period_den) as u64;
+        pacing_ns_remainder = total_num % frame_period_den;
+        let base_period = Duration::from_nanos(frame_ns);
+        let fast_forward_uncapped = fast_forward_active
+            && !enhancements.ra_hardcore
+            && enhancements.fast_forward_speed == 0;
+        let host_frame_period = if fast_forward_active && !enhancements.ra_hardcore {
+            match enhancements.fast_forward_speed {
+                2 => base_period / 2,
+                4 => base_period / 4,
+                _ => Duration::ZERO,
+            }
+        } else {
+            base_period
+        };
+        if !paused && !fast_forward_uncapped {
+            let now = Instant::now();
+            let deadline = match next_frame_deadline {
+                Some(previous) => {
+                    let target = previous + host_frame_period;
+                    if now.saturating_duration_since(target) > host_frame_period * 3 {
+                        now + host_frame_period
+                    } else {
+                        target
+                    }
+                }
+                None => frame_started + host_frame_period,
+            };
+            next_frame_deadline = Some(deadline);
+            pace_until_deadline(deadline);
+        } else {
+            next_frame_deadline = None;
+        }
+    }
+
+    let _ = sink.stop();
+    let _ = statuses.send(WorkerStatus::Stopped(sg_diag(
+        "Stopped",
+        "Sessão SG-1000 encerrada.".to_owned(),
+    )));
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1891,5 +2468,61 @@ mod tests {
         assert!(!diag.error_kind.contains("WaitObservationMissing"));
         assert_eq!(diag.pc, Some(0x0002));
         assert_eq!(diag.port, Some(0x007F));
+    }
+
+    #[test]
+    fn europe_pal_roms_always_resolve_to_pal_50hz_profile() {
+        use super::{
+            SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_PAL_EUROPE, SMS2_PAL_EUROPE, SmsRuntimeMedia,
+            resolve_desktop_profile_for_media,
+        };
+        let rom_bytes = vec![0x00u8; 0x8000];
+        let euro = SmsRuntimeMedia::from_bytes(
+            "Cosmic Spacehead (Europe) (En,Fr,De,Es).sms",
+            rom_bytes.clone(),
+        )
+        .unwrap();
+        let euro_br = SmsRuntimeMedia::from_bytes(
+            "Sonic the Hedgehog 2 (Europe, Brazil).sms",
+            rom_bytes.clone(),
+        )
+        .unwrap();
+        let usa_euro = SmsRuntimeMedia::from_bytes(
+            "Alex Kidd in Miracle World (USA, Europe, Brazil).sms",
+            rom_bytes.clone(),
+        )
+        .unwrap();
+        let japan = SmsRuntimeMedia::from_bytes("Kenseiden (Japan).sms", rom_bytes).unwrap();
+
+        for region in ["auto", "usa", "japan", "brazil", "europe"] {
+            assert_eq!(
+                resolve_desktop_profile_for_media("sms1", region, Some(&euro)),
+                SMS1_PAL_EUROPE
+            );
+            assert_eq!(
+                resolve_desktop_profile_for_media("sms2", region, Some(&euro)),
+                SMS2_PAL_EUROPE
+            );
+            assert_eq!(
+                resolve_desktop_profile_for_media("sms1", region, Some(&euro_br)),
+                SMS1_PAL_EUROPE
+            );
+        }
+
+        // Multi-region NTSC+PAL titles remain 60 Hz in Auto, but honor explicit Europe.
+        assert_eq!(
+            resolve_desktop_profile_for_media("sms1", "auto", Some(&usa_euro)),
+            SMS1_NTSC_EXPORT
+        );
+        assert_eq!(
+            resolve_desktop_profile_for_media("sms1", "europe", Some(&usa_euro)),
+            SMS1_PAL_EUROPE
+        );
+
+        // Japan-only titles auto-select SMS1 NTSC Japan.
+        assert_eq!(
+            resolve_desktop_profile_for_media("sms1", "auto", Some(&japan)),
+            SMS1_NTSC_JAPAN
+        );
     }
 }

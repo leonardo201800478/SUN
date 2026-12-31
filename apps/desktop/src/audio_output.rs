@@ -154,8 +154,54 @@ impl PcmSink for DesktopPcmSink {
     }
 }
 
+/// Construct an SG-1000 PSG PCM reconstruction pipeline using the exact same
+/// 32-tap 64-phase Blackman-windowed anti-alias polyphase FIR, transfer curve,
+/// and analog conditioning stage used by Master System sessions (no YM2413 FM).
+pub fn create_sg1000_psg_pipeline(
+    z80_clock_hz: u64,
+    output_rate: RationalRate,
+    dsp: &AudioDspSettings,
+    capture_capacity: usize,
+    pcm_capacity: usize,
+) -> Result<PsgPcmPipeline<32, 64>, String> {
+    let source_rate = RationalRate::new(z80_clock_hz, 16)
+        .map_err(|error| format!("Invalid SG-1000 PSG source rate: {error}"))?;
+    let coefficients = software_modeled_fir_coefficients(source_rate, output_rate);
+    let sample_rate_hz = u32::try_from(output_rate.numerator()).unwrap_or(48_000);
+    let analog_stage = dsp.build_analog_stage(sample_rate_hz)?;
+    PsgPcmPipeline::new(
+        source_rate,
+        output_rate,
+        coefficients,
+        dsp.build_transfer(),
+        analog_stage,
+        capture_capacity,
+        pcm_capacity,
+    )
+    .map_err(|error| format!("Invalid SG-1000 PSG pipeline: {error}"))
+}
+
 /// Construct an SMS session according to the project-wide audio policy,
 /// using the selected profile's nominal PSG clock and host DSP settings.
+pub fn create_desktop_pcm_sink(
+    audio_policy: sun_audio_policy::AudioProcessingMode,
+    dsp: &AudioDspSettings,
+) -> Result<DesktopPcmSink, String> {
+    if !audio_policy.is_enabled() {
+        return Ok(DesktopPcmSink::Disabled(DisabledPcmSink));
+    }
+    const PCM_CAPACITY: usize = 4096;
+    let host_config = OutputConfig {
+        ring_capacity_frames: 16_384,
+        event_timeout_ms: 10,
+    };
+    let mut sink =
+        WasapiPcmSink::new(host_config, PCM_CAPACITY).map_err(|error| error.to_string())?;
+    let _ = sink.set_master_volume(f32::from(dsp.volume_percent.min(100)) / 100.0);
+    sink.set_muted(dsp.muted);
+    Ok(DesktopPcmSink::Wasapi(sink))
+}
+
 pub fn create_sms1_session_with_audio_policy(
     runtime: sun_sms_runtime::SmsRuntime,
     profile: SmsSoftwareProfile,

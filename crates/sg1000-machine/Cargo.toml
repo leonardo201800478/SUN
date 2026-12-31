@@ -1,0 +1,27 @@
+[package]
+name = "sun-sg1000-machine"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+sun-audio-policy = { path = "../audio-policy" }
+sun-bus-core = { path = "../bus-core" }
+sun-chronos-coordinator = { path = "../chronos-coordinator" }
+sun-chronos-time = { path = "../chronos-time" }
+sun-device-contracts = { path = "../device-contracts" }
+sun-performance = { path = "../performance" }
+sun-sms-machine = { path = "../sms-machine" }
+sun-sms-psg = { path = "../sms-psg" }
+sun-sms-runtime = { path = "../sms-runtime" }
+sun-sms-vdp = { path = "../sms-vdp" }
+sun-z80-bus-adapter = { path = "../z80-bus-adapter" }
+sun-z80-chronos-bridge = { path = "../z80-chronos-bridge" }
+sun-z80-core = { path = "../z80-core" }
+
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = "warn"

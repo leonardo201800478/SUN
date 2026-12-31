@@ -1,0 +1,1061 @@
+//! Sega SG-1000 machine core driven by CHRONOS as sole temporal authority.
+//!
+//! Shares Z80 (`sun-z80-core`), `Z80ChronosBridge`, TMS9918A VDP (`sun-sms-vdp`),
+//! SN76489 PSG (`sun-sms-psg`), and `AudioProcessingMode` (ADR-0014), while keeping
+//! the SG-1000 memory map, mappers, I/O decoding, and raster/IRQ lifecycle separate
+//! from SMS.
+
+use std::convert::Infallible;
+
+use sun_audio_policy::AudioProcessingMode;
+use sun_bus_core::{
+    BusBoundary, CommitError, CommitPlan, EvidenceClass as BusEvidenceClass, WaitSource,
+};
+use sun_chronos_coordinator::AdvanceConstraints;
+use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+use sun_device_contracts::{
+    DeviceIdentity, DeviceRevision, InterruptAcknowledgeAuthorization,
+    InterruptAcknowledgeAuthorizationSelector, IoCommitAuthorization,
+    IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection, IoOperationId,
+    IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+    IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
+    PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity,
+    resolve_software_compatibility_interrupt_acknowledge_authorization,
+    resolve_software_compatibility_io_commit_authorization,
+    resolve_software_compatibility_io_read_authorization,
+};
+use sun_sms_machine::{SmsControllerInput, SmsPsgCaptureSample};
+use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg, SmsPsgSnapshotV1};
+use sun_sms_vdp::{
+    SmsVdp, SmsVdpInitialState, SmsVdpSnapshotV3, SpriteLimitMode, VdpPartNumber, VdpRgbScanline,
+};
+use sun_z80_bus_adapter::Z80BusAdapter;
+use sun_z80_chronos_bridge::{GrantDecision, Z80ChronosBridge, Z80ChronosBridgeSnapshot};
+use sun_z80_core::{
+    InterruptAcknowledgePhase, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
+    Z80Action, Z80ArchitecturalState, Z80Registers, Z80TStateInput,
+};
+
+use crate::memory::{Sg1000MapperKind, Sg1000Memory, Sg1000MemorySnapshot};
+
+const Z80_OWNER_ID: u64 = 1;
+const Z80_INITIAL_GENERATION: u64 = 1;
+const TSTATES_PER_SCANLINE: u64 = 228;
+const ACTIVE_SCANLINES: u16 = 192;
+const MASTER_TICKS_PER_TSTATE: u128 = 3;
+
+/// Video timing standard for SG-1000 (NTSC 60 Hz Japan/Export or PAL 50 Hz).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sg1000VideoStandard {
+    #[default]
+    Ntsc60,
+    Pal50,
+}
+
+impl Sg1000VideoStandard {
+    pub const fn total_scanlines(self) -> u16 {
+        match self {
+            Self::Ntsc60 => 262,
+            Self::Pal50 => 313,
+        }
+    }
+
+    pub const fn nominal_fps_num_den(self) -> (u64, u64) {
+        match self {
+            // 3,579,545 Hz / (262 * 228) = 59.922743 Hz
+            Self::Ntsc60 => (3_579_545, 59_736),
+            // 3,546,895 Hz / (313 * 228) = 49.701460 Hz
+            Self::Pal50 => (3_546_895, 71_364),
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Ntsc60 => "SG-1000 NTSC (60 Hz)",
+            Self::Pal50 => "SG-1000 PAL (50 Hz)",
+        }
+    }
+}
+
+/// Lightweight telemetry counters for SG-1000 execution.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Sg1000PerformanceCounters {
+    pub frames_completed: u64,
+    pub scanlines_dispatched: u64,
+    pub z80_instructions_completed: u64,
+    pub z80_tstates_completed: u64,
+    pub psg_input_clocks_advanced: u64,
+    pub psg_samples_captured: u64,
+}
+
+/// Complete deterministic snapshot of an SG-1000 machine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sg1000SnapshotV1 {
+    pub bridge: Z80ChronosBridgeSnapshot,
+    pub memory: Sg1000MemorySnapshot,
+    pub vdp: SmsVdpSnapshotV3,
+    pub psg: SmsPsgSnapshotV1,
+    pub standard: Sg1000VideoStandard,
+    pub frame_index: u64,
+    pub scanline_index: u16,
+    pub controller_input: SmsControllerInput,
+    pub counters: Sg1000PerformanceCounters,
+}
+
+/// Cached software-compatibility I/O authorizations for the SG-1000 bus.
+#[derive(Debug, Clone, Copy)]
+struct Sg1000Authorizations {
+    vdp_data_write: IoCommitAuthorization,
+    vdp_control_write: IoCommitAuthorization,
+    psg_write: IoCommitAuthorization,
+    low_even_write: IoCommitAuthorization,
+    low_odd_write: IoCommitAuthorization,
+    high_noop_write: IoCommitAuthorization,
+    vdp_data_read: IoReadAuthorization,
+    vdp_status_read: IoReadAuthorization,
+    joy_a_read: IoReadAuthorization,
+    joy_b_read: IoReadAuthorization,
+    intack_im1: InterruptAcknowledgeAuthorization,
+}
+
+impl Sg1000Authorizations {
+    fn resolve(owner: u64, generation: u64) -> Result<Self, String> {
+        let profile = ProfileIdentity::new("sms1-ntsc-japan", 1, 1)
+            .ok_or_else(|| "invalid profile identity".to_owned())?;
+        let model = SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1)
+            .ok_or_else(|| "invalid software model identity".to_owned())?;
+        let hardware =
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .ok_or_else(|| "invalid hardware identity".to_owned())?;
+        let runtime = IoCommitRuntimeIdentity::new(owner, generation)
+            .ok_or_else(|| "invalid runtime identity".to_owned())?;
+
+        let resolve_write =
+            |op: &'static str, port: u16, mask: u16| -> Result<IoCommitAuthorization, String> {
+                let op_id = IoOperationId::new(op).ok_or_else(|| format!("invalid op {op}"))?;
+                let port_match =
+                    PortMatch::new(port, mask).ok_or_else(|| "invalid port match".to_owned())?;
+                let selector = IoCommitAuthorizationSelector::new(
+                    profile,
+                    model,
+                    hardware,
+                    op_id,
+                    port_match,
+                    IoDirection::Write,
+                );
+                resolve_software_compatibility_io_commit_authorization(selector, runtime)
+                    .map_err(|e| format!("SG-1000 write auth failed for {op}: {e:?}"))
+            };
+
+        let resolve_read = |op: &'static str,
+                            port: u16,
+                            mask: u16,
+                            stateful: bool,
+                            drive: IoReadDriveDisposition|
+         -> Result<IoReadAuthorization, String> {
+            let op_id = IoOperationId::new(op).ok_or_else(|| format!("invalid op {op}"))?;
+            let port_match =
+                PortMatch::new(port, mask).ok_or_else(|| "invalid port match".to_owned())?;
+            let effect = if stateful {
+                IoReadEffectDisposition::StatefulSample {
+                    effect: IoReadEffectId::new(op)
+                        .ok_or_else(|| format!("invalid effect {op}"))?,
+                }
+            } else {
+                IoReadEffectDisposition::NoStateMutation
+            };
+            let contract =
+                IoReadOperationContract::new(IoReadSampleBoundary::T3Inference, effect, drive);
+            let selector = IoReadAuthorizationSelector::new(
+                profile, model, hardware, op_id, port_match, contract,
+            );
+            resolve_software_compatibility_io_read_authorization(selector, runtime)
+                .map_err(|e| format!("SG-1000 read auth failed for {op}: {e:?}"))
+        };
+
+        let intack_op = IoOperationId::new("sms1.vdp.interrupt-acknowledge")
+            .ok_or_else(|| "invalid intack op".to_owned())?;
+        let intack_selector =
+            InterruptAcknowledgeAuthorizationSelector::new(profile, model, hardware, intack_op);
+        let intack_im1 = resolve_software_compatibility_interrupt_acknowledge_authorization(
+            intack_selector,
+            runtime,
+        )
+        .map_err(|e| format!("SG-1000 INTACK auth failed: {e:?}"))?;
+
+        Ok(Self {
+            vdp_data_write: resolve_write("sms1.vdp.data-write", 0x0080, 0x00C1)?,
+            vdp_control_write: resolve_write("sms1.vdp.control-write", 0x0081, 0x00C1)?,
+            psg_write: resolve_write("sms1.psg.data-write", 0x0040, 0x00C0)?,
+            low_even_write: resolve_write("sms1.memory-control.ram-and-io-enable", 0x0000, 0x00C1)?,
+            low_odd_write: resolve_write("sms1.controller.port-control-write", 0x0001, 0x00C1)?,
+            high_noop_write: resolve_write("sms1.io.high-port-write-no-effect", 0x00C0, 0x00E0)?,
+            vdp_data_read: resolve_read(
+                "sms1.vdp.data-read",
+                0x0080,
+                0x00C1,
+                true,
+                IoReadDriveDisposition::FullByteDriven,
+            )?,
+            vdp_status_read: resolve_read(
+                "sms1.vdp.status-read",
+                0x0081,
+                0x00C1,
+                true,
+                IoReadDriveDisposition::SoftwareCompatibilityByte,
+            )?,
+            joy_a_read: resolve_read(
+                "sms1.controller.port-a-read",
+                0x00C0,
+                0x00C1,
+                false,
+                IoReadDriveDisposition::FullByteDriven,
+            )?,
+            joy_b_read: resolve_read(
+                "sms1.controller.port-b-read",
+                0x00C1,
+                0x00C1,
+                false,
+                IoReadDriveDisposition::FullByteDriven,
+            )?,
+            intack_im1,
+        })
+    }
+}
+
+/// Separate Sega SG-1000 machine executing on shared Z80 + CHRONOS + TMS9918A VDP + SN76489 PSG.
+pub struct Sg1000Machine {
+    bridge: Z80ChronosBridge,
+    memory: Sg1000Memory,
+    vdp: SmsVdp,
+    psg: SmsPsg,
+    auth: Sg1000Authorizations,
+    standard: Sg1000VideoStandard,
+    frame_index: u64,
+    scanline_index: u16,
+    controller_input: SmsControllerInput,
+    wait_sample_id: u32,
+    wait_sample_tx: Option<u64>,
+    counters: Sg1000PerformanceCounters,
+}
+
+impl Sg1000Machine {
+    pub fn new(rom: Vec<u8>, standard: Sg1000VideoStandard) -> Result<Self, String> {
+        let memory = Sg1000Memory::new(rom).map_err(str::to_owned)?;
+        Self::from_memory(memory, standard)
+    }
+
+    pub fn from_memory(
+        memory: Sg1000Memory,
+        standard: Sg1000VideoStandard,
+    ) -> Result<Self, String> {
+        let regs = Z80Registers {
+            sp: 0xDFF0,
+            ..Z80Registers::default()
+        };
+        let cpu = Z80::new_with_identity_and_architectural_state(
+            regs,
+            Z80ArchitecturalState::synthetic_zeroed(),
+            Z80_OWNER_ID,
+            Z80_INITIAL_GENERATION,
+        );
+        let adapter = Z80BusAdapter::new(Z80_OWNER_ID, Z80_INITIAL_GENERATION);
+        let domain = ClockDomain::new(
+            ClockRatio::new(1, 3).expect("valid 1:3 CHRONOS clock ratio"),
+            MachineTime::ZERO,
+        );
+        let bridge = Z80ChronosBridge::new(domain, cpu, adapter);
+
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: VdpPartNumber::Sms3155124,
+            registers: [0; sun_sms_vdp::REGISTER_COUNT],
+            vram: Box::new([0; sun_sms_vdp::VRAM_BYTES]),
+            cram: [0; sun_sms_vdp::CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .map_err(|e| format!("SG-1000 VDP init failed: {e:?}"))?;
+
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [1; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [1; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 1,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: sun_sms_psg::NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: sun_sms_psg::ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: sun_sms_psg::NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy:
+                sun_sms_psg::Tone2NoiseClockPolicy::SmsCompatibilityClampToOne,
+        })
+        .map_err(|e| format!("SG-1000 PSG init failed: {e:?}"))?;
+
+        let auth = Sg1000Authorizations::resolve(Z80_OWNER_ID, Z80_INITIAL_GENERATION)?;
+
+        Ok(Self {
+            bridge,
+            memory,
+            vdp,
+            psg,
+            auth,
+            standard,
+            frame_index: 0,
+            scanline_index: 0,
+            controller_input: SmsControllerInput::default(),
+            wait_sample_id: 0,
+            wait_sample_tx: None,
+            counters: Sg1000PerformanceCounters::default(),
+        })
+    }
+
+    pub const fn standard(&self) -> Sg1000VideoStandard {
+        self.standard
+    }
+
+    pub const fn mapper(&self) -> Sg1000MapperKind {
+        self.memory.mapper()
+    }
+
+    pub fn system_ram(&self) -> &[u8] {
+        self.memory.system_ram()
+    }
+
+    pub fn current_time(&self) -> MachineTime {
+        self.bridge.current_time()
+    }
+
+    pub const fn frame_index(&self) -> u64 {
+        self.frame_index
+    }
+
+    pub const fn counters(&self) -> Sg1000PerformanceCounters {
+        self.counters
+    }
+
+    pub fn set_controller_input(&mut self, input: SmsControllerInput) {
+        self.controller_input = input;
+    }
+
+    /// Latch one SG-1000 console PAUSE press as an NMI edge at the current CHRONOS boundary.
+    pub fn request_console_pause(&mut self) {
+        let irq = self.vdp.irq_line_asserted();
+        self.bridge.set_interrupt_lines(irq, true);
+        self.bridge.set_interrupt_lines(irq, false);
+    }
+
+    pub fn snapshot(&self) -> Sg1000SnapshotV1 {
+        Sg1000SnapshotV1 {
+            bridge: self.bridge.snapshot(),
+            memory: self.memory.snapshot(),
+            vdp: self.vdp.snapshot(),
+            psg: self.psg.snapshot(),
+            standard: self.standard,
+            frame_index: self.frame_index,
+            scanline_index: self.scanline_index,
+            controller_input: self.controller_input,
+            counters: self.counters,
+        }
+    }
+
+    pub fn restore_snapshot(&mut self, snap: &Sg1000SnapshotV1) -> Result<(), String> {
+        let restored_bridge = Z80ChronosBridge::restore(snap.bridge)
+            .map_err(|e| format!("SG-1000 bridge restore failed: {e:?}"))?;
+        let mut restored_vdp = self.vdp.clone();
+        restored_vdp
+            .restore(snap.vdp.clone())
+            .map_err(|e| format!("SG-1000 VDP restore failed: {e:?}"))?;
+        let restored_psg =
+            SmsPsg::new(snap.psg).map_err(|e| format!("SG-1000 PSG restore failed: {e:?}"))?;
+        self.memory
+            .restore_snapshot(&snap.memory)
+            .map_err(str::to_owned)?;
+        self.bridge = restored_bridge;
+        self.vdp = restored_vdp;
+        self.psg = restored_psg;
+        self.standard = snap.standard;
+        self.frame_index = snap.frame_index;
+        self.scanline_index = snap.scanline_index;
+        self.controller_input = snap.controller_input;
+        self.wait_sample_id = 0;
+        self.wait_sample_tx = None;
+        self.counters = snap.counters;
+        Ok(())
+    }
+
+    /// Execute one complete SG-1000 frame (262 NTSC or 313 PAL scanlines) driven by CHRONOS.
+    pub fn step_frame(
+        &mut self,
+        audio_policy: AudioProcessingMode,
+        sprite_limit_mode: SpriteLimitMode,
+        render_video: bool,
+        psg_capture: &mut Vec<SmsPsgCaptureSample>,
+    ) -> Result<Option<Box<[VdpRgbScanline]>>, String> {
+        let total_lines = self.standard.total_scanlines();
+        let mut rendered_lines = if render_video {
+            Some(Vec::with_capacity(usize::from(ACTIVE_SCANLINES)))
+        } else {
+            None
+        };
+
+        for line in 0..total_lines {
+            self.scanline_index = line;
+            self.run_scanline_tstates(TSTATES_PER_SCANLINE, audio_policy, psg_capture)?;
+            self.counters.scanlines_dispatched =
+                self.counters.scanlines_dispatched.saturating_add(1);
+
+            if line < ACTIVE_SCANLINES {
+                if let Some(lines) = rendered_lines.as_mut()
+                    && let Some(rgb_line) = self
+                        .vdp
+                        .render_tms9918a_rgb8_scanline(line, sprite_limit_mode)
+                {
+                    self.vdp.latch_sprite_flags(
+                        rgb_line.sprite_collision,
+                        rgb_line.sprite_overflow,
+                        rgb_line.sprite_overflow_index,
+                    );
+                    lines.push(rgb_line);
+                }
+            } else if line == ACTIVE_SCANLINES {
+                self.vdp.signal_frame_interrupt();
+                self.refresh_vdp_interrupt_line();
+            }
+        }
+
+        self.frame_index = self.frame_index.saturating_add(1);
+        self.scanline_index = 0;
+        self.counters.frames_completed = self.counters.frames_completed.saturating_add(1);
+        Ok(rendered_lines.map(Vec::into_boxed_slice))
+    }
+
+    #[inline]
+    fn refresh_vdp_interrupt_line(&mut self) {
+        self.bridge
+            .set_interrupt_lines(self.vdp.irq_line_asserted(), false);
+    }
+
+    /// Write to the TMS9918A control port (`$BF`): masks register index `& 0x07` and keeps
+    /// SMS Mode 4 bit (`R0 bit 2`) cleared so the shared VDP stays in TMS9918A Modes 0/1/2/3.
+    #[inline]
+    fn write_sg1000_vdp_control(vdp: &mut SmsVdp, value: u8) {
+        let _ = vdp.write_control_port(value);
+        if (vdp.register(0).unwrap_or(0) & 0x04) != 0 {
+            let r0_clean = vdp.register(0).unwrap_or(0) & !0x04;
+            let _ = vdp.write_control_port(r0_clean);
+            let _ = vdp.write_control_port(0x80);
+        }
+    }
+
+    fn run_scanline_tstates(
+        &mut self,
+        tstates_to_run: u64,
+        audio_policy: AudioProcessingMode,
+        psg_capture: &mut Vec<SmsPsgCaptureSample>,
+    ) -> Result<(), String> {
+        let advance_psg = audio_policy == AudioProcessingMode::Enabled;
+        let target_ticks = self
+            .bridge
+            .current_time()
+            .ticks()
+            .saturating_add(u128::from(tstates_to_run) * MASTER_TICKS_PER_TSTATE);
+        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(target_ticks));
+        let mut completed = 0_u64;
+
+        while completed < tstates_to_run {
+            let action = match self.bridge.cpu().next_action() {
+                Ok(action) => action,
+                Err(_) => {
+                    self.bridge
+                        .begin_instruction()
+                        .map_err(|e| format!("SG-1000 begin_instruction: {e:?}"))?;
+                    continue;
+                }
+            };
+
+            if matches!(action, Z80Action::InstructionBoundary { .. }) {
+                self.bridge
+                    .acknowledge_instruction_boundary()
+                    .map_err(|e| format!("SG-1000 ack boundary: {e:?}"))?;
+                self.counters.z80_instructions_completed =
+                    self.counters.z80_instructions_completed.saturating_add(1);
+                continue;
+            }
+
+            let remaining = tstates_to_run - completed;
+            if let Some(fast_tstates) =
+                self.try_fast_m_cycle(action, remaining, constraints, advance_psg, psg_capture)?
+            {
+                completed += fast_tstates;
+                continue;
+            }
+
+            self.step_single_tstate(action, constraints, advance_psg, psg_capture)?;
+            completed += 1;
+        }
+        Ok(())
+    }
+
+    fn try_fast_m_cycle(
+        &mut self,
+        action: Z80Action,
+        remaining: u64,
+        constraints: AdvanceConstraints,
+        advance_psg: bool,
+        psg_capture: &mut Vec<SmsPsgCaptureSample>,
+    ) -> Result<Option<u64>, String> {
+        enum FastOp {
+            M1 {
+                tx: u64,
+                addr: u16,
+                opcode: u8,
+            },
+            MemRead {
+                tx: u64,
+                addr: u16,
+                val: u8,
+            },
+            MemWrite {
+                tx: u64,
+                addr: u16,
+                data: u8,
+                effect_id: u64,
+            },
+            VdpIoWrite {
+                tx: u64,
+                port: u16,
+                data: u8,
+                effect_id: u64,
+                is_control: bool,
+            },
+        }
+
+        let candidate = match action {
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1 && remaining >= 4 => Some((
+                4_u8,
+                FastOp::M1 {
+                    tx: pins.transaction_id,
+                    addr: pins.address,
+                    opcode: self.memory.read(pins.address),
+                },
+            )),
+            Z80Action::MemoryRead(pins)
+                if pins.phase == MemoryReadPhase::T1
+                    && remaining >= 3
+                    && self.bridge.cpu().is_three_tstate_memory_read_t1() =>
+            {
+                Some((
+                    3_u8,
+                    FastOp::MemRead {
+                        tx: pins.transaction_id,
+                        addr: pins.address,
+                        val: self.memory.read(pins.address),
+                    },
+                ))
+            }
+            Z80Action::MemoryWrite(pins)
+                if pins.phase == MemoryWritePhase::T1 && remaining >= 3 =>
+            {
+                pins.transaction_id.checked_add(1).map(|effect_id| {
+                    (
+                        3_u8,
+                        FastOp::MemWrite {
+                            tx: pins.transaction_id,
+                            addr: pins.address,
+                            data: pins.data,
+                            effect_id,
+                        },
+                    )
+                })
+            }
+            Z80Action::IoWrite(pins)
+                if pins.phase == IoCyclePhase::T1
+                    && remaining >= 4
+                    && ((pins.port_address as u8) & 0xC0) == 0x80 =>
+            {
+                pins.transaction_id.checked_add(1).map(|effect_id| {
+                    (
+                        4_u8,
+                        FastOp::VdpIoWrite {
+                            tx: pins.transaction_id,
+                            port: pins.port_address,
+                            data: pins.data,
+                            effect_id,
+                            is_control: (pins.port_address & 1) != 0,
+                        },
+                    )
+                })
+            }
+            _ => None,
+        };
+
+        let Some((cycle_tstates, op)) = candidate else {
+            return Ok(None);
+        };
+
+        let mut psg_after = self.psg;
+        let phase_before = self.psg.input_divider_phase();
+        let mut capture_sample_clock: Option<u128> = None;
+        let mut capture_output: Option<PsgDigitalOutput> = None;
+
+        let pre_capture_time = if advance_psg
+            && u16::from(phase_before) + u16::from(cycle_tstates) >= u16::from(INPUT_CLOCK_DIVIDER)
+        {
+            let delta = u128::from(INPUT_CLOCK_DIVIDER.saturating_sub(phase_before));
+            Some(
+                self.bridge
+                    .edge_time_after_tstates(delta)
+                    .map_err(|e| format!("SG-1000 edge_time: {e:?}"))?,
+            )
+        } else {
+            None
+        };
+
+        let preflight = |cycles: u128| -> Result<(), ()> {
+            if !advance_psg {
+                return Ok(());
+            }
+            let mut out_buf = [PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            }; 1];
+            match psg_after.advance_input_clocks_into(cycles, &mut out_buf) {
+                Ok(report) => {
+                    if report.internal_ticks == 1 {
+                        capture_sample_clock =
+                            Some(u128::from(INPUT_CLOCK_DIVIDER.saturating_sub(phase_before)));
+                        capture_output = Some(out_buf[0]);
+                    } else if report.internal_ticks > 1 {
+                        return Err(());
+                    }
+                    Ok(())
+                }
+                Err(_) => Err(()),
+            }
+        };
+
+        let exec_res = match op {
+            FastOp::M1 { tx, addr, opcode } => self
+                .bridge
+                .try_execute_uninterrupted_m1(
+                    tx,
+                    addr,
+                    WaitSource::SoftwareProfile,
+                    opcode,
+                    constraints,
+                    preflight,
+                )
+                .map_err(|e| format!("SG-1000 fast M1: {e:?}"))?,
+            FastOp::MemRead { tx, addr, val } => self
+                .bridge
+                .try_execute_uninterrupted_memory_read(
+                    tx,
+                    addr,
+                    WaitSource::SoftwareProfile,
+                    val,
+                    constraints,
+                    preflight,
+                )
+                .map_err(|e| format!("SG-1000 fast MemRead: {e:?}"))?,
+            FastOp::MemWrite {
+                tx,
+                addr,
+                data,
+                effect_id,
+            } => {
+                let mem = &mut self.memory;
+                self.bridge
+                    .try_execute_uninterrupted_memory_write_infallible(
+                        tx,
+                        addr,
+                        data,
+                        effect_id,
+                        WaitSource::SoftwareProfile,
+                        constraints,
+                        preflight,
+                        || mem.write(addr, data),
+                    )
+                    .map_err(|e| format!("SG-1000 fast MemWrite: {e:?}"))?
+            }
+            FastOp::VdpIoWrite {
+                tx,
+                port,
+                data,
+                effect_id,
+                is_control,
+            } => {
+                let vdp = &mut self.vdp;
+                let auth = if is_control {
+                    self.auth.vdp_control_write
+                } else {
+                    self.auth.vdp_data_write
+                };
+                let res = self
+                    .bridge
+                    .try_execute_uninterrupted_io_write_infallible(
+                        tx,
+                        port,
+                        data,
+                        effect_id,
+                        CommitPlan {
+                            marker_id: 0,
+                            boundary: BusBoundary::IoWriteOperationCompletion,
+                            evidence: BusEvidenceClass::Observation,
+                            authorization: Some(auth),
+                        },
+                        WaitSource::SoftwareProfile,
+                        constraints,
+                        preflight,
+                        || {
+                            if is_control {
+                                Self::write_sg1000_vdp_control(vdp, data);
+                            } else {
+                                let _ = vdp.write_data_port(data);
+                            }
+                        },
+                    )
+                    .map_err(|e| format!("SG-1000 fast VdpIoWrite: {e:?}"))?;
+                if matches!(res, Ok(true)) && is_control {
+                    self.refresh_vdp_interrupt_line();
+                }
+                res
+            }
+        };
+
+        match exec_res {
+            Ok(true) => {
+                if advance_psg {
+                    self.psg = psg_after;
+                    self.counters.psg_input_clocks_advanced = self
+                        .counters
+                        .psg_input_clocks_advanced
+                        .saturating_add(u64::from(cycle_tstates));
+                    if let (Some(_), Some(out), Some(at)) =
+                        (capture_sample_clock, capture_output, pre_capture_time)
+                    {
+                        psg_capture.push(SmsPsgCaptureSample {
+                            at,
+                            output: out,
+                            fm_output: None,
+                            fm_audio_control: 0,
+                        });
+                        self.counters.psg_samples_captured =
+                            self.counters.psg_samples_captured.saturating_add(1);
+                    }
+                }
+                self.counters.z80_tstates_completed = self
+                    .counters
+                    .z80_tstates_completed
+                    .saturating_add(u64::from(cycle_tstates));
+                Ok(Some(u64::from(cycle_tstates)))
+            }
+            Ok(false) | Err(()) => Ok(None),
+        }
+    }
+
+    fn step_single_tstate(
+        &mut self,
+        action: Z80Action,
+        constraints: AdvanceConstraints,
+        advance_psg: bool,
+        psg_capture: &mut Vec<SmsPsgCaptureSample>,
+    ) -> Result<(), String> {
+        let tx_id = match action {
+            Z80Action::M1(p) => Some(p.transaction_id),
+            Z80Action::MemoryRead(p) => Some(p.transaction_id),
+            Z80Action::MemoryWrite(p) => Some(p.transaction_id),
+            Z80Action::IoRead(p) => Some(p.transaction_id),
+            Z80Action::IoWrite(p) => Some(p.transaction_id),
+            Z80Action::InterruptAcknowledge(p) => Some(p.transaction_id),
+            _ => None,
+        };
+
+        let io_write_commit_plan = match action {
+            Z80Action::IoWrite(p) if p.phase == IoCyclePhase::T1 => {
+                let low = p.port_address as u8;
+                let auth = match low & 0xC0 {
+                    0x00 => {
+                        if (low & 1) == 0 {
+                            self.auth.low_even_write
+                        } else {
+                            self.auth.low_odd_write
+                        }
+                    }
+                    0x40 => self.auth.psg_write,
+                    0x80 => {
+                        if (low & 1) == 0 {
+                            self.auth.vdp_data_write
+                        } else {
+                            self.auth.vdp_control_write
+                        }
+                    }
+                    _ => self.auth.high_noop_write,
+                };
+                Some(CommitPlan {
+                    marker_id: 0,
+                    boundary: BusBoundary::IoWriteOperationCompletion,
+                    evidence: BusEvidenceClass::Observation,
+                    authorization: Some(auth),
+                })
+            }
+            _ => None,
+        };
+
+        let io_read_authorization = match action {
+            Z80Action::IoRead(p) => {
+                let low = p.port_address as u8;
+                Some(match low & 0xC1 {
+                    0x80 => self.auth.vdp_data_read,
+                    0x81 => self.auth.vdp_status_read,
+                    0xC0 => self.auth.joy_a_read,
+                    0xC1 => self.auth.joy_b_read,
+                    _ => self.auth.joy_a_read,
+                })
+            }
+            _ => None,
+        };
+
+        let interrupt_ack_authorization = match action {
+            Z80Action::InterruptAcknowledge(p) if p.phase == InterruptAcknowledgePhase::T1 => {
+                Some(self.auth.intack_im1)
+            }
+            Z80Action::InterruptAcknowledge(_) => Some(self.auth.intack_im1),
+            _ => None,
+        };
+
+        let wait_required = match action {
+            Z80Action::M1(p) => p.wait_sample,
+            Z80Action::MemoryRead(p) => p.wait_sample,
+            Z80Action::MemoryWrite(p) => p.wait_sample,
+            Z80Action::IoRead(p) => p.wait_sample,
+            Z80Action::IoWrite(p) => p.wait_sample,
+            Z80Action::InterruptAcknowledge(p) => p.wait_sample,
+            _ => false,
+        };
+
+        let mut psg_after = self.psg;
+        let mut psg_sample_out: Option<PsgDigitalOutput> = None;
+        let decision = self
+            .bridge
+            .grant_next_tstate_with_device_authorizations_and_preflight(
+                constraints,
+                io_write_commit_plan,
+                io_read_authorization,
+                interrupt_ack_authorization,
+                |cycles| -> Result<(), String> {
+                    if advance_psg && cycles == 1 {
+                        let mut out_buf = [PsgDigitalOutput {
+                            channel_logic_levels: [false; 4],
+                            attenuation: [0; 4],
+                        }; 1];
+                        if let Ok(report) = psg_after.advance_input_clocks_into(1, &mut out_buf)
+                            && report.internal_ticks > 0
+                        {
+                            psg_sample_out = Some(out_buf[0]);
+                        }
+                    }
+                    Ok(())
+                },
+            )
+            .map_err(|e| format!("SG-1000 grant_tstate: {e:?}"))?
+            .map_err(|e| format!("SG-1000 preflight: {e}"))?;
+
+        let grant = match decision {
+            GrantDecision::Granted(g) => g,
+            other => return Err(format!("SG-1000 unexpected grant decision: {other:?}")),
+        };
+
+        if advance_psg {
+            self.counters.psg_input_clocks_advanced =
+                self.counters.psg_input_clocks_advanced.saturating_add(1);
+            if let Some(out) = psg_sample_out {
+                psg_capture.push(SmsPsgCaptureSample {
+                    at: grant.at(),
+                    output: out,
+                    fm_output: None,
+                    fm_audio_control: 0,
+                });
+                self.counters.psg_samples_captured =
+                    self.counters.psg_samples_captured.saturating_add(1);
+            }
+        }
+
+        let mut input = Z80TStateInput::default();
+        if wait_required {
+            let sid = if self.wait_sample_tx == tx_id {
+                self.wait_sample_id
+            } else {
+                self.wait_sample_tx = tx_id;
+                self.wait_sample_id = 0;
+                0
+            };
+            self.wait_sample_id = sid.saturating_add(1);
+            let obs = self
+                .bridge
+                .record_wait_sample(grant, sid, WaitSource::SoftwareProfile, false)
+                .map_err(|e| format!("SG-1000 wait sample: {e:?}"))?;
+            input.wait_observation = Some(obs);
+        }
+
+        match action {
+            Z80Action::M1(p) if p.opcode_sample => {
+                let val = self.memory.read(p.address);
+                input.opcode_sample = Some(
+                    self.bridge
+                        .sample_read(grant, val)
+                        .map_err(|e| format!("SG-1000 M1 sample: {e:?}"))?,
+                );
+            }
+            Z80Action::MemoryRead(p) if p.data_sample => {
+                let val = self.memory.read(p.address);
+                input.memory_sample = Some(
+                    self.bridge
+                        .sample_read(grant, val)
+                        .map_err(|e| format!("SG-1000 MemRead sample: {e:?}"))?,
+                );
+            }
+            Z80Action::MemoryWrite(p) if p.commit_boundary => {
+                let effect_id = p.transaction_id.wrapping_add(1);
+                let mem = &mut self.memory;
+                let receipt = self
+                    .bridge
+                    .commit_write_infallible(grant, effect_id, || {
+                        mem.write(p.address, p.data);
+                    })
+                    .map_err(|e| format!("SG-1000 MemWrite: {e:?}"))?;
+                input.memory_commit = Some(receipt);
+            }
+            Z80Action::IoRead(p) if p.data_sample => {
+                let low = p.port_address as u8;
+                let sample = match low & 0xC1 {
+                    0x80 => {
+                        let mut vdp_candidate = self.vdp.clone();
+                        let s = self
+                            .bridge
+                            .sample_read_staged(grant, &mut vdp_candidate, 0xD002, |candidate| {
+                                Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
+                            })
+                            .map_err(|e: CommitError<Infallible>| {
+                                format!("SG-1000 VDP data read: {e:?}")
+                            })?;
+                        self.vdp = vdp_candidate;
+                        s
+                    }
+                    0x81 => {
+                        let mut stage = self.vdp.status_read_stage();
+                        let s = self
+                            .bridge
+                            .sample_read_staged(grant, &mut stage, 0xD003, |candidate| {
+                                Ok::<u64, Infallible>(u64::from(
+                                    candidate.read_status_port().software_compatibility_value,
+                                ))
+                            })
+                            .map_err(|e: CommitError<Infallible>| {
+                                format!("SG-1000 VDP status read: {e:?}")
+                            })?;
+                        self.vdp.apply_status_read_stage(stage);
+                        self.refresh_vdp_interrupt_line();
+                        s
+                    }
+                    0xC0 => self
+                        .bridge
+                        .sample_read(grant, self.controller_input.port_dc_value())
+                        .map_err(|e| format!("SG-1000 joy A read: {e:?}"))?,
+                    0xC1 => self
+                        .bridge
+                        .sample_read(grant, self.controller_input.port_dd_value())
+                        .map_err(|e| format!("SG-1000 joy B read: {e:?}"))?,
+                    _ => self
+                        .bridge
+                        .sample_read(grant, 0xFF)
+                        .map_err(|e| format!("SG-1000 open bus read: {e:?}"))?,
+                };
+                input.io_sample = Some(sample);
+            }
+            Z80Action::IoWrite(p) if p.device_commit_pending => {
+                let effect_id = p.transaction_id.wrapping_add(1);
+                let low = p.port_address as u8;
+                let data = p.data;
+                let receipt = match low & 0xC0 {
+                    0x40 => self
+                        .bridge
+                        .commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                if advance_psg {
+                                    let _ = psg_after.write_data(data);
+                                }
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                        .map_err(|e| format!("SG-1000 PSG write: {e:?}"))?,
+                    0x80 => {
+                        let is_ctrl = (low & 1) != 0;
+                        let vdp = &mut self.vdp;
+                        let r = self
+                            .bridge
+                            .commit_io_write(
+                                grant,
+                                BusBoundary::IoWriteOperationCompletion,
+                                effect_id,
+                                || {
+                                    if is_ctrl {
+                                        Self::write_sg1000_vdp_control(vdp, data);
+                                    } else {
+                                        let _ = vdp.write_data_port(data);
+                                    }
+                                    Ok::<(), Infallible>(())
+                                },
+                            )
+                            .map_err(|e| format!("SG-1000 VDP write: {e:?}"))?;
+                        if is_ctrl {
+                            self.refresh_vdp_interrupt_line();
+                        }
+                        r
+                    }
+                    _ => self
+                        .bridge
+                        .commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || Ok::<(), Infallible>(()),
+                        )
+                        .map_err(|e| format!("SG-1000 noop I/O write: {e:?}"))?,
+                };
+                input.io_commit = Some(receipt);
+            }
+            Z80Action::InterruptAcknowledge(p) if p.vector_sample => {
+                input.io_sample = Some(
+                    self.bridge
+                        .sample_read(grant, 0xFF)
+                        .map_err(|e| format!("SG-1000 INTACK sample: {e:?}"))?,
+                );
+            }
+            _ => {}
+        }
+
+        self.bridge
+            .complete_grant(grant, input)
+            .map_err(|e| format!("SG-1000 complete_grant: {e:?}"))?;
+        if advance_psg {
+            self.psg = psg_after;
+        }
+        self.counters.z80_tstates_completed = self.counters.z80_tstates_completed.saturating_add(1);
+        Ok(())
+    }
+}

@@ -1511,6 +1511,14 @@ pub struct SmsRuntimeFrame {
 }
 
 impl SmsRuntimeFrame {
+    /// Construct a completed RGB8 frame from ordered scanlines (shared by SMS and SG-1000 runtimes).
+    pub fn from_scanlines(frame_index: u64, scanlines: Box<[VdpRgbScanline]>) -> Self {
+        Self {
+            frame_index,
+            scanlines,
+        }
+    }
+
     pub const fn frame_index(&self) -> u64 {
         self.frame_index
     }
