@@ -143,6 +143,7 @@ export component MainWindow inherits Window {
     in-out property <string> selected-system: "Master System · SMS1";
     in-out property <bool> is-sg1000: false;
     in-out property <bool> is-game-gear: false;
+    in-out property <bool> is-pal-region: false;
     in-out property <string> gg-region: "export";
     in-out property <string> active-config-section: "video";
     in-out property <bool> has-media: false;
@@ -332,6 +333,7 @@ export component MainWindow inherits Window {
                         frame-image: root.frame-image;
                         has-frame: root.has-frame;
                         frame-source-height: root.frame-source-height;
+                        is-pal-region: root.is-pal-region;
                         aspect-ratio: root.aspect-ratio;
                         crop-left-column: root.crop-left-column;
                         integer-scale: root.integer-scale;
@@ -404,6 +406,8 @@ export component MainWindow inherits Window {
                     selected-system: root.selected-system;
                     is-sg1000: root.is-sg1000;
                     is-game-gear: root.is-game-gear;
+                    is-pal-region: root.is-pal-region;
+                    frame-source-height: root.frame-source-height;
                     gg-region: root.gg-region;
                     active-section <=> root.active-config-section;
                     graphics-backend: root.graphics-backend;

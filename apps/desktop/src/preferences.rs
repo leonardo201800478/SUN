@@ -237,7 +237,8 @@ impl Preferences {
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
-            if key == "aspect_ratio" && matches!(value, "4:3" | "native" | "1:1" | "16:9") {
+            if key == "aspect_ratio" && matches!(value, "4:3" | "native" | "real" | "1:1" | "16:9")
+            {
                 preferences.aspect_ratio = value.to_owned();
             } else if key == "graphics_mode" && matches!(value, "vulkan" | "dx12" | "opengl") {
                 preferences.graphics_mode = value.to_owned();

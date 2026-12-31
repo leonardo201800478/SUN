@@ -1522,6 +1522,24 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
         boundary: CompatibilityBoundary::CompletedIoWriteOperation,
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     },
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("gg.io.high-port-write-no-effect"),
+            port: PortMatch {
+                value: 0x00C0,
+                mask: 0x00C0,
+            },
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
 ];
 
 const SOFTWARE_COMPATIBILITY_INTERRUPT_ACK_REGISTRY: &[InterruptAcknowledgeAuthorizationRecord] =

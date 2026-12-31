@@ -775,6 +775,9 @@ fn run_sg1000_worker(
             return;
         }
     };
+    if audio_policy.is_enabled() {
+        let _ = sink.try_submit(&[0.0_f32; 1024]);
+    }
 
     let _ = statuses.send(WorkerStatus::Info(format!(
         "SG-1000 em execução · {} · {}",
@@ -1209,6 +1212,9 @@ fn run_gg_worker(
             return;
         }
     };
+    if audio_policy.is_enabled() {
+        let _ = sink.try_submit(&[0.0_f32; 1024]);
+    }
 
     let _ = statuses.send(WorkerStatus::Info(format!(
         "Game Gear em execução · {} · Mapper {}",
@@ -3097,6 +3103,22 @@ mod tests {
                 booted += 1;
                 if saw_color {
                     non_black += 1;
+                } else {
+                    let snap = session.snapshot();
+                    let regs = snap.bridge.cpu().registers;
+                    eprintln!(
+                        "  BLACK: {name} | mapper={} | PC=${:04X} SP=${:04X} A=${:02X} BC=${:04X} | VDP R0=${:02X} R1=${:02X} R7=${:02X} cram={} vram={}",
+                        session.mapper_label(),
+                        regs.pc,
+                        regs.sp,
+                        regs.a,
+                        regs.bc,
+                        snap.vdp.registers[0],
+                        snap.vdp.registers[1],
+                        snap.vdp.registers[7],
+                        snap.gg_cram.cram().iter().filter(|&&b| b != 0).count(),
+                        snap.vdp.vram.iter().filter(|&&b| b != 0).count(),
+                    );
                 }
             }
         }

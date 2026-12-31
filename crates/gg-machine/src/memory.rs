@@ -116,9 +116,9 @@ impl GgMemory {
     }
 
     #[inline]
-    pub fn write_memory_control_port(&mut self, value: u8) {
-        // Keep cartridge/RAM usable even if software probes BIOS bit without a GG BIOS loaded.
-        self.inner.write_memory_control_port(value & !0x40);
+    pub fn write_memory_control_port(&mut self, _value: u8) {
+        // Without a Game Gear boot ROM loaded, keep cartridge slot and 8 KiB work RAM
+        // permanently enabled and Card/BIOS/Expansion slots disabled (0xAB).
     }
 
     pub fn system_ram(&self) -> &[u8; SYSTEM_RAM_BYTES] {

@@ -13,6 +13,8 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> selected-system: "Master System · SMS1";
     in property <bool> is-sg1000: false;
     in property <bool> is-game-gear: false;
+    in property <bool> is-pal-region: false;
+    in property <int> frame-source-height: 192;
     in property <string> gg-region: "export";
     in property <string> graphics-backend: "Não inicializado";
     in property <string> graphics-mode: "opengl";
@@ -331,13 +333,29 @@ export component ConfigurationPanel inherits Rectangle {
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Proporção da superfície"; color: #edf4fb; font-size: 12px; font-weight: 600; }
                         HorizontalLayout {
-                            spacing: 5px;
-                            Button { text: "4:3"; primary: root.aspect-ratio == "4:3"; clicked => { root.command-requested("view.aspect.4:3"); } }
-                            Button { text: "Nativa"; primary: root.aspect-ratio == "native"; clicked => { root.command-requested("view.aspect.native"); } }
-                            Button { text: "1:1"; primary: root.aspect-ratio == "1:1"; clicked => { root.command-requested("view.aspect.1:1"); } }
-                            Button { text: "16:9"; primary: root.aspect-ratio == "16:9"; clicked => { root.command-requested("view.aspect.16:9"); } }
+                            spacing: 4px;
+                            Button { text: "Nativa"; primary: root.aspect-ratio == "native"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.native"); } }
+                            Button { text: "Real (PAR)"; primary: root.aspect-ratio == "real"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.real"); } }
+                            Button { text: "4:3"; primary: root.aspect-ratio == "4:3"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.4:3"); } }
+                            Button { text: "1:1"; primary: root.aspect-ratio == "1:1"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.1:1"); } }
+                            Button { text: "16:9"; primary: root.aspect-ratio == "16:9"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.16:9"); } }
                         }
-                        Text { text: "Proporção ativa: " + root.aspect-ratio; color: #9fb1c2; font-size: 10px; }
+                        Text {
+                            text: root.aspect-ratio == "native"
+                                ? (root.is-game-gear
+                                    ? "Nativa Pixel-Perfect: 160×144 (10:9 · PAR 1:1)"
+                                    : "Nativa Pixel-Perfect: " + (root.crop-left-column && !root.is-sg1000 ? "248" : "256") + "×" + root.frame-source-height + " (PAR 1:1)")
+                                : (root.aspect-ratio == "real"
+                                    ? (root.is-game-gear
+                                        ? "Real Hardware: LCD Game Gear 160×144 · 4:3 (PAR 6:5)"
+                                        : (root.is-pal-region
+                                            ? "Real Hardware: CRT PAL 50 Hz (Europa · PAR 1,39 · " + root.frame-source-height + "p)"
+                                            : "Real Hardware: CRT NTSC 60 Hz (PAR 8:7 · " + root.frame-source-height + "p)"))
+                                    : "Proporção fixa ativa: " + root.aspect-ratio);
+                            color: #9fb1c2;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
                         Text { text: "Filtro de escala"; color: #edf4fb; font-size: 12px; font-weight: 600; }
                         HorizontalLayout {
                             spacing: 5px;

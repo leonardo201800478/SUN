@@ -169,7 +169,7 @@ impl GgAuthorizations {
             psg_write: resolve_write("sms1.psg.data-write", 0x0040, 0x00C0)?,
             low_even_write: resolve_write("sms1.memory-control.ram-and-io-enable", 0x0000, 0x00C1)?,
             low_odd_write: resolve_write("sms1.controller.port-control-write", 0x0001, 0x00C1)?,
-            high_noop_write: resolve_write("sms1.io.high-port-write-no-effect", 0x00C0, 0x00E0)?,
+            high_noop_write: resolve_write("gg.io.high-port-write-no-effect", 0x00C0, 0x00C0)?,
             gg_sys_read: resolve_read(
                 "gg.system.port-read",
                 0x0000,

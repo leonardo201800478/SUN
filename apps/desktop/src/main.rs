@@ -649,6 +649,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             CommandId::Aspect4x3 => update_aspect(&window, &command_preferences, "4:3"),
             CommandId::AspectNative => update_aspect(&window, &command_preferences, "native"),
+            CommandId::AspectReal => update_aspect(&window, &command_preferences, "real"),
             CommandId::Aspect1x1 => update_aspect(&window, &command_preferences, "1:1"),
             CommandId::Aspect16x9 => update_aspect(&window, &command_preferences, "16:9"),
             CommandId::SetIntegerScale(enabled) => {
@@ -1101,6 +1102,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     }
                                 }));
                                 *command_worker.borrow_mut() = Some(worker);
+                                window.set_is_pal_region(false);
+                                window.set_frame_source_height(144);
                                 if command_preferences.borrow().ra_enabled
                                     && command_ra.borrow().logged_in
                                 {
@@ -1185,6 +1188,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     }
                                 }));
                                 *command_worker.borrow_mut() = Some(worker);
+                                window.set_is_pal_region(
+                                    sg_standard == sun_sg1000_machine::Sg1000VideoStandard::Pal50,
+                                );
+                                window.set_frame_source_height(192);
                                 if command_preferences.borrow().ra_enabled
                                     && command_ra.borrow().logged_in
                                 {
@@ -1294,6 +1301,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         }
                                     }));
                                     *command_worker.borrow_mut() = Some(worker);
+                                    window.set_is_pal_region(
+                                        active_profile == sun_sms_runtime::SMS1_PAL_EUROPE
+                                            || active_profile == sun_sms_runtime::SMS2_PAL_EUROPE,
+                                    );
                                     if command_preferences.borrow().ra_enabled
                                         && command_ra.borrow().logged_in
                                         && let Some(rom_bytes) = ra_rom_bytes
