@@ -167,6 +167,25 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> hotkey-gp-reset: "Nenhum";
     in property <string> hotkey-gp-fullscreen: "Nenhum";
     in property <string> hotkey-gp-capture-action: "";
+    // Special peripherals & per-system controls
+    in property <string> sega-scope-mode: "auto";
+    in property <string> sega-scope-status: "Inativo (nenhum jogo 3-D detectado)";
+    in property <bool> light-phaser-enabled: false;
+    in property <string> light-phaser-input: "mouse";
+    in property <string> light-phaser-axis-x: "left_x";
+    in property <string> light-phaser-axis-y: "left_y";
+    in property <int> light-phaser-sensitivity: 100;
+    in property <int> light-phaser-deadzone: 15;
+    in property <int> light-phaser-cal-x: 0;
+    in property <int> light-phaser-cal-y: 0;
+    in property <bool> light-phaser-show-crosshair: true;
+    in property <string> light-phaser-fire-key: "Z";
+    in property <string> light-phaser-fire-gamepad: "RT / R2";
+    in property <float> light-phaser-norm-x: 0.5;
+    in property <float> light-phaser-norm-y: 0.5;
+    in property <string> light-phaser-gyro-status: "Nenhum controle com giroscópio conectado";
+    in property <bool> rapid-fire-b1: false;
+    in property <bool> rapid-fire-b2: false;
     callback command-requested(string);
     callback keyboard-mapping-changed(string, string);
     callback ra-login-requested(string, string);
@@ -668,7 +687,7 @@ export component ConfigurationPanel inherits Rectangle {
                             Button { text: "Atualizar"; clicked => { root.command-requested("controls.rescan"); } }
                         }
                         Text { text: root.controls-sdl-status; color: #78d7bd; font-size: 11px; font-weight: 700; wrap: word-wrap; }
-                        HorizontalLayout {
+                        if !root.is-game-gear: HorizontalLayout {
                             spacing: 5px;
                             Button {
                                 text: "Jogador 1 (Porta A)";
@@ -683,7 +702,13 @@ export component ConfigurationPanel inherits Rectangle {
                                 clicked => { root.command-requested("controls.player:2"); }
                             }
                         }
-                        Text { text: "Dispositivo de entrada (Jogador " + root.controls-active-player + ")"; color: #9fb1c2; font-size: 11px; }
+                        if root.is-game-gear: Text {
+                            text: "Game Gear possui apenas 1 controle integrado (D-Pad, Botão 1, Botão 2 e START).";
+                            color: #9fb1c2;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                        Text { text: root.is-game-gear ? "Dispositivo de entrada (Game Gear)" : "Dispositivo de entrada (Jogador " + root.controls-active-player + ")"; color: #9fb1c2; font-size: 11px; }
                         ComboBox {
                             width: 100%;
                             model: root.controls-source-options;
@@ -871,8 +896,243 @@ export component ConfigurationPanel inherits Rectangle {
                         }
 
                         Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "RAPID FIRE (TURBO · RECURSO DE MAPEAMENTO)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            CheckBox {
+                                text: "Rapid Fire Botão 1";
+                                checked: root.rapid-fire-b1;
+                                horizontal-stretch: 1;
+                                toggled => {
+                                    root.command-requested("rapidfire:" + (root.is-game-gear ? "gg" : (root.is-sg1000 ? "sg1000" : "sms")) + ":1:" + (self.checked ? "on" : "off"));
+                                }
+                            }
+                            CheckBox {
+                                text: "Rapid Fire Botão 2";
+                                checked: root.rapid-fire-b2;
+                                horizontal-stretch: 1;
+                                toggled => {
+                                    root.command-requested("rapidfire:" + (root.is-game-gear ? "gg" : (root.is-sg1000 ? "sg1000" : "sms")) + ":2:" + (self.checked ? "on" : "off"));
+                                }
+                            }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
                         Text { text: root.input-status; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
-                        Text { text: "Cada periférico (DualSense, DS4, 8BitDo M30, Ultimate 2C, etc.) salva seu próprio mapeamento separadamente. Em Automático, o controle com maior prioridade no Windows assume o comando. Conectar/desconectar pausa o jogo automaticamente."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "As configurações de controles são salvas de forma independente para Master System, SG-1000 e Game Gear. Em Automático, o controle com maior prioridade no Windows assume o comando."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+
+                // SMS-only: SegaScope 3-D Glasses
+                if !root.is-sg1000 && !root.is-game-gear: Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "SEGASCOPE 3-D GLASSES (MASTER SYSTEM · $FFF8-$FFFB)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: "Estado do hardware: " + root.sega-scope-status; color: #78d7bd; font-size: 10px; font-weight: 700; wrap: word-wrap; }
+                        Text { text: "Política de apresentação (não altera o estado interno nem a temporização do VDP):"; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button {
+                                text: "Automático";
+                                primary: root.sega-scope-mode == "auto";
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("segascope.mode:auto"); }
+                            }
+                            Button {
+                                text: "Olho Esquerdo";
+                                primary: root.sega-scope-mode == "left";
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("segascope.mode:left"); }
+                            }
+                            Button {
+                                text: "Olho Direito";
+                                primary: root.sega-scope-mode == "right";
+                                horizontal-stretch: 1;
+                                clicked => { root.command-requested("segascope.mode:right"); }
+                            }
+                        }
+                        Text {
+                            text: "Automático respeita a alternância original quadro-a-quadro. Olho Esquerdo/Direito mantém o quadro do olho escolhido sem alterar o obturador nem o CHRONOS.";
+                            color: #8197aa;
+                            font-size: 9px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                // SMS-only: Light Phaser optical gun
+                if !root.is-sg1000 && !root.is-game-gear: Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "LIGHT PHASER (PISTOLA ÓPTICA · PORTA 1)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        CheckBox {
+                            text: "Ativar Light Phaser na Porta 1 (TH + H-Counter $7F)";
+                            checked: root.light-phaser-enabled;
+                            toggled => { root.command-requested("lightphaser.enabled:" + (self.checked ? "on" : "off")); }
+                        }
+                        if root.light-phaser-enabled: VerticalLayout {
+                            spacing: 7px;
+                            Text { text: "Dispositivo de mira"; color: #9fb1c2; font-size: 11px; }
+                            HorizontalLayout {
+                                spacing: 4px;
+                                Button { text: "Mouse"; primary: root.light-phaser-input == "mouse"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.input:mouse"); } }
+                                Button { text: "Teclado"; primary: root.light-phaser-input == "keyboard"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.input:keyboard"); } }
+                                Button { text: "Analógico"; primary: root.light-phaser-input == "analog"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.input:analog"); } }
+                                Button { text: "Giroscópio"; primary: root.light-phaser-input == "gyro"; horizontal-stretch: 1; clicked => { root.command-requested("lightphaser.input:gyro"); } }
+                            }
+                            if root.light-phaser-input == "gyro": VerticalLayout {
+                                spacing: 5px;
+                                Text { text: root.light-phaser-gyro-status; color: #78d7bd; font-size: 10px; font-weight: 700; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Button {
+                                        text: "Recentralizar mira (ou pressione R3 / Select)";
+                                        horizontal-stretch: 1;
+                                        clicked => { root.command-requested("lightphaser.recenter"); }
+                                    }
+                                }
+                            }
+                            if root.light-phaser-input == "analog": VerticalLayout {
+                                spacing: 6px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Eixo horizontal:"; color: #9fb1c2; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Button { text: "Esq X"; primary: root.light-phaser-axis-x == "left_x"; clicked => { root.command-requested("lightphaser.axis.x:left_x"); } }
+                                    Button { text: "Dir X"; primary: root.light-phaser-axis-x == "right_x"; clicked => { root.command-requested("lightphaser.axis.x:right_x"); } }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Eixo vertical:"; color: #9fb1c2; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Button { text: "Esq Y"; primary: root.light-phaser-axis-y == "left_y"; clicked => { root.command-requested("lightphaser.axis.y:left_y"); } }
+                                    Button { text: "Dir Y"; primary: root.light-phaser-axis-y == "right_y"; clicked => { root.command-requested("lightphaser.axis.y:right_y"); } }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Zona morta (analógico):"; color: #9fb1c2; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Text { text: root.light-phaser-deadzone + "%"; color: #72d7a7; font-size: 10px; font-weight: 700; vertical-alignment: center; }
+                                }
+                                Slider {
+                                    minimum: 5; maximum: 50; step: 1;
+                                    value: root.light-phaser-deadzone;
+                                    changed(val) => { root.command-requested("lightphaser.deadzone:" + round(val)); }
+                                }
+                            }
+                            if root.light-phaser-input != "mouse": VerticalLayout {
+                                spacing: 4px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Sensibilidade da mira:"; color: #9fb1c2; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Text { text: root.light-phaser-sensitivity + "%"; color: #72d7a7; font-size: 10px; font-weight: 700; vertical-alignment: center; }
+                                }
+                                Slider {
+                                    minimum: 10; maximum: 200; step: 5;
+                                    value: root.light-phaser-sensitivity;
+                                    changed(val) => { root.command-requested("lightphaser.sensitivity:" + round(val)); }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "Disparo (Teclado):"; color: #9fb1c2; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox {
+                                    width: 110px;
+                                    model: root.keyboard-key-options;
+                                    current-value: root.light-phaser-fire-key;
+                                    selected(v) => { root.command-requested("lightphaser.fire.key:" + v); }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "Disparo (Gamepad):"; color: #9fb1c2; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox {
+                                    width: 130px;
+                                    model: ["RT / R2", "LT / L2", "A / Cruz", "B / Círculo", "RB / R1", "LB / L1"];
+                                    current-value: root.light-phaser-fire-gamepad;
+                                    selected(v) => { root.command-requested("lightphaser.fire.gamepad:" + v); }
+                                }
+                            }
+                            CheckBox {
+                                text: "Exibir mira visual sobre a tela";
+                                checked: root.light-phaser-show-crosshair;
+                                toggled => { root.command-requested("lightphaser.crosshair:" + (self.checked ? "on" : "off")); }
+                            }
+                            Rectangle { height: 1px; background: #2b4054; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "Calibração X: " + root.light-phaser-cal-x + " px · Y: " + root.light-phaser-cal-y + " px"; color: #edf4fb; font-size: 10px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                                Button { text: "Zerar"; clicked => { root.command-requested("lightphaser.cal.reset"); } }
+                            }
+                            Slider {
+                                minimum: -32; maximum: 32; step: 1;
+                                value: root.light-phaser-cal-x;
+                                changed(val) => { root.command-requested("lightphaser.cal.x:" + round(val)); }
+                            }
+                            Slider {
+                                minimum: -32; maximum: 32; step: 1;
+                                value: root.light-phaser-cal-y;
+                                changed(val) => { root.command-requested("lightphaser.cal.y:" + round(val)); }
+                            }
+                            // Visual calibration crosshair preview box
+                            Rectangle {
+                                height: 64px;
+                                background: #0a121b;
+                                border-radius: 6px;
+                                border-width: 1px;
+                                border-color: #2b4054;
+                                clip: true;
+                                Text { text: "Prévia da mira"; x: 6px; y: 4px; color: #6e8398; font-size: 9px; }
+                                Rectangle {
+                                    x: max(4px, min(parent.width - 18px, parent.width * root.light-phaser-norm-x - 7px));
+                                    y: max(4px, min(parent.height - 18px, parent.height * root.light-phaser-norm-y - 7px));
+                                    width: 14px; height: 14px;
+                                    border-radius: 7px; border-width: 2px; border-color: #ff4d4d;
+                                }
+                            }
+                            Text {
+                                text: "A mira visual é apenas referência da entrada; a detecção óptica de luminosidade e o latch do H-Counter ($7F) ocorrem no backend sincronizados ao raster do VDP.";
+                                color: #8197aa;
+                                font-size: 9px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                // SG-1000-only peripheral compatibility note
+                if root.is-sg1000: Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+                        Text { text: "PERIFÉRICOS · SG-1000"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text {
+                            text: "O SG-1000 utiliza duas portas de joystick padrão ($DC/$DD) e PAUSE (NMI). Periféricos exclusivos do Master System (SegaScope 3-D e Light Phaser) não existem neste hardware e permanecem ocultos.";
+                            color: #9fb1c2;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                // Game Gear-only peripheral compatibility note
+                if root.is-game-gear: Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+                        Text { text: "PERIFÉRICOS · GAME GEAR"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text {
+                            text: "O Game Gear utiliza controle integrado para 1 jogador ($DC + botão START na porta $00). Porta de Jogador 2, SegaScope 3-D, Light Phaser, Gear-to-Gear/Link Cable e TV Tuner não se aplicam a esta plataforma.";
+                            color: #9fb1c2;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
                     }
                 }
             }

@@ -35,9 +35,9 @@ pub use sun_sms_machine::SmsVdpBoundaryRunOutcome;
 pub use sun_sms_machine::{
     DeviceModelIdentity, ProfileMetric, ProfileMode, ProfileSnapshot, SMS1_NTSC_EXPORT,
     SMS1_NTSC_JAPAN, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT, SMS2_PAL_EUROPE,
-    SMS2_PAL_M_BRAZIL, SmsControllerInput, SmsMachine, SmsMachineContext,
-    SmsMachineContextAuthority, SmsMachinePerformanceCounters, SmsSoftwareProfile,
-    SmsVdpRasterCursor,
+    SMS2_PAL_M_BRAZIL, SegaScopeEye, SmsControllerInput, SmsLightPhaserInput, SmsMachine,
+    SmsMachineContext, SmsMachineContextAuthority, SmsMachinePerformanceCounters,
+    SmsSoftwareProfile, SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{
     FmDeviceMode, FmUsageObservation, SmsPsgCaptureRunError, SmsPsgCaptureRunReport,
@@ -199,6 +199,30 @@ impl SmsRuntime {
     /// does not advance CHRONOS or execute a CPU T-state.
     pub fn set_controller_input(&mut self, input: SmsControllerInput) {
         self.machine.set_controller_input(input);
+    }
+
+    /// Publish host Light Phaser aim/trigger state to the emulated SMS machine.
+    pub fn set_light_phaser_input(&mut self, input: SmsLightPhaserInput) {
+        self.machine.set_light_phaser_input(input);
+    }
+
+    pub const fn light_phaser_input(&self) -> SmsLightPhaserInput {
+        self.machine.light_phaser_input()
+    }
+
+    /// Current SegaScope 3-D Glasses hardware shutter eye (`$FFF8-$FFFB` bit 0).
+    pub const fn sega_scope_eye(&self) -> SegaScopeEye {
+        self.machine.sega_scope_eye()
+    }
+
+    /// Total `$FFF8-$FFFB` shutter writes observed since boot/restore.
+    pub const fn sega_scope_shutter_writes(&self) -> u64 {
+        self.machine.sega_scope_shutter_writes()
+    }
+
+    /// Whether the running software has driven the SegaScope 3-D shutter register.
+    pub const fn is_sega_scope_active(&self) -> bool {
+        self.machine.sega_scope_shutter_writes() > 0
     }
 
     /// Current sprite-line compatibility policy.
@@ -560,6 +584,7 @@ impl SmsRuntime {
                         tms_line.sprite_overflow,
                         tms_line.sprite_overflow_index,
                     );
+                    machine.evaluate_light_phaser_scanline(scanline_index, &tms_line.pixels);
                     return Ok(tms_line);
                 }
                 return Err(VdpRenderError::BlockUnresolved(
@@ -570,8 +595,10 @@ impl SmsRuntime {
         };
         machine.latch_vdp_sprite_scanline_status(&composed);
         let palette = sms1_cram_palette_to_rgb(machine.vdp().cram());
+        let pixels = core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]);
+        machine.evaluate_light_phaser_scanline(scanline_index, &pixels);
         Ok(VdpRgbScanline {
-            pixels: core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]),
+            pixels,
             backdrop: composed.backdrop,
             sprite_indices: composed.sprite_indices,
             sprite_collision: composed.sprite_collision,

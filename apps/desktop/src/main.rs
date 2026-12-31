@@ -42,11 +42,14 @@ use preferences::{
 use ra_manager::{RaEvent, RaManager};
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
-use sun_host_sdl3::{GamepadButton, GamepadDeviceInfo, GamepadHotplugEvent, Sdl3GamepadHost};
+use sun_host_sdl3::{
+    GamepadAnalogAxis, GamepadButton, GamepadDeviceInfo, GamepadHotplugEvent, Sdl3GamepadHost,
+};
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
 use sun_sms_runtime::{
-    ProfileMetric, ProfileSnapshot, SmsControllerInput, SmsMachinePerformanceCounters,
-    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SmsRuntimePerformanceCounters, SpriteLimitMode,
+    ProfileMetric, ProfileSnapshot, SegaScopeEye, SmsControllerInput, SmsLightPhaserInput,
+    SmsMachinePerformanceCounters, SmsRuntimeCompletedFrame, SmsRuntimeMedia,
+    SmsRuntimePerformanceCounters, SpriteLimitMode,
 };
 use telemetry::{
     LogManager, LogRetentionLimits, LogSeverity, LogSubsystem, MonitoringLevel,
@@ -607,6 +610,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_selected_system("Master System · SMS1".into());
                 window.set_is_sg1000(false);
                 window.set_is_game_gear(false);
+                apply_keyboard_mapping(&window, &command_preferences.borrow());
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
                 window.set_status_text("Master System selecionado.".into());
             }
             CommandId::SelectSg1000 => {
@@ -616,6 +625,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if window.get_active_config_section() == "firmware" {
                     window.set_active_config_section("system".into());
                 }
+                apply_keyboard_mapping(&window, &command_preferences.borrow());
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
                 window.set_can_start(!window.get_rom_path().is_empty());
                 window.set_status_text(
                     "SG-1000 selecionado (Z80 + TMS9918A + SN76489AN · CHRONOS · sem BIOS).".into(),
@@ -625,6 +640,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_selected_system("Game Gear".into());
                 window.set_is_sg1000(false);
                 window.set_is_game_gear(true);
+                command_controls.borrow_mut().active_player = 1;
+                apply_keyboard_mapping(&window, &command_preferences.borrow());
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
                 window.set_can_start(!window.get_rom_path().is_empty());
                 window.set_status_text(
                     "Game Gear selecionado (Z80 + VDP 315-5377 160×144 4.096 cores + PSG Estéreo · CHRONOS)."
@@ -1660,12 +1682,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
             CommandId::SetControlsSource { player, source } => {
+                let sys = active_system_key(&window);
                 {
                     let mut prefs = command_preferences.borrow_mut();
-                    if player == 1 {
-                        prefs.player1_input_source = source.clone();
-                    } else {
-                        prefs.player2_input_source = source.clone();
+                    match sys {
+                        "gg" => prefs.gg_input_source = source.clone(),
+                        "sg1000" => {
+                            if player == 1 {
+                                prefs.sg1000_player1_input_source = source.clone();
+                            } else {
+                                prefs.sg1000_player2_input_source = source.clone();
+                            }
+                        }
+                        _ => {
+                            if player == 1 {
+                                prefs.player1_input_source = source.clone();
+                            } else {
+                                prefs.player2_input_source = source.clone();
+                            }
+                        }
                     }
                     let _ = prefs.save();
                 }
@@ -1675,7 +1710,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     &command_controls.borrow(),
                 );
                 window.set_status_text(
-                    format!("Dispositivo do Jogador {player} alterado para '{source}'.").into(),
+                    format!("Dispositivo do Jogador {player} ({sys}) alterado para '{source}'.")
+                        .into(),
                 );
             }
             CommandId::BeginGamepadCapture { player, action } => {
@@ -2143,6 +2179,162 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+            CommandId::SetSegaScopeMode(mode) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_sega_scope_mode = mode.clone();
+                    let _ = prefs.save();
+                }
+                window.set_sega_scope_mode(mode.clone().into());
+                window.set_status_text(
+                    format!("SegaScope 3-D apresentação: {mode} (hardware preservado).").into(),
+                );
+            }
+            CommandId::SetLightPhaserEnabled(enabled) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_enabled = enabled;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_enabled(enabled);
+                if !enabled && let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_light_phaser_input(SmsLightPhaserInput::default());
+                }
+                window.set_status_text(
+                    if enabled {
+                        "Light Phaser ativado na Porta 1 (detecção óptica no backend)."
+                    } else {
+                        "Light Phaser desativado."
+                    }
+                    .into(),
+                );
+            }
+            CommandId::SetLightPhaserInput(src) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_input = src.clone();
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_input(src.into());
+            }
+            CommandId::SetLightPhaserAxisX(axis) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_axis_x = axis.clone();
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_axis_x(axis.into());
+            }
+            CommandId::SetLightPhaserAxisY(axis) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_axis_y = axis.clone();
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_axis_y(axis.into());
+            }
+            CommandId::SetLightPhaserSensitivity(val) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_sensitivity = val;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_sensitivity(i32::from(val));
+            }
+            CommandId::SetLightPhaserDeadzone(val) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_deadzone = val;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_deadzone(i32::from(val));
+            }
+            CommandId::SetLightPhaserCalX(val) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_cal_x = val;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_cal_x(i32::from(val));
+            }
+            CommandId::SetLightPhaserCalY(val) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_cal_y = val;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_cal_y(i32::from(val));
+            }
+            CommandId::SetLightPhaserCrosshair(show) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_show_crosshair = show;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_show_crosshair(show);
+            }
+            CommandId::SetLightPhaserFireKey(key) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_fire_key = key.clone();
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_fire_key(key.into());
+            }
+            CommandId::SetLightPhaserFireGamepad(label) => {
+                let button = GamepadButton::from_label(&label);
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_fire_gamepad = button;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_fire_gamepad(
+                    button.map(|b| b.label()).unwrap_or("RT / R2").into(),
+                );
+            }
+            CommandId::ResetLightPhaserCalibration => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.sms_light_phaser_cal_x = 0;
+                    prefs.sms_light_phaser_cal_y = 0;
+                    let _ = prefs.save();
+                }
+                window.set_light_phaser_cal_x(0);
+                window.set_light_phaser_cal_y(0);
+            }
+            CommandId::RecenterLightPhaserAim => {
+                {
+                    let mut c = command_controls.borrow_mut();
+                    c.light_phaser_norm_x = 0.5;
+                    c.light_phaser_norm_y = 0.5;
+                }
+                window.set_light_phaser_norm_x(0.5);
+                window.set_light_phaser_norm_y(0.5);
+            }
+            CommandId::SetRapidFire {
+                system,
+                button,
+                enabled,
+            } => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    match (system.as_str(), button) {
+                        ("sms", 1) => prefs.sms_rapid_fire_b1 = enabled,
+                        ("sms", 2) => prefs.sms_rapid_fire_b2 = enabled,
+                        ("sg1000", 1) => prefs.sg1000_rapid_fire_b1 = enabled,
+                        ("sg1000", 2) => prefs.sg1000_rapid_fire_b2 = enabled,
+                        ("gg", 1) => prefs.gg_rapid_fire_b1 = enabled,
+                        ("gg", 2) => prefs.gg_rapid_fire_b2 = enabled,
+                        _ => {}
+                    }
+                    let _ = prefs.save();
+                }
+                sync_controls_panel(
+                    &window,
+                    &command_preferences.borrow(),
+                    &command_controls.borrow(),
+                );
+            }
 
         }
     });
@@ -2217,8 +2409,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let Some(window) = mapping_window.upgrade() else {
             return;
         };
+        let sys = active_system_key(&window);
         let mut updated = mapping_preferences.borrow().clone();
-        if !updated.set_keyboard_binding(action.as_str(), key.as_str()) {
+        if !updated.set_keyboard_binding_for_system(sys, action.as_str(), key.as_str()) {
             window.set_input_status("Tecla inválida ou já atribuída a outra ação.".into());
             return;
         }
@@ -2234,8 +2427,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(worker) = mapping_worker.borrow().as_ref() {
             worker.set_controller_input(snapshot.into());
         }
-        window.set_input_status(format!("Mapeamento de {} salvo.", action.as_str()).into());
+        window.set_input_status(format!("Mapeamento de {} ({sys}) salvo.", action.as_str()).into());
     });
+
+    {
+        let ptr_controls = Rc::clone(&controls_state);
+        let ptr_prefs = Rc::clone(&preferences);
+        let ptr_window = window.as_weak();
+        window.on_pointer_moved(move |nx, ny| {
+            let Some(window) = ptr_window.upgrade() else {
+                return;
+            };
+            if ptr_prefs.borrow().sms_light_phaser_input == "mouse" {
+                let cx = nx.clamp(0.0, 1.0);
+                let cy = ny.clamp(0.0, 1.0);
+                {
+                    let mut c = ptr_controls.borrow_mut();
+                    c.light_phaser_norm_x = cx;
+                    c.light_phaser_norm_y = cy;
+                }
+                window.set_light_phaser_norm_x(cx);
+                window.set_light_phaser_norm_y(cy);
+            }
+        });
+    }
+    {
+        let trig_controls = Rc::clone(&controls_state);
+        window.on_pointer_trigger_changed(move |pressed| {
+            trig_controls.borrow_mut().light_phaser_mouse_trigger = pressed;
+        });
+    }
 
     let weak_window = window.as_weak();
     let focus_keyboard = Rc::clone(&keyboard);
@@ -3139,6 +3360,11 @@ struct ControlsManagerState {
     last_sent_input: SmsControllerInput,
     last_pause_pressed: bool,
     hud_notice_until: Option<Instant>,
+    light_phaser_norm_x: f32,
+    light_phaser_norm_y: f32,
+    light_phaser_mouse_trigger: bool,
+    last_sent_light_phaser: SmsLightPhaserInput,
+    rapid_fire_tick: u32,
 }
 
 impl ControlsManagerState {
@@ -3159,6 +3385,11 @@ impl ControlsManagerState {
             last_sent_input: SmsControllerInput::default(),
             last_pause_pressed: false,
             hud_notice_until: None,
+            light_phaser_norm_x: 0.5,
+            light_phaser_norm_y: 0.5,
+            light_phaser_mouse_trigger: false,
+            last_sent_light_phaser: SmsLightPhaserInput::default(),
+            rapid_fire_tick: 0,
         }
     }
 
@@ -3247,10 +3478,23 @@ fn sync_controls_panel(
     for device in &devices {
         options.push(SharedString::from(device.display_label()));
     }
-    let selected = if player == 1 {
-        preferences.player1_input_source.as_str()
-    } else {
-        preferences.player2_input_source.as_str()
+    let sys = active_system_key(window);
+    let selected = match sys {
+        "gg" => preferences.gg_input_source.as_str(),
+        "sg1000" => {
+            if player == 1 {
+                preferences.sg1000_player1_input_source.as_str()
+            } else {
+                preferences.sg1000_player2_input_source.as_str()
+            }
+        }
+        _ => {
+            if player == 1 {
+                preferences.player1_input_source.as_str()
+            } else {
+                preferences.player2_input_source.as_str()
+            }
+        }
     };
     let effective_selected = if options.iter().any(|opt| opt.as_str() == selected) {
         selected.to_owned()
@@ -3259,6 +3503,41 @@ fn sync_controls_panel(
     };
     window.set_controls_source_options(ModelRc::new(VecModel::from(options)));
     window.set_controls_selected_source(effective_selected.as_str().into());
+    window.set_sega_scope_mode(preferences.sms_sega_scope_mode.clone().into());
+    window.set_light_phaser_enabled(preferences.sms_light_phaser_enabled);
+    window.set_light_phaser_input(preferences.sms_light_phaser_input.clone().into());
+    window.set_light_phaser_axis_x(preferences.sms_light_phaser_axis_x.clone().into());
+    window.set_light_phaser_axis_y(preferences.sms_light_phaser_axis_y.clone().into());
+    window.set_light_phaser_sensitivity(i32::from(preferences.sms_light_phaser_sensitivity));
+    window.set_light_phaser_deadzone(i32::from(preferences.sms_light_phaser_deadzone));
+    window.set_light_phaser_cal_x(i32::from(preferences.sms_light_phaser_cal_x));
+    window.set_light_phaser_cal_y(i32::from(preferences.sms_light_phaser_cal_y));
+    window.set_light_phaser_show_crosshair(preferences.sms_light_phaser_show_crosshair);
+    window.set_light_phaser_fire_key(preferences.sms_light_phaser_fire_key.clone().into());
+    window.set_light_phaser_fire_gamepad(
+        preferences
+            .sms_light_phaser_fire_gamepad
+            .map(|b| b.label())
+            .unwrap_or("RT / R2")
+            .into(),
+    );
+    let (rf1, rf2) = match sys {
+        "gg" => (preferences.gg_rapid_fire_b1, preferences.gg_rapid_fire_b2),
+        "sg1000" => (
+            preferences.sg1000_rapid_fire_b1,
+            preferences.sg1000_rapid_fire_b2,
+        ),
+        _ => (preferences.sms_rapid_fire_b1, preferences.sms_rapid_fire_b2),
+    };
+    window.set_rapid_fire_b1(rf1);
+    window.set_rapid_fire_b2(rf2);
+    let gyro_status = if let Some(dev) = devices.iter().find(|d| d.has_gyro) {
+        format!("Giroscópio SDL3 ativo: {}", dev.name)
+    } else {
+        "Conecte um DualSense, DualShock 4 ou Switch Pro Controller para usar o giroscópio."
+            .to_owned()
+    };
+    window.set_light_phaser_gyro_status(gyro_status.into());
 
     let capture_action = controls
         .capture
@@ -3472,19 +3751,52 @@ fn poll_sdl3_controls_tick(
         })
         .unwrap_or_default();
 
-    let p1_kb = if player1_keyboard_active(&prefs.player1_input_source, &devices) {
+    let sys = active_system_key(window);
+    let p1_source_for_sys = match sys {
+        "gg" => prefs.gg_input_source.as_str(),
+        "sg1000" => prefs.sg1000_player1_input_source.as_str(),
+        _ => prefs.player1_input_source.as_str(),
+    };
+    let p1_kb = if player1_keyboard_active(p1_source_for_sys, &devices) {
         keyboard_cell.borrow().snapshot()
     } else {
         ControllerSnapshot::default()
     };
+    let (rf_b1, rf_b2) = match sys {
+        "gg" => (prefs.gg_rapid_fire_b1, prefs.gg_rapid_fire_b2),
+        "sg1000" => (prefs.sg1000_rapid_fire_b1, prefs.sg1000_rapid_fire_b2),
+        _ => (prefs.sms_rapid_fire_b1, prefs.sms_rapid_fire_b2),
+    };
+    let lp_enabled = sys == "sms" && prefs.sms_light_phaser_enabled;
+    let lp_input_mode = prefs.sms_light_phaser_input.clone();
+    let lp_axis_x = GamepadAnalogAxis::from_key(&prefs.sms_light_phaser_axis_x)
+        .unwrap_or(GamepadAnalogAxis::LeftX);
+    let lp_axis_y = GamepadAnalogAxis::from_key(&prefs.sms_light_phaser_axis_y)
+        .unwrap_or(GamepadAnalogAxis::LeftY);
+    let lp_sens = prefs.sms_light_phaser_sensitivity;
+    let lp_dz = prefs.sms_light_phaser_deadzone;
+    let lp_cal_x = prefs.sms_light_phaser_cal_x;
+    let lp_cal_y = prefs.sms_light_phaser_cal_y;
+    let lp_fire_gp = prefs.sms_light_phaser_fire_gamepad;
+    let crop_left = prefs.crop_left_column;
     drop(prefs);
+
+    controls.rapid_fire_tick = controls.rapid_fire_tick.wrapping_add(1);
+    let rf_pulse = (controls.rapid_fire_tick / 8).is_multiple_of(2);
 
     controls.last_p1_gamepad = p1_gp;
     controls.last_p2_gamepad = p2_gp;
 
-    // Update live SMS pad indicator in the Controls panel for the selected player.
-    let live_pad = if controls.active_player == 1 {
-        p1_kb.or(p1_gp)
+    // Update live pad indicator in the Controls panel for the selected player.
+    let mut live_p1 = p1_kb.or(p1_gp);
+    if rf_b1 && live_p1.button_1 {
+        live_p1.button_1 = rf_pulse;
+    }
+    if rf_b2 && live_p1.button_2 {
+        live_p1.button_2 = rf_pulse;
+    }
+    let live_pad = if controls.active_player == 1 || sys == "gg" {
+        live_p1
     } else {
         p2_gp
     };
@@ -3495,7 +3807,15 @@ fn poll_sdl3_controls_tick(
     window.set_pad_live_b1(live_pad.button_1);
     window.set_pad_live_b2(live_pad.button_2);
 
-    let combined = combine_sms_controller_input(p1_kb, p1_gp, p2_gp);
+    let combined = combine_sms_controller_input(
+        live_p1,
+        ControllerSnapshot::default(),
+        if sys == "gg" {
+            ControllerSnapshot::default()
+        } else {
+            p2_gp
+        },
+    );
     if let Some(worker) = worker {
         if combined != controls.last_sent_input {
             controls.last_sent_input = combined;
@@ -3506,6 +3826,112 @@ fn poll_sdl3_controls_tick(
             worker.console_pause();
         }
         controls.last_pause_pressed = pause_now;
+
+        // SMS Light Phaser aiming (mouse / keyboard / analog stick) & trigger.
+        let lp_state = if lp_enabled {
+            let speed = 0.008 * (f32::from(lp_sens) / 100.0);
+            let mut gp_trigger = false;
+            match lp_input_mode.as_str() {
+                "keyboard" => {
+                    let kb = keyboard_cell.borrow().snapshot();
+                    let dx = (if kb.right { 1.0 } else { 0.0 }) - (if kb.left { 1.0 } else { 0.0 });
+                    let dy = (if kb.down { 1.0 } else { 0.0 }) - (if kb.up { 1.0 } else { 0.0 });
+                    if dx != 0.0 || dy != 0.0 {
+                        controls.light_phaser_norm_x =
+                            (controls.light_phaser_norm_x + dx * speed).clamp(0.0, 1.0);
+                        controls.light_phaser_norm_y =
+                            (controls.light_phaser_norm_y + dy * speed).clamp(0.0, 1.0);
+                        window.set_light_phaser_norm_x(controls.light_phaser_norm_x);
+                        window.set_light_phaser_norm_y(controls.light_phaser_norm_y);
+                    }
+                    gp_trigger = kb.button_1;
+                }
+                "analog" => {
+                    if let Some(sdl) = controls.sdl.as_ref()
+                        && let Some(dev) = p1_dev.or_else(|| devices.first())
+                        && let Some(snap) = sdl.snapshot(dev.id, lp_dz)
+                    {
+                        let ax = snap.axis_normalized(lp_axis_x, lp_dz);
+                        let ay = snap.axis_normalized(lp_axis_y, lp_dz);
+                        if ax != 0.0 || ay != 0.0 {
+                            controls.light_phaser_norm_x =
+                                (controls.light_phaser_norm_x + ax * speed * 1.6).clamp(0.0, 1.0);
+                            controls.light_phaser_norm_y =
+                                (controls.light_phaser_norm_y + ay * speed * 1.6).clamp(0.0, 1.0);
+                            window.set_light_phaser_norm_x(controls.light_phaser_norm_x);
+                            window.set_light_phaser_norm_y(controls.light_phaser_norm_y);
+                        }
+                        if let Some(btn) = lp_fire_gp {
+                            gp_trigger = snap.is_pressed(btn);
+                        }
+                    }
+                }
+                "gyro" => {
+                    if let Some(sdl) = controls.sdl.as_ref()
+                        && let Some(dev) = p1_dev
+                            .filter(|d| d.has_gyro)
+                            .or_else(|| devices.iter().find(|d| d.has_gyro))
+                        && let Some(snap) = sdl.snapshot(dev.id, lp_dz)
+                    {
+                        if snap.is_pressed(GamepadButton::RightStickPress)
+                            || snap.is_pressed(GamepadButton::Back)
+                        {
+                            controls.light_phaser_norm_x = 0.5;
+                            controls.light_phaser_norm_y = 0.5;
+                            window.set_light_phaser_norm_x(0.5);
+                            window.set_light_phaser_norm_y(0.5);
+                        } else if let Some([pitch, yaw, _roll]) = snap.gyro_rad_per_sec {
+                            // 5 ms polling tick -> integrate rad/s with small noise deadband.
+                            let gyro_scale = 0.0028 * (f32::from(lp_sens) / 100.0);
+                            let dx = if yaw.abs() > 0.025 {
+                                -yaw * gyro_scale
+                            } else {
+                                0.0
+                            };
+                            let dy = if pitch.abs() > 0.025 {
+                                -pitch * gyro_scale
+                            } else {
+                                0.0
+                            };
+                            if dx != 0.0 || dy != 0.0 {
+                                controls.light_phaser_norm_x =
+                                    (controls.light_phaser_norm_x + dx).clamp(0.0, 1.0);
+                                controls.light_phaser_norm_y =
+                                    (controls.light_phaser_norm_y + dy).clamp(0.0, 1.0);
+                                window.set_light_phaser_norm_x(controls.light_phaser_norm_x);
+                                window.set_light_phaser_norm_y(controls.light_phaser_norm_y);
+                            }
+                        }
+                        if let Some(btn) = lp_fire_gp {
+                            gp_trigger = snap.is_pressed(btn);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            let frame_h =
+                u16::try_from(window.get_frame_source_height().clamp(144, 240)).unwrap_or(192);
+            let (hx, hy) = backend::map_surface_coords_to_sms_hardware(
+                controls.light_phaser_norm_x,
+                controls.light_phaser_norm_y,
+                crop_left,
+                frame_h,
+                lp_cal_x,
+                lp_cal_y,
+            );
+            SmsLightPhaserInput {
+                enabled: true,
+                x: hx,
+                y: hy,
+                trigger: controls.light_phaser_mouse_trigger || gp_trigger,
+            }
+        } else {
+            SmsLightPhaserInput::default()
+        };
+        if lp_state != controls.last_sent_light_phaser {
+            controls.last_sent_light_phaser = lp_state;
+            worker.set_light_phaser_input(lp_state);
+        }
     } else {
         controls.last_sent_input = combined;
         controls.last_pause_pressed = p1_pause || p2_pause;
@@ -3730,7 +4156,26 @@ fn present_desktop_frame_packet(
     let status_message = match &packet.frame {
         SmsRuntimeCompletedFrame::Mode4(frame) => {
             let frame_index = frame.frame_index();
-            let present_result = presenter.borrow_mut().present_sms_frame(window, frame);
+            let sega_scope_mode = window.get_sega_scope_mode();
+            let present_eye = backend::should_present_sega_scope_frame(
+                sega_scope_mode.as_str(),
+                packet.sega_scope_active,
+                packet.sega_scope_eye,
+            );
+            if packet.sega_scope_active {
+                let eye_label = match packet.sega_scope_eye {
+                    SegaScopeEye::Left => "Esquerdo",
+                    SegaScopeEye::Right => "Direito",
+                };
+                window.set_sega_scope_status(
+                    format!("Ativo ($FFF8-$FFFB) · último olho: {eye_label}").into(),
+                );
+            }
+            let present_result = if present_eye {
+                presenter.borrow_mut().present_sms_frame(window, frame)
+            } else {
+                Ok(())
+            };
             match present_result {
                 Ok(()) => {
                     telemetry.frames_submitted_to_presenter =
@@ -4053,15 +4498,27 @@ fn select_media(
     }
 }
 
-/// Apply persisted logical key labels to the live Slint key-code properties.
+fn active_system_key(window: &MainWindow) -> &'static str {
+    if window.get_is_game_gear() {
+        "gg"
+    } else if window.get_is_sg1000() {
+        "sg1000"
+    } else {
+        "sms"
+    }
+}
+
+/// Apply persisted logical key labels for the active system to the live Slint key-code properties.
 fn apply_keyboard_mapping(window: &MainWindow, preferences: &Preferences) {
-    window.set_input_key_up(preferences.keyboard_up.clone().into());
-    window.set_input_key_down(preferences.keyboard_down.clone().into());
-    window.set_input_key_left(preferences.keyboard_left.clone().into());
-    window.set_input_key_right(preferences.keyboard_right.clone().into());
-    window.set_input_key_button_1(preferences.keyboard_button_1.clone().into());
-    window.set_input_key_button_2(preferences.keyboard_button_2.clone().into());
-    window.set_input_key_pause(preferences.keyboard_pause.clone().into());
+    let [up, down, left, right, b1, b2, pause] =
+        preferences.keyboard_bindings_for_system(active_system_key(window));
+    window.set_input_key_up(up.into());
+    window.set_input_key_down(down.into());
+    window.set_input_key_left(left.into());
+    window.set_input_key_right(right.into());
+    window.set_input_key_button_1(b1.into());
+    window.set_input_key_button_2(b2.into());
+    window.set_input_key_pause(pause.into());
 }
 
 fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, aspect: &str) {

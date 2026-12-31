@@ -1401,6 +1401,25 @@ impl fmt::Display for FirmwareMappingError {
 }
 impl std::error::Error for FirmwareMappingError {}
 
+/// Hardware shutter state of the SegaScope 3-D Glasses (`$FFF8-$FFFB` bit 0).
+///
+/// On real SMS hardware, writing to `$FFF8-$FFFB` latches bit 0 into the
+/// Card Slot 3-D adapter while still writing to System RAM:
+/// - bit 0 = 0 -> Right shutter open (`Right`)
+/// - bit 0 = 1 -> Left shutter open (`Left`)
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum SegaScopeEye {
+    #[default]
+    Right,
+    Left,
+}
+
+impl SegaScopeEye {
+    pub const fn from_shutter_bit(bit0: bool) -> Self {
+        if bit0 { Self::Left } else { Self::Right }
+    }
+}
+
 /// SMS memory map with independent BIOS and cartridge slots.
 pub struct SmsMemory {
     bios: Option<BiosRom>,
@@ -1409,6 +1428,10 @@ pub struct SmsMemory {
     memory_control: MemoryControl,
     slot_arbitration: SlotArbitration,
     mapper_write_generation: u64,
+    /// SegaScope 3-D Glasses shutter latch (`$FFF8-$FFFB` bit 0: false=Right, true=Left).
+    sega_scope_shutter_left: bool,
+    /// Total writes observed on `$FFF8-$FFFB` since boot/restore.
+    sega_scope_shutter_writes: u64,
 }
 
 impl core::fmt::Debug for SmsMemory {
@@ -1446,7 +1469,19 @@ impl SmsMemory {
             memory_control,
             slot_arbitration: SlotArbitration::Sms1Priority,
             mapper_write_generation: 0,
+            sega_scope_shutter_left: false,
+            sega_scope_shutter_writes: 0,
         }
+    }
+
+    /// Current SegaScope 3-D Glasses hardware shutter eye (`$FFF8-$FFFB` bit 0).
+    pub const fn sega_scope_eye(&self) -> SegaScopeEye {
+        SegaScopeEye::from_shutter_bit(self.sega_scope_shutter_left)
+    }
+
+    /// Number of `$FFF8-$FFFB` shutter writes observed since boot/restore.
+    pub const fn sega_scope_shutter_writes(&self) -> u64 {
+        self.sega_scope_shutter_writes
     }
 
     /// Backward-compatible constructor for a conventional, exactly 8 KiB BIOS.
@@ -1827,6 +1862,14 @@ impl SmsMemory {
             } else {
                 false
             };
+
+        // SegaScope 3-D Glasses Card Slot adapter decodes `$FFF8-$FFFB` and
+        // latches bit 0 (0 = Right shutter, 1 = Left shutter) without suppressing
+        // the underlying System RAM write.
+        if (0xFFF8..=0xFFFB).contains(&address) {
+            self.sega_scope_shutter_left = (value & 0x01) != 0;
+            self.sega_scope_shutter_writes = self.sega_scope_shutter_writes.saturating_add(1);
+        }
 
         // The external SRAM window is selected only while internal system RAM
         // is disabled and FFFC.D4 is set. Mapper writes are applied first, so

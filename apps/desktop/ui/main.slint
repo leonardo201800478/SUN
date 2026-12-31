@@ -36,6 +36,26 @@ export component MainWindow inherits Window {
     in-out property <string> logs-last-error: "";
     in-out property <bool> logs-clear-confirm-open: false;
     in-out property <string> logs-action-feedback: "";
+    in-out property <string> sega-scope-mode: "auto";
+    in-out property <string> sega-scope-status: "Inativo (nenhum jogo 3-D detectado)";
+    in-out property <bool> light-phaser-enabled: false;
+    in-out property <string> light-phaser-input: "mouse";
+    in-out property <string> light-phaser-axis-x: "left_x";
+    in-out property <string> light-phaser-axis-y: "left_y";
+    in-out property <int> light-phaser-sensitivity: 100;
+    in-out property <int> light-phaser-deadzone: 15;
+    in-out property <int> light-phaser-cal-x: 0;
+    in-out property <int> light-phaser-cal-y: 0;
+    in-out property <bool> light-phaser-show-crosshair: true;
+    in-out property <string> light-phaser-fire-key: "Z";
+    in-out property <string> light-phaser-fire-gamepad: "RT / R2";
+    in-out property <float> light-phaser-norm-x: 0.5;
+    in-out property <float> light-phaser-norm-y: 0.5;
+    in-out property <string> light-phaser-gyro-status: "Nenhum controle com giroscópio conectado";
+    in-out property <bool> rapid-fire-b1: false;
+    in-out property <bool> rapid-fire-b2: false;
+    callback pointer-moved(float, float);
+    callback pointer-trigger-changed(bool);
     in-out property <string> input-status: "Teclado aguardando entrada";
     in-out property <string> controls-sdl-status: "SDL3 HIDAPI inicializando…";
     in-out property <int> controls-active-player: 1;
@@ -357,6 +377,12 @@ export component MainWindow inherits Window {
                         ra-hud-title: root.ra-hud-title;
                         ra-hud-detail: root.ra-hud-detail;
                         ra-hud-is-achievement: root.ra-hud-is-achievement;
+                        light-phaser-enabled: root.light-phaser-enabled && !root.is-sg1000 && !root.is-game-gear;
+                        light-phaser-show-crosshair: root.light-phaser-show-crosshair;
+                        light-phaser-norm-x: root.light-phaser-norm-x;
+                        light-phaser-norm-y: root.light-phaser-norm-y;
+                        pointer-moved(nx, ny) => { root.pointer-moved(nx, ny); }
+                        pointer-trigger-changed(pressed) => { root.pointer-trigger-changed(pressed); }
                     }
                 }
 
@@ -459,6 +485,24 @@ export component MainWindow inherits Window {
                     logs-last-error: root.logs-last-error;
                     logs-clear-confirm-open: root.logs-clear-confirm-open;
                     logs-action-feedback: root.logs-action-feedback;
+                    sega-scope-mode: root.sega-scope-mode;
+                    sega-scope-status: root.sega-scope-status;
+                    light-phaser-enabled: root.light-phaser-enabled;
+                    light-phaser-input: root.light-phaser-input;
+                    light-phaser-axis-x: root.light-phaser-axis-x;
+                    light-phaser-axis-y: root.light-phaser-axis-y;
+                    light-phaser-sensitivity: root.light-phaser-sensitivity;
+                    light-phaser-deadzone: root.light-phaser-deadzone;
+                    light-phaser-cal-x: root.light-phaser-cal-x;
+                    light-phaser-cal-y: root.light-phaser-cal-y;
+                    light-phaser-show-crosshair: root.light-phaser-show-crosshair;
+                    light-phaser-fire-key: root.light-phaser-fire-key;
+                    light-phaser-fire-gamepad: root.light-phaser-fire-gamepad;
+                    light-phaser-norm-x: root.light-phaser-norm-x;
+                    light-phaser-norm-y: root.light-phaser-norm-y;
+                    light-phaser-gyro-status: root.light-phaser-gyro-status;
+                    rapid-fire-b1: root.rapid-fire-b1;
+                    rapid-fire-b2: root.rapid-fire-b2;
                     input-status: root.input-status;
                     controls-sdl-status: root.controls-sdl-status;
                     controls-active-player: root.controls-active-player;

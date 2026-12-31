@@ -14,6 +14,12 @@ export component VideoSurface inherits Rectangle {
     in property <string> ra-hud-title: "";
     in property <string> ra-hud-detail: "";
     in property <bool> ra-hud-is-achievement: false;
+    in property <bool> light-phaser-enabled: false;
+    in property <bool> light-phaser-show-crosshair: true;
+    in property <float> light-phaser-norm-x: 0.5;
+    in property <float> light-phaser-norm-y: 0.5;
+    callback pointer-moved(float, float);
+    callback pointer-trigger-changed(bool);
 
     private property <bool> is-gg-frame: root.frame-source-height == 144;
     private property <length> source-width: root.is-gg-frame ? 160px : (root.crop-left-column ? 248px : 256px);
@@ -70,6 +76,47 @@ export component VideoSurface inherits Rectangle {
             image-rendering: (root.pixel-filter == "linear" || root.shader-preset != "none") ? smooth : pixelated;
             width: 100%;
             height: 100%;
+        }
+
+        if root.light-phaser-enabled: TouchArea {
+            width: 100%;
+            height: 100%;
+            moved => {
+                if (self.width > 0px && self.height > 0px) {
+                    root.pointer-moved(self.mouse-x / self.width, self.mouse-y / self.height);
+                }
+            }
+            pointer-event(event) => {
+                if (self.width > 0px && self.height > 0px) {
+                    root.pointer-moved(self.mouse-x / self.width, self.mouse-y / self.height);
+                }
+                if (event.button == PointerEventButton.left) {
+                    if (event.kind == PointerEventKind.down) {
+                        root.pointer-trigger-changed(true);
+                    } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                        root.pointer-trigger-changed(false);
+                    }
+                }
+            }
+        }
+
+        if root.light-phaser-enabled && root.light-phaser-show-crosshair: Rectangle {
+            x: max(0px, min(parent.width - 22px, parent.width * root.light-phaser-norm-x - 11px));
+            y: max(0px, min(parent.height - 22px, parent.height * root.light-phaser-norm-y - 11px));
+            width: 22px;
+            height: 22px;
+            border-radius: 11px;
+            border-width: 2px;
+            border-color: #ff4d4d;
+            background: transparent;
+            Rectangle {
+                x: 10px; y: 2px; width: 2px; height: 18px;
+                background: #ff4d4dcc;
+            }
+            Rectangle {
+                x: 2px; y: 10px; width: 18px; height: 2px;
+                background: #ff4d4dcc;
+            }
         }
 
         if !root.has-frame: VerticalLayout {

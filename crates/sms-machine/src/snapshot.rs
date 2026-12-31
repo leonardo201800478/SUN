@@ -97,6 +97,7 @@ pub struct SmsMachineSnapshotV3 {
     fm_usage: FmUsageObservation,
     controller_port_3f: u8,
     controller_input: SmsControllerInput,
+    light_phaser: SmsLightPhaserState,
     active_instruction_id: Option<u64>,
     pending_wait_sample: Option<WaitSampleInput>,
     wait_sample_cursor: Option<WaitSampleCursor>,
@@ -230,6 +231,7 @@ impl SmsMachine {
             fm_usage: self.fm_usage,
             controller_port_3f: self.controller_port_3f,
             controller_input: self.controller_input,
+            light_phaser: self.light_phaser,
             active_instruction_id: self.active_instruction_id,
             pending_wait_sample: self.pending_wait_sample,
             wait_sample_cursor: self.wait_sample_cursor,
@@ -396,6 +398,7 @@ impl SmsMachine {
         self.fm_usage = snapshot.fm_usage;
         self.controller_port_3f = snapshot.controller_port_3f;
         self.controller_input = snapshot.controller_input;
+        self.light_phaser = snapshot.light_phaser;
         self.active_instruction_id = snapshot.active_instruction_id;
         self.pending_wait_sample = snapshot.pending_wait_sample;
         self.wait_sample_cursor = snapshot.wait_sample_cursor;

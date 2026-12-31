@@ -47,8 +47,14 @@ pub enum CommandId {
     SetShaderHdrBoost(bool),
     SetShaderHdrGain(u8),
     SetSyncMode(String),
-    SetHotkeyKey { action: String, key: String },
-    SetHotkeyModifier { action: String, modifier: String },
+    SetHotkeyKey {
+        action: String,
+        key: String,
+    },
+    SetHotkeyModifier {
+        action: String,
+        modifier: String,
+    },
     BeginHotkeyGamepadCapture(String),
     ClearHotkeyGamepad(String),
     CancelHotkeyGamepadCapture,
@@ -69,7 +75,10 @@ pub enum CommandId {
     SetAudioFmMode(String),
     SetAudioFmGain(u16),
     SetAudioTransferCurve(String),
-    SetAudioChannelEnabled { channel: usize, enabled: bool },
+    SetAudioChannelEnabled {
+        channel: usize,
+        enabled: bool,
+    },
     SetAudioHighPassEnabled(bool),
     SetAudioHighPassHz(u32),
     SetAudioLowPassEnabled(bool),
@@ -78,11 +87,23 @@ pub enum CommandId {
     SetAudioSoftClipKnee(u32),
     ApplyAudioDspPreset(String),
     SelectControlsPlayer(u8),
-    SetControlsSource { player: u8, source: String },
-    BeginGamepadCapture { player: u8, action: String },
+    SetControlsSource {
+        player: u8,
+        source: String,
+    },
+    BeginGamepadCapture {
+        player: u8,
+        action: String,
+    },
     CancelGamepadCapture,
-    SetGamepadLeftStick { player: u8, enabled: bool },
-    SetGamepadDeadzone { player: u8, percent: u8 },
+    SetGamepadLeftStick {
+        player: u8,
+        enabled: bool,
+    },
+    SetGamepadDeadzone {
+        player: u8,
+        percent: u8,
+    },
     ResetGamepadMapping(u8),
     RescanGamepads,
     SaveStateSlot(u8),
@@ -98,6 +119,25 @@ pub enum CommandId {
     SetRaHardcore(bool),
     SetRaHudNotifications(bool),
     RaLogout,
+    SetSegaScopeMode(String),
+    SetLightPhaserEnabled(bool),
+    SetLightPhaserInput(String),
+    SetLightPhaserAxisX(String),
+    SetLightPhaserAxisY(String),
+    SetLightPhaserSensitivity(u8),
+    SetLightPhaserDeadzone(u8),
+    SetLightPhaserCalX(i16),
+    SetLightPhaserCalY(i16),
+    SetLightPhaserCrosshair(bool),
+    SetLightPhaserFireKey(String),
+    SetLightPhaserFireGamepad(String),
+    ResetLightPhaserCalibration,
+    RecenterLightPhaserAim,
+    SetRapidFire {
+        system: String,
+        button: u8,
+        enabled: bool,
+    },
 }
 
 impl CommandId {
@@ -123,6 +163,95 @@ impl CommandId {
                     | "shaders"
             )
             .then(|| Self::ResetDirectory(key.to_owned()));
+        }
+        if let Some(mode) = value.strip_prefix("segascope.mode:") {
+            return matches!(mode, "auto" | "left" | "right")
+                .then(|| Self::SetSegaScopeMode(mode.to_owned()));
+        }
+        if let Some(flag) = value.strip_prefix("lightphaser.enabled:") {
+            return match flag {
+                "on" => Some(Self::SetLightPhaserEnabled(true)),
+                "off" => Some(Self::SetLightPhaserEnabled(false)),
+                _ => None,
+            };
+        }
+        if let Some(src) = value.strip_prefix("lightphaser.input:") {
+            return matches!(src, "mouse" | "keyboard" | "analog" | "gyro")
+                .then(|| Self::SetLightPhaserInput(src.to_owned()));
+        }
+        if let Some(axis) = value.strip_prefix("lightphaser.axis.x:") {
+            return matches!(axis, "left_x" | "right_x")
+                .then(|| Self::SetLightPhaserAxisX(axis.to_owned()));
+        }
+        if let Some(axis) = value.strip_prefix("lightphaser.axis.y:") {
+            return matches!(axis, "left_y" | "right_y")
+                .then(|| Self::SetLightPhaserAxisY(axis.to_owned()));
+        }
+        if let Some(val) = value.strip_prefix("lightphaser.sensitivity:") {
+            return val
+                .parse::<u8>()
+                .ok()
+                .filter(|v| (10..=200).contains(v))
+                .map(Self::SetLightPhaserSensitivity);
+        }
+        if let Some(val) = value.strip_prefix("lightphaser.deadzone:") {
+            return val
+                .parse::<u8>()
+                .ok()
+                .filter(|v| (5..=50).contains(v))
+                .map(Self::SetLightPhaserDeadzone);
+        }
+        if let Some(val) = value.strip_prefix("lightphaser.cal.x:") {
+            return val
+                .parse::<i16>()
+                .ok()
+                .filter(|v| (-32..=32).contains(v))
+                .map(Self::SetLightPhaserCalX);
+        }
+        if let Some(val) = value.strip_prefix("lightphaser.cal.y:") {
+            return val
+                .parse::<i16>()
+                .ok()
+                .filter(|v| (-32..=32).contains(v))
+                .map(Self::SetLightPhaserCalY);
+        }
+        if let Some(flag) = value.strip_prefix("lightphaser.crosshair:") {
+            return match flag {
+                "on" => Some(Self::SetLightPhaserCrosshair(true)),
+                "off" => Some(Self::SetLightPhaserCrosshair(false)),
+                _ => None,
+            };
+        }
+        if let Some(key) = value.strip_prefix("lightphaser.fire.key:") {
+            return (!key.is_empty()).then(|| Self::SetLightPhaserFireKey(key.to_owned()));
+        }
+        if let Some(btn) = value.strip_prefix("lightphaser.fire.gamepad:") {
+            return (!btn.is_empty()).then(|| Self::SetLightPhaserFireGamepad(btn.to_owned()));
+        }
+        if value == "lightphaser.cal.reset" {
+            return Some(Self::ResetLightPhaserCalibration);
+        }
+        if value == "lightphaser.recenter" {
+            return Some(Self::RecenterLightPhaserAim);
+        }
+        if let Some(rest) = value.strip_prefix("rapidfire:") {
+            let mut parts = rest.split(':');
+            let system = parts.next()?;
+            let button = parts.next()?.parse::<u8>().ok()?;
+            let flag = parts.next()?;
+            if matches!(system, "sms" | "sg1000" | "gg") && matches!(button, 1 | 2) {
+                let enabled = match flag {
+                    "on" => true,
+                    "off" => false,
+                    _ => return None,
+                };
+                return Some(Self::SetRapidFire {
+                    system: system.to_owned(),
+                    button,
+                    enabled,
+                });
+            }
+            return None;
         }
         if let Some(level) = value.strip_prefix("diagnostics.level:") {
             return matches!(level, "full" | "basic" | "zero")
