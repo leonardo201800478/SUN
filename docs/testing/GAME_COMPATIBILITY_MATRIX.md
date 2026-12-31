@@ -1,4 +1,4 @@
-> **Atualização de estado — 30/12/2026:** a matriz continua sendo o formato normativo de registro, mas o inventário inicial e a afirmação de ausência de máquina SMS integrada são históricos. O runtime executável existe e o probe 2048-SMS foi integrado pela PR #2240. Isso não estabelece compatibilidade geral nem atualiza automaticamente os resultados de Road Rash, Kenseiden ou outros títulos. Cada entrada precisa de execução/revalidação própria no SHA atual e ROM local autorizada.
+> **Atualização de estado — 31/12/2026:** a matriz continua sendo o formato normativo de registro, mas o inventário inicial e a afirmação de ausência de máquina SMS integrada são históricos. O runtime executável existe e o probe 2048-SMS foi integrado pela PR #2240. Isso não estabelece compatibilidade geral nem atualiza automaticamente os resultados de Road Rash, Kenseiden ou outros títulos. Cada entrada precisa de execução/revalidação própria no SHA atual e ROM local autorizada.
 
 ---
 
@@ -6,7 +6,7 @@
 
 **Status:** normative test-record format; initial inventory only
 **Scope:** commercial software, homebrew, ports, conversions, translations and hacks
-**Current implementation priority:** SMS first; SG-1000 after SMS stabilization; later Sega systems remain phase-gated.
+**Current implementation priority:** SMS1/SMS2 and SG-1000 runtime integrated; Game Gear is the next implementation phase. Compatibility evidence remains system/profile-specific.
 
 ## 1. Purpose
 
@@ -48,7 +48,9 @@ Only entries with evidence in current SUN documentation are populated. The inven
 | Test ID | Target | Artifact | Purpose / required behavior | Priority | Current status | Evidence / limitation |
 |---|---|---|---|---|---|---|
 | SMS-GAME-0001 | Master System | Road Rash (SMS) | Autonomous title progression; VDP line-counter/reload behavior; separate Pause/NMI validation | P0 | SPECIFIED / BLOCKED FOR EXECUTION | [SMS_GAME_COMPATIBILITY_REGRESSIONS.md](SMS_GAME_COMPATIBILITY_REGRESSIONS.md). ROM SHA/profile still need recording; integrated SMS V2 machine not available. |
-| SMS-DIAG-0001 | Master System / SMS1 profile | SmsVdpTest v1.31 | Discriminating VDP tests for counters, IRQ, status, TH, scroll, CRAM and sprite behavior | P0/P1 by test subset | SPECIFIED / NOT REEXECUTED ON V2 | [VDP_OBSERVABLE_BOUNDARIES.md](../architecture/VDP_OBSERVABLE_BOUNDARIES.md). Test ROM and subset hashes/conditions must be recorded before execution. |
+| SMS-DIAG-0001 | Master System / SMS1 profile | SmsVdpTest v1.31 | Discriminating VDP tests for counters, IRQ, status, TH, scroll, CRAM and sprite behavior | P0/P1 by test subset | SPECIFIED / NOT REEXECUTED ON CURRENT SHA | [VDP_OBSERVABLE_BOUNDARIES.md](../architecture/VDP_OBSERVABLE_BOUNDARIES.md). Test ROM and subset hashes/conditions must be recorded before execution. |
+| SMS-KR-0001 | SMS / Samsung Gam*Boy regional software | Korean mapper and Korean multi-cartridge catalog | Exercise bank selection and register decode across 11 Korean multicart variants | P1 | IMPLEMENTED / GAMEPLAY VALIDATION PER ROM | [SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md](../architecture/SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md) and [sms-memory README](../../crates/sms-memory/README.md). CRC classification is not physical board identity. |
+| SG-DIAG-0001 | SG-1000 | Synthetic SG-1000 machine fixture | Boot, TMS9918A frame, VBlank IRQ, PSG capture, snapshot/restore determinism | P0 | AUTOMATED MACHINE TESTS INTEGRATED | [sg1000-machine](../../crates/sg1000-machine/). Synthetic fixture does not establish commercial-game compatibility. |
 
 No other game is promoted into the initial inventory without a source, reproducible artifact identity and a clear compatibility question.
 
@@ -56,7 +58,15 @@ No other game is promoted into the initial inventory without a source, reproduci
 
 Grow the corpus by adding software that contributes a distinct behavior or compatibility value.
 
-### 4.1 SMS first
+### 4.1 SMS1/SMS2 and regional SMS
+
+Prioritize representative software and regression cases across SMS1, SMS2, regional profiles, Korean mapper families and SRAM variants. The Samsung Gam*Boy is documented as a Korean SMS-family variant, not a separate Nintendo Game Boy implementation.
+
+### 4.2 SG-1000
+
+Maintain a separate corpus for standard cartridges and special RAM mappings (The Castle, Othello and supported Taiwan adapter profiles), video standards, TMS9918A modes, VBlank IRQ, PSG and input. Do not merge SG-1000 results into SMS acceptance.
+
+### 4.3 SMS first
 
 Prioritize:
 - representative commercial games that exercise the standard SMS machine;
@@ -67,7 +77,7 @@ Prioritize:
 - controllers, Pause/NMI and other peripherals;
 - known regressions and games with reproducible failures.
 
-### 4.2 Contemporary ecosystem
+### 4.4 Contemporary ecosystem
 
 After the SMS base is stable, include:
 - homebrew and technical demos;
@@ -78,9 +88,9 @@ After the SMS base is stable, include:
 
 A candidate is selected because it adds a meaningful test or user-facing compatibility outcome, not merely because it is unusual.
 
-### 4.3 Future systems
+### 4.5 Future systems
 
-SG-1000, Game Gear, Mega Drive/Genesis, Sega CD and 32X receive separate profile and compatibility inventories when their roadmap phase is authorized. Do not mix system-specific hardware behavior into the SMS acceptance corpus.
+Game Gear is the next authorized platform and requires its own profile and compatibility inventory. Mega Drive/Genesis, Sega CD and 32X remain phase-gated. Do not mix system-specific hardware behavior into SMS or SG-1000 acceptance corpora. Do not mix system-specific hardware behavior into the SMS acceptance corpus.
 
 ## 5. Status vocabulary
 
