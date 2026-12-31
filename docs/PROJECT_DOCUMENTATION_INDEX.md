@@ -1,6 +1,7 @@
 # Índice e governança da documentação SUN V2
 
 **Atualizado em:** 31/12/2026
+**Baseline corrente:** `718d667caeae5aea2a844ab3332e7a98f4b12f5f` (PR #2260).
 **Workspace ativo:** raiz do repositório
 **Legado:** `legacy/v1/` — somente histórico/referência; não é documentação normativa da V2.
 
@@ -10,7 +11,7 @@ Em caso de divergência, aplicar esta ordem:
 
 1. **ADRs aceitas** e contratos normativos de hardware/tempo/segurança para decisões arquiteturais.
 2. **`PROJECT_INSTRUCTIONS.md`** para regras permanentes de execução, arquitetura e governança.
-3. **`OPERATIONAL_STATE_20261231.md`** para o estado de código confirmado na baseline `4d4b8d6dd92c8f1a57b990bc081f2092822b887c` (PR #2257; SUN 0.3.0-beta.1).
+3. **`OPERATIONAL_STATE_20261231.md`** para o estado de código confirmado na baseline `718d667caeae5aea2a844ab3332e7a98f4b12f5f` (PRs #2257, #2259 e #2260).
 4. **`ROADMAP.md`** para prioridades e sequência futura.
 5. **`README.md`** para apresentação e navegação do projeto.
 6. Documentos de subsistema, testes, auditorias e sprints para evidências específicas.
@@ -38,6 +39,9 @@ Este índice não revoga contratos técnicos. Um resumo operacional não pode al
 - `docs/z80/`: contrato Z80/CHRONOS, matrizes e acompanhamento de cobertura.
 - `docs/sms/`: SMS, memória, mapper, VDP, PSG, firmware e contratos específicos.
 - `crates/sg1000-machine/`: máquina, memória, VDP TMS9918A, PSG, snapshots e sessão SG-1000.
+- `crates/gg-machine/`: máquina Game Gear dedicada, LCD/VDP, CRAM, PSG estéreo, I/O e snapshots.
+- `crates/observability/`: logging estruturado, níveis de monitoramento, retenção RAM-first, worker de persistência e panic reports.
+- `docs/desktop/`: incluir o painel Diagnósticos e as preferências de diretório/limpeza de logs.
 - `crates/sms-memory/`: memória SMS, detecção de mapper, Korean multi-cart e SRAM.
 - `docs/audio/` e `docs/performance/`: política de áudio, pipeline, DSP e medições.
 - `docs/sprints/`: planos de execução temporários; status atual deve apontar para o checkpoint operacional vigente.
