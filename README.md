@@ -67,7 +67,7 @@ O desenvolvimento do **Game Gear** começa na sequência da versão 0.3.0. Será
 - **Áudio:** opções de som e processamento DSP variam conforme os recursos de cada sistema; PSG SN76489, YM2413 nos perfis SMS compatíveis e saída host.
 - **Controles:** teclado e gamepads, com configuração de comandos e atalhos.
 - **Recursos de sessão:** save states, avanço rápido, rewind e run-ahead.
-- **RetroAchievements:** integração com conquistas e HUD. O modo Hardcore já bloqueia recursos de assistência como Save State, avanço rápido e rewind. **Pendente:** registrar/cadastrar o SUN como emulador reconhecido pelo serviço; atualmente o Hardcore ainda pode identificar o SUN como emulador desconhecido.
+- **RetroAchievements:** integração com conquistas e HUD. O SUN bloqueia Save State, avanço rápido e rewind no modo Hardcore. **Pendente:** cadastrar o User-Agent do SUN com RAdmin e, separadamente, solicitar aprovação Hardcore. Observação: pelas regras oficiais, criar Save States e usar fast-forward são permitidos; carregar Save States e usar rewind são proibidos. O bloqueio de fast-forward é uma restrição adicional do SUN.
 - **SRAM:** persistência de memória de cartucho para identidades e mappers admitidos.
 - **Menus por máquina:** opções e organização da interface são adaptadas ao sistema em execução, evitando expor configurações que não pertencem àquela máquina.
 - **HUD em jogo:** exibição de FPS e notificações/estado de conquistas RetroAchievements, integrada à apresentação do jogo.
