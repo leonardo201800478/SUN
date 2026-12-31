@@ -1,6 +1,10 @@
 # SUN Emulator V2
 
 <p align="center">
+  <img src="assets/sun-logo.webp" alt="SUN — Strife Uranus Neptune, Sega 8/16-bit Emulation Project" width="360">
+</p>
+
+<p align="center">
   <strong>Emulação Sega 8-bit em Rust — SMS, SG-1000 e plataformas regionais.</strong><br>
   Precisão temporal, arquitetura modular e experiência desktop nativa.
 </p>
@@ -54,9 +58,15 @@ A existência de um mapper ou de uma entrada de catálogo não certifica automat
 - Carregamento de ROM e suporte a arquivos ZIP no desktop.
 - Sessão com snapshots, apresentação de frames, entrada e pipeline PSG.
 
-### Próxima plataforma: Game Gear
+### Sega Game Gear
 
-O desenvolvimento do **Game Gear** começa na sequência da versão 0.3.0. Será tratado como sistema próprio, com contratos separados para VDP/LCD, CRAM, áudio estéreo, portas, memória, cartuchos, snapshots e entrada. Não será implementado como simples redução de resolução do SMS.
+- Máquina dedicada `sun-gg-machine`, integrada ao workspace e ao runtime desktop (PR #2259).
+- VDP/LCD próprio com viewport 160×144, CRAM de 12 bits (64 bytes) e portas de I/O próprias.
+- PSG SN76489 com roteamento estéreo real e controle por registrador de estéreo.
+- BIOS opcional de 1 KiB; o uso depende do perfil/configuração, não é requisito universal para iniciar jogos.
+- Regiões e proporções de pixel (PAR) próprias, com runtime, snapshots e entrada integrados.
+
+A integração da máquina não equivale a compatibilidade universal do catálogo; valide por jogo, revisão e perfil.
 
 ---
 
@@ -71,6 +81,7 @@ O desenvolvimento do **Game Gear** começa na sequência da versão 0.3.0. Será
 - **SRAM:** persistência de memória de cartucho para identidades e mappers admitidos.
 - **Menus por máquina:** opções e organização da interface são adaptadas ao sistema em execução, evitando expor configurações que não pertencem àquela máquina.
 - **HUD em jogo:** exibição de FPS e notificações/estado de conquistas RetroAchievements, integrada à apresentação do jogo.
+- **Diagnósticos e logs:** painel dedicado com monitoramento `full`, `basic` (padrão) e `zero` (somente eventos fatais/panic), buffer em RAM, persistência assíncrona, diretório configurável e limpeza de logs do SUN.
 - **Experiência desktop:** interface Slint, ROMs recentes, diretórios configuráveis e preferências persistentes.
 - **ROMs compactadas:** carregamento de ROM em ZIP no fluxo desktop.
 
@@ -85,8 +96,9 @@ Recursos integrados não significam que toda combinação de jogo, firmware, map
 | Tempo virtual | CHRONOS — autoridade temporal única |
 | SMS | Máquina, memória/mappers, VDP, PSG e runtime |
 | SG-1000 | Máquina dedicada, TMS9918A e PSG |
+| Game Gear | Máquina dedicada, LCD 160×144, CRAM 12-bit e PSG estéreo |
 | Áudio | PSG SN76489, YM2413 por perfil, DSP e saída host |
-| Interface | Slint |
+| Interface | Slint 1.19.1 |
 | Renderização host | WGPU e backends gráficos disponíveis |
 | Entrada | Teclado e gamepads |
 | Conquistas | Integração RetroAchievements |
@@ -119,11 +131,20 @@ ROMs, BIOS e firmware protegidos não são fornecidos pelo repositório. Utilize
 
 ## Compilar a partir do código-fonte
 
-### Requisitos
+### Para executar uma versão publicada
 
-- Rust toolchain compatível com o workspace.
-- Dependências de sistema exigidas pelo Slint, WGPU e backend gráfico da plataforma.
 - Windows x64 é a plataforma desktop de referência atual.
+- Driver gráfico atualizado com suporte a pelo menos um backend selecionável pelo SUN (Vulkan, Direct3D 12 ou OpenGL, conforme disponibilidade do sistema).
+- Dispositivo de áudio funcional e periférico de entrada compatível (teclado; gamepad conforme suporte do sistema).
+- ROMs e, quando aplicável ao perfil escolhido, BIOS/firmware obtidos legalmente pelo usuário. BIOS não é requisito universal para todos os sistemas/perfis.
+- Baixe o pacote correspondente em [GitHub Releases](https://github.com/leonardo201800478/SUN/releases) e consulte as notas da versão. Não há, nesta documentação, uma exigência confirmada de instalação separada do Rust para executar o pacote publicado.
+
+### Para compilar a partir do código-fonte
+
+- Rust toolchain compatível com `Cargo.toml`/`Cargo.lock` (edition 2024; use a versão estável indicada pelo projeto/CI).
+- Toolchain C/C++ e linker nativos da plataforma. No Windows x64, use Visual Studio Build Tools com componentes de compilação C++ e Windows SDK compatíveis com os crates nativos do workspace.
+- Dependências de sistema exigidas pelo Slint, WGPU, SDL3 e backend gráfico selecionado. Os requisitos variam por plataforma e backend; consulte a documentação das dependências e os erros de build do alvo utilizado.
+- Windows x64 é a plataforma desktop de referência atual. O suporte em outras plataformas depende dos backends e dependências disponíveis e deve ser validado no ambiente-alvo.
 
 ### Executar
 
@@ -146,12 +167,13 @@ git diff --check
 ## Documentação
 
 - [Instruções do projeto](PROJECT_INSTRUCTIONS.md) — arquitetura, regras permanentes e governança.
-- [Roadmap](ROADMAP.md) — prioridades e etapas, incluindo Game Gear.
-- [Estado operacional](OPERATIONAL_STATE_20261231.md) — baseline da versão 0.3.0.
+- [Roadmap](ROADMAP.md) — prioridades e etapas atuais das plataformas integradas.
+- [Estado operacional](OPERATIONAL_STATE_20261231.md) — baseline consolidada após as PRs #2257, #2259 e #2260.
 - [Índice documental](docs/PROJECT_DOCUMENTATION_INDEX.md) — hierarquia e catálogo.
 - [Arquitetura regional e plataforma coreana](docs/architecture/SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md).
 - [Memória e mappers SMS](crates/sms-memory/README.md).
 - [Matriz de compatibilidade](docs/testing/GAME_COMPATIBILITY_MATRIX.md).
+- [Observabilidade e logs](crates/observability/README.md) — níveis de monitoramento, retenção e persistência.
 - [ADRs e decisões](docs/decisions/) e [verificação](verification/).
 
 ## Reportar bugs e contribuir
