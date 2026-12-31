@@ -1,3 +1,7 @@
+> **Estado vigente — 31/12/2026:** o crate evoluiu além do primeiro slice SMS1 descrito abaixo. A main integra detecção e execução de famílias Sega Standard/Extended, Codemasters, Korean, MSX/Zemina, Nemesis, Janggun, 4PAK e **11 variantes de Korean multi-cartridge**. O Samsung Gam*Boy é tratado como variante regional da família SMS. Consulte `src/mapper_detection.rs` e `src/korean_multicart.rs` para as regras efetivas. Catálogo CRC-32 e heurísticas classificam comportamento de software; não identificam por si só a placa física nem certificam todos os dumps/jogos. O estado de admissão por perfil permanece subordinado aos contratos de compatibilidade e à matriz de testes.
+
+---
+
 > **Atualização de estado — 30/12/2026:** este README descreve o primeiro slice de memória SMS1 e contém limites que foram estreitados por PRs posteriores. A main agora integra mapper Sega Standard e caminhos adicionais de mapper/perfil via PR #2243, além de admissão de mapper-register writes e RAM-control sob contratos específicos. A tabela/descrição abaixo é a documentação do slice original; para estado atual, consulte [SMS-MEM-002](../../docs/sms/SMS_MEM_002_ADMISSION_MATRIX_20261222.md), [admission contract](../../docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md) e [operational state](../../OPERATIONAL_STATE_20261230.md). Não inferir suporte universal de mapper ou SRAM.
 
 ---
@@ -36,7 +40,7 @@ See [SMS-MEM-002 admission matrix](../../docs/sms/SMS_MEM_002_ADMISSION_MATRIX_2
 
 - Cartridge SRAM mapping.
 - BIOS, card and expansion slot arbitration.
-- Codemasters, Korean, Janggun and other non-Sega mappers.
+- Codemasters, Korean, Janggun, MSX/Zemina, Nemesis, 4PAK and Korean multi-cartridge variants, subject to their implemented detection/dispatch contracts.
 - SMS2-specific behavior and Game Gear.
 - Port 3E control effects beyond system-RAM enable bit 4, and physical I/O decode/timing.
 - Full VDP/PSG semantics, IRQ, full-machine scheduling and composite snapshots.
