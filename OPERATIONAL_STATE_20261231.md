@@ -2,9 +2,9 @@
 
 **Data:** 31/12/2026
 **Branch de referência:** `main`
-**SHA de referência:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c`
+**SHA de referência:** `718d667caeae5aea2a844ab3332e7a98f4b12f5f`
 **Release:** SUN 0.3.0-beta.1
-**Escopo:** integrações confirmadas até a PR #2257. Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
+**Escopo:** integrações confirmadas até a PR #2260 (inclui #2257 SG-1000 e #2259 Game Gear). Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
 
 ## 1. Resumo executivo
 
@@ -54,18 +54,25 @@ O SUN representa o Samsung Gam*Boy como variante coreana da família SMS. O esfo
 
 Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, Nemesis e Janggun. Não fundir variantes apenas por serem comercializadas na Coreia. A classificação de software e a regra de paginação não constituem identificação de placa física.
 
-## 4. Game Gear — próxima fase
+## 4. Game Gear — PR #2259 integrada
 
-O início do Game Gear está autorizado para a próxima etapa. A implementação deve preservar os componentes realmente compartilháveis (Z80, CHRONOS, partes do barramento e pipeline de áudio onde o contrato permitir), mas estabelecer contratos próprios para:
-- VDP e pipeline LCD, incluindo diferenças de raster/viewport;
-- CRAM/paleta e formatos de cor;
-- áudio estéreo e roteamento de canais;
-- portas de I/O e periféricos;
-- mapa de memória, cartucho e detecção de mídia;
-- input portátil e estados de energia/controle que forem pertinentes;
-- snapshots, replay, apresentação e integração desktop.
+**FACT:** a PR #2259 foi integrada em `8972a61d504755e42c0a9917b80fa5a2abe42cc7`.
 
-Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fatia vertical executável e testes discriminantes.
+- `crates/gg-machine` fornece máquina dedicada, com perfil/estado próprios.
+- VDP/LCD de 160×144, CRAM de 12 bits/64 bytes e portas de I/O `$00..$06`.
+- PSG estéreo com submissão PCM estéreo real; BIOS opcional de 1 KiB.
+- Proporções PAR por sistema/região, worker/runtime desktop, snapshots e entrada.
+- A integração automatizada não comprova compatibilidade universal de jogos; manter validação por ROM/perfil e evidência de gameplay separada.
+
+## 5. Observabilidade e Diagnósticos — PR #2260 integrada
+
+**FACT:** a PR #2260 foi integrada no SHA de referência `718d667caeae5aea2a844ab3332e7a98f4b12f5f`.
+
+- Crate `crates/observability` e dependência `sun-observability` no desktop.
+- Níveis: `full` (diagnóstico detalhado), `basic` (padrão, eventos e métricas resumidos) e `zero` (sem coleta operacional rotineira; preserva panic/relatório fatal).
+- Logs mantidos em RAM durante a sessão e persistidos pelo worker assíncrono, com encerramento ordenado e retenção limitada.
+- Interface Diagnósticos: nível de monitoramento, diretório, abrir pasta, contagem e limpeza segura de logs do SUN.
+- A telemetria não deve introduzir I/O síncrono, bloqueio de CHRONOS/Z80 ou log por instrução. Overhead e comportamento sob encerramento abrupto continuam sujeitos a validação operacional.
 
 ## 5. Recursos desktop e RetroAchievements — estado informado em 31/12/2026
 
