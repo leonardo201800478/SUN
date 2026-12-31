@@ -6,7 +6,7 @@
 
 - **Plataformas integradas:** SG-1000 com máquina dedicada; SMS1/SMS2 e perfis regionais; Samsung Gam*Boy documentado como variante coreana da família SMS.
 - **Mappers coreanos:** Korean mapper convencional, famílias MSX/Zemina/Nemesis/Janggun e 11 variantes de Korean multi-cartridge. Não confundir classificação CRC32 de software com identidade física da placa.
-- **Game Gear:** próxima fase autorizada e iniciada após a baseline 0.3.0; arquitetura e perfil próprios, sem reutilizar o SMS como máquina GG.
+- **Game Gear:** próxima fase autorizada, com início imediato após a baseline 0.3.0; arquitetura e perfil próprios, sem reutilizar o SMS como máquina GG.
 - **Áudio:** PSG SN76489 nas plataformas compatíveis; YM2413 somente nos perfis SMS que o admitem, conforme contrato.
 - **Z80/CHRONOS:** manter os gates e limitações de cobertura documentados; F1 limitada não equivale à cobertura total do Z80.
 - **Compatibilidade:** distinguir runtime integrado, testes automatizados, observação manual e validação de gameplay por ROM/perfil.
