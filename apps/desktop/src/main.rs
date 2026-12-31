@@ -594,9 +594,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_selected_system("Game Gear".into());
                 window.set_is_sg1000(false);
                 window.set_is_game_gear(true);
-                if window.get_active_config_section() == "firmware" {
-                    window.set_active_config_section("system".into());
-                }
                 window.set_can_start(!window.get_rom_path().is_empty());
                 window.set_status_text(
                     "Game Gear selecionado (Z80 + VDP 315-5377 160×144 4.096 cores + PSG Estéreo · CHRONOS)."
@@ -3623,9 +3620,6 @@ fn select_media(
                 window.set_selected_system("Game Gear".into());
                 window.set_is_sg1000(false);
                 window.set_is_game_gear(true);
-                if window.get_active_config_section() == "firmware" {
-                    window.set_active_config_section("system".into());
-                }
             } else if matches!(ext.as_str(), "sg" | "sc") {
                 window.set_selected_system("SG-1000".into());
                 window.set_is_sg1000(true);
