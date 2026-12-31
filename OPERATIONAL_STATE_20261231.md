@@ -4,7 +4,7 @@
 **Branch de referência:** `main`
 **SHA de referência:** `8e50c392ed78e49b7ceae006bdf6014259a6f0aa`
 **Release:** SUN 0.4.0
-**Escopo:** baseline `8e50c392ed78e49b7ceae006bdf6014259a6f0aa`, após PR #2263; inclui #2257 SG-1000, #2259 Game Gear, #2260 Observabilidade e #2263 Light Phaser/DualSense. Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
+**Escopo:** integrações confirmadas até a PR #2260 (inclui #2257 SG-1000 e #2259 Game Gear). Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
 
 ## 1. Resumo executivo
 
@@ -92,14 +92,14 @@ Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, 
 
 **Limite de evidência:** este registro documenta o estado informado do produto; não substitui testes por backend/API, por sistema, nem validação oficial de Hardcore.
 
-## 6.1 Estado de publicação da versão 0.4.0
+## 7.1 Estado de publicação da versão 0.4.0
 
 - **FACT:** `apps/desktop/Cargo.toml` declara `version = "0.4.0"`; o commit de baseline atualiza também o pacote no `Cargo.lock`.
 - **FACT:** a listagem de Releases consultada nesta atualização ainda não contém `v0.4.0`; não há tag/release GitHub 0.4.0 confirmada nesta evidência.
 - **NOT RUN:** geração e publicação do pacote binário Windows x64 da versão 0.4.0.
 - A criação da release/tag e o upload do artefato devem ocorrer somente após a validação do SHA final e a geração do pacote correspondente. Não reutilizar artefatos de versões anteriores.
 
-## 6.2 Periféricos — atualização PR #2263
+## 7.2 Periféricos — atualização PR #2263
 
 - **FACT:** Light Phaser SMS possui caminho de entrada por mouse, teclado, analógico e giroscópio SDL3; o processamento óptico é sincronizado ao raster e usa leitura de H-Counter/TH.
 - **FACT:** PR #2263 aprimorou pulso TH por scanline, calibração X/Y, alcance do giroscópio, tamanho/visibilidade da mira e retenção do trigger.
