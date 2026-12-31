@@ -54,6 +54,7 @@ export component MainWindow inherits Window {
     in-out property <string> input-key-right: "→";
     in-out property <string> input-key-button-1: "Z";
     in-out property <string> input-key-button-2: "X";
+    in-out property <string> input-key-pause: "Espaço";
     in-out property <[string]> keyboard-key-options: [
         "↑", "↓", "←", "→", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L",
         "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "Espaço"
@@ -252,6 +253,7 @@ export component MainWindow inherits Window {
             else if (event.text == root.key-code(root.input-key-right)) { root.key-pressed("right"); accept; }
             else if (event.text == root.key-code(root.input-key-button-1)) { root.key-pressed("button1"); accept; }
             else if (event.text == root.key-code(root.input-key-button-2)) { root.key-pressed("button2"); accept; }
+            else if (event.text == root.key-code(root.input-key-pause) && root.session-ready) { root.command-requested("session.console-pause"); accept; }
             else { reject; }
         }
         key-released(event) => {
@@ -452,6 +454,7 @@ export component MainWindow inherits Window {
                     keyboard-right: root.input-key-right;
                     keyboard-button-1: root.input-key-button-1;
                     keyboard-button-2: root.input-key-button-2;
+                    keyboard-pause: root.input-key-pause;
                     keyboard-mapping-changed(action, key) => { root.keyboard-mapping-changed(action, key); }
                     save-state-slot: root.save-state-slot;
                     fast-forward-key: root.fast-forward-key;

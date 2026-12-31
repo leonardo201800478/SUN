@@ -100,6 +100,7 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> keyboard-right: "→";
     in property <string> keyboard-button-1: "Z";
     in property <string> keyboard-button-2: "X";
+    in property <string> keyboard-pause: "Espaço";
     // Enhancements (Save State, Fast Forward, Rewind, Run-Ahead)
     in property <int> save-state-slot: 0;
     in property <string> fast-forward-key: "L";
@@ -811,6 +812,10 @@ export component ConfigurationPanel inherits Rectangle {
                             HorizontalLayout {
                                 Text { text: "Botão 2"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
                                 ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-button-2; selected(value) => { root.keyboard-mapping-changed("button2", value); } }
+                            }
+                            HorizontalLayout {
+                                Text { text: "PAUSE (NMI)"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-pause; selected(value) => { root.keyboard-mapping-changed("pause", value); } }
                             }
                         }
 

@@ -852,6 +852,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         window.set_input_key_right(prefs.keyboard_right.clone().into());
                         window.set_input_key_button_1(prefs.keyboard_button_1.clone().into());
                         window.set_input_key_button_2(prefs.keyboard_button_2.clone().into());
+                        window.set_input_key_pause(prefs.keyboard_pause.clone().into());
                         sync_controls_panel(&window, &prefs, &command_controls.borrow());
                     }
                     "firmware" => {
@@ -3473,6 +3474,7 @@ fn apply_keyboard_mapping(window: &MainWindow, preferences: &Preferences) {
     window.set_input_key_right(preferences.keyboard_right.clone().into());
     window.set_input_key_button_1(preferences.keyboard_button_1.clone().into());
     window.set_input_key_button_2(preferences.keyboard_button_2.clone().into());
+    window.set_input_key_pause(preferences.keyboard_pause.clone().into());
 }
 
 fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, aspect: &str) {

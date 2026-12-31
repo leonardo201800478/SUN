@@ -68,6 +68,7 @@ pub struct Preferences {
     pub keyboard_right: String,
     pub keyboard_button_1: String,
     pub keyboard_button_2: String,
+    pub keyboard_pause: String,
     /// Per-player input source selection: "Automático", "Teclado", "Desativado", or gamepad label.
     pub player1_input_source: String,
     pub player2_input_source: String,
@@ -171,6 +172,7 @@ impl Default for Preferences {
             keyboard_right: "→".to_owned(),
             keyboard_button_1: "Z".to_owned(),
             keyboard_button_2: "X".to_owned(),
+            keyboard_pause: "Espaço".to_owned(),
             player1_input_source: "Automático".to_owned(),
             player2_input_source: "Automático".to_owned(),
             player1_gamepad: GamepadMapping::default(),
@@ -342,6 +344,7 @@ impl Preferences {
                     "right" => preferences.keyboard_right = value.to_owned(),
                     "button_1" => preferences.keyboard_button_1 = value.to_owned(),
                     "button_2" => preferences.keyboard_button_2 = value.to_owned(),
+                    "pause" => preferences.keyboard_pause = value.to_owned(),
                     _ => {}
                 }
             } else if key == "player1_input_source" && !value.trim().is_empty() {
@@ -498,7 +501,7 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nroms_directory={}\nsg1000_roms_directory={}\nsave_state_directory={}\nsram_directory={}\ncontrols_directory={}\nshaders_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nroms_directory={}\nsg1000_roms_directory={}\nsave_state_directory={}\nsram_directory={}\ncontrols_directory={}\nshaders_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\nkeyboard_pause={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
@@ -537,7 +540,8 @@ impl Preferences {
             self.keyboard_left,
             self.keyboard_right,
             self.keyboard_button_1,
-            self.keyboard_button_2
+            self.keyboard_button_2,
+            self.keyboard_pause
         );
         for (key, value) in &self.firmware_selections {
             if valid_selection_key(key) {
@@ -804,7 +808,7 @@ impl Preferences {
         }
     }
 
-    /// Return the current logical key name for one SMS keyboard action.
+    /// Return the current logical key name for one SMS/SG-1000 keyboard action.
     pub fn keyboard_binding(&self, action: &str) -> Option<&str> {
         match action {
             "up" => Some(self.keyboard_up.as_str()),
@@ -813,6 +817,7 @@ impl Preferences {
             "right" => Some(self.keyboard_right.as_str()),
             "button1" => Some(self.keyboard_button_1.as_str()),
             "button2" => Some(self.keyboard_button_2.as_str()),
+            "pause" => Some(self.keyboard_pause.as_str()),
             _ => None,
         }
     }
@@ -829,6 +834,7 @@ impl Preferences {
             ("right", self.keyboard_right.as_str()),
             ("button1", self.keyboard_button_1.as_str()),
             ("button2", self.keyboard_button_2.as_str()),
+            ("pause", self.keyboard_pause.as_str()),
         ];
         if bindings
             .iter()
@@ -843,12 +849,13 @@ impl Preferences {
             "right" => self.keyboard_right = key.to_owned(),
             "button1" => self.keyboard_button_1 = key.to_owned(),
             "button2" => self.keyboard_button_2 = key.to_owned(),
+            "pause" => self.keyboard_pause = key.to_owned(),
             _ => return false,
         }
         true
     }
 
-    /// Verify that all six actions use supported, distinct key labels.
+    /// Verify that all seven actions use supported, distinct key labels.
     fn keyboard_bindings_valid(&self) -> bool {
         let bindings = [
             self.keyboard_up.as_str(),
@@ -857,13 +864,14 @@ impl Preferences {
             self.keyboard_right.as_str(),
             self.keyboard_button_1.as_str(),
             self.keyboard_button_2.as_str(),
+            self.keyboard_pause.as_str(),
         ];
         bindings.iter().enumerate().all(|(index, key)| {
             KEY_BINDING_OPTIONS.contains(key) && !bindings[..index].contains(key)
         })
     }
 
-    /// Restore the default arrow-key and Z/X button layout.
+    /// Restore the default arrow-key, Z/X and Space (PAUSE NMI) layout.
     fn reset_keyboard_bindings(&mut self) {
         self.keyboard_up = "↑".to_owned();
         self.keyboard_down = "↓".to_owned();
@@ -871,6 +879,7 @@ impl Preferences {
         self.keyboard_right = "→".to_owned();
         self.keyboard_button_1 = "Z".to_owned();
         self.keyboard_button_2 = "X".to_owned();
+        self.keyboard_pause = "Espaço".to_owned();
     }
 
     /// Update one managed directory. Empty values restore the application default.
