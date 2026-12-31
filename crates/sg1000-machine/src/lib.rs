@@ -290,4 +290,107 @@ mod tests {
         tw_a.write(0x2100, 0x55);
         assert_eq!(tw_a.read(0x2100), 0x55);
     }
+
+    #[test]
+    #[ignore = "requires local SG-1000 ROM directory via SUN_SG1000_TEST_DIR; never commit ROMs"]
+    fn sg1000_local_rom_batch_probe() {
+        let dir = std::env::var("SUN_SG1000_TEST_DIR")
+            .expect("set SUN_SG1000_TEST_DIR to run local SG-1000 batch probe");
+        let mut entries: Vec<_> = std::fs::read_dir(&dir)
+            .expect("read SUN_SG1000_TEST_DIR")
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| {
+                p.extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "sg" | "sc" | "bin"))
+            })
+            .collect();
+        entries.sort();
+
+        let mut ok_count = 0usize;
+        let mut video_non_black = 0usize;
+        let mut failures: Vec<(String, String)> = Vec::new();
+        let mut black_screen: Vec<String> = Vec::new();
+
+        for path in &entries {
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("?")
+                .to_owned();
+            let bytes = std::fs::read(path).expect("read rom");
+            let mut session = match Sg1000Session::new(
+                bytes,
+                Sg1000VideoStandard::Ntsc60,
+                AudioProcessingMode::Enabled,
+                SpriteLimitMode::default(),
+            ) {
+                Ok(s) => s,
+                Err(e) => {
+                    failures.push((name, e));
+                    continue;
+                }
+            };
+            let mut saw_non_black = false;
+            let mut err_opt = None;
+            for _ in 0..300 {
+                match session.step_frame() {
+                    Ok(out) => {
+                        if !saw_non_black {
+                            saw_non_black = out.frame.scanlines().iter().any(|line| {
+                                line.pixels
+                                    .iter()
+                                    .any(|p| p.red != 0 || p.green != 0 || p.blue != 0)
+                            });
+                            if saw_non_black {
+                                break;
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        err_opt = Some(e);
+                        break;
+                    }
+                }
+            }
+            if let Some(e) = err_opt {
+                failures.push((name, e));
+            } else {
+                ok_count += 1;
+                if saw_non_black {
+                    video_non_black += 1;
+                } else {
+                    let snap = session.snapshot();
+                    black_screen.push(format!(
+                        "{name} (PC={:#06X} SP={:#06X} IFF1={} IM={:?} R0={:#04X} R1={:#04X} R7={:#04X} mapper={:?})",
+                        snap.bridge.cpu().registers.pc,
+                        snap.bridge.cpu().registers.sp,
+                        snap.bridge.cpu().architectural_state.iff1,
+                        snap.bridge.cpu().architectural_state.interrupt_mode,
+                        snap.vdp.registers[0],
+                        snap.vdp.registers[1],
+                        snap.vdp.registers[7],
+                        snap.memory.mapper,
+                    ));
+                }
+            }
+        }
+
+        eprintln!(
+            "SG-1000 batch probe: total={} ok={} non_black_video={} black={} failed={}",
+            entries.len(),
+            ok_count,
+            video_non_black,
+            black_screen.len(),
+            failures.len()
+        );
+        for (name, err) in &failures {
+            eprintln!("  FAIL: {name} -> {err}");
+        }
+        for name in &black_screen {
+            eprintln!("  BLACK: {name}");
+        }
+        assert!(failures.is_empty(), "failures: {failures:?}");
+    }
 }

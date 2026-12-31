@@ -196,12 +196,11 @@ pub fn detect_sg1000_mapper(rom: &[u8]) -> Sg1000MapperKind {
         // Othello (Japan) / (Taiwan)
         0xAF4F14BC | 0x1D1A0D3E => Sg1000MapperKind::OthelloRam2k,
         // Known Taiwanese Dahjee Type A (8 KiB RAM at $2000-$3FFF)
-        0x37FCA2EB | 0x207E7E99 | 0x99C3DE21 | 0x5A24C7CF | 0x89BA6B67 | 0x49CAE925
-        | 0xE316C06D | 0x62AB1911 | 0xB977CDC4 | 0x61FA9EA0 | 0xA4AC35D8 | 0x69FC1494 => {
-            Sg1000MapperKind::TaiwanRam2000
-        }
+        0x37FCA2EB | 0x207E7E99 | 0x5A24C7CF | 0x89BA6B67 | 0x49CAE925 | 0xE316C06D
+        | 0x62AB1911 | 0xB977CDC4 | 0x61FA9EA0 | 0xA4AC35D8 => Sg1000MapperKind::TaiwanRam2000,
         // Known Taiwanese Dahjee Type B (8 KiB RAM at $C000-$FFFF)
-        0x54316EAE | 0x2A2C8A76 | 0xE7E0F0E3 | 0x6D909857 => Sg1000MapperKind::TaiwanRamC000,
+        0x54316EAE | 0x2A2C8A76 | 0xE7E0F0E3 | 0x6D909857 | 0x69FC1494 | 0xD2EDD329
+        | 0xAAAC12CF => Sg1000MapperKind::TaiwanRamC000,
         _ => Sg1000MapperKind::Standard,
     }
 }
