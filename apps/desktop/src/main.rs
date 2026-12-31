@@ -163,6 +163,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_sg1000_roms_directory(preferences.borrow().sg1000_roms_directory.clone().into());
     window.set_gg_roms_directory(preferences.borrow().gg_roms_directory.clone().into());
     window.set_gg_region(preferences.borrow().gg_region.clone().into());
+    window.set_gg_bios_enabled(preferences.borrow().gg_bios_enabled);
+    window.set_gg_bios_path(preferences.borrow().gg_bios_path.clone().into());
     window.set_is_sg1000(false);
     window.set_is_game_gear(false);
     window.set_save_state_directory(preferences.borrow().save_state_directory.clone().into());
@@ -613,6 +615,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_status_text(
                     format!("Região do Game Gear alterada para {label} (aplicada no próximo início/reset).").into(),
                 );
+            }
+            CommandId::SetGgBiosEnabled(enabled) => {
+                command_preferences.borrow_mut().gg_bios_enabled = enabled;
+                window.set_gg_bios_enabled(enabled);
+                let _ = command_preferences.borrow().save();
+                window.set_status_text(if enabled {
+                    "BIOS opcional do Game Gear ativada (será usada no próximo boot se selecionada).".into()
+                } else {
+                    "BIOS opcional do Game Gear desativada (boot direto do cartucho).".into()
+                });
+            }
+            CommandId::ChooseGgBiosFile => {
+                let dialog = FileDialog::new()
+                    .set_title("Selecionar BIOS do Game Gear (1 KiB)")
+                    .add_filter("BIOS Game Gear", &["gg", "sms", "bin", "rom", "zip"]);
+                if let Some(path) = dialog.pick_file() {
+                    let path_str = path.to_string_lossy().into_owned();
+                    {
+                        let mut prefs = command_preferences.borrow_mut();
+                        prefs.gg_bios_path = path_str.clone();
+                        prefs.gg_bios_enabled = true;
+                    }
+                    window.set_gg_bios_path(path_str.into());
+                    window.set_gg_bios_enabled(true);
+                    let _ = command_preferences.borrow().save();
+                    window.set_status_text("BIOS opcional do Game Gear selecionada e ativada.".into());
+                }
+            }
+            CommandId::ClearGgBiosFile => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.gg_bios_path.clear();
+                    prefs.gg_bios_enabled = false;
+                }
+                window.set_gg_bios_path("".into());
+                window.set_gg_bios_enabled(false);
+                let _ = command_preferences.borrow().save();
+                window.set_status_text("BIOS opcional do Game Gear removida.".into());
             }
             CommandId::SelectRendererVulkan => {
                 command_preferences.borrow_mut().graphics_mode = "vulkan".to_owned();
@@ -1073,8 +1113,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let sram_dir = sram_store::effective_directory(
                             &command_preferences.borrow().sram_directory,
                         );
+                        let gg_bios_bytes: Option<Vec<u8>> = {
+                            let prefs = command_preferences.borrow();
+                            if prefs.gg_bios_enabled && !prefs.gg_bios_path.trim().is_empty() {
+                                let bios_path = Path::new(prefs.gg_bios_path.trim());
+                                load_rom_with_extension_hint(bios_path)
+                                    .map(|(m, _)| m.rom_bytes().to_vec())
+                                    .or_else(|_| std::fs::read(bios_path))
+                                    .ok()
+                            } else {
+                                None
+                            }
+                        };
                         match SmsDesktopWorker::spawn_game_gear(
                             gg_media,
+                            gg_bios_bytes,
                             gg_region,
                             sprite_mode,
                             initial_controller_input,

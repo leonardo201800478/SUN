@@ -42,7 +42,17 @@ impl GgSession {
         audio_policy: AudioProcessingMode,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<Self, String> {
-        let machine = GgMachine::new(rom, region)?;
+        Self::new_with_bios(rom, None, region, audio_policy, sprite_limit_mode)
+    }
+
+    pub fn new_with_bios(
+        rom: Vec<u8>,
+        bios: Option<Vec<u8>>,
+        region: GgRegion,
+        audio_policy: AudioProcessingMode,
+        sprite_limit_mode: SpriteLimitMode,
+    ) -> Result<Self, String> {
+        let machine = GgMachine::new_with_bios(rom, bios, region)?;
         Ok(Self {
             machine,
             audio_policy,
@@ -294,5 +304,54 @@ mod tests {
 
         assert_eq!(first.frame.scanlines(), second.frame.scanlines());
         assert_eq!(first.psg_samples, second.psg_samples);
+    }
+
+    #[test]
+    fn gg_optional_1k_bios_executes_and_hands_off_via_port_3e() {
+        // 1 KiB synthetic GG BIOS: writes $5A to RAM $C010, copies the handoff stub
+        // (`OUT ($3E),A; JP $0000`) to RAM $C000 (just like the real Sega GG BIOS),
+        // and jumps to RAM $C000 with A=$08 to unmap the BIOS and boot the cartridge.
+        let mut bios = vec![0x00u8; 0x0400];
+        let bios_code: &[u8] = &[
+            0xF3, // DI
+            0x3E, 0x5A, // LD A,$5A
+            0x32, 0x10, 0xC0, // LD ($C010),A
+            // Copy 5-byte stub to $C000: D3 3E C3 00 00
+            0x3E, 0xD3, 0x32, 0x00, 0xC0, // LD ($C000),$D3
+            0x3E, 0x3E, 0x32, 0x01, 0xC0, // LD ($C001),$3E
+            0x3E, 0xC3, 0x32, 0x02, 0xC0, // LD ($C002),$C3
+            0x3E, 0x00, 0x32, 0x03, 0xC0, // LD ($C003),$00
+            0x3E, 0x00, 0x32, 0x04, 0xC0, // LD ($C004),$00
+            0x3E, 0x08, // LD A,$08 (disable BIOS bit 3)
+            0xC3, 0x00, 0xC0, // JP $C000
+        ];
+        bios[..bios_code.len()].copy_from_slice(bios_code);
+
+        // Cartridge at $0000 writes $A5 to RAM $C011 and halts.
+        let mut rom = vec![0x00u8; 0x8000];
+        let cart_code: &[u8] = &[
+            0x3E, 0xA5, // LD A,$A5
+            0x32, 0x11, 0xC0, // LD ($C011),A
+            0x18, 0xFE, // JR $
+        ];
+        rom[..cart_code.len()].copy_from_slice(cart_code);
+
+        let mut session = GgSession::new_with_bios(
+            rom,
+            Some(bios),
+            GgRegion::Export,
+            AudioProcessingMode::Disabled,
+            SpriteLimitMode::HardwareLimit,
+        )
+        .unwrap();
+        session.step_frame().unwrap();
+
+        assert_eq!(session.system_ram()[0x10], 0x5A, "BIOS code must run first");
+        assert_eq!(
+            session.system_ram()[0x11],
+            0xA5,
+            "Cartridge code must run after OUT ($3E),$08"
+        );
+        assert!(!session.snapshot().bios_enabled);
     }
 }

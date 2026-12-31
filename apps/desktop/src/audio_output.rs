@@ -104,8 +104,20 @@ pub fn profile_z80_clock_hz(profile: SmsSoftwareProfile) -> u64 {
 
 /// Desktop sink selection. Disabled has no endpoint, worker, queue, or PCM buffer.
 pub enum DesktopPcmSink {
-    Wasapi(WasapiPcmSink),
+    Wasapi(Box<WasapiPcmSink>),
     Disabled(DisabledPcmSink),
+}
+
+impl DesktopPcmSink {
+    /// Submit true stereo `[left, right]` PCM frames (used by Game Gear stereo PSG).
+    pub fn try_submit_stereo(&mut self, frames: &[[f32; 2]]) -> Result<PcmWriteReport, String> {
+        match self {
+            Self::Wasapi(sink) => sink
+                .try_submit_stereo(frames)
+                .map_err(|error| error.to_string()),
+            Self::Disabled(_) => Ok(PcmWriteReport::default()),
+        }
+    }
 }
 
 impl PcmSink for DesktopPcmSink {
@@ -199,7 +211,7 @@ pub fn create_desktop_pcm_sink(
         WasapiPcmSink::new(host_config, PCM_CAPACITY).map_err(|error| error.to_string())?;
     let _ = sink.set_master_volume(f32::from(dsp.volume_percent.min(100)) / 100.0);
     sink.set_muted(dsp.muted);
-    Ok(DesktopPcmSink::Wasapi(sink))
+    Ok(DesktopPcmSink::Wasapi(Box::new(sink)))
 }
 
 pub fn create_sms1_session_with_audio_policy(
@@ -237,7 +249,7 @@ pub fn create_sms1_session_with_audio_policy(
         capture_capacity: CAPTURE_CAPACITY,
         pcm_capacity: PCM_CAPACITY,
     };
-    let mut session = SmsAudioSession::new(runtime, DesktopPcmSink::Wasapi(sink), config)
+    let mut session = SmsAudioSession::new(runtime, DesktopPcmSink::Wasapi(Box::new(sink)), config)
         .map_err(|error| error.to_string())?;
     let mode = match dsp.fm_mode.as_str() {
         "off" => FmDeviceMode::Off,

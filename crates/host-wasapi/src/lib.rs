@@ -1,10 +1,17 @@
 #![deny(unsafe_code)]
 
+pub mod adaptive;
+
 #[cfg(any(windows, test))]
 mod format;
 
 #[cfg(windows)]
 mod windows;
+
+pub use adaptive::{
+    AdaptiveBufferPolicy, AdaptiveBufferState, SelectedPeriod, SharedPeriodCapabilities,
+    recommended_ring_capacity_frames, select_stable_shared_period,
+};
 
 #[cfg(windows)]
 pub use windows::WasapiOutput;
@@ -90,6 +97,18 @@ pub struct OutputStats {
     pub overflow_frames: u64,
     pub rendered_frames: u64,
     pub out_of_range_samples: u64,
+    /// Underrun frames observed in the most recent ~1 s window.
+    pub recent_underrun_frames: u64,
+    /// Peak queue occupancy observed in the most recent ~1 s window.
+    pub peak_queued_frames: usize,
+    /// Average queue occupancy observed in the most recent ~1 s window.
+    pub avg_queued_frames: usize,
+    /// Current adaptive safety margin target in frames.
+    pub target_margin_frames: usize,
+    /// Number of automatic endpoint recoveries performed during this session.
+    pub recovery_count: u64,
+    /// Current state of the adaptive buffering policy.
+    pub adaptive_state: AdaptiveBufferState,
 }
 
 /// Errors from configuring or using the host output.
@@ -127,6 +146,10 @@ impl WasapiOutput {
         Err(OutputError::UnsupportedPlatform)
     }
 
+    pub fn try_write_stereo(&mut self, _frames: &[[f32; 2]]) -> Result<WriteReport, OutputError> {
+        Err(OutputError::UnsupportedPlatform)
+    }
+
     pub fn info(&self) -> Option<OutputInfo> {
         None
     }
@@ -143,6 +166,12 @@ impl WasapiOutput {
             overflow_frames: 0,
             rendered_frames: 0,
             out_of_range_samples: 0,
+            recent_underrun_frames: 0,
+            peak_queued_frames: 0,
+            avg_queued_frames: 0,
+            target_margin_frames: 0,
+            recovery_count: 0,
+            adaptive_state: AdaptiveBufferState::Recovering,
         }
     }
 

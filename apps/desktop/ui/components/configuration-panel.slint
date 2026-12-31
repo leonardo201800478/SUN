@@ -16,6 +16,8 @@ export component ConfigurationPanel inherits Rectangle {
     in property <bool> is-pal-region: false;
     in property <int> frame-source-height: 192;
     in property <string> gg-region: "export";
+    in property <bool> gg-bios-enabled: false;
+    in property <string> gg-bios-path: "";
     in property <string> graphics-backend: "Não inicializado";
     in property <string> graphics-mode: "opengl";
     in property <bool> vulkan-available: true;
@@ -275,6 +277,25 @@ export component ConfigurationPanel inherits Rectangle {
                                 Button { text: "Japão"; primary: root.gg-region == "japan"; horizontal-stretch: 1; clicked => { root.command-requested("gg.region:japan"); } }
                             }
                             Text { text: "Controla o bit 6 da porta $00 (idioma/título em jogos multi-região). Aplicado ao iniciar ou resetar o jogo."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                            Rectangle { height: 1px; background: #2b4054; }
+                            Text { text: "BIOS GAME GEAR (OPCIONAL · 1 KiB)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                            CheckBox {
+                                text: "Usar BIOS opcional do Game Gear no boot";
+                                checked: root.gg-bios-enabled;
+                                enabled: !root.session-active;
+                                toggled => { root.command-requested(self.checked ? "gg.bios.on" : "gg.bios.off"); }
+                            }
+                            Text {
+                                text: root.gg-bios-path == "" ? "Nenhuma BIOS Game Gear selecionada (boot direto do cartucho)." : root.gg-bios-path;
+                                color: root.gg-bios-path == "" ? #8197aa : #78d7bd;
+                                font-size: 10px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 5px;
+                                Button { text: "Selecionar BIOS…"; enabled: !root.session-active; horizontal-stretch: 1; clicked => { root.command-requested("gg.bios.choose"); } }
+                                Button { text: "Limpar"; enabled: !root.session-active && root.gg-bios-path != ""; clicked => { root.command-requested("gg.bios.clear"); } }
+                            }
                         }
                         Text {
                             text: root.is-game-gear

@@ -49,6 +49,9 @@ pub struct Preferences {
     pub gg_roms_directory: String,
     /// Game Gear hardware region bit (`"export"` or `"japan"`).
     pub gg_region: String,
+    /// Optional 1 KiB Game Gear boot BIOS path and enable toggle (disabled by default).
+    pub gg_bios_enabled: bool,
+    pub gg_bios_path: String,
     /// User-selected persistent save-state directory (reserved for the snapshot file service).
     pub save_state_directory: String,
     /// User-selected cartridge SRAM directory (reserved for battery-backed persistence).
@@ -164,6 +167,8 @@ impl Default for Preferences {
             sg1000_roms_directory: String::new(),
             gg_roms_directory: String::new(),
             gg_region: "export".to_owned(),
+            gg_bios_enabled: false,
+            gg_bios_path: String::new(),
             save_state_directory: String::new(),
             sram_directory: String::new(),
             controls_directory: String::new(),
@@ -319,6 +324,10 @@ impl Preferences {
                 preferences.gg_roms_directory = value.to_owned();
             } else if key == "gg_region" && matches!(value, "export" | "japan") {
                 preferences.gg_region = value.to_owned();
+            } else if key == "gg_bios_enabled" && matches!(value, "true" | "false") {
+                preferences.gg_bios_enabled = value == "true";
+            } else if key == "gg_bios_path" {
+                preferences.gg_bios_path = value.to_owned();
             } else if key == "save_state_directory" {
                 preferences.save_state_directory = value.to_owned();
             } else if key == "sram_directory" {
@@ -556,6 +565,10 @@ impl Preferences {
             self.keyboard_button_2,
             self.keyboard_pause
         );
+        contents.push_str(&format!(
+            "gg_bios_enabled={}\ngg_bios_path={}\n",
+            self.gg_bios_enabled, self.gg_bios_path
+        ));
         for (key, value) in &self.firmware_selections {
             if valid_selection_key(key) {
                 contents.push_str(&format!("firmware_selection_{key}={value}\n"));

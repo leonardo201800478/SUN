@@ -145,6 +145,8 @@ export component MainWindow inherits Window {
     in-out property <bool> is-game-gear: false;
     in-out property <bool> is-pal-region: false;
     in-out property <string> gg-region: "export";
+    in-out property <bool> gg-bios-enabled: false;
+    in-out property <string> gg-bios-path: "";
     in-out property <string> active-config-section: "video";
     in-out property <bool> has-media: false;
     in-out property <image> frame-image;
@@ -409,6 +411,8 @@ export component MainWindow inherits Window {
                     is-pal-region: root.is-pal-region;
                     frame-source-height: root.frame-source-height;
                     gg-region: root.gg-region;
+                    gg-bios-enabled: root.gg-bios-enabled;
+                    gg-bios-path: root.gg-bios-path;
                     active-section <=> root.active-config-section;
                     graphics-backend: root.graphics-backend;
                     graphics-mode: root.graphics-mode;

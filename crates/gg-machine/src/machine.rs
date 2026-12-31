@@ -69,6 +69,7 @@ pub struct GgPerformanceCounters {
 pub struct GgSnapshotV1 {
     pub bridge: Z80ChronosBridgeSnapshot,
     pub memory: SmsMemorySnapshot,
+    pub bios_enabled: bool,
     pub vdp: SmsVdpSnapshotV3,
     pub gg_cram: GgColorRam,
     pub psg: SmsPsgSnapshotV1,
@@ -244,7 +245,15 @@ pub struct GgMachine {
 
 impl GgMachine {
     pub fn new(rom: Vec<u8>, region: GgRegion) -> Result<Self, String> {
-        let memory = GgMemory::from_rom(rom)?;
+        Self::new_with_bios(rom, None, region)
+    }
+
+    pub fn new_with_bios(
+        rom: Vec<u8>,
+        bios: Option<Vec<u8>>,
+        region: GgRegion,
+    ) -> Result<Self, String> {
+        let memory = GgMemory::from_rom_with_bios(rom, bios)?;
         let regs = Z80Registers {
             sp: 0xDFF0,
             ..Z80Registers::default()
@@ -375,6 +384,7 @@ impl GgMachine {
         GgSnapshotV1 {
             bridge: self.bridge.snapshot(),
             memory: self.memory.snapshot(),
+            bios_enabled: self.memory.bios_enabled(),
             vdp: self.vdp.snapshot(),
             gg_cram: self.gg_cram.clone(),
             psg: self.psg.snapshot(),
@@ -397,6 +407,7 @@ impl GgMachine {
         let restored_psg =
             SmsPsg::new(snap.psg).map_err(|e| format!("GG PSG restore failed: {e:?}"))?;
         self.memory.restore_snapshot(&snap.memory)?;
+        self.memory.set_bios_enabled(snap.bios_enabled);
         self.bridge = restored_bridge;
         self.vdp = restored_vdp;
         self.gg_cram = snap.gg_cram.clone();

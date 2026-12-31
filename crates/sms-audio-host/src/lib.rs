@@ -65,6 +65,7 @@ pub struct WasapiPcmSink {
     output: WasapiOutput,
     output_rate: RationalRate,
     scratch: Vec<f32>,
+    stereo_scratch: Vec<[f32; 2]>,
     master_volume: f32,
     muted: bool,
 }
@@ -85,6 +86,7 @@ impl WasapiPcmSink {
             output,
             output_rate,
             scratch: vec![0.0; max_pcm_frames],
+            stereo_scratch: vec![[0.0, 0.0]; max_pcm_frames],
             master_volume: 1.0,
             muted: false,
         })
@@ -93,6 +95,32 @@ impl WasapiPcmSink {
     /// Negotiated endpoint format and latency information.
     pub fn info(&self) -> Option<OutputInfo> {
         self.output.info()
+    }
+
+    /// Full WASAPI adaptive telemetry stats (recent underruns, margin, recoveries, state).
+    pub fn output_stats(&self) -> OutputStats {
+        self.output.stats()
+    }
+
+    /// Submit true stereo `[left, right]` PCM frames with host-only volume/mute.
+    pub fn try_submit_stereo(
+        &mut self,
+        frames: &[[f32; 2]],
+    ) -> Result<PcmWriteReport, OutputError> {
+        if frames.len() > self.stereo_scratch.len() {
+            return Err(OutputError::InvalidConfig);
+        }
+        let gain = if self.muted { 0.0 } else { self.master_volume };
+        for (dst, [l, r]) in self.stereo_scratch.iter_mut().zip(frames.iter().copied()) {
+            *dst = [l * gain, r * gain];
+        }
+        let write = self
+            .output
+            .try_write_stereo(&self.stereo_scratch[..frames.len()])?;
+        Ok(PcmWriteReport {
+            accepted_frames: write.accepted_frames,
+            dropped_frames: write.dropped_frames,
+        })
     }
 }
 

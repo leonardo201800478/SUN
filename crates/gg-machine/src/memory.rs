@@ -10,18 +10,37 @@ use sun_sms_memory::{
     SegaMapperRevision, SmsMemory, SmsMemorySnapshot, SmsSoftwareMapper, detect_sms_mapper,
 };
 
-/// Game Gear memory wrapper backed by `sun-sms-memory::SmsMemory`.
+/// Game Gear memory wrapper backed by `sun-sms-memory::SmsMemory`, with optional 1 KiB GG BIOS.
 pub struct GgMemory {
     inner: SmsMemory,
     mapper_label: &'static str,
+    bios: Option<Vec<u8>>,
+    bios_enabled: bool,
 }
 
 impl GgMemory {
-    /// Construct Game Gear memory from raw ROM bytes, automatically selecting the
-    /// appropriate mapper and enabling 32 KiB cartridge SRAM for Sega-mapped ROMs
-    /// so battery-backed RPGs/strategy games (Shining Force, Crystal Warriors, etc.)
-    /// work out of the box.
+    /// Construct Game Gear memory from raw ROM bytes without a boot ROM.
     pub fn from_rom(rom: Vec<u8>) -> Result<Self, String> {
+        Self::from_rom_with_bios(rom, None)
+    }
+
+    /// Construct Game Gear memory from raw ROM bytes and an optional 1 KiB Game Gear BIOS.
+    ///
+    /// When a BIOS is provided, addresses `$0000..$03FF` (or up to `bios.len()`) read from
+    /// the BIOS until software writes Port `$3E` with bit 3 set (`0x08`), handing control
+    /// permanently over to the cartridge.
+    pub fn from_rom_with_bios(rom: Vec<u8>, bios: Option<Vec<u8>>) -> Result<Self, String> {
+        let valid_bios = match bios {
+            Some(bytes) if !bytes.is_empty() && bytes.len() <= 0x4000 => Some(bytes),
+            Some(bytes) => {
+                return Err(format!(
+                    "BIOS Game Gear inválida ({} bytes; esperado até 16 KiB, padrão 1 KiB).",
+                    bytes.len()
+                ));
+            }
+            None => None,
+        };
+        let bios_enabled = valid_bios.is_some();
         let image = CartridgeImage::from_bytes(rom)
             .map_err(|err| format!("Game Gear ROM inválida: {err}"))?;
         let detection = detect_sms_mapper(&image);
@@ -95,6 +114,8 @@ impl GgMemory {
         Ok(Self {
             inner,
             mapper_label,
+            bios: valid_bios,
+            bios_enabled,
         })
     }
 
@@ -102,8 +123,22 @@ impl GgMemory {
         self.mapper_label
     }
 
+    pub const fn bios_enabled(&self) -> bool {
+        self.bios_enabled
+    }
+
+    pub fn set_bios_enabled(&mut self, enabled: bool) {
+        self.bios_enabled = enabled && self.bios.is_some();
+    }
+
     #[inline]
     pub fn read(&self, address: u16) -> u8 {
+        if self.bios_enabled
+            && let Some(bios) = self.bios.as_deref()
+            && usize::from(address) < bios.len()
+        {
+            return bios[usize::from(address)];
+        }
         match self.inner.read(address) {
             BusRead::Driven(b) => b,
             BusRead::OpenBus | BusRead::Unmapped => 0xFF,
@@ -116,9 +151,12 @@ impl GgMemory {
     }
 
     #[inline]
-    pub fn write_memory_control_port(&mut self, _value: u8) {
-        // Without a Game Gear boot ROM loaded, keep cartridge slot and 8 KiB work RAM
-        // permanently enabled and Card/BIOS/Expansion slots disabled (0xAB).
+    pub fn write_memory_control_port(&mut self, value: u8) {
+        // On Game Gear hardware, Port $3E bit 3 (0x08) disables the 1 KiB boot ROM once set.
+        // Without a boot ROM loaded, keep cartridge slot and 8 KiB work RAM permanently enabled.
+        if self.bios.is_some() && (value & 0x08) != 0 {
+            self.bios_enabled = false;
+        }
     }
 
     pub fn system_ram(&self) -> &[u8; SYSTEM_RAM_BYTES] {

@@ -495,10 +495,11 @@ impl SmsDesktopWorker {
         })
     }
 
-    /// Spawn a dedicated Sega Game Gear runtime worker (Z80 + CHRONOS + VDP 315-5377 160×144 12-bit CRAM + SN76489 PSG).
+    /// Spawn a dedicated Sega Game Gear runtime worker (Z80 + CHRONOS + VDP 315-5377 160×144 12-bit CRAM + true stereo SN76489 PSG).
     #[allow(clippy::too_many_arguments)]
     pub fn spawn_game_gear(
         media: SmsRuntimeMedia,
+        bios: Option<Vec<u8>>,
         region: GgRegion,
         sprite_limit_mode: SpriteLimitMode,
         initial_controller_input: SmsControllerInput,
@@ -515,6 +516,7 @@ impl SmsDesktopWorker {
             .spawn(move || {
                 run_gg_worker(
                     media,
+                    bios,
                     region,
                     sprite_limit_mode,
                     initial_controller_input,
@@ -1175,6 +1177,7 @@ fn run_sg1000_worker(
 #[allow(clippy::too_many_arguments)]
 fn run_gg_worker(
     media: SmsRuntimeMedia,
+    bios: Option<Vec<u8>>,
     region: GgRegion,
     mut sprite_limit_mode: SpriteLimitMode,
     initial_controller_input: SmsControllerInput,
@@ -1190,14 +1193,19 @@ fn run_gg_worker(
     };
     let sram_save_path = sram_store::save_path(&sram_directory, media.source());
     let rom_bytes = media.rom_bytes().to_vec();
-    let mut session =
-        match GgSession::new(rom_bytes.clone(), region, audio_policy, sprite_limit_mode) {
-            Ok(s) => s,
-            Err(error) => {
-                let _ = statuses.send(WorkerStatus::InitFailed(gg_diag("GgInitError", error)));
-                return;
-            }
-        };
+    let mut session = match GgSession::new_with_bios(
+        rom_bytes.clone(),
+        bios.clone(),
+        region,
+        audio_policy,
+        sprite_limit_mode,
+    ) {
+        Ok(s) => s,
+        Err(error) => {
+            let _ = statuses.send(WorkerStatus::InitFailed(gg_diag("GgInitError", error)));
+            return;
+        }
+    };
     if let Some(ref path) = sram_save_path
         && let Ok(Some(bytes)) = sram_store::load(path, 0x8000)
     {
@@ -1239,16 +1247,24 @@ fn run_gg_worker(
 
     const GG_CAPTURE_CAPACITY: usize = 1024;
     const GG_PCM_CAPACITY: usize = 4096;
-    let mut gg_pipeline = if audio_policy.is_enabled() {
-        match create_sg1000_psg_pipeline(
+    let mut gg_pipelines = if audio_policy.is_enabled() {
+        let left = create_sg1000_psg_pipeline(
             GG_Z80_CLOCK_HZ,
             sink.output_rate(),
             &audio_dsp,
             GG_CAPTURE_CAPACITY,
             GG_PCM_CAPACITY,
-        ) {
-            Ok(pipeline) => Some(pipeline),
-            Err(err) => {
+        );
+        let right = create_sg1000_psg_pipeline(
+            GG_Z80_CLOCK_HZ,
+            sink.output_rate(),
+            &audio_dsp,
+            GG_CAPTURE_CAPACITY,
+            GG_PCM_CAPACITY,
+        );
+        match (left, right) {
+            (Ok(l), Ok(r)) => Some((l, r)),
+            (Err(err), _) | (_, Err(err)) => {
                 let _ = statuses.send(WorkerStatus::InitFailed(gg_diag(
                     "GgAudioPipelineInitError",
                     err,
@@ -1259,8 +1275,11 @@ fn run_gg_worker(
     } else {
         None
     };
-    let mut digital_scratch: Vec<PsgDigitalFrame> = Vec::with_capacity(GG_CAPTURE_CAPACITY);
-    let mut pcm_scratch: Vec<f32> = vec![0.0_f32; GG_PCM_CAPACITY];
+    let mut digital_left: Vec<PsgDigitalFrame> = Vec::with_capacity(GG_CAPTURE_CAPACITY);
+    let mut digital_right: Vec<PsgDigitalFrame> = Vec::with_capacity(GG_CAPTURE_CAPACITY);
+    let mut pcm_left: Vec<f32> = vec![0.0_f32; GG_PCM_CAPACITY];
+    let mut pcm_right: Vec<f32> = vec![0.0_f32; GG_PCM_CAPACITY];
+    let mut stereo_scratch: Vec<[f32; 2]> = Vec::with_capacity(GG_PCM_CAPACITY);
     let mut total_pcm_produced: u64 = 0;
     let mut total_pcm_accepted: u64 = 0;
     let mut total_pcm_dropped: u64 = 0;
@@ -1306,8 +1325,13 @@ fn run_gg_worker(
                 }
                 Ok(WorkerCommand::Reset) => {
                     persist_gg_sram(&session, sram_save_path.as_deref());
-                    match GgSession::new(rom_bytes.clone(), region, audio_policy, sprite_limit_mode)
-                    {
+                    match GgSession::new_with_bios(
+                        rom_bytes.clone(),
+                        bios.clone(),
+                        region,
+                        audio_policy,
+                        sprite_limit_mode,
+                    ) {
                         Ok(mut new_session) => {
                             if let Some(ref path) = sram_save_path
                                 && let Ok(Some(bytes)) = sram_store::load(path, 0x8000)
@@ -1350,15 +1374,24 @@ fn run_gg_worker(
                         .set_master_volume(f32::from(audio_dsp.volume_percent.min(100)) / 100.0);
                     sink.set_muted(audio_dsp.muted);
                     if audio_policy.is_enabled()
-                        && let Ok(rebuilt) = create_sg1000_psg_pipeline(
-                            GG_Z80_CLOCK_HZ,
-                            sink.output_rate(),
-                            &audio_dsp,
-                            GG_CAPTURE_CAPACITY,
-                            GG_PCM_CAPACITY,
+                        && let (Ok(l), Ok(r)) = (
+                            create_sg1000_psg_pipeline(
+                                GG_Z80_CLOCK_HZ,
+                                sink.output_rate(),
+                                &audio_dsp,
+                                GG_CAPTURE_CAPACITY,
+                                GG_PCM_CAPACITY,
+                            ),
+                            create_sg1000_psg_pipeline(
+                                GG_Z80_CLOCK_HZ,
+                                sink.output_rate(),
+                                &audio_dsp,
+                                GG_CAPTURE_CAPACITY,
+                                GG_PCM_CAPACITY,
+                            ),
                         )
                     {
-                        gg_pipeline = Some(rebuilt);
+                        gg_pipelines = Some((l, r));
                     }
                 }
                 Ok(WorkerCommand::SetSpriteLimitMode(mode)) => {
@@ -1470,25 +1503,53 @@ fn run_gg_worker(
         if audio_policy.is_enabled()
             && !out.psg_samples.is_empty()
             && !fast_forward_active
-            && let Some(pipeline) = gg_pipeline.as_mut()
+            && let Some((pipe_l, pipe_r)) = gg_pipelines.as_mut()
         {
             for chunk in out.psg_samples.chunks(GG_CAPTURE_CAPACITY) {
-                digital_scratch.clear();
-                digital_scratch.extend(chunk.iter().map(|sample| sample.output));
-                if let Ok(report) = pipeline.process_into(&digital_scratch, &mut pcm_scratch)
-                    && report.output_frames > 0
-                {
-                    let submitted = report.output_frames as u64;
-                    total_pcm_produced = total_pcm_produced.saturating_add(submitted);
-                    match sink.try_submit(&pcm_scratch[..report.output_frames]) {
-                        Ok(write) => {
-                            total_pcm_accepted =
-                                total_pcm_accepted.saturating_add(write.accepted_frames as u64);
-                            total_pcm_dropped =
-                                total_pcm_dropped.saturating_add(write.dropped_frames as u64);
+                digital_left.clear();
+                digital_right.clear();
+                for sample in chunk {
+                    // Port $06 stereo panning mask: bits 7..4 = Left ch 3..0, bits 3..0 = Right ch 3..0.
+                    let pan = sample.fm_audio_control;
+                    let mut left = sample.output;
+                    let mut right = sample.output;
+                    for ch in 0..4 {
+                        if (pan & (1 << (ch + 4))) == 0 {
+                            left.attenuation[ch] = 15;
                         }
-                        Err(_) => {
-                            total_pcm_dropped = total_pcm_dropped.saturating_add(submitted);
+                        if (pan & (1 << ch)) == 0 {
+                            right.attenuation[ch] = 15;
+                        }
+                    }
+                    digital_left.push(left);
+                    digital_right.push(right);
+                }
+                if let (Ok(rep_l), Ok(rep_r)) = (
+                    pipe_l.process_into(&digital_left, &mut pcm_left),
+                    pipe_r.process_into(&digital_right, &mut pcm_right),
+                ) {
+                    let count = rep_l.output_frames.min(rep_r.output_frames);
+                    if count > 0 {
+                        stereo_scratch.clear();
+                        stereo_scratch.extend(
+                            pcm_left[..count]
+                                .iter()
+                                .copied()
+                                .zip(pcm_right[..count].iter().copied())
+                                .map(|(l, r)| [l, r]),
+                        );
+                        let submitted = count as u64;
+                        total_pcm_produced = total_pcm_produced.saturating_add(submitted);
+                        match sink.try_submit_stereo(&stereo_scratch) {
+                            Ok(write) => {
+                                total_pcm_accepted =
+                                    total_pcm_accepted.saturating_add(write.accepted_frames as u64);
+                                total_pcm_dropped =
+                                    total_pcm_dropped.saturating_add(write.dropped_frames as u64);
+                            }
+                            Err(_) => {
+                                total_pcm_dropped = total_pcm_dropped.saturating_add(submitted);
+                            }
                         }
                     }
                 }
