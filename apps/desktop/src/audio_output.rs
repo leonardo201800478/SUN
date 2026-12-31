@@ -156,6 +156,22 @@ impl PcmSink for DesktopPcmSink {
 
 /// Construct an SMS session according to the project-wide audio policy,
 /// using the selected profile's nominal PSG clock and host DSP settings.
+pub fn create_desktop_pcm_sink(
+    audio_policy: sun_audio_policy::AudioProcessingMode,
+    dsp: &AudioDspSettings,
+) -> Result<DesktopPcmSink, String> {
+    if !audio_policy.is_enabled() {
+        return Ok(DesktopPcmSink::Disabled(DisabledPcmSink));
+    }
+    const PCM_CAPACITY: usize = 4096;
+    let host_config = OutputConfig::default();
+    let mut sink =
+        WasapiPcmSink::new(host_config, PCM_CAPACITY).map_err(|error| error.to_string())?;
+    let _ = sink.set_master_volume(f32::from(dsp.volume_percent.min(100)) / 100.0);
+    sink.set_muted(dsp.muted);
+    Ok(DesktopPcmSink::Wasapi(sink))
+}
+
 pub fn create_sms1_session_with_audio_policy(
     runtime: sun_sms_runtime::SmsRuntime,
     profile: SmsSoftwareProfile,

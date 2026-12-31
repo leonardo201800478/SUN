@@ -4143,6 +4143,7 @@ dependencies = [
  "sun-host-sdl3",
  "sun-performance",
  "sun-retroachievements",
+ "sun-sg1000-machine",
  "sun-sms-audio-host",
  "sun-sms-audio-session",
  "sun-sms-firmware",
@@ -4190,6 +4191,25 @@ name = "sun-retroachievements"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "sun-sg1000-machine"
+version = "0.1.0"
+dependencies = [
+ "sun-audio-policy",
+ "sun-bus-core",
+ "sun-chronos-coordinator",
+ "sun-chronos-time",
+ "sun-device-contracts",
+ "sun-performance",
+ "sun-sms-machine",
+ "sun-sms-psg",
+ "sun-sms-runtime",
+ "sun-sms-vdp",
+ "sun-z80-bus-adapter",
+ "sun-z80-chronos-bridge",
+ "sun-z80-core",
 ]
 
 [[package]]

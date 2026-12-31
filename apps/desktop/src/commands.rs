@@ -6,6 +6,7 @@ pub enum CommandId {
     Quit,
     CloseMenu,
     SelectSms1,
+    SelectSg1000,
     ChooseFirmwareDirectory,
     ChooseDirectory(String),
     ResetDirectory(String),
@@ -388,6 +389,7 @@ impl CommandId {
             "app.quit" => Self::Quit,
             "menu.close" => Self::CloseMenu,
             "system.sms1" => Self::SelectSms1,
+            "system.sg1000" => Self::SelectSg1000,
             "firmware.directory.choose" => Self::ChooseFirmwareDirectory,
             "firmware.scan" => Self::ScanFirmware,
             "graphics.renderer.vulkan" => Self::SelectRendererVulkan,
@@ -563,7 +565,11 @@ mod tests {
             Some(CommandId::SetAudioProcessingEnabled(false))
         );
         assert_eq!(CommandId::parse("audio.volume:101"), None);
-        assert_eq!(CommandId::parse("system.sg1000"), None);
+        assert_eq!(
+            CommandId::parse("system.sg1000"),
+            Some(CommandId::SelectSg1000)
+        );
+        assert_eq!(CommandId::parse("system.megadrive"), None);
         assert_eq!(CommandId::parse("unknown"), None);
     }
 

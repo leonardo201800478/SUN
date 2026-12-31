@@ -12,7 +12,7 @@ impl std::fmt::Display for MediaError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnsupportedExtension => {
-                formatter.write_str("Formato não suportado. Selecione .sms ou .bin.")
+                formatter.write_str("Formato não suportado. Selecione .sms, .sg, .sc ou .bin.")
             }
             Self::Runtime(error) => write!(formatter, "{error}"),
         }
@@ -31,7 +31,7 @@ pub fn load_rom(path: &Path) -> Result<SmsRuntimeMedia, MediaError> {
         .and_then(|value| value.to_str())
         .map(str::to_ascii_lowercase);
 
-    if !matches!(extension.as_deref(), Some("sms" | "bin")) {
+    if !matches!(extension.as_deref(), Some("sms" | "sg" | "sc" | "bin")) {
         return Err(MediaError::UnsupportedExtension);
     }
 

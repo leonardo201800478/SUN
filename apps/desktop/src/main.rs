@@ -220,7 +220,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::OpenMedia => {
                 let dialog = FileDialog::new()
                     .set_title("Selecionar imagem de cartucho SMS")
-                    .add_filter("ROM Sega Master System", &["sms", "bin"]);
+                    .add_filter("ROMs Sega (SMS / SG-1000)", &["sms", "sg", "sc", "bin"]);
                 let dialog = if command_preferences.borrow().roms_directory.trim().is_empty() {
                     dialog
                 } else {
@@ -541,7 +541,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
                 window.set_status_text(
-                    "SMS1 selecionado na interface; perfil físico e sessão ainda não inicializados.".into(),
+                    "Master System selecionado.".into(),
+                );
+            }
+            CommandId::SelectSg1000 => {
+                window.set_selected_system("SG-1000".into());
+                window.set_can_start(!window.get_rom_path().is_empty());
+                window.set_status_text(
+                    "SG-1000 selecionado (Z80 + TMS9918A + SN76489 · CHRONOS).".into(),
                 );
             }
             CommandId::SelectRendererVulkan => {
@@ -976,6 +983,71 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     };
                     let initial_controller_input =
                         command_keyboard.borrow().snapshot().into();
+                    let is_sg1000 = window.get_selected_system().as_str() == "SG-1000";
+                    if is_sg1000 {
+                        let Some(sg_media) = media else {
+                            window.set_status_text(
+                                "Selecione uma ROM SG-1000 (.sg / .sc / .bin) antes de iniciar.".into(),
+                            );
+                            return;
+                        };
+                        let sg_standard = if command_preferences.borrow().firmware_region == "europe" {
+                            sun_sg1000_machine::Sg1000VideoStandard::Pal50
+                        } else {
+                            sun_sg1000_machine::Sg1000VideoStandard::Ntsc60
+                        };
+                        let audio_policy = if command_preferences.borrow().audio_enabled {
+                            sun_audio_policy::AudioProcessingMode::Enabled
+                        } else {
+                            sun_audio_policy::AudioProcessingMode::Disabled
+                        };
+                        match SmsDesktopWorker::spawn_sg1000(
+                            sg_media,
+                            sg_standard,
+                            sprite_mode,
+                            initial_controller_input,
+                            audio_policy,
+                            command_preferences.borrow().audio_dsp_settings(),
+                        ) {
+                            Ok(worker) => {
+                                worker.set_enhancements(enhancements_from_preferences(
+                                    &command_preferences.borrow(),
+                                ));
+                                let wakeup_pending = Arc::new(AtomicBool::new(false));
+                                let wakeup_flag = Arc::clone(&wakeup_pending);
+                                worker.set_frame_wakeup(Arc::new(move || {
+                                    if !wakeup_flag.swap(true, Ordering::AcqRel) {
+                                        let clear_flag = Arc::clone(&wakeup_flag);
+                                        let _ = slint::invoke_from_event_loop(move || {
+                                            clear_flag.store(false, Ordering::Release);
+                                            FRAME_PRESENT_HOOK.with(|hook| {
+                                                if let Some(cb) = hook.borrow().as_ref() {
+                                                    cb();
+                                                }
+                                            });
+                                        });
+                                    }
+                                }));
+                                *command_worker.borrow_mut() = Some(worker);
+                                window.set_session_ready(false);
+                                window.set_can_start(false);
+                                window.set_audio_status(if audio_policy.is_enabled() {
+                                    "PSG/WASAPI inicializando (SG-1000)".into()
+                                } else {
+                                    "Áudio desativado (ADR-0014)".into()
+                                });
+                                window.set_status_text(
+                                    format!("Iniciando SG-1000 ({})…", sg_standard.label()).into(),
+                                );
+                            }
+                            Err(error) => {
+                                window.set_status_text(
+                                    format!("Falha ao iniciar SG-1000: {error}").into(),
+                                );
+                            }
+                        }
+                        return;
+                    }
                     let active_profile = {
                         let prefs = command_preferences.borrow();
                         resolve_desktop_profile(
@@ -3310,6 +3382,15 @@ fn select_media(
             window.set_rom_path(display_path.into());
             window.set_has_media(true);
             window.set_can_start(true);
+            let ext = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(str::to_ascii_lowercase);
+            if matches!(ext.as_deref(), Some("sg" | "sc")) {
+                window.set_selected_system("SG-1000".into());
+            } else if ext.as_deref() == Some("sms") && window.get_selected_system() == "SG-1000" {
+                window.set_selected_system("Master System · SMS1".into());
+            }
             let header_status = header.map_or_else(
                 || "cabeçalho TMR SEGA ausente (não conclusivo)".to_owned(),
                 |value| {
