@@ -1,0 +1,110 @@
+# SUN V2 — estado operacional consolidado
+
+**Data:** 31/12/2026
+**Branch de referência:** `main`
+**SHA de referência:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c`
+**Release:** SUN 0.3.0-beta.1
+**Escopo:** integrações confirmadas até a PR #2257. Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
+
+## 1. Resumo executivo
+
+| Plataforma/frente | Estado | Evidência e limite |
+|---|---|---|
+| SMS1/SMS2 | RUNTIME E CAMINHOS DE PERFIL INTEGRADOS | PRs #2243 e #2257. Perfis, regiões, firmware e caminhos VDP estão no desktop/runtime. Não implica certificação física de todas as revisões nem compatibilidade integral de catálogo. |
+| SMS coreano / Samsung Gam*Boy | VARIANTES DE SOFTWARE E MAPPERS INTEGRADOS | Mapper Korean, famílias MSX/Zemina, Nemesis/Janggun e 11 variantes de Korean multi-cartridge. Gam*Boy é variante regional SMS, não Nintendo Game Boy. A identificação por CRC32 classifica comportamento de software; não prova identidade física da placa. |
+| SG-1000 | MÁQUINA DEDICADA INTEGRADA | PR #2257 adicionou `sg1000-machine`, worker/runtime desktop, VDP TMS9918A, PSG SN76489, padrões NTSC/PAL, ROM ZIP e controles de sessão. Testes unitários/integrados cobrem boot sintético, frame, VBlank IRQ, áudio e snapshot determinístico. |
+| Game Gear | PRÓXIMA PLATAFORMA — INÍCIO AUTORIZADO | Ainda não há core GG integrado. Deve ser uma máquina/perfil próprio, não um SMS com resolução reduzida. |
+| Z80 | EXECUTOR DIRETO EM EVOLUÇÃO | F1 é fatia limitada concluída; F2/E7 e cobertura externa permanecem condicionados aos gates existentes. |
+| YM2413 | INTEGRADO NO FLUXO DE PRODUTO SMS | O caminho de áudio/FM foi integrado nas PRs anteriores; manter a admissão por perfil e não generalizar FM para sistemas que não o possuem. |
+| Gameplay | COBERTURA POR JOGO | Não converter suporte de runtime, detecção de mapper ou testes sintéticos em alegação de que todo o catálogo funciona. |
+
+## 2. Integração SG-1000 — PR #2257
+
+**FACT:** PR #2257 foi merged em `4d4b8d6dd92c8f1a57b990bc081f2092822b887c`.
+
+Escopo integrado:
+- crate `crates/sg1000-machine` e membro do workspace;
+- máquina e sessão SG-1000 dedicadas, compartilhando Z80/CHRONOS e componentes compatíveis sem confundir os mapas de hardware;
+- memória SG-1000, RAM interna e variantes de RAM/cartucho reconhecidas;
+- VDP TMS9918A, frame scanline e PSG SN76489;
+- NTSC 60 Hz e PAL 50 Hz;
+- worker de runtime e controles desktop;
+- carregamento ZIP de ROM;
+- snapshot/restore, rewind, save state e run-ahead no worker SG-1000;
+- pipeline PSG e política global de áudio.
+
+**Evidência automatizada:** os check-runs da PR #2257 no merge SHA foram consultados e os jobs principais de change-impact, qualidade/testes Rust, regressão workspace Windows, build Release Windows, regressão A08-5 e isolamento V1 reportaram `success`. Esta evidência atesta os gates executados no SHA; não é uma campanha de compatibilidade de jogos comerciais.
+
+## 3. SMS coreano e Samsung Gam*Boy
+
+O SUN representa o Samsung Gam*Boy como variante coreana da família SMS. O esforço de mapper é uma parte importante da compatibilidade regional e inclui 11 regras de Korean multi-cartridge:
+
+1. Hi-Com 3-in-1/8-in-1;
+2. 128 Hap / 188 Hap;
+3. 11 Hap Gam-Boy;
+4. 2 Hap in 1;
+5. Zemina 4-in-1;
+6. Game Chongjiphap/Super Game World/Super Multi Game;
+7. Zemina Best;
+8. Super Game 45;
+9. Super Game 180/200/52 Hap;
+10. Super Game 150/270;
+11. Pigu-Wang 7/42/65/138.
+
+Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, Nemesis e Janggun. Não fundir variantes apenas por serem comercializadas na Coreia. A classificação de software e a regra de paginação não constituem identificação de placa física.
+
+## 4. Game Gear — próxima fase
+
+O início do Game Gear está autorizado para a próxima etapa. A implementação deve preservar os componentes realmente compartilháveis (Z80, CHRONOS, partes do barramento e pipeline de áudio onde o contrato permitir), mas estabelecer contratos próprios para:
+- VDP e pipeline LCD, incluindo diferenças de raster/viewport;
+- CRAM/paleta e formatos de cor;
+- áudio estéreo e roteamento de canais;
+- portas de I/O e periféricos;
+- mapa de memória, cartucho e detecção de mídia;
+- input portátil e estados de energia/controle que forem pertinentes;
+- snapshots, replay, apresentação e integração desktop.
+
+Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fatia vertical executável e testes discriminantes.
+
+## 5. Recursos desktop e RetroAchievements — estado informado em 31/12/2026
+
+**FACT — estado de produto informado pelo responsável:**
+- Os menus e as opções de configuração são separados/adaptados por máquina; cada sistema apresenta controles pertinentes às suas capacidades.
+- A camada gráfica oferece shaders e backends OpenGL, Vulkan e Direct3D 12. Antes da inicialização, o SUN consulta se o ambiente suporta a API selecionada/disponível.
+- As opções de áudio e DSP variam por sistema, respeitando os recursos de cada máquina.
+- O HUD em jogo apresenta FPS e informações/notificações de conquistas RetroAchievements.
+- A integração RetroAchievements já está presente no produto. O SUN desabilita Save State, avanço rápido e rewind no modo Hardcore. Nota normativa: RetroAchievements permite criar (mas não carregar) Save States e permite fast-forward; bloquear fast-forward é uma restrição adicional local do SUN. Rewind, slowdown e frame advance são proibidos pelas regras oficiais.
+
+**PENDENTE — RetroAchievements:** o SUN ainda precisa ser registrado/reconhecido pelo serviço como emulador. No estado relatado, ao ativar Hardcore, o serviço pode classificar o SUN como **emulador desconhecido**. Não declarar a elegibilidade Hardcore plenamente reconhecida até concluir esse cadastro e validar a identificação com o serviço. Isso é distinto da existência do runtime de conquistas e do HUD.
+
+**Limite de evidência:** este registro documenta o estado informado do produto; não substitui testes por backend/API, por sistema, nem validação oficial de Hardcore.
+
+## 6. Invariantes arquiteturais
+
+1. CHRONOS é a única autoridade temporal virtual; execução serial e determinística.
+2. CPU, memória, barramento, mapper, VDP, PSG/FM, IRQ, snapshots, replay e tempo virtual pertencem ao backend Rust.
+3. GUI Slint cuida de interface, entrada, apresentação e integração com SO; não emula nem avança ciclos.
+4. Sem JIT, frame skipping ou timing hacks; sem floats no núcleo temporal.
+5. Perfil de compatibilidade de software permanece separado da identidade física.
+6. Implementar operações autorizadas nos perfis admitidos; preservar fail-closed fora dos contratos.
+7. `legacy/v1/` é referência histórica, não dependência de produção.
+8. Não versionar ROMs, BIOS ou dumps protegidos.
+
+## 7. Gates e linguagem de estado
+
+- Validar cada PR no SHA exato; distinguir PASS, FAIL, BLOCKED, NOT RUN e SKIPPED. SKIPPED nunca é PASS.
+- Não transferir sucesso de um SHA anterior para um HEAD novo.
+- Distinguir IMPLEMENTED, VALIDATED, MERGED e GAMEPLAY-VALIDATED.
+- Um teste sintético de máquina não substitui teste de jogo; um boot não prova gameplay completo.
+- E8/ZEXDOC/ZEXALL permanecem sujeitos aos pré-requisitos de E7 e ao uso de ROMs locais autorizadas. PR #2050 permanece HOLD conforme a governança vigente.
+- UNKNOWN permanece UNKNOWN até evidência aceita.
+
+## 8. Fontes canônicas
+
+- `README.md`: apresentação do produto.
+- `PROJECT_INSTRUCTIONS.md`: regras permanentes.
+- `ROADMAP.md`: prioridades, incluindo Game Gear.
+- Este arquivo: estado operacional corrente.
+- `docs/PROJECT_DOCUMENTATION_INDEX.md`: hierarquia documental.
+- ADRs, contratos de subsistema e matriz de compatibilidade: fontes técnicas específicas.
+- `OPERATIONAL_STATE_20261230.md` e anteriores: histórico, não estado atual.

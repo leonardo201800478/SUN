@@ -1,20 +1,20 @@
 # SUN Emulator V2
 
 <p align="center">
-  <strong>Um emulador Sega 8-bit construído em Rust.</strong><br>
-  Precisão temporal, arquitetura modular e uma experiência desktop moderna.
+  <strong>Emulação Sega 8-bit em Rust — SMS, SG-1000 e plataformas regionais.</strong><br>
+  Precisão temporal, arquitetura modular e experiência desktop nativa.
 </p>
 
 <p align="center">
-  <a href="https://github.com/leonardo201800478/SUN/releases"><img src="https://img.shields.io/badge/version-0.2.0--beta-blue" alt="SUN 0.2.0 Beta"></a>
+  <a href="https://github.com/leonardo201800478/SUN/releases"><img src="https://img.shields.io/badge/version-0.3.0--beta.1-blue" alt="SUN 0.3.0 Beta 1"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/backend-Rust-orange?logo=rust" alt="Backend Rust"></a>
   <a href="https://github.com/leonardo201800478/SUN/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-SUN--CNR%201.0-lightgrey" alt="Licença SUN-CNR 1.0"></a>
   <a href="https://github.com/leonardo201800478/SUN/releases"><img src="https://img.shields.io/badge/status-public%20beta-yellow" alt="Public beta"></a>
 </p>
 
-**SUN** (*Strife Uranus Neptune*) é um projeto independente de emulação da família Sega 8-bit. A versão **0.2.0 Beta** marca a primeira distribuição pública da nova geração do emulador: um backend em Rust, um runtime SMS integrado e uma interface desktop nativa.
+**SUN** (*Strife Uranus Neptune*) é um projeto independente de emulação da família Sega 8-bit. A linha V2 utiliza um backend modular em Rust, execução temporal coordenada pelo CHRONOS e uma aplicação desktop nativa.
 
-> **Estado do projeto:** software beta em desenvolvimento ativo. Recursos, compatibilidade e comportamento podem mudar entre versões. A compatibilidade não é universal e ainda existem limites de hardware, perfis e jogos em validação.
+> **Estado do projeto:** versão beta em desenvolvimento ativo. A versão 0.3.0 amplia o escopo executável para SG-1000 e SMS, incluindo SMS1, SMS2 e variantes regionais coreanas. A compatibilidade de catálogo continua sendo validada por jogo, perfil, mapper e revisão; não há promessa de compatibilidade universal.
 
 <p align="center">
   <a href="https://github.com/leonardo201800478/SUN/releases">Baixar versões</a> ·
@@ -24,78 +24,98 @@
 
 ---
 
-## Visão geral
+## Plataformas
 
-O SUN V2 está sendo desenvolvido com foco inicial no **Sega Master System**. A arquitetura separa a emulação do hardware da interface gráfica: CPU, memória, barramentos, VDP, áudio e tempo virtual são responsabilidade do backend Rust; a aplicação desktop cuida de entrada, configuração e apresentação.
+### Sega Master System — SMS1 e SMS2
 
-### Destaques da versão 0.2.0 Beta
+- Perfis SMS1/SMS2 e variantes regionais integrados ao fluxo desktop.
+- Caminhos VDP para os modelos suportados, incluindo modos de 192, 224 e 240 linhas conforme o perfil.
+- BIOS/firmware, boot por firmware e caminhos de compatibilidade sem BIOS conforme a política do perfil.
+- Mappers Sega Standard, Sega Extended, Codemasters, Korean, MSX/Zemina, Nemesis, Janggun, 4PAK e famílias multicart coreanas.
+- PSG SN76489, pipeline de áudio e integração FM YM2413 conforme a configuração e o perfil admitido.
 
-- **Emulação SMS:** runtime integrado com seleção de perfis de sistema/região, boot por firmware e suporte a diferentes famílias de mapper.
-- **CPU Z80:** execução integrada ao scheduler temporal, com caminhos especializados e preservação dos contratos de barramento.
-- **Vídeo:** modos de apresentação e shaders em duas etapas, com opções NTSC e CRT, controles de imagem e ajuste de HDR.
-- **Renderização:** seleção de backend gráfico Vulkan, Direct3D 12 ou OpenGL, conforme suporte do ambiente.
-- **Áudio:** PSG SN76489 e integração do sintetizador FM YM2413, com modos de operação e controles de processamento.
-- **Controles:** teclado e gamepads, com configuração de comandos e combinações de teclas.
+### Samsung Gam*Boy — variante coreana da família SMS
+
+O Gam*Boy coreano é tratado como uma plataforma regional/variante da família Master System, não como Nintendo Game Boy nem como um core independente de 8-bit.
+
+O trabalho de compatibilidade de cartuchos coreanos inclui:
+- mapper Korean convencional com seleção de banco;
+- famílias MSX/Zemina, Nemesis e Janggun;
+- **11 variantes de Korean multi-cartridge**, com regras de paginação e registradores próprias;
+- identificação por catálogo CRC-32 e heurísticas de software documentadas, sem confundir classificação de ROM com identidade física da placa.
+
+A existência de um mapper ou de uma entrada de catálogo não certifica automaticamente todos os dumps, revisões ou jogos coreanos. Consulte a documentação de memória e a matriz de compatibilidade.
+
+### Sega SG-1000
+
+- Máquina dedicada `sun-sg1000-machine`, integrada ao workspace e ao desktop.
+- Z80 compartilhado, CHRONOS, memória/mapper SG-1000, VDP TMS9918A e PSG SN76489.
+- Padrões de vídeo NTSC 60 Hz e PAL 50 Hz.
+- Carregamento de ROM e suporte a arquivos ZIP no desktop.
+- Sessão com snapshots, apresentação de frames, entrada e pipeline PSG.
+
+### Próxima plataforma: Game Gear
+
+O desenvolvimento do **Game Gear** começa na sequência da versão 0.3.0. Será tratado como sistema próprio, com contratos separados para VDP/LCD, CRAM, áudio estéreo, portas, memória, cartuchos, snapshots e entrada. Não será implementado como simples redução de resolução do SMS.
+
+---
+
+## Recursos da aplicação
+
+- **CPU Z80:** execução integrada ao scheduler temporal, com caminhos especializados.
+- **Vídeo:** seleção de backend gráfico Vulkan, Direct3D 12 ou OpenGL. Antes de iniciar, o SUN consulta a disponibilidade da API no ambiente e considera apenas backends suportados; shaders NTSC/CRT em duas etapas, controles de imagem e HDR.
+- **Áudio:** opções de som e processamento DSP variam conforme os recursos de cada sistema; PSG SN76489, YM2413 nos perfis SMS compatíveis e saída host.
+- **Controles:** teclado e gamepads, com configuração de comandos e atalhos.
 - **Recursos de sessão:** save states, avanço rápido, rewind e run-ahead.
-- **RetroAchievements:** integração com conquistas e acompanhamento de progresso.
-- **SRAM:** persistência de memória de cartucho para identidades de software suportadas.
-- **Experiência desktop:** interface Slint, lista de ROMs recentes, diretórios configuráveis e preferências persistentes.
+- **RetroAchievements:** integração com conquistas e HUD. O SUN bloqueia Save State, avanço rápido e rewind no modo Hardcore. **Pendente:** cadastrar o User-Agent do SUN com RAdmin e, separadamente, solicitar aprovação Hardcore. Observação: pelas regras oficiais, criar Save States e usar fast-forward são permitidos; carregar Save States e usar rewind são proibidos. O bloqueio de fast-forward é uma restrição adicional do SUN.
+- **SRAM:** persistência de memória de cartucho para identidades e mappers admitidos.
+- **Menus por máquina:** opções e organização da interface são adaptadas ao sistema em execução, evitando expor configurações que não pertencem àquela máquina.
+- **HUD em jogo:** exibição de FPS e notificações/estado de conquistas RetroAchievements, integrada à apresentação do jogo.
+- **Experiência desktop:** interface Slint, ROMs recentes, diretórios configuráveis e preferências persistentes.
+- **ROMs compactadas:** carregamento de ROM em ZIP no fluxo desktop.
 
-Os itens acima descrevem funcionalidades integradas ao projeto; isso não significa que todos os jogos, perfis de hardware ou dispositivos tenham validação completa.
-
-## Capturas de tela
-
-As imagens da interface serão adicionadas aqui nas próximas atualizações. Enquanto isso, veja o histórico de versões e as alterações recentes:
-
-- [Releases](https://github.com/leonardo201800478/SUN/releases)
-- [Histórico de alterações](https://github.com/leonardo201800478/SUN/commits/main)
-
-## Sistemas e compatibilidade
-
-O foco de desenvolvimento e validação desta versão é o **Sega Master System**. O projeto inclui caminhos para SMS1/SMS2, perfis NTSC/PAL/PAL-M, firmware e diferentes mappers, mas a seleção de um perfil não deve ser interpretada como certificação de compatibilidade integral daquele modelo ou região.
-
-Algumas operações e combinações ainda podem permanecer bloqueadas quando não há contrato ou evidência suficiente. A compatibilidade deve ser avaliada por jogo, revisão, mapper, firmware e perfil utilizado.
-
-### Limites conhecidos
-
-- A versão é beta: podem ocorrer falhas, incompatibilidades e regressões.
-- A cobertura do Z80 continua em evolução; não há alegação de certificação integral por suites externas.
-- A compatibilidade de gameplay ainda não cobre todo o catálogo do Master System.
-- A validação de perfis SMS2 e regionais, incluindo isolamento de contexto de I/O e clocks, continua sendo uma frente técnica importante.
-- O suporte a recursos como SRAM depende da identidade de software e do perfil admitidos.
-- Não distribua ROMs, BIOS ou firmware protegidos junto com o SUN. O usuário deve obter e utilizar seus próprios arquivos de forma legal.
+Recursos integrados não significam que toda combinação de jogo, firmware, mapper, região ou dispositivo tenha sido validada.
 
 ## Arquitetura
 
 | Camada | Tecnologia / responsabilidade |
 |---|---|
 | Backend | Rust, workspace modular |
-| CPU | Z80 |
+| CPU | Z80 compartilhado |
 | Tempo virtual | CHRONOS — autoridade temporal única |
-| Vídeo | VDP SMS, renderização e publicação de frames |
-| Áudio | PSG SN76489, YM2413, DSP e saída host |
+| SMS | Máquina, memória/mappers, VDP, PSG e runtime |
+| SG-1000 | Máquina dedicada, TMS9918A e PSG |
+| Áudio | PSG SN76489, YM2413 por perfil, DSP e saída host |
 | Interface | Slint |
 | Renderização host | WGPU e backends gráficos disponíveis |
-| Entrada | Teclado e SDL3/gamepads |
+| Entrada | Teclado e gamepads |
 | Conquistas | Integração RetroAchievements |
 
 ### Princípios técnicos
 
 - Execução temporal serial e determinística, centralizada no CHRONOS.
-- A interface não emula hardware nem avança ciclos.
+- Hardware, CPU, memória, barramento, mapper, vídeo, áudio, IRQ, snapshots e replay pertencem ao backend Rust.
+- A GUI cuida de interface, entrada, apresentação e integração com o sistema operacional; não emula hardware nem avança ciclos.
 - Sem JIT, frame skipping ou atalhos que alterem artificialmente o tempo do hardware.
 - Operações sem contrato ou evidência suficiente permanecem bloqueadas (*fail-closed*).
-- A pasta `legacy/v1/` é somente referência histórica; não faz parte do workspace V2.
+- `legacy/v1/` é somente referência histórica; não faz parte do workspace V2.
+
+## Compatibilidade e limites
+
+O SUN V2 oferece suporte de runtime às plataformas descritas acima, mas a compatibilidade de software é uma propriedade verificável por cenário. O resultado pode variar com:
+- sistema e perfil regional;
+- revisão de hardware/VDP representada pelo perfil;
+- mapper e variante de multicart;
+- identidade e presença de BIOS/firmware;
+- revisão/hash da ROM e comportamento específico do jogo.
+
+A cobertura do Z80, os diferenciais de hardware e a compatibilidade de gameplay continuam em evolução. Um teste sintético, um boot bem-sucedido ou a detecção de um mapper não equivalem à validação integral de um jogo. A matriz de compatibilidade registra os resultados reproduzíveis e seus limites.
 
 ## Download e instalação
 
-Acesse a página de versões para consultar os pacotes publicados:
+Acesse [as versões publicadas no GitHub](https://github.com/leonardo201800478/SUN/releases) e leia as notas da versão antes de executar. A versão beta pode apresentar falhas e regressões; mantenha cópias de segurança dos saves e das configurações.
 
-**[Abrir downloads do SUN no GitHub](https://github.com/leonardo201800478/SUN/releases)**
-
-Escolha o pacote compatível com seu sistema operacional e leia as notas da versão antes de executar. Como esta é uma versão beta, recomenda-se manter cópias de segurança dos arquivos de save e das configurações importantes.
-
-ROMs, BIOS e firmware não são fornecidos pelo repositório.
+ROMs, BIOS e firmware protegidos não são fornecidos pelo repositório. Utilize apenas arquivos obtidos legalmente.
 
 ## Compilar a partir do código-fonte
 
@@ -123,35 +143,29 @@ cargo build --release --workspace --locked
 git diff --check
 ```
 
-A compilação local pode exigir ferramentas e bibliotecas nativas adicionais conforme o sistema operacional e o backend gráfico selecionado.
-
 ## Documentação
 
-A documentação técnica é extensa e organizada por domínio. Estes são os principais pontos de entrada:
-
 - [Instruções do projeto](PROJECT_INSTRUCTIONS.md) — arquitetura, regras permanentes e governança.
-- [Roadmap](ROADMAP.md) — prioridades e etapas de desenvolvimento.
-- [Estado operacional](OPERATIONAL_STATE_20261230.md) — snapshot técnico e limites conhecidos.
-- [Índice da documentação](docs/PROJECT_DOCUMENTATION_INDEX.md) — hierarquia e catálogo dos documentos.
-- [Documentação desktop](docs/desktop/) — interface, preferências e integração host.
-- [ADRs e decisões](docs/decisions/) — decisões arquiteturais registradas.
-- [Testes e verificação](verification/) — harnesses, fixtures e evidências técnicas.
+- [Roadmap](ROADMAP.md) — prioridades e etapas, incluindo Game Gear.
+- [Estado operacional](OPERATIONAL_STATE_20261231.md) — baseline da versão 0.3.0.
+- [Índice documental](docs/PROJECT_DOCUMENTATION_INDEX.md) — hierarquia e catálogo.
+- [Arquitetura regional e plataforma coreana](docs/architecture/SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md).
+- [Memória e mappers SMS](crates/sms-memory/README.md).
+- [Matriz de compatibilidade](docs/testing/GAME_COMPATIBILITY_MATRIX.md).
+- [ADRs e decisões](docs/decisions/) e [verificação](verification/).
 
 ## Reportar bugs e contribuir
 
-Encontrou um problema? Abra uma [issue](https://github.com/leonardo201800478/SUN/issues) e inclua, sempre que possível:
-
+Abra uma [issue](https://github.com/leonardo201800478/SUN/issues) e informe, sempre que possível:
 1. Versão do SUN e sistema operacional.
-2. Modelo/região selecionado e configuração de vídeo/áudio.
+2. Sistema, modelo/região, mapper e configuração de vídeo/áudio.
 3. Nome e revisão do jogo — não anexe ROMs ou BIOS.
 4. Passos para reproduzir o problema.
-5. Logs, capturas de tela e comportamento esperado versus observado.
-
-Contribuições devem respeitar os contratos de arquitetura e a governança documentados no repositório. Consulte as instruções do projeto antes de propor alterações.
+5. Logs, capturas e comportamento esperado versus observado.
 
 ## Licença
 
-O projeto utiliza a licença **SUN-CNR 1.0**. Leia o arquivo [LICENSE](LICENSE) antes de copiar, modificar ou redistribuir o software.
+O projeto utiliza a licença **SUN-CNR 1.0**. Leia [LICENSE](LICENSE) antes de copiar, modificar ou redistribuir o software.
 
 ---
 

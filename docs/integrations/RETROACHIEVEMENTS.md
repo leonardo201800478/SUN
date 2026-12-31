@@ -1,8 +1,32 @@
 # RetroAchievements — integração transversal no SUN V2
 
-**Status:** requisito de produto aceito para planejamento; arquitetura detalhada e implementação funcional pendentes.
+**Status atualizado em 31/12/2026:** integração RetroAchievements presente no produto, com HUD de conquistas e modo Hardcore que desabilita Save State, avanço rápido e rewind. O SUN ainda precisa ser reconhecido/cadastrado como emulador pelo serviço; atualmente pode aparecer como emulador desconhecido ao ativar Hardcore. As seções históricas abaixo descrevem requisitos de arquitetura e validação e não devem ser interpretadas como prova de que todas as capacidades listadas estão pendentes.
 **Rastreabilidade:** [Issue #1619](https://github.com/leonardo201800478/SUN/issues/1619).
 **Escopo inicial:** Sega Master System; generalização para todas as máquinas Sega suportadas.
+
+## Estado de implementação conhecido — 31/12/2026
+
+**FACT — informado pelo responsável do projeto:**
+- O SUN já oferece suporte RetroAchievements e exibe informações/conquistas no HUD.
+- O HUD do SUN também apresenta FPS.
+- O modo Hardcore já desabilita Save State, avanço rápido e rewind.
+- A pendência operacional conhecida é o reconhecimento do SUN pelo serviço como emulador: com Hardcore ativo, o serviço informa emulador desconhecido.
+
+**PENDENTE DE VALIDAÇÃO/CONFIGURAÇÃO:**
+- Cadastrar o User-Agent exato do SUN junto ao RetroAchievements para remover o estado de cliente desconhecido em Casual.
+- Solicitar a verificação Hardcore separadamente, quando os requisitos oficiais forem atendidos.
+- Confirmar com o serviço a elegibilidade Hardcore após o processo de reconhecimento.
+- Validar por testes que as restrições ocorrem no backend, e não apenas por ocultação de opções na interface.
+
+**Procedimento oficial publicado pelo RetroAchievements (consultado em 31/12/2026):**
+1. Definir um User-Agent único e estável para o SUN, no formato `EmulatorName/vX.Y.Z (OSName version)`; se houver múltiplos cores, acrescentar o nome/versão do core conforme a convenção oficial. Enviar exatamente o mesmo cabeçalho em todas as requisições Connect API da sessão.
+2. Para reconhecimento Casual e remoção do aviso “Unknown Emulator”, enviar mensagem privada no site para **RAdmin**, contendo a string User-Agent exata e, opcionalmente, link do repositório/projeto.
+3. A aprovação Hardcore é outro processo: o emulador (ou fork) deve estar publicamente disponível há pelo menos seis meses, cumprir os requisitos de conformidade e não incorrer nos critérios de reprovação automática. A solicitação é enviada por mensagem privada a **RAdmin**, não por issue ou canal Discord.
+4. A solicitação Hardcore deve incluir links do site/repositório/download público, comprovação da data de disponibilidade pública, consoles/cores suportados, User-Agent exato, versão mínima compatível com Hardcore e informações adicionais exigidas pela política (incluindo histórico de User-Agent, quando aplicável).
+
+**Nuance das regras oficiais:** Save States podem ser criados em Hardcore para depuração, mas não podem ser carregados. Rewind, slowdown e frame advance são proibidos; fast-forward é explicitamente permitido. Se o SUN também bloquear fast-forward, isso é uma política local mais restritiva, não uma exigência do RetroAchievements. A implementação deve distinguir “não permitido pela regra oficial” de “desabilitado voluntariamente pelo SUN”.
+
+A existência da integração e do HUD não implica que o cadastro do cliente ou a aprovação oficial Hardcore já estejam concluídos. Fontes normativas: [Hardcore Compliance Requirements](https://docs.retroachievements.org/general/hardcore-compliance-requirements.html) e [Recomps & Decomps — User-Agent registration](https://docs.retroachievements.org/general/recomps-and-decomps.html).
 
 ## 1. Decisão de produto
 

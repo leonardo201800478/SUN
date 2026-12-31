@@ -1,22 +1,24 @@
-## Estado documental vigente — 30/12/2026
+## Estado documental vigente — 31/12/2026
 
-**Fonte operacional canônica:** [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md).
+**Fonte operacional canônica:** [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
+**Índice documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
+**Baseline:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c` (PR #2257; SUN 0.3.0-beta.1).
 
-**Índice e hierarquia documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
-
-- **Baseline de código do estado abaixo:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244); a PR documental #2245 foi integrada por squash em `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`, sem código de produção.
-- **Integração de plataforma SMS:** PR #2243 MERGED — opções de perfil SMS1/SMS2/região, boot por BIOS/BIOS-only, mappers e caminhos VDP 192/224/240. Auditoria de 30/12 encontrou contexto/modelo SMS1 hardcoded para todos os perfis; isolamento de I/O SMS2/regional e clock por perfil não estão validados. Zoom horizontal permanece bloqueado.
-- **Áudio/DSP:** PR #2244 MERGED — otimizações do caminho PSG/DSP e controles de DSP na GUI. O processamento permanece downstream dos snapshots PSG confirmados por CHRONOS; não altera o tempo virtual.
-- **Compatibilidade de software:** PR #2240 MERGED — probe de gameplay 2048-SMS aceito em CI e correções de compatibilidade SMS1. Isso não equivale a compatibilidade ampla de catálogo.
-- **Z80:** F1 é uma fatia executável limitada concluída, não cobertura integral das sete spaces nem conclusão de E7/gameplay geral. F2 e cobertura ampliada permanecem trabalho separado.
-- **YM2413/FM:** a PR #2134 continua Draft e não integrada; o core isolado não constitui suporte FM no runtime. Não declarar FM funcional até existir integração autorizada com CHRONOS, I/O, mixer e GUI.
-- **Evidência:** distinguir FACT, OBSERVATION, HYPOTHESIS/INFERENCE e UNKNOWN. Checkpoints antigos abaixo são histórico e não substituem o estado canônico acima.
+- **Plataformas integradas:** SG-1000 com máquina dedicada; SMS1/SMS2 e perfis regionais; Samsung Gam*Boy documentado como variante coreana da família SMS.
+- **Mappers coreanos:** Korean mapper convencional, famílias MSX/Zemina/Nemesis/Janggun e 11 variantes de Korean multi-cartridge. Não confundir classificação CRC32 de software com identidade física da placa.
+- **Game Gear:** próxima fase autorizada, com início imediato após a baseline 0.3.0; arquitetura e perfil próprios, sem reutilizar o SMS como máquina GG.
+- **Áudio:** opções de som e DSP variam por máquina; PSG SN76489 nas plataformas compatíveis; YM2413 somente nos perfis SMS que o admitem, conforme contrato.
+- **Desktop:** menus/configurações adaptados a cada máquina; shaders e backends OpenGL/Vulkan/Direct3D 12, com verificação de disponibilidade da API antes da inicialização.
+- **HUD:** FPS e informações de conquistas RetroAchievements. O SUN bloqueia Save State, avanço rápido e rewind em Hardcore; bloquear fast-forward é uma política local mais restritiva que a regra oficial. O User-Agent ainda precisa ser reconhecido por RAdmin, e a aprovação Hardcore é uma etapa separada.
+- **Z80/CHRONOS:** manter os gates e limitações de cobertura documentados; F1 limitada não equivale à cobertura total do Z80.
+- **Compatibilidade:** distinguir runtime integrado, testes automatizados, observação manual e validação de gameplay por ROM/perfil.
+- **Histórico:** os checkpoints abaixo preservam proveniência; não os utilizar como status atual quando divergirem do estado operacional de 31/12.
 
 ---
 
 ## Arquivo de checkpoints históricos
 
-As seções operacionais datadas abaixo são registros imutáveis de estados anteriores, SHAs e validações. Não substituem as instruções permanentes nem o checkpoint corrente OPERATIONAL_STATE_20261230.md.
+As seções operacionais datadas abaixo são registros imutáveis de estados anteriores, SHAs e validações. Não substituem as instruções permanentes nem o checkpoint corrente OPERATIONAL_STATE_20261231.md.
 
 ## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
 

@@ -1,6 +1,6 @@
 # Índice e governança da documentação SUN V2
 
-**Atualizado em:** 30/12/2026
+**Atualizado em:** 31/12/2026
 **Workspace ativo:** raiz do repositório
 **Legado:** `legacy/v1/` — somente histórico/referência; não é documentação normativa da V2.
 
@@ -10,7 +10,7 @@ Em caso de divergência, aplicar esta ordem:
 
 1. **ADRs aceitas** e contratos normativos de hardware/tempo/segurança para decisões arquiteturais.
 2. **`PROJECT_INSTRUCTIONS.md`** para regras permanentes de execução, arquitetura e governança.
-3. **`OPERATIONAL_STATE_20261230.md`** para o estado de código confirmado na baseline `08183570a31a9e1313272566b73561b952dc3096`; a atualização documental foi integrada na main por PR #2245, merge SHA `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`.
+3. **`OPERATIONAL_STATE_20261231.md`** para o estado de código confirmado na baseline `4d4b8d6dd92c8f1a57b990bc081f2092822b887c` (PR #2257; SUN 0.3.0-beta.1).
 4. **`ROADMAP.md`** para prioridades e sequência futura.
 5. **`README.md`** para apresentação e navegação do projeto.
 6. Documentos de subsistema, testes, auditorias e sprints para evidências específicas.
@@ -25,18 +25,20 @@ Este índice não revoga contratos técnicos. Um resumo operacional não pode al
 | `README.md` | Visão geral, estado resumido e navegação | Atualizar quando houver mudança integrada de produto/arquitetura |
 | `PROJECT_INSTRUCTIONS.md` | Instruções permanentes e gates | Alterar somente quando decisão permanente mudar; evitar copiar histórico operacional para o topo |
 | `ROADMAP.md` | Prioridades, sequência e critérios de conclusão | Atualizar após mudança real de prioridade ou gate |
-| `OPERATIONAL_STATE_20261230.md` | Snapshot operacional corrente | Criar novo snapshot datado quando o estado confirmado mudar materialmente |
+| `OPERATIONAL_STATE_20261231.md` | Snapshot operacional corrente | Criar novo snapshot datado quando o estado confirmado mudar materialmente |
 | `AGENTS.md` | Regras locais para agentes e automação | Manter curto e consistente com as fontes acima |
 | `CONTRIBUTING.md` | Política de contribuição/licenciamento | Não misturar política legal com instruções técnicas |
 
 ## 3. Documentação técnica por domínio
 
 - `docs/desktop/`: configuração e integração host-side da GUI desktop, incluindo diretórios gerenciados.
-- `docs/architecture/`: arquitetura, identidade física, perfis de software, decisões de preservação e limites de hardware. O audit `SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md` registra o gap atual de identidade de contexto/clock entre perfis SMS.
+- `docs/architecture/`: arquitetura, identidade física, perfis de software, decisões de preservação e limites de hardware. Os documentos SMS regionais e coreanos descrevem perfis e mappers; a matriz de compatibilidade registra evidências por jogo. A auditoria `SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md` permanece evidência histórica e só deve ser tratada como gap atual após revalidação no código corrente.
 - `docs/adr/` e `docs/decisions/`: decisões aceitas e contratos globais.
 - `docs/temporal-core/`: CHRONOS, gates R0–R5, auditorias e evidências temporais.
 - `docs/z80/`: contrato Z80/CHRONOS, matrizes e acompanhamento de cobertura.
 - `docs/sms/`: SMS, memória, mapper, VDP, PSG, firmware e contratos específicos.
+- `crates/sg1000-machine/`: máquina, memória, VDP TMS9918A, PSG, snapshots e sessão SG-1000.
+- `crates/sms-memory/`: memória SMS, detecção de mapper, Korean multi-cart e SRAM.
 - `docs/audio/` e `docs/performance/`: política de áudio, pipeline, DSP e medições.
 - `docs/sprints/`: planos de execução temporários; status atual deve apontar para o checkpoint operacional vigente.
 - `docs/testing/` e `verification/`: estratégia, probes, fixtures e evidência reprodutível.
@@ -76,4 +78,4 @@ Antes de concluir uma PR documental:
 
 ## 7. Estado da documentação
 
-O checkpoint `OPERATIONAL_STATE_20261230.md` é a referência operacional corrente desta atualização. Os checkpoints anteriores e planos de sprint preservam contexto histórico; não devem ser usados isoladamente para inferir o estado atual da main.
+O checkpoint `OPERATIONAL_STATE_20261231.md` é a referência operacional corrente desta atualização. Os checkpoints anteriores e planos de sprint preservam contexto histórico; não devem ser usados isoladamente para inferir o estado atual da main.
