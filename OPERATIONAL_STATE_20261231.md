@@ -74,7 +74,7 @@ Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, 
 - Interface Diagnósticos: nível de monitoramento, diretório, abrir pasta, contagem e limpeza segura de logs do SUN.
 - A telemetria não deve introduzir I/O síncrono, bloqueio de CHRONOS/Z80 ou log por instrução. Overhead e comportamento sob encerramento abrupto continuam sujeitos a validação operacional.
 
-## 5. Recursos desktop e RetroAchievements — estado informado em 31/12/2026
+## 6. Recursos desktop e RetroAchievements — estado informado em 31/12/2026
 
 **FACT — estado de produto informado pelo responsável:**
 - Os menus e as opções de configuração são separados/adaptados por máquina; cada sistema apresenta controles pertinentes às suas capacidades.
@@ -87,7 +87,7 @@ Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, 
 
 **Limite de evidência:** este registro documenta o estado informado do produto; não substitui testes por backend/API, por sistema, nem validação oficial de Hardcore.
 
-## 6. Invariantes arquiteturais
+## 7. Invariantes arquiteturais
 
 1. CHRONOS é a única autoridade temporal virtual; execução serial e determinística.
 2. CPU, memória, barramento, mapper, VDP, PSG/FM, IRQ, snapshots, replay e tempo virtual pertencem ao backend Rust.
@@ -98,7 +98,7 @@ Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, 
 7. `legacy/v1/` é referência histórica, não dependência de produção.
 8. Não versionar ROMs, BIOS ou dumps protegidos.
 
-## 7. Gates e linguagem de estado
+## 8. Gates e linguagem de estado
 
 - Validar cada PR no SHA exato; distinguir PASS, FAIL, BLOCKED, NOT RUN e SKIPPED. SKIPPED nunca é PASS.
 - Não transferir sucesso de um SHA anterior para um HEAD novo.
@@ -107,7 +107,7 @@ Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, 
 - E8/ZEXDOC/ZEXALL permanecem sujeitos aos pré-requisitos de E7 e ao uso de ROMs locais autorizadas. PR #2050 permanece HOLD conforme a governança vigente.
 - UNKNOWN permanece UNKNOWN até evidência aceita.
 
-## 8. Fontes canônicas
+## 9. Fontes canônicas
 
 - `README.md`: apresentação do produto.
 - `PROJECT_INSTRUCTIONS.md`: regras permanentes.
