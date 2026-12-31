@@ -26,7 +26,7 @@ use std::{
 use audio_output::{PcmSinkStats, SmsAudioCounters};
 use backend::{
     BackendCapabilities, EmulationEnhancementsConfig, SmsDesktopBootMode, SmsDesktopWorker,
-    WorkerStatus, resolve_desktop_profile,
+    WorkerStatus, is_europe_pal_rom_name, resolve_desktop_profile_for_media,
 };
 use commands::CommandId;
 use firmware_manager::{
@@ -1018,7 +1018,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             );
                             return;
                         };
-                        let sg_standard = if command_preferences.borrow().firmware_region == "europe" {
+                        let sg_file_name = sg_media
+                            .source()
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("");
+                        let sg_standard = if command_preferences.borrow().firmware_region == "europe"
+                            || is_europe_pal_rom_name(sg_file_name)
+                        {
                             sun_sg1000_machine::Sg1000VideoStandard::Pal50
                         } else {
                             sun_sg1000_machine::Sg1000VideoStandard::Ntsc60
@@ -1090,9 +1097,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     let active_profile = {
                         let prefs = command_preferences.borrow();
-                        resolve_desktop_profile(
+                        resolve_desktop_profile_for_media(
                             prefs.firmware_console.as_str(),
                             prefs.firmware_region.as_str(),
+                            media.as_ref(),
                         )
                     };
                     let boot_mode = {

@@ -290,6 +290,77 @@ pub struct SmsDesktopWorker {
     stop_requested: Arc<AtomicBool>,
 }
 
+/// Inspect parenthesized/bracketed territory tags in a ROM filename to detect
+/// strictly European/PAL-50Hz releases (including `(Europe)`, `(Europe, Brazil)`,
+/// `(Australia)`, `(UK)`, `(France)`, `(Germany)`, `(Spain)`, `(Italy)`, `(PAL)`, `(E)`).
+///
+/// Multi-region NTSC+PAL titles such as `(USA, Europe)` or `(World)` return `false`
+/// so they remain 60 Hz NTSC in Auto mode unless the user explicitly selects Europe.
+pub fn is_europe_pal_rom_name(name: &str) -> bool {
+    let mut has_pal_region = false;
+    let mut has_ntsc_region = false;
+    for group in name.split(['(', '[']).skip(1) {
+        let Some(content) = group.split([')', ']']).next() else {
+            continue;
+        };
+        for token in content.split(',') {
+            let t = token.trim().to_ascii_lowercase();
+            match t.as_str() {
+                "europe" | "australia" | "uk" | "france" | "germany" | "spain" | "italy"
+                | "netherlands" | "sweden" | "pal" | "50hz" | "e" => {
+                    has_pal_region = true;
+                }
+                "usa" | "world" | "japan" | "ntsc" | "60hz" | "u" | "w" | "j" => {
+                    has_ntsc_region = true;
+                }
+                _ => {}
+            }
+        }
+    }
+    has_pal_region && !has_ntsc_region
+}
+
+fn detect_auto_rom_region(media: &SmsRuntimeMedia) -> Option<&'static str> {
+    let file_name = media
+        .source()
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("");
+    if is_europe_pal_rom_name(file_name) {
+        return Some("europe");
+    }
+    let mut has_japan = false;
+    let mut has_brazil = false;
+    let mut has_export = false;
+    for group in file_name.split(['(', '[']).skip(1) {
+        let Some(content) = group.split([')', ']']).next() else {
+            continue;
+        };
+        for token in content.split(',') {
+            let t = token.trim().to_ascii_lowercase();
+            match t.as_str() {
+                "japan" | "j" => has_japan = true,
+                "brazil" | "br" => has_brazil = true,
+                "usa" | "world" | "europe" | "u" | "w" | "e" => has_export = true,
+                _ => {}
+            }
+        }
+    }
+    if has_japan && !has_export {
+        return Some("japan");
+    }
+    if has_brazil && !has_export {
+        return Some("brazil");
+    }
+    if let Some(header) = media.header()
+        && let Some(&region_and_size) = media.rom_bytes().get(header.offset() + 15)
+        && (region_and_size >> 4) == 0x3
+    {
+        return Some("japan");
+    }
+    None
+}
+
 /// Resolve the active desktop console + region selection into its SMS software profile.
 pub fn resolve_desktop_profile(console: &str, region: &str) -> SmsSoftwareProfile {
     match (console, region) {
@@ -302,6 +373,34 @@ pub fn resolve_desktop_profile(console: &str, region: &str) -> SmsSoftwareProfil
         ("sms2" | "samsung", _) => SMS2_NTSC_EXPORT,
         _ => SMS1_NTSC_JAPAN,
     }
+}
+
+/// Resolve the active SMS software profile considering the loaded ROM.
+///
+/// European PAL-only ROMs always execute in PAL 50 Hz (`SMS1_PAL_EUROPE` /
+/// `SMS2_PAL_EUROPE`) so 50 Hz-only timing/raster titles never glitch in NTSC 60 Hz.
+/// In `"auto"` mode, Japanese and Brazilian ROMs also select their matching profile.
+pub fn resolve_desktop_profile_for_media(
+    console: &str,
+    region: &str,
+    media: Option<&SmsRuntimeMedia>,
+) -> SmsSoftwareProfile {
+    if let Some(rom) = media {
+        let file_name = rom
+            .source()
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("");
+        if is_europe_pal_rom_name(file_name) {
+            return resolve_desktop_profile(console, "europe");
+        }
+        if region == "auto"
+            && let Some(detected) = detect_auto_rom_region(rom)
+        {
+            return resolve_desktop_profile(console, detected);
+        }
+    }
+    resolve_desktop_profile(console, region)
 }
 
 impl SmsDesktopWorker {
@@ -2369,5 +2468,61 @@ mod tests {
         assert!(!diag.error_kind.contains("WaitObservationMissing"));
         assert_eq!(diag.pc, Some(0x0002));
         assert_eq!(diag.port, Some(0x007F));
+    }
+
+    #[test]
+    fn europe_pal_roms_always_resolve_to_pal_50hz_profile() {
+        use super::{
+            SMS1_NTSC_EXPORT, SMS1_NTSC_JAPAN, SMS1_PAL_EUROPE, SMS2_PAL_EUROPE, SmsRuntimeMedia,
+            resolve_desktop_profile_for_media,
+        };
+        let rom_bytes = vec![0x00u8; 0x8000];
+        let euro = SmsRuntimeMedia::from_bytes(
+            "Cosmic Spacehead (Europe) (En,Fr,De,Es).sms",
+            rom_bytes.clone(),
+        )
+        .unwrap();
+        let euro_br = SmsRuntimeMedia::from_bytes(
+            "Sonic the Hedgehog 2 (Europe, Brazil).sms",
+            rom_bytes.clone(),
+        )
+        .unwrap();
+        let usa_euro = SmsRuntimeMedia::from_bytes(
+            "Alex Kidd in Miracle World (USA, Europe, Brazil).sms",
+            rom_bytes.clone(),
+        )
+        .unwrap();
+        let japan = SmsRuntimeMedia::from_bytes("Kenseiden (Japan).sms", rom_bytes).unwrap();
+
+        for region in ["auto", "usa", "japan", "brazil", "europe"] {
+            assert_eq!(
+                resolve_desktop_profile_for_media("sms1", region, Some(&euro)),
+                SMS1_PAL_EUROPE
+            );
+            assert_eq!(
+                resolve_desktop_profile_for_media("sms2", region, Some(&euro)),
+                SMS2_PAL_EUROPE
+            );
+            assert_eq!(
+                resolve_desktop_profile_for_media("sms1", region, Some(&euro_br)),
+                SMS1_PAL_EUROPE
+            );
+        }
+
+        // Multi-region NTSC+PAL titles remain 60 Hz in Auto, but honor explicit Europe.
+        assert_eq!(
+            resolve_desktop_profile_for_media("sms1", "auto", Some(&usa_euro)),
+            SMS1_NTSC_EXPORT
+        );
+        assert_eq!(
+            resolve_desktop_profile_for_media("sms1", "europe", Some(&usa_euro)),
+            SMS1_PAL_EUROPE
+        );
+
+        // Japan-only titles auto-select SMS1 NTSC Japan.
+        assert_eq!(
+            resolve_desktop_profile_for_media("sms1", "auto", Some(&japan)),
+            SMS1_NTSC_JAPAN
+        );
     }
 }
