@@ -3,7 +3,7 @@ use std::{fs, io::Read, path::Path};
 use flate2::read::DeflateDecoder;
 use sun_sms_runtime::{SmsRuntimeMedia, SmsRuntimeMediaError};
 
-const SUPPORTED_ROM_EXTENSIONS: [&str; 4] = ["sms", "sg", "sc", "bin"];
+const SUPPORTED_ROM_EXTENSIONS: [&str; 5] = ["sms", "gg", "sg", "sc", "bin"];
 
 #[derive(Debug)]
 pub enum MediaError {
@@ -16,7 +16,7 @@ impl std::fmt::Display for MediaError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnsupportedExtension => formatter
-                .write_str("Formato não suportado. Selecione .sms, .sg, .sc, .bin ou .zip."),
+                .write_str("Formato não suportado. Selecione .sms, .gg, .sg, .sc, .bin ou .zip."),
             Self::ZipError(msg) => write!(formatter, "Erro ao abrir arquivo .zip: {msg}"),
             Self::Runtime(error) => write!(formatter, "{error}"),
         }

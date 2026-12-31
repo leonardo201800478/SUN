@@ -20,6 +20,10 @@ pub const SMS_FRAME_WIDTH: usize = 256;
 pub const SMS_FRAME_HEIGHT: usize = 192;
 /// Width after cropping the eight-pixel left column.
 pub const SMS_CROPPED_FRAME_WIDTH: usize = SMS_FRAME_WIDTH - 8;
+/// Game Gear native LCD frame width (central 160 px window of Mode 4).
+pub const GG_FRAME_WIDTH: usize = 160;
+/// Game Gear native LCD frame height (central 144 lines of Mode 4).
+pub const GG_FRAME_HEIGHT: usize = 144;
 
 /// A packed RGBA8 view borrowing the caller-owned scratch buffer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,14 +78,17 @@ pub fn pack_sms_frame_rgba8_into<'a>(
 ) -> Result<SmsRgba8Frame<'a>, SmsFramePackError> {
     let scanlines = frame.scanlines();
     let height = scanlines.len();
-    if !matches!(height, 192 | 224 | 240) {
+    if !matches!(height, 144 | 192 | 224 | 240) {
         return Err(SmsFramePackError::InvalidFrameHeight {
             expected: SMS_FRAME_HEIGHT,
             actual: height,
         });
     }
 
-    let width = if crop_left_column {
+    let is_game_gear = height == GG_FRAME_HEIGHT;
+    let width = if is_game_gear {
+        GG_FRAME_WIDTH
+    } else if crop_left_column {
         SMS_CROPPED_FRAME_WIDTH
     } else {
         SMS_FRAME_WIDTH
@@ -96,7 +103,12 @@ pub fn pack_sms_frame_rgba8_into<'a>(
 
     let mut destination_offset = 0;
     for scanline in scanlines {
-        for pixel in sms_presentation_pixels(&scanline.pixels, crop_left_column) {
+        let pixels = if is_game_gear {
+            &scanline.pixels[..GG_FRAME_WIDTH]
+        } else {
+            sms_presentation_pixels(&scanline.pixels, crop_left_column)
+        };
+        for pixel in pixels {
             write_rgba8_pixel(
                 &mut output[destination_offset..destination_offset + 4],
                 pixel.red,

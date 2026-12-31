@@ -7,6 +7,11 @@ pub enum CommandId {
     CloseMenu,
     SelectSms1,
     SelectSg1000,
+    SelectGameGear,
+    SetGgRegion(String),
+    SetGgBiosEnabled(bool),
+    ChooseGgBiosFile,
+    ClearGgBiosFile,
     ChooseFirmwareDirectory,
     ChooseDirectory(String),
     ResetDirectory(String),
@@ -20,6 +25,7 @@ pub enum CommandId {
     SelectRendererOpenGl,
     Aspect4x3,
     AspectNative,
+    AspectReal,
     Aspect1x1,
     Aspect16x9,
     SetCropLeftColumn(bool),
@@ -92,18 +98,28 @@ impl CommandId {
         if let Some(key) = value.strip_prefix("directory.choose:") {
             return match key {
                 "bios" => Some(Self::ChooseFirmwareDirectory),
-                "roms" | "sg1000_roms" | "save_states" | "sram" | "controls" | "shaders" => {
-                    Some(Self::ChooseDirectory(key.to_owned()))
-                }
+                "roms" | "sg1000_roms" | "gg_roms" | "save_states" | "sram" | "controls"
+                | "shaders" => Some(Self::ChooseDirectory(key.to_owned())),
                 _ => None,
             };
         }
         if let Some(key) = value.strip_prefix("directory.reset:") {
             return matches!(
                 key,
-                "roms" | "sg1000_roms" | "bios" | "save_states" | "sram" | "controls" | "shaders"
+                "roms"
+                    | "sg1000_roms"
+                    | "gg_roms"
+                    | "bios"
+                    | "save_states"
+                    | "sram"
+                    | "controls"
+                    | "shaders"
             )
             .then(|| Self::ResetDirectory(key.to_owned()));
+        }
+        if let Some(region) = value.strip_prefix("gg.region:") {
+            return matches!(region, "export" | "japan")
+                .then(|| Self::SetGgRegion(region.to_owned()));
         }
         if let Some(region) = value.strip_prefix("firmware.region:") {
             let key = match region {
@@ -390,6 +406,11 @@ impl CommandId {
             "menu.close" => Self::CloseMenu,
             "system.sms1" => Self::SelectSms1,
             "system.sg1000" => Self::SelectSg1000,
+            "system.gamegear" => Self::SelectGameGear,
+            "gg.bios.on" => Self::SetGgBiosEnabled(true),
+            "gg.bios.off" => Self::SetGgBiosEnabled(false),
+            "gg.bios.choose" => Self::ChooseGgBiosFile,
+            "gg.bios.clear" => Self::ClearGgBiosFile,
             "firmware.directory.choose" => Self::ChooseFirmwareDirectory,
             "firmware.scan" => Self::ScanFirmware,
             "graphics.renderer.vulkan" => Self::SelectRendererVulkan,
@@ -397,6 +418,7 @@ impl CommandId {
             "graphics.renderer.opengl" => Self::SelectRendererOpenGl,
             "view.aspect.4:3" => Self::Aspect4x3,
             "view.aspect.native" => Self::AspectNative,
+            "view.aspect.real" => Self::AspectReal,
             "view.aspect.1:1" => Self::Aspect1x1,
             "view.aspect.16:9" => Self::Aspect16x9,
             "video.crop-left.on" => Self::SetCropLeftColumn(true),

@@ -2,6 +2,7 @@ export component VideoSurface inherits Rectangle {
     in property <image> frame-image;
     in property <bool> has-frame: false;
     in property <int> frame-source-height: 192;
+    in property <bool> is-pal-region: false;
     in property <string> aspect-ratio: "4:3";
     in property <bool> crop-left-column: false;
     in property <bool> integer-scale: false;
@@ -14,14 +15,26 @@ export component VideoSurface inherits Rectangle {
     in property <string> ra-hud-detail: "";
     in property <bool> ra-hud-is-achievement: false;
 
-    private property <length> source-width: root.crop-left-column ? 248px : 256px;
+    private property <bool> is-gg-frame: root.frame-source-height == 144;
+    private property <length> source-width: root.is-gg-frame ? 160px : (root.crop-left-column ? 248px : 256px);
     private property <length> source-height: root.frame-source-height > 0 ? root.frame-source-height * 1px : 192px;
+    // Pixel-perfect 1:1 square-pixel ratio (10:9 GG, 4:3 SMS 192p, 8:7 SMS 224p, 16:15 SMS 240p).
     private property <float> native-ratio: root.source-width / root.source-height;
+    // Real hardware Pixel Aspect Ratio (PAR) per system & video standard:
+    // - Game Gear LCD: 6:5 (1.20) -> 160*1.2/144 = 4:3
+    // - SMS / SG-1000 PAL 50 Hz (Europe): 2950000/2128137 (~1.3862)
+    // - SMS / SG-1000 NTSC 60 Hz (USA/Japan/Brazil): 8:7 (~1.142857)
+    private property <float> hardware-par: root.is-gg-frame
+        ? 1.2
+        : (root.is-pal-region ? 1.3862 : (8.0 / 7.0));
+    private property <float> real-hardware-ratio: root.native-ratio * root.hardware-par;
     private property <float> target-ratio: root.aspect-ratio == "1:1"
         ? 1.0
         : (root.aspect-ratio == "16:9"
             ? 16.0 / 9.0
-            : (root.aspect-ratio == "native" ? root.native-ratio : 4.0 / 3.0));
+            : (root.aspect-ratio == "native"
+                ? root.native-ratio
+                : (root.aspect-ratio == "real" ? root.real-hardware-ratio : 4.0 / 3.0)));
     private property <length> fitted-width: root.height > 0px && root.width / root.height > root.target-ratio ? root.height * root.target-ratio : root.width;
     private property <length> fitted-height: root.width > 0px && root.height > 0px && root.width / root.height > root.target-ratio ? root.height : (root.target-ratio > 0 ? root.width / root.target-ratio : root.height);
     private property <int> int-factor-w: floor(root.width / root.source-width);

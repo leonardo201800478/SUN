@@ -12,6 +12,12 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> aspect-ratio: "4:3";
     in property <string> selected-system: "Master System · SMS1";
     in property <bool> is-sg1000: false;
+    in property <bool> is-game-gear: false;
+    in property <bool> is-pal-region: false;
+    in property <int> frame-source-height: 192;
+    in property <string> gg-region: "export";
+    in property <bool> gg-bios-enabled: false;
+    in property <string> gg-bios-path: "";
     in property <string> graphics-backend: "Não inicializado";
     in property <string> graphics-mode: "opengl";
     in property <bool> vulkan-available: true;
@@ -79,6 +85,7 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> firmware-directory: "";
     in property <string> roms-directory: "";
     in property <string> sg1000-roms-directory: "";
+    in property <string> gg-roms-directory: "";
     in property <string> save-state-directory: "";
     in property <string> sram-directory: "";
     in property <string> controls-directory: "";
@@ -251,22 +258,37 @@ export component ConfigurationPanel inherits Rectangle {
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Perfil de hardware"; color: #9fb1c2; font-size: 11px; }
                         Text {
-                            text: root.is-sg1000
-                                ? "Sega SG-1000 · Z80 3,58 MHz · VDP TMS9918A · PSG SN76489AN · CHRONOS"
-                                : "Master System · Z80 · VDP Mode 4/TMS · PSG SN76489 + YM2413 · CHRONOS";
+                            text: root.is-game-gear
+                                ? "Sega Game Gear · Z80 3,58 MHz · VDP 315-5377 160×144 (4.096 cores) · PSG SN76489 Estéreo · CHRONOS"
+                                : (root.is-sg1000
+                                    ? "Sega SG-1000 · Z80 3,58 MHz · VDP TMS9918A · PSG SN76489AN · CHRONOS"
+                                    : "Master System · Z80 · VDP Mode 4/TMS · PSG SN76489 + YM2413 · CHRONOS");
                             color: #e6b66e;
                             font-size: 11px;
                             wrap: word-wrap;
                         }
+                        if root.is-game-gear: VerticalLayout {
+                            spacing: 6px;
+                            Rectangle { height: 1px; background: #2b4054; }
+                            Text { text: "REGIÃO DO HARDWARE (PORTA $00)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                            HorizontalLayout {
+                                spacing: 5px;
+                                Button { text: "Export / Internacional"; primary: root.gg-region != "japan"; horizontal-stretch: 1; clicked => { root.command-requested("gg.region:export"); } }
+                                Button { text: "Japão"; primary: root.gg-region == "japan"; horizontal-stretch: 1; clicked => { root.command-requested("gg.region:japan"); } }
+                            }
+                            Text { text: "Controla o bit 6 da porta $00 (idioma/título em jogos multi-região). Aplicado ao iniciar ou resetar o jogo."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        }
                         Text {
-                            text: root.is-sg1000
-                                ? "O SG-1000 executa cartuchos diretamente sem BIOS, com detecção automática de mappers (Standard, Castle 8K, Othello 2K e Taiwan Dahjee A/B) e suporte nativo a arquivos .sg, .sc e .zip."
-                                : "O boot usa o firmware catalogado selecionado ou, somente por escolha explícita, o bypass de compatibilidade. A identidade física continua UNKNOWN; mapper e I/O não admitidos permanecem bloqueados.";
+                            text: root.is-game-gear
+                                ? "O Game Gear executa cartuchos .gg e .zip diretamente em 160×144 com paleta de 12 bits (4.096 cores), suporte completo a mappers (Sega, Codemasters, Korean/MSX) e saves SRAM automáticos."
+                                : (root.is-sg1000
+                                    ? "O SG-1000 executa cartuchos diretamente sem BIOS, com detecção automática de mappers (Standard, Castle 8K, Othello 2K e Taiwan Dahjee A/B) e suporte nativo a arquivos .sg, .sc e .zip."
+                                    : "O boot usa o firmware catalogado selecionado ou, somente por escolha explícita, o bypass de compatibilidade. A identidade física continua UNKNOWN; mapper e I/O não admitidos permanecem bloqueados.");
                             color: #8197aa;
                             font-size: 10px;
                             wrap: word-wrap;
                         }
-                        if !root.is-sg1000: Text { text: "Região e padrão de vídeo dependem de um perfil de hardware aceito. Nenhum valor físico é presumido."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        if !root.is-sg1000 && !root.is-game-gear: Text { text: "Região e padrão de vídeo dependem de um perfil de hardware aceito. Nenhum valor físico é presumido."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }
@@ -313,13 +335,29 @@ export component ConfigurationPanel inherits Rectangle {
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Proporção da superfície"; color: #edf4fb; font-size: 12px; font-weight: 600; }
                         HorizontalLayout {
-                            spacing: 5px;
-                            Button { text: "4:3"; primary: root.aspect-ratio == "4:3"; clicked => { root.command-requested("view.aspect.4:3"); } }
-                            Button { text: "Nativa"; primary: root.aspect-ratio == "native"; clicked => { root.command-requested("view.aspect.native"); } }
-                            Button { text: "1:1"; primary: root.aspect-ratio == "1:1"; clicked => { root.command-requested("view.aspect.1:1"); } }
-                            Button { text: "16:9"; primary: root.aspect-ratio == "16:9"; clicked => { root.command-requested("view.aspect.16:9"); } }
+                            spacing: 4px;
+                            Button { text: "Nativa"; primary: root.aspect-ratio == "native"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.native"); } }
+                            Button { text: "Real (PAR)"; primary: root.aspect-ratio == "real"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.real"); } }
+                            Button { text: "4:3"; primary: root.aspect-ratio == "4:3"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.4:3"); } }
+                            Button { text: "1:1"; primary: root.aspect-ratio == "1:1"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.1:1"); } }
+                            Button { text: "16:9"; primary: root.aspect-ratio == "16:9"; horizontal-stretch: 1; clicked => { root.command-requested("view.aspect.16:9"); } }
                         }
-                        Text { text: "Proporção ativa: " + root.aspect-ratio; color: #9fb1c2; font-size: 10px; }
+                        Text {
+                            text: root.aspect-ratio == "native"
+                                ? (root.is-game-gear
+                                    ? "Nativa Pixel-Perfect: 160×144 (10:9 · PAR 1:1)"
+                                    : "Nativa Pixel-Perfect: " + (root.crop-left-column && !root.is-sg1000 ? "248" : "256") + "×" + root.frame-source-height + " (PAR 1:1)")
+                                : (root.aspect-ratio == "real"
+                                    ? (root.is-game-gear
+                                        ? "Real Hardware: LCD Game Gear 160×144 · 4:3 (PAR 6:5)"
+                                        : (root.is-pal-region
+                                            ? "Real Hardware: CRT PAL 50 Hz (Europa · PAR 1,39 · " + root.frame-source-height + "p)"
+                                            : "Real Hardware: CRT NTSC 60 Hz (PAR 8:7 · " + root.frame-source-height + "p)"))
+                                    : "Proporção fixa ativa: " + root.aspect-ratio);
+                            color: #9fb1c2;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
                         Text { text: "Filtro de escala"; color: #edf4fb; font-size: 12px; font-weight: 600; }
                         HorizontalLayout {
                             spacing: 5px;
@@ -419,7 +457,7 @@ export component ConfigurationPanel inherits Rectangle {
                         }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "APRESENTAÇÃO SMS"; color: #8da7bd; font-size: 10px; font-weight: 800; }
-                        if !root.is-sg1000: CheckBox {
+                        if !root.is-sg1000 && !root.is-game-gear: CheckBox {
                             text: "Ocultar coluna esquerda (8 px)";
                             checked: root.crop-left-column;
                             toggled => { root.command-requested(self.checked ? "video.crop-left.on" : "video.crop-left.off"); }
@@ -444,7 +482,7 @@ export component ConfigurationPanel inherits Rectangle {
                     VerticalLayout {
                         padding: 12px;
                         spacing: 8px;
-                        Text { text: root.is-sg1000 ? "ÁUDIO & DSP (PSG SN76489AN · SG-1000)" : "ÁUDIO & DSP (PSG SN76489)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: root.is-game-gear ? "ÁUDIO & DSP (PSG SN76489 ESTÉREO · GAME GEAR)" : (root.is-sg1000 ? "ÁUDIO & DSP (PSG SN76489AN · SG-1000)" : "ÁUDIO & DSP (PSG SN76489)"); color: #8da7bd; font-size: 10px; font-weight: 800; }
                         Text { text: root.audio-status; color: #78d7bd; font-size: 12px; font-weight: 700; }
                         CheckBox {
                             text: "Desativar totalmente o processamento de áudio";
@@ -484,13 +522,15 @@ export component ConfigurationPanel inherits Rectangle {
                         }
                         Rectangle { height: 1px; background: #2b4054; }
 
-                        if root.is-sg1000: Text {
-                            text: "O Sega SG-1000 usa exclusivamente o chip PSG SN76489AN (3 canais de tom + 1 ruído), sem unidade FM YM2413. Todos os filtros DSP e canais abaixo atuam ao vivo.";
+                        if root.is-sg1000 || root.is-game-gear: Text {
+                            text: root.is-game-gear
+                                ? "O Sega Game Gear usa o chip PSG SN76489 com controle estéreo ($06), sem unidade FM YM2413. Todos os filtros DSP e canais abaixo atuam ao vivo."
+                                : "O Sega SG-1000 usa exclusivamente o chip PSG SN76489AN (3 canais de tom + 1 ruído), sem unidade FM YM2413. Todos os filtros DSP e canais abaixo atuam ao vivo.";
                             color: #9fb1c2;
                             font-size: 10px;
                             wrap: word-wrap;
                         }
-                        if !root.is-sg1000: VerticalLayout {
+                        if !root.is-sg1000 && !root.is-game-gear: VerticalLayout {
                             spacing: 8px;
                             Text { text: "SOM FM (YM2413 / OPLL)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
                             HorizontalLayout {
@@ -613,7 +653,7 @@ export component ConfigurationPanel inherits Rectangle {
                         spacing: 8px;
                         HorizontalLayout {
                             spacing: 6px;
-                            Text { text: root.is-sg1000 ? "CONTROLES SG-1000 · SDL3" : "CONTROLES SMS · SDL3"; color: #8da7bd; font-size: 10px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: root.is-game-gear ? "CONTROLES GAME GEAR · SDL3" : (root.is-sg1000 ? "CONTROLES SG-1000 · SDL3" : "CONTROLES SMS · SDL3"); color: #8da7bd; font-size: 10px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; }
                             Button { text: "Atualizar"; clicked => { root.command-requested("controls.rescan"); } }
                         }
                         Text { text: root.controls-sdl-status; color: #78d7bd; font-size: 11px; font-weight: 700; wrap: word-wrap; }
@@ -641,7 +681,7 @@ export component ConfigurationPanel inherits Rectangle {
                         }
                         Rectangle { height: 1px; background: #2b4054; }
 
-                        Text { text: root.is-sg1000 ? "TESTE AO VIVO (JOYSTICK SG-1000)" : "TESTE AO VIVO (CONTROLE SMS)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: root.is-game-gear ? "TESTE AO VIVO (BOTÕES GAME GEAR)" : (root.is-sg1000 ? "TESTE AO VIVO (JOYSTICK SG-1000)" : "TESTE AO VIVO (CONTROLE SMS)"); color: #8da7bd; font-size: 10px; font-weight: 800; }
                         HorizontalLayout {
                             spacing: 4px;
                             Rectangle {
@@ -758,7 +798,7 @@ export component ConfigurationPanel inherits Rectangle {
                             }
                         }
                         HorizontalLayout {
-                            Text { text: "PAUSE (NMI)"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: root.is-game-gear ? "START" : "PAUSE (NMI)"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
                             Button {
                                 width: 155px;
                                 primary: root.controls-capture-action == "pause";
@@ -814,7 +854,7 @@ export component ConfigurationPanel inherits Rectangle {
                                 ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-button-2; selected(value) => { root.keyboard-mapping-changed("button2", value); } }
                             }
                             HorizontalLayout {
-                                Text { text: "PAUSE (NMI)"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
+                                Text { text: root.is-game-gear ? "START" : "PAUSE (NMI)"; color: #9fb1c2; vertical-alignment: center; horizontal-stretch: 1; }
                                 ComboBox { width: 110px; model: root.keyboard-key-options; current-value: root.keyboard-pause; selected(value) => { root.keyboard-mapping-changed("pause", value); } }
                             }
                         }
@@ -840,6 +880,7 @@ export component ConfigurationPanel inherits Rectangle {
                         for entry in [
                             { key: "roms", label: "ROMs (Master System)", path: root.roms-directory },
                             { key: "sg1000_roms", label: "ROMs (SG-1000)", path: root.sg1000-roms-directory },
+                            { key: "gg_roms", label: "ROMs (Game Gear)", path: root.gg-roms-directory },
                             { key: "bios", label: "BIOS e firmware (Master System)", path: root.firmware-directory },
                             { key: "save_states", label: "Save States", path: root.save-state-directory },
                             { key: "sram", label: "Saves (SRAM)", path: root.sram-directory },
@@ -865,7 +906,47 @@ export component ConfigurationPanel inherits Rectangle {
                 }
             }
 
-            if root.active-section == "firmware": VerticalLayout {
+            if root.active-section == "firmware" && root.is-game-gear: VerticalLayout {
+                width: 100%;
+                spacing: 8px;
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "BIOS GAME GEAR (OPCIONAL · 1 KiB)"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text {
+                            text: "O Sega Game Gear executa cartuchos diretamente sem BIOS. Opcionalmente, você pode carregar a BIOS de 1 KiB (Majesco / Sega) para exibir a tela de inicialização antes do jogo.";
+                            color: #9fb1c2;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                        CheckBox {
+                            text: "Usar BIOS opcional do Game Gear no boot";
+                            checked: root.gg-bios-enabled;
+                            enabled: !root.session-active;
+                            toggled => { root.command-requested(self.checked ? "gg.bios.on" : "gg.bios.off"); }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "Arquivo selecionado"; color: #edf4fb; font-size: 11px; font-weight: 600; }
+                        Text {
+                            text: root.gg-bios-path == "" ? "Nenhuma BIOS Game Gear selecionada (boot direto do cartucho)." : root.gg-bios-path;
+                            color: root.gg-bios-path == "" ? #8197aa : #78d7bd;
+                            font-size: 10px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Button { text: "Selecionar BIOS…"; enabled: !root.session-active; horizontal-stretch: 1; clicked => { root.command-requested("gg.bios.choose"); } }
+                            Button { text: "Limpar"; enabled: !root.session-active && root.gg-bios-path != ""; clicked => { root.command-requested("gg.bios.clear"); } }
+                        }
+                        if root.session-active: Text { text: "Pare a sessão atual para alterar a BIOS do Game Gear."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            if root.active-section == "firmware" && !root.is-game-gear: VerticalLayout {
                 width: 100%;
                 spacing: 8px;
                 Rectangle {

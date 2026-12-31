@@ -142,6 +142,11 @@ export component MainWindow inherits Window {
     in-out property <int> audio-soft-clip-knee: 100;
     in-out property <string> selected-system: "Master System · SMS1";
     in-out property <bool> is-sg1000: false;
+    in-out property <bool> is-game-gear: false;
+    in-out property <bool> is-pal-region: false;
+    in-out property <string> gg-region: "export";
+    in-out property <bool> gg-bios-enabled: false;
+    in-out property <string> gg-bios-path: "";
     in-out property <string> active-config-section: "video";
     in-out property <bool> has-media: false;
     in-out property <image> frame-image;
@@ -157,6 +162,7 @@ export component MainWindow inherits Window {
     in-out property <string> firmware-directory: "";
     in-out property <string> roms-directory: "";
     in-out property <string> sg1000-roms-directory: "";
+    in-out property <string> gg-roms-directory: "";
     in-out property <string> save-state-directory: "";
     in-out property <string> sram-directory: "";
     in-out property <string> controls-directory: "";
@@ -329,6 +335,7 @@ export component MainWindow inherits Window {
                         frame-image: root.frame-image;
                         has-frame: root.has-frame;
                         frame-source-height: root.frame-source-height;
+                        is-pal-region: root.is-pal-region;
                         aspect-ratio: root.aspect-ratio;
                         crop-left-column: root.crop-left-column;
                         integer-scale: root.integer-scale;
@@ -400,6 +407,12 @@ export component MainWindow inherits Window {
                     audio-soft-clip-knee: root.audio-soft-clip-knee;
                     selected-system: root.selected-system;
                     is-sg1000: root.is-sg1000;
+                    is-game-gear: root.is-game-gear;
+                    is-pal-region: root.is-pal-region;
+                    frame-source-height: root.frame-source-height;
+                    gg-region: root.gg-region;
+                    gg-bios-enabled: root.gg-bios-enabled;
+                    gg-bios-path: root.gg-bios-path;
                     active-section <=> root.active-config-section;
                     graphics-backend: root.graphics-backend;
                     graphics-mode: root.graphics-mode;
@@ -408,6 +421,7 @@ export component MainWindow inherits Window {
                     firmware-directory: root.firmware-directory;
                     roms-directory: root.roms-directory;
                     sg1000-roms-directory: root.sg1000-roms-directory;
+                    gg-roms-directory: root.gg-roms-directory;
                     save-state-directory: root.save-state-directory;
                     sram-directory: root.sram-directory;
                     controls-directory: root.controls-directory;

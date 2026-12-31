@@ -18,6 +18,9 @@ use crate::audio_output::{
 use crate::sram_store;
 use crate::telemetry::ObservabilityConfig;
 use sun_audio_policy::AudioProcessingMode;
+use sun_gg_machine::{
+    GG_LCD_HEIGHT, GG_NOMINAL_FPS_NUM_DEN, GG_Z80_CLOCK_HZ, GgRegion, GgSession, GgSnapshotV1,
+};
 use sun_retroachievements::{RaRuntimeEvaluator, RaTriggeredAchievement};
 use sun_sg1000_machine::{Sg1000Session, Sg1000SnapshotV1, Sg1000VideoStandard};
 use sun_sms_audio_session::SmsRuntimeSnapshotV3;
@@ -492,7 +495,50 @@ impl SmsDesktopWorker {
         })
     }
 
-    /// Request the console's physical PAUSE-button behavior (Z80 NMI).
+    /// Spawn a dedicated Sega Game Gear runtime worker (Z80 + CHRONOS + VDP 315-5377 160×144 12-bit CRAM + true stereo SN76489 PSG).
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_game_gear(
+        media: SmsRuntimeMedia,
+        bios: Option<Vec<u8>>,
+        region: GgRegion,
+        sprite_limit_mode: SpriteLimitMode,
+        initial_controller_input: SmsControllerInput,
+        sram_directory: PathBuf,
+        audio_policy: AudioProcessingMode,
+        audio_dsp: AudioDspSettings,
+    ) -> Result<Self, String> {
+        let (command_tx, command_rx) = mpsc::channel();
+        let (frame_tx, frame_rx) = mpsc::sync_channel(1);
+        let (status_tx, status_rx) = mpsc::channel();
+        let stop_requested = Arc::new(AtomicBool::new(false));
+        let join = thread::Builder::new()
+            .name("sun-gg-runtime".to_owned())
+            .spawn(move || {
+                run_gg_worker(
+                    media,
+                    bios,
+                    region,
+                    sprite_limit_mode,
+                    initial_controller_input,
+                    sram_directory,
+                    audio_policy,
+                    audio_dsp,
+                    command_rx,
+                    frame_tx,
+                    status_tx,
+                );
+            })
+            .map_err(|error| format!("Não foi possível iniciar o worker Game Gear: {error}"))?;
+        Ok(Self {
+            commands: command_tx,
+            frames: frame_rx,
+            statuses: status_rx,
+            join: Some(join),
+            stop_requested,
+        })
+    }
+
+    /// Request the console's physical PAUSE-button behavior (Z80 NMI) or Game Gear START pulse.
     pub fn console_pause(&self) {
         let _ = self.commands.send(WorkerCommand::ConsolePause);
     }
@@ -731,6 +777,9 @@ fn run_sg1000_worker(
             return;
         }
     };
+    if audio_policy.is_enabled() {
+        let _ = sink.try_submit(&[0.0_f32; 1024]);
+    }
 
     let _ = statuses.send(WorkerStatus::Info(format!(
         "SG-1000 em execução · {} · {}",
@@ -1122,6 +1171,517 @@ fn run_sg1000_worker(
     let _ = statuses.send(WorkerStatus::Stopped(sg_diag(
         "Stopped",
         "Sessão SG-1000 encerrada.".to_owned(),
+    )));
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_gg_worker(
+    media: SmsRuntimeMedia,
+    bios: Option<Vec<u8>>,
+    region: GgRegion,
+    mut sprite_limit_mode: SpriteLimitMode,
+    initial_controller_input: SmsControllerInput,
+    sram_directory: PathBuf,
+    audio_policy: AudioProcessingMode,
+    mut audio_dsp: AudioDspSettings,
+    commands: Receiver<WorkerCommand>,
+    frames: SyncSender<DesktopFramePacket>,
+    statuses: Sender<WorkerStatus>,
+) {
+    let gg_diag = |kind: &str, msg: String| {
+        StructuredRuntimeDiagnostic::without_snapshot(kind.to_owned(), msg)
+    };
+    let sram_save_path = sram_store::save_path(&sram_directory, media.source());
+    let rom_bytes = media.rom_bytes().to_vec();
+    let mut session = match GgSession::new_with_bios(
+        rom_bytes.clone(),
+        bios.clone(),
+        region,
+        audio_policy,
+        sprite_limit_mode,
+    ) {
+        Ok(s) => s,
+        Err(error) => {
+            let _ = statuses.send(WorkerStatus::InitFailed(gg_diag("GgInitError", error)));
+            return;
+        }
+    };
+    if let Some(ref path) = sram_save_path
+        && let Ok(Some(bytes)) = sram_store::load(path, 0x8000)
+    {
+        let _ = session.load_cartridge_sram(&bytes);
+    }
+    session.set_controller_input(initial_controller_input);
+
+    let mut sink = match create_desktop_pcm_sink(audio_policy, &audio_dsp) {
+        Ok(s) => s,
+        Err(error) => {
+            let _ = statuses.send(WorkerStatus::InitFailed(gg_diag("GgAudioInitError", error)));
+            return;
+        }
+    };
+    if audio_policy.is_enabled() {
+        let _ = sink.try_submit(&[0.0_f32; 1024]);
+    }
+
+    let _ = statuses.send(WorkerStatus::Info(format!(
+        "Game Gear em execução · {} · Mapper {}",
+        region.label(),
+        session.mapper_label()
+    )));
+
+    let mut paused = false;
+    let mut step_once = false;
+    let mut produced_frames = 0_u64;
+    let mut dropped_frames = 0_u64;
+    let mut save_states: Vec<Option<GgSnapshotV1>> = vec![None; 10];
+    let mut rewind_buffer: VecDeque<GgSnapshotV1> = VecDeque::new();
+    let mut enhancements = EmulationEnhancementsConfig::default();
+    let mut fast_forward_active = false;
+    let mut rewind_active = false;
+    let mut ra_evaluator: Option<RaRuntimeEvaluator> = None;
+    let mut frame_wakeup: Option<Arc<dyn Fn() + Send + Sync>> = None;
+    let mut next_frame_deadline: Option<Instant> = None;
+    let mut pacing_ns_remainder: u128 = 0;
+    let mut start_pulse_frames: u8 = 0;
+
+    const GG_CAPTURE_CAPACITY: usize = 1024;
+    const GG_PCM_CAPACITY: usize = 4096;
+    let mut gg_pipelines = if audio_policy.is_enabled() {
+        let left = create_sg1000_psg_pipeline(
+            GG_Z80_CLOCK_HZ,
+            sink.output_rate(),
+            &audio_dsp,
+            GG_CAPTURE_CAPACITY,
+            GG_PCM_CAPACITY,
+        );
+        let right = create_sg1000_psg_pipeline(
+            GG_Z80_CLOCK_HZ,
+            sink.output_rate(),
+            &audio_dsp,
+            GG_CAPTURE_CAPACITY,
+            GG_PCM_CAPACITY,
+        );
+        match (left, right) {
+            (Ok(l), Ok(r)) => Some((l, r)),
+            (Err(err), _) | (_, Err(err)) => {
+                let _ = statuses.send(WorkerStatus::InitFailed(gg_diag(
+                    "GgAudioPipelineInitError",
+                    err,
+                )));
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    let mut digital_left: Vec<PsgDigitalFrame> = Vec::with_capacity(GG_CAPTURE_CAPACITY);
+    let mut digital_right: Vec<PsgDigitalFrame> = Vec::with_capacity(GG_CAPTURE_CAPACITY);
+    let mut pcm_left: Vec<f32> = vec![0.0_f32; GG_PCM_CAPACITY];
+    let mut pcm_right: Vec<f32> = vec![0.0_f32; GG_PCM_CAPACITY];
+    let mut stereo_scratch: Vec<[f32; 2]> = Vec::with_capacity(GG_PCM_CAPACITY);
+    let mut total_pcm_produced: u64 = 0;
+    let mut total_pcm_accepted: u64 = 0;
+    let mut total_pcm_dropped: u64 = 0;
+
+    let (fps_num, fps_den) = GG_NOMINAL_FPS_NUM_DEN;
+    let frame_period_num_ns: u128 = u128::from(fps_den) * 1_000_000_000_u128;
+    let frame_period_den: u128 = u128::from(fps_num);
+
+    let persist_gg_sram = |sess: &GgSession, path: Option<&Path>| {
+        if let (Some(p), Some(sram)) = (path, sess.cartridge_sram())
+            && sram.iter().any(|&b| b != 0 && b != 0xFF)
+        {
+            let _ = sram_store::save_atomic(p, sram);
+        }
+    };
+
+    'worker: loop {
+        loop {
+            let cmd = if paused && !step_once {
+                match commands.recv() {
+                    Ok(c) => Ok(c),
+                    Err(_) => break 'worker,
+                }
+            } else {
+                commands.try_recv()
+            };
+            match cmd {
+                Ok(WorkerCommand::Stop) => break 'worker,
+                Ok(WorkerCommand::Pause) => {
+                    paused = true;
+                    next_frame_deadline = None;
+                    let _ = statuses.send(WorkerStatus::Info("Game Gear pausado.".to_owned()));
+                }
+                Ok(WorkerCommand::Resume) => {
+                    paused = false;
+                    next_frame_deadline = None;
+                    let _ = statuses.send(WorkerStatus::Info("Game Gear em execução.".to_owned()));
+                }
+                Ok(WorkerCommand::StepFrame) => {
+                    paused = true;
+                    step_once = true;
+                    break;
+                }
+                Ok(WorkerCommand::Reset) => {
+                    persist_gg_sram(&session, sram_save_path.as_deref());
+                    match GgSession::new_with_bios(
+                        rom_bytes.clone(),
+                        bios.clone(),
+                        region,
+                        audio_policy,
+                        sprite_limit_mode,
+                    ) {
+                        Ok(mut new_session) => {
+                            if let Some(ref path) = sram_save_path
+                                && let Ok(Some(bytes)) = sram_store::load(path, 0x8000)
+                            {
+                                let _ = new_session.load_cartridge_sram(&bytes);
+                            }
+                            session = new_session;
+                            session.set_controller_input(initial_controller_input);
+                            start_pulse_frames = 0;
+                            rewind_buffer.clear();
+                            next_frame_deadline = None;
+                            let _ = statuses.send(WorkerStatus::ResetComplete);
+                        }
+                        Err(err) => {
+                            let _ = statuses
+                                .send(WorkerStatus::RuntimeError(gg_diag("GgResetError", err)));
+                            break 'worker;
+                        }
+                    }
+                }
+                Ok(WorkerCommand::ConsolePause) => {
+                    // Game Gear physical START button (Port $00 bit 7 active low) pulsed for 6 frames.
+                    start_pulse_frames = 6;
+                    session.set_start_pressed(true);
+                }
+                Ok(WorkerCommand::SetControllerInput(input)) => {
+                    session.set_controller_input(input);
+                }
+                Ok(WorkerCommand::SetVolume(vol)) => {
+                    audio_dsp.volume_percent = (vol.clamp(0.0, 1.0) * 100.0).round() as u8;
+                    let _ = sink.set_master_volume(vol.clamp(0.0, 1.0));
+                }
+                Ok(WorkerCommand::SetMuted(muted)) => {
+                    audio_dsp.muted = muted;
+                    sink.set_muted(muted);
+                }
+                Ok(WorkerCommand::SetAudioDsp(dsp)) => {
+                    audio_dsp = dsp;
+                    let _ = sink
+                        .set_master_volume(f32::from(audio_dsp.volume_percent.min(100)) / 100.0);
+                    sink.set_muted(audio_dsp.muted);
+                    if audio_policy.is_enabled()
+                        && let (Ok(l), Ok(r)) = (
+                            create_sg1000_psg_pipeline(
+                                GG_Z80_CLOCK_HZ,
+                                sink.output_rate(),
+                                &audio_dsp,
+                                GG_CAPTURE_CAPACITY,
+                                GG_PCM_CAPACITY,
+                            ),
+                            create_sg1000_psg_pipeline(
+                                GG_Z80_CLOCK_HZ,
+                                sink.output_rate(),
+                                &audio_dsp,
+                                GG_CAPTURE_CAPACITY,
+                                GG_PCM_CAPACITY,
+                            ),
+                        )
+                    {
+                        gg_pipelines = Some((l, r));
+                    }
+                }
+                Ok(WorkerCommand::SetSpriteLimitMode(mode)) => {
+                    sprite_limit_mode = mode;
+                    session.set_sprite_limit_mode(mode);
+                }
+                Ok(WorkerCommand::SaveState(slot)) => {
+                    if let Some(entry) = save_states.get_mut(usize::from(slot)) {
+                        *entry = Some(session.snapshot());
+                        let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                            "Save State salvo · Slot {slot}"
+                        )));
+                    }
+                }
+                Ok(WorkerCommand::LoadState(slot)) => {
+                    if enhancements.ra_hardcore {
+                        let _ = statuses.send(WorkerStatus::HudNotice(
+                            "Save State bloqueado (RetroAchievements Hardcore)".to_owned(),
+                        ));
+                    } else if let Some(Some(snap)) = save_states.get(usize::from(slot)) {
+                        if session.restore_snapshot(snap).is_ok() {
+                            rewind_buffer.clear();
+                            next_frame_deadline = None;
+                            let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                                "Save State carregado · Slot {slot}"
+                            )));
+                        }
+                    } else {
+                        let _ =
+                            statuses.send(WorkerStatus::HudNotice(format!("Slot {slot} vazio")));
+                    }
+                }
+                Ok(WorkerCommand::SetFastForwardActive(active)) => {
+                    fast_forward_active = active && !enhancements.ra_hardcore;
+                    next_frame_deadline = None;
+                }
+                Ok(WorkerCommand::SetRewindActive(active)) => {
+                    rewind_active =
+                        active && enhancements.rewind_enabled && !enhancements.ra_hardcore;
+                    next_frame_deadline = None;
+                }
+                Ok(WorkerCommand::SetEnhancements(cfg)) => {
+                    enhancements = cfg;
+                    if enhancements.ra_hardcore || !enhancements.rewind_enabled {
+                        rewind_buffer.clear();
+                        rewind_active = false;
+                    }
+                    if enhancements.ra_hardcore {
+                        fast_forward_active = false;
+                    }
+                    next_frame_deadline = None;
+                }
+                Ok(WorkerCommand::SetRaEvaluator(eval)) => {
+                    ra_evaluator = eval;
+                }
+                Ok(WorkerCommand::SetFrameWakeup(wake)) => {
+                    frame_wakeup = Some(wake);
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => break 'worker,
+            }
+        }
+
+        if paused && !step_once {
+            continue;
+        }
+        let was_step_once = step_once;
+        step_once = false;
+
+        let frame_started = Instant::now();
+
+        if rewind_active && let Some(prev_snap) = rewind_buffer.pop_back() {
+            let _ = session.restore_snapshot(&prev_snap);
+        } else if enhancements.rewind_enabled && !enhancements.ra_hardcore {
+            let max_frames = usize::from(enhancements.rewind_seconds.clamp(3, 5)) * 60;
+            if rewind_buffer.len() >= max_frames {
+                rewind_buffer.pop_front();
+            }
+            rewind_buffer.push_back(session.snapshot());
+        }
+
+        let out = match session.step_frame() {
+            Ok(o) => o,
+            Err(err) => {
+                let _ = statuses.send(WorkerStatus::RuntimeError(gg_diag("GgRuntimeError", err)));
+                break 'worker;
+            }
+        };
+
+        if start_pulse_frames > 0 {
+            start_pulse_frames -= 1;
+            if start_pulse_frames == 0 {
+                session.set_start_pressed(false);
+            }
+        }
+
+        if let Some(eval) = ra_evaluator.as_mut() {
+            let mut ram_8k = [0u8; 8192];
+            let src_ram = session.system_ram();
+            let copy_len = src_ram.len().min(ram_8k.len());
+            ram_8k[..copy_len].copy_from_slice(&src_ram[..copy_len]);
+            let mut triggered = Vec::new();
+            eval.evaluate_frame(&ram_8k, &mut triggered);
+            for ach in triggered {
+                let _ = statuses.send(WorkerStatus::RaAchievementUnlocked(ach));
+            }
+        }
+
+        if audio_policy.is_enabled()
+            && !out.psg_samples.is_empty()
+            && !fast_forward_active
+            && let Some((pipe_l, pipe_r)) = gg_pipelines.as_mut()
+        {
+            for chunk in out.psg_samples.chunks(GG_CAPTURE_CAPACITY) {
+                digital_left.clear();
+                digital_right.clear();
+                for sample in chunk {
+                    // Port $06 stereo panning mask: bits 7..4 = Left ch 3..0, bits 3..0 = Right ch 3..0.
+                    let pan = sample.fm_audio_control;
+                    let mut left = sample.output;
+                    let mut right = sample.output;
+                    for ch in 0..4 {
+                        if (pan & (1 << (ch + 4))) == 0 {
+                            left.attenuation[ch] = 15;
+                        }
+                        if (pan & (1 << ch)) == 0 {
+                            right.attenuation[ch] = 15;
+                        }
+                    }
+                    digital_left.push(left);
+                    digital_right.push(right);
+                }
+                if let (Ok(rep_l), Ok(rep_r)) = (
+                    pipe_l.process_into(&digital_left, &mut pcm_left),
+                    pipe_r.process_into(&digital_right, &mut pcm_right),
+                ) {
+                    let count = rep_l.output_frames.min(rep_r.output_frames);
+                    if count > 0 {
+                        stereo_scratch.clear();
+                        stereo_scratch.extend(
+                            pcm_left[..count]
+                                .iter()
+                                .copied()
+                                .zip(pcm_right[..count].iter().copied())
+                                .map(|(l, r)| [l, r]),
+                        );
+                        let submitted = count as u64;
+                        total_pcm_produced = total_pcm_produced.saturating_add(submitted);
+                        match sink.try_submit_stereo(&stereo_scratch) {
+                            Ok(write) => {
+                                total_pcm_accepted =
+                                    total_pcm_accepted.saturating_add(write.accepted_frames as u64);
+                                total_pcm_dropped =
+                                    total_pcm_dropped.saturating_add(write.dropped_frames as u64);
+                            }
+                            Err(_) => {
+                                total_pcm_dropped = total_pcm_dropped.saturating_add(submitted);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut display_frame = out.frame;
+        let ahead = enhancements.run_ahead_frames.min(3);
+        if ahead > 0 && !fast_forward_active && !rewind_active {
+            let canonical_snap = session.snapshot();
+            let mut speculative = None;
+            for step_idx in 0..ahead {
+                if step_idx + 1 < ahead {
+                    if session
+                        .run_speculative_frame_skip_video_without_audio()
+                        .is_err()
+                    {
+                        break;
+                    }
+                } else if let Ok(spec) = session.run_speculative_frame_without_audio() {
+                    speculative = Some(spec);
+                }
+            }
+            if session.restore_snapshot(&canonical_snap).is_ok()
+                && let Some(spec_frame) = speculative
+            {
+                display_frame = spec_frame;
+            }
+        }
+
+        produced_frames = produced_frames.saturating_add(1);
+        let emulation_time = frame_started.elapsed();
+        let gg_counters = session.counters();
+        let machine_perf = SmsMachinePerformanceCounters {
+            z80_instructions_completed: gg_counters.z80_instructions_completed,
+            z80_tstates_completed: gg_counters.z80_tstates_completed,
+            psg_input_clocks_advanced: gg_counters.psg_input_clocks_advanced,
+            ..SmsMachinePerformanceCounters::default()
+        };
+        let runtime_perf = SmsRuntimePerformanceCounters {
+            frames_completed: gg_counters.frames_completed,
+            scanlines_dispatched: gg_counters.scanlines_dispatched,
+            vdp_scanlines_rendered: gg_counters
+                .frames_completed
+                .saturating_mul(GG_LCD_HEIGHT as u64),
+            ..SmsRuntimePerformanceCounters::default()
+        };
+
+        let packet = DesktopFramePacket {
+            frame: SmsRuntimeCompletedFrame::Mode4(display_frame),
+            audio: SmsAudioCounters {
+                psg_samples_captured: gg_counters.psg_samples_captured,
+                psg_samples_consumed: gg_counters.psg_samples_captured,
+                pcm_frames_produced: total_pcm_produced,
+                pcm_frames_delivered: total_pcm_accepted,
+                pcm_frames_dropped: total_pcm_dropped,
+            },
+            sink: sink.stats(),
+            emulation_time,
+            profile: ProfileSnapshot::default(),
+            machine_performance: machine_perf,
+            runtime_performance: runtime_perf,
+            chronos_ticks: gg_counters.z80_tstates_completed.saturating_mul(3) as u128,
+            pending_psg_samples: 0,
+            pending_bus_transaction: false,
+            backend_frame_time_ns: None,
+            integrated_frame_time_ns: None,
+            produced_frames,
+            mode4_frames: produced_frames,
+            unconfigured_frames: 0,
+            last_unconfigured_lines: 0,
+            last_mode4_lines: GG_LCD_HEIGHT as u16,
+            last_total_lines: 262,
+            dropped_frames,
+            deadline_misses: 0,
+        };
+        match frames.try_send(packet) {
+            Ok(()) => {
+                if let Some(wake) = frame_wakeup.as_ref() {
+                    wake();
+                }
+            }
+            Err(TrySendError::Full(_)) => {
+                dropped_frames = dropped_frames.saturating_add(1);
+            }
+            Err(TrySendError::Disconnected(_)) => break 'worker,
+        }
+
+        if was_step_once {
+            continue;
+        }
+        let total_num = frame_period_num_ns + pacing_ns_remainder;
+        let frame_ns = (total_num / frame_period_den) as u64;
+        pacing_ns_remainder = total_num % frame_period_den;
+        let base_period = Duration::from_nanos(frame_ns);
+        let fast_forward_uncapped = fast_forward_active
+            && !enhancements.ra_hardcore
+            && enhancements.fast_forward_speed == 0;
+        let host_frame_period = if fast_forward_active && !enhancements.ra_hardcore {
+            match enhancements.fast_forward_speed {
+                2 => base_period / 2,
+                4 => base_period / 4,
+                _ => Duration::ZERO,
+            }
+        } else {
+            base_period
+        };
+        if !paused && !fast_forward_uncapped {
+            let now = Instant::now();
+            let deadline = match next_frame_deadline {
+                Some(previous) => {
+                    let target = previous + host_frame_period;
+                    if now.saturating_duration_since(target) > host_frame_period * 3 {
+                        now + host_frame_period
+                    } else {
+                        target
+                    }
+                }
+                None => frame_started + host_frame_period,
+            };
+            next_frame_deadline = Some(deadline);
+            pace_until_deadline(deadline);
+        } else {
+            next_frame_deadline = None;
+        }
+    }
+
+    persist_gg_sram(&session, sram_save_path.as_deref());
+    let _ = sink.stop();
+    let _ = statuses.send(WorkerStatus::Stopped(gg_diag(
+        "Stopped",
+        "Sessão Game Gear encerrada.".to_owned(),
     )));
 }
 
@@ -2524,5 +3084,112 @@ mod tests {
             resolve_desktop_profile_for_media("sms1", "auto", Some(&japan)),
             SMS1_NTSC_JAPAN
         );
+    }
+
+    #[test]
+    #[ignore = "requires local Game Gear ROM directory via SUN_GG_TEST_DIR; never commit ROMs"]
+    fn gg_local_rom_batch_probe() {
+        use std::path::PathBuf;
+        use sun_audio_policy::AudioProcessingMode;
+        use sun_gg_machine::{GG_LCD_WIDTH, GgRegion, GgSession};
+        use sun_sms_runtime::SpriteLimitMode;
+
+        let dir = PathBuf::from(
+            std::env::var("SUN_GG_TEST_DIR").expect("set SUN_GG_TEST_DIR to local GG ROMs folder"),
+        );
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .expect("read GG dir")
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| {
+                p.extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "gg" | "zip"))
+            })
+            .collect();
+        files.sort();
+        let total = files.len();
+        let mut booted = 0usize;
+        let mut non_black = 0usize;
+        let mut failures: Vec<String> = Vec::new();
+        for path in files.iter().take(60) {
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("?")
+                .to_owned();
+            let loaded = match crate::media::load_rom_with_extension_hint(path) {
+                Ok((media, _)) => media,
+                Err(e) => {
+                    failures.push(format!("{name}: load error: {e}"));
+                    continue;
+                }
+            };
+            let mut session = match GgSession::new(
+                loaded.rom_bytes().to_vec(),
+                GgRegion::Export,
+                AudioProcessingMode::Enabled,
+                SpriteLimitMode::HardwareLimit,
+            ) {
+                Ok(s) => s,
+                Err(e) => {
+                    failures.push(format!("{name}: init error: {e}"));
+                    continue;
+                }
+            };
+            let mut saw_color = false;
+            let mut err_msg = None;
+            for _ in 0..90 {
+                match session.step_frame() {
+                    Ok(out) => {
+                        if !saw_color {
+                            'px: for line in out.frame.scanlines() {
+                                for px in &line.pixels[..GG_LCD_WIDTH] {
+                                    if px.red != 0 || px.green != 0 || px.blue != 0 {
+                                        saw_color = true;
+                                        break 'px;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        err_msg = Some(e);
+                        break;
+                    }
+                }
+            }
+            if let Some(e) = err_msg {
+                failures.push(format!("{name}: runtime error: {e}"));
+            } else {
+                booted += 1;
+                if saw_color {
+                    non_black += 1;
+                } else {
+                    let snap = session.snapshot();
+                    let regs = snap.bridge.cpu().registers;
+                    eprintln!(
+                        "  BLACK: {name} | mapper={} | PC=${:04X} SP=${:04X} A=${:02X} BC=${:04X} | VDP R0=${:02X} R1=${:02X} R7=${:02X} cram={} vram={}",
+                        session.mapper_label(),
+                        regs.pc,
+                        regs.sp,
+                        regs.a,
+                        regs.bc,
+                        snap.vdp.registers[0],
+                        snap.vdp.registers[1],
+                        snap.vdp.registers[7],
+                        snap.gg_cram.cram().iter().filter(|&&b| b != 0).count(),
+                        snap.vdp.vram.iter().filter(|&&b| b != 0).count(),
+                    );
+                }
+            }
+        }
+        eprintln!(
+            "GG batch probe (first 60 of {total}): booted={booted}, non_black={non_black}, failures={}",
+            failures.len()
+        );
+        for f in failures.iter().take(20) {
+            eprintln!("  FAIL: {f}");
+        }
+        assert!(failures.is_empty(), "GG batch probe had failures");
     }
 }

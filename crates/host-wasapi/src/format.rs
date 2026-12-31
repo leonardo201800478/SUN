@@ -82,6 +82,7 @@ impl EndpointFormat {
 /// applied. Integer endpoint formats are saturated only as required by their
 /// finite numeric representation; the returned count records out-of-range
 /// source samples.
+#[cfg(test)]
 pub(crate) fn encode_mono(
     mono: &[f32],
     output: &mut [u8],
@@ -113,6 +114,65 @@ pub(crate) fn encode_mono(
         let frame_start = frame_index * format.block_align;
         for channel in 0..format.channels {
             let value = if channel < 2 { sample } else { 0.0 };
+            let sample_start = frame_start + channel * format.bytes_per_sample;
+            let sample_end = sample_start + format.bytes_per_sample;
+            encode_sample(
+                value,
+                format.sample_format,
+                &mut output[sample_start..sample_end],
+            );
+        }
+    }
+
+    Ok(out_of_range_samples)
+}
+
+/// Encodes stereo `[left, right]` frames into the endpoint's interleaved format.
+///
+/// Front-left receives `frame[0]`, front-right receives `frame[1]`, and any
+/// additional endpoint channels are explicitly silent.
+pub(crate) fn encode_stereo(
+    stereo: &[[f32; 2]],
+    output: &mut [u8],
+    format: EndpointFormat,
+) -> Result<u64, OutputError> {
+    let expected = stereo
+        .len()
+        .checked_mul(format.block_align)
+        .ok_or_else(|| OutputError::Format("PCM output size overflow".into()))?;
+    if output.len() != expected {
+        return Err(OutputError::Format(format!(
+            "PCM output buffer length mismatch: expected {expected}, got {}",
+            output.len()
+        )));
+    }
+
+    let mut out_of_range_samples = 0_u64;
+    for (frame_index, [left, right]) in stereo.iter().copied().enumerate() {
+        if !left.is_finite() {
+            return Err(OutputError::NonFiniteInput {
+                index: frame_index * 2,
+            });
+        }
+        if !right.is_finite() {
+            return Err(OutputError::NonFiniteInput {
+                index: frame_index * 2 + 1,
+            });
+        }
+        if !(-1.0..=1.0).contains(&left) {
+            out_of_range_samples = out_of_range_samples.saturating_add(1);
+        }
+        if !(-1.0..=1.0).contains(&right) {
+            out_of_range_samples = out_of_range_samples.saturating_add(1);
+        }
+
+        let frame_start = frame_index * format.block_align;
+        for channel in 0..format.channels {
+            let value = match channel {
+                0 => left,
+                1 => right,
+                _ => 0.0,
+            };
             let sample_start = frame_start + channel * format.bytes_per_sample;
             let sample_end = sample_start + format.bytes_per_sample;
             encode_sample(

@@ -45,6 +45,13 @@ pub struct Preferences {
     pub roms_directory: String,
     /// User-selected ROM library directory for SG-1000; empty keeps the native dialog default.
     pub sg1000_roms_directory: String,
+    /// User-selected ROM library directory for Game Gear; empty keeps the native dialog default.
+    pub gg_roms_directory: String,
+    /// Game Gear hardware region bit (`"export"` or `"japan"`).
+    pub gg_region: String,
+    /// Optional 1 KiB Game Gear boot BIOS path and enable toggle (disabled by default).
+    pub gg_bios_enabled: bool,
+    pub gg_bios_path: String,
     /// User-selected persistent save-state directory (reserved for the snapshot file service).
     pub save_state_directory: String,
     /// User-selected cartridge SRAM directory (reserved for battery-backed persistence).
@@ -158,6 +165,10 @@ impl Default for Preferences {
             firmware_directory: String::new(),
             roms_directory: String::new(),
             sg1000_roms_directory: String::new(),
+            gg_roms_directory: String::new(),
+            gg_region: "export".to_owned(),
+            gg_bios_enabled: false,
+            gg_bios_path: String::new(),
             save_state_directory: String::new(),
             sram_directory: String::new(),
             controls_directory: String::new(),
@@ -231,7 +242,8 @@ impl Preferences {
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
-            if key == "aspect_ratio" && matches!(value, "4:3" | "native" | "1:1" | "16:9") {
+            if key == "aspect_ratio" && matches!(value, "4:3" | "native" | "real" | "1:1" | "16:9")
+            {
                 preferences.aspect_ratio = value.to_owned();
             } else if key == "graphics_mode" && matches!(value, "vulkan" | "dx12" | "opengl") {
                 preferences.graphics_mode = value.to_owned();
@@ -308,6 +320,14 @@ impl Preferences {
                 preferences.roms_directory = value.to_owned();
             } else if key == "sg1000_roms_directory" {
                 preferences.sg1000_roms_directory = value.to_owned();
+            } else if key == "gg_roms_directory" {
+                preferences.gg_roms_directory = value.to_owned();
+            } else if key == "gg_region" && matches!(value, "export" | "japan") {
+                preferences.gg_region = value.to_owned();
+            } else if key == "gg_bios_enabled" && matches!(value, "true" | "false") {
+                preferences.gg_bios_enabled = value == "true";
+            } else if key == "gg_bios_path" {
+                preferences.gg_bios_path = value.to_owned();
             } else if key == "save_state_directory" {
                 preferences.save_state_directory = value.to_owned();
             } else if key == "sram_directory" {
@@ -501,7 +521,7 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nroms_directory={}\nsg1000_roms_directory={}\nsave_state_directory={}\nsram_directory={}\ncontrols_directory={}\nshaders_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\nkeyboard_pause={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\ninteger_scale={}\npixel_filter={}\nshow_fps={}\naudio_enabled={}\naudio_volume={}\naudio_muted={}\naudio_fm_mode={}\naudio_fm_gain_percent={}\naudio_transfer_curve={}\naudio_channel_0={}\naudio_channel_1={}\naudio_channel_2={}\naudio_channel_3={}\naudio_high_pass_enabled={}\naudio_high_pass_hz={}\naudio_low_pass_enabled={}\naudio_low_pass_hz={}\naudio_soft_clip_enabled={}\naudio_soft_clip_knee_hundredths={}\nfirmware_directory={}\nroms_directory={}\nsg1000_roms_directory={}\ngg_roms_directory={}\ngg_region={}\nsave_state_directory={}\nsram_directory={}\ncontrols_directory={}\nshaders_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\nkeyboard_pause={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
@@ -528,6 +548,8 @@ impl Preferences {
             self.firmware_directory,
             self.roms_directory,
             self.sg1000_roms_directory,
+            self.gg_roms_directory,
+            self.gg_region,
             self.save_state_directory,
             self.sram_directory,
             self.controls_directory,
@@ -543,6 +565,10 @@ impl Preferences {
             self.keyboard_button_2,
             self.keyboard_pause
         );
+        contents.push_str(&format!(
+            "gg_bios_enabled={}\ngg_bios_path={}\n",
+            self.gg_bios_enabled, self.gg_bios_path
+        ));
         for (key, value) in &self.firmware_selections {
             if valid_selection_key(key) {
                 contents.push_str(&format!("firmware_selection_{key}={value}\n"));
@@ -713,6 +739,7 @@ impl Preferences {
                 self.firmware_directory = d.firmware_directory;
                 self.roms_directory = d.roms_directory;
                 self.sg1000_roms_directory = d.sg1000_roms_directory;
+                self.gg_roms_directory = d.gg_roms_directory;
                 self.save_state_directory = d.save_state_directory;
                 self.sram_directory = d.sram_directory;
                 self.controls_directory = d.controls_directory;
@@ -887,6 +914,7 @@ impl Preferences {
         let target = match key {
             "roms" => &mut self.roms_directory,
             "sg1000_roms" => &mut self.sg1000_roms_directory,
+            "gg_roms" => &mut self.gg_roms_directory,
             "bios" => &mut self.firmware_directory,
             "save_states" => &mut self.save_state_directory,
             "sram" => &mut self.sram_directory,
