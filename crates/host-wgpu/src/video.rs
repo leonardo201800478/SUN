@@ -101,6 +101,19 @@ fn readback_layout(width: u32, height: u32) -> Result<ReadbackLayout, VideoOutpu
     })
 }
 
+/// Probes whether Vulkan and DirectX 12 hardware/software adapters are available on this host.
+pub fn detect_supported_gpu_apis() -> (bool, bool) {
+    let probe = |backend: wgpu::Backends| -> bool {
+        let desc = wgpu::InstanceDescriptor {
+            backends: backend,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        };
+        let instance = wgpu::Instance::new(desc);
+        !pollster::block_on(instance.enumerate_adapters(backend)).is_empty()
+    };
+    (probe(wgpu::Backends::VULKAN), probe(wgpu::Backends::DX12))
+}
+
 /// Owns the WGPU device, upload texture and reusable readback allocation.
 ///
 /// The synchronous readback is a compatibility bridge for a CPU-backed UI image.

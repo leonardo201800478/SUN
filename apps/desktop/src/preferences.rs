@@ -125,7 +125,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             aspect_ratio: "4:3".to_owned(),
-            graphics_mode: "vulkan".to_owned(),
+            graphics_mode: "opengl".to_owned(),
             crop_left_column: false,
             sprite_limit_enabled: true,
             integer_scale: false,
@@ -158,9 +158,9 @@ impl Default for Preferences {
             sram_directory: String::new(),
             controls_directory: String::new(),
             shaders_directory: String::new(),
-            firmware_region: "japan".to_owned(),
+            firmware_region: "auto".to_owned(),
             firmware_console: "sms1".to_owned(),
-            firmware_boot_mode: "selected_firmware".to_owned(),
+            firmware_boot_mode: "compatibility_bypass".to_owned(),
             firmware_selections: BTreeMap::new(),
             keyboard_up: "↑".to_owned(),
             keyboard_down: "↓".to_owned(),
@@ -652,6 +652,80 @@ impl Preferences {
         self.gamepad_hotkey_fullscreen = None;
     }
 
+    /// Reset a single configuration panel section back to SUN defaults.
+    pub fn reset_section_to_defaults(&mut self, section: &str) {
+        let d = Self::default();
+        match section {
+            "video" => {
+                self.aspect_ratio = d.aspect_ratio;
+                self.graphics_mode = d.graphics_mode;
+                self.crop_left_column = d.crop_left_column;
+                self.sprite_limit_enabled = d.sprite_limit_enabled;
+                self.integer_scale = d.integer_scale;
+                self.pixel_filter = d.pixel_filter;
+                self.show_fps = d.show_fps;
+                self.shader_preset = d.shader_preset;
+                self.shader_ntsc_filter = d.shader_ntsc_filter;
+                self.shader_curvature = d.shader_curvature;
+                self.shader_intensity = d.shader_intensity;
+                self.shader_hdr_boost = d.shader_hdr_boost;
+                self.shader_hdr_gain = d.shader_hdr_gain;
+                self.sync_mode = d.sync_mode;
+            }
+            "audio" => {
+                self.audio_enabled = d.audio_enabled;
+                self.audio_volume = d.audio_volume;
+                self.audio_muted = d.audio_muted;
+                self.audio_fm_mode = d.audio_fm_mode;
+                self.audio_fm_gain_percent = d.audio_fm_gain_percent;
+                self.audio_transfer_curve = d.audio_transfer_curve;
+                self.audio_channel_enabled = d.audio_channel_enabled;
+                self.audio_high_pass_enabled = d.audio_high_pass_enabled;
+                self.audio_high_pass_hz = d.audio_high_pass_hz;
+                self.audio_low_pass_enabled = d.audio_low_pass_enabled;
+                self.audio_low_pass_hz = d.audio_low_pass_hz;
+                self.audio_soft_clip_enabled = d.audio_soft_clip_enabled;
+                self.audio_soft_clip_knee_hundredths = d.audio_soft_clip_knee_hundredths;
+            }
+            "controls" => {
+                self.player1_input_source = d.player1_input_source;
+                self.player2_input_source = d.player2_input_source;
+                self.player1_gamepad = d.player1_gamepad;
+                self.player2_gamepad = d.player2_gamepad;
+                self.reset_keyboard_bindings();
+            }
+            "firmware" => {
+                self.firmware_region = d.firmware_region;
+                self.firmware_console = d.firmware_console;
+                self.firmware_boot_mode = d.firmware_boot_mode;
+            }
+            "directories" => {
+                self.firmware_directory = d.firmware_directory;
+                self.roms_directory = d.roms_directory;
+                self.save_state_directory = d.save_state_directory;
+                self.sram_directory = d.sram_directory;
+                self.controls_directory = d.controls_directory;
+                self.shaders_directory = d.shaders_directory;
+            }
+            "enhancements" => {
+                self.save_state_slot = d.save_state_slot;
+                self.fast_forward_speed = d.fast_forward_speed;
+                self.rewind_enabled = d.rewind_enabled;
+                self.rewind_seconds = d.rewind_seconds;
+                self.run_ahead_frames = d.run_ahead_frames;
+            }
+            "hotkeys" => {
+                self.reset_hotkeys_to_defaults();
+            }
+            "retroachievements" => {
+                self.ra_enabled = d.ra_enabled;
+                self.ra_hardcore = d.ra_hardcore;
+                self.ra_hud_notifications = d.ra_hud_notifications;
+            }
+            _ => {}
+        }
+    }
+
     /// Return the persisted mapping for a specific physical peripheral, or default if new.
     pub fn gamepad_mapping_for_profile(&self, profile_key: &str) -> GamepadMapping {
         self.gamepad_profiles
@@ -1136,12 +1210,12 @@ mod tests {
     fn defaults_preserve_existing_video_settings_and_choose_sms1() {
         let preferences = Preferences::default();
         assert_eq!(preferences.aspect_ratio, "4:3");
-        assert_eq!(preferences.graphics_mode, "vulkan");
+        assert_eq!(preferences.graphics_mode, "opengl");
         assert!(!preferences.crop_left_column);
         assert!(preferences.sprite_limit_enabled);
         assert!(preferences.audio_enabled);
-        assert_eq!(preferences.firmware_region, "japan");
-        assert_eq!(preferences.firmware_boot_mode, "selected_firmware");
+        assert_eq!(preferences.firmware_region, "auto");
+        assert_eq!(preferences.firmware_boot_mode, "compatibility_bypass");
         assert_eq!(preferences.firmware_console, "sms1");
         assert!(preferences.firmware_directory.is_empty());
         assert!(preferences.roms_directory.is_empty());
@@ -1191,7 +1265,7 @@ mod tests {
         );
         assert_eq!(
             Preferences::parse("graphics_mode=unknown_backend\n").graphics_mode,
-            "vulkan"
+            "opengl"
         );
         assert!(preferences.crop_left_column);
         assert!(!preferences.sprite_limit_enabled);

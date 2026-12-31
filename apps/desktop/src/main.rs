@@ -153,8 +153,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         presenter.set_crop_left_column(preferences.borrow().crop_left_column);
         apply_shader_to_window_and_presenter(&window, &preferences.borrow(), &mut presenter);
     }
+    let (vulkan_available, dx12_available) = detect_supported_gpu_apis();
     window.set_graphics_backend(graphics_backend.into());
     window.set_graphics_mode(preferences.borrow().graphics_mode.clone().into());
+    window.set_vulkan_available(vulkan_available);
+    window.set_dx12_available(dx12_available);
     window.set_firmware_directory(preferences.borrow().firmware_directory.clone().into());
     window.set_roms_directory(preferences.borrow().roms_directory.clone().into());
     window.set_save_state_directory(preferences.borrow().save_state_directory.clone().into());
@@ -781,6 +784,88 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 apply_enhancements_to_window(&window, &command_preferences.borrow());
                 apply_hotkeys_to_window(&window, &command_preferences.borrow(), None);
                 window.set_status_text("Atalhos restaurados para o padrão.".into());
+            }
+            CommandId::ResetSectionDefaults(section) => {
+                {
+                    let mut prefs = command_preferences.borrow_mut();
+                    prefs.reset_section_to_defaults(&section);
+                    let _ = prefs.save();
+                }
+                let prefs = command_preferences.borrow();
+                match section.as_str() {
+                    "video" => {
+                        window.set_aspect_ratio(prefs.aspect_ratio.clone().into());
+                        window.set_graphics_mode(prefs.graphics_mode.clone().into());
+                        window.set_crop_left_column(prefs.crop_left_column);
+                        window.set_sprite_limit_enabled(prefs.sprite_limit_enabled);
+                        window.set_integer_scale(prefs.integer_scale);
+                        window.set_pixel_filter(prefs.pixel_filter.clone().into());
+                        window.set_sync_mode(prefs.sync_mode.clone().into());
+                        window.set_show_fps(prefs.show_fps);
+                        let mut presenter = command_presenter.borrow_mut();
+                        presenter.set_crop_left_column(prefs.crop_left_column);
+                        apply_shader_to_window_and_presenter(&window, &prefs, &mut presenter);
+                    }
+                    "audio" => {
+                        apply_audio_dsp_to_window(&window, &prefs);
+                        if let Some(worker) = command_worker.borrow().as_ref() {
+                            worker.set_audio_dsp(prefs.audio_dsp_settings());
+                        }
+                    }
+                    "controls" => {
+                        window.set_input_key_up(prefs.keyboard_up.clone().into());
+                        window.set_input_key_down(prefs.keyboard_down.clone().into());
+                        window.set_input_key_left(prefs.keyboard_left.clone().into());
+                        window.set_input_key_right(prefs.keyboard_right.clone().into());
+                        window.set_input_key_button_1(prefs.keyboard_button_1.clone().into());
+                        window.set_input_key_button_2(prefs.keyboard_button_2.clone().into());
+                        sync_controls_panel(&window, &prefs, &command_controls.borrow());
+                    }
+                    "firmware" => {
+                        window.set_firmware_region(
+                            firmware_region_label(&prefs.firmware_region).into(),
+                        );
+                        window.set_firmware_console(
+                            firmware_console_label(&prefs.firmware_console).into(),
+                        );
+                        window.set_firmware_boot_mode(prefs.firmware_boot_mode.clone().into());
+                        refresh_firmware_options(&window, &command_firmware_entries, &prefs);
+                        window.set_can_start(can_start_from_state(
+                            &window,
+                            &prefs,
+                            &command_firmware_entries,
+                        ));
+                    }
+                    "directories" => {
+                        window.set_firmware_directory(prefs.firmware_directory.clone().into());
+                        window.set_roms_directory(prefs.roms_directory.clone().into());
+                        window.set_save_state_directory(prefs.save_state_directory.clone().into());
+                        window.set_sram_directory(prefs.sram_directory.clone().into());
+                        window.set_controls_directory(prefs.controls_directory.clone().into());
+                        window.set_shaders_directory(prefs.shaders_directory.clone().into());
+                    }
+                    "enhancements" => {
+                        apply_enhancements_to_window(&window, &prefs);
+                        if let Some(worker) = command_worker.borrow().as_ref() {
+                            worker.set_enhancements(enhancements_from_preferences(&prefs));
+                        }
+                    }
+                    "hotkeys" => {
+                        command_controls.borrow_mut().hotkey_capture = None;
+                        apply_enhancements_to_window(&window, &prefs);
+                        apply_hotkeys_to_window(&window, &prefs, None);
+                    }
+                    "retroachievements" => {
+                        apply_enhancements_to_window(&window, &prefs);
+                        if let Some(worker) = command_worker.borrow().as_ref() {
+                            worker.set_enhancements(enhancements_from_preferences(&prefs));
+                        }
+                    }
+                    _ => {}
+                }
+                window.set_status_text(
+                    format!("Configurações da guia '{section}' restauradas para o padrão.").into(),
+                );
             }
             CommandId::OpenGithubUrl => {
                 open_external_url("https://github.com/leonardo201800478/SUN");
@@ -2941,6 +3026,10 @@ fn open_external_url(url: &str) {
     {
         let _ = std::process::Command::new("xdg-open").arg(url).spawn();
     }
+}
+
+fn detect_supported_gpu_apis() -> (bool, bool) {
+    sun_sms_presenter::detect_supported_gpu_apis()
 }
 
 fn select_graphics_backend(mode: &str) -> Result<&'static str, Box<dyn std::error::Error>> {

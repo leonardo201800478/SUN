@@ -39,6 +39,7 @@ pub enum CommandId {
     ClearHotkeyGamepad(String),
     CancelHotkeyGamepadCapture,
     ResetHotkeys,
+    ResetSectionDefaults(String),
     OpenGithubUrl,
     OpenLicenseUrl,
     ToggleFullscreen,
@@ -351,6 +352,20 @@ impl CommandId {
                     | "fullscreen"
             )
             .then(|| Self::BeginHotkeyGamepadCapture(action.to_owned()));
+        }
+        if let Some(section) = value.strip_prefix("section.reset:") {
+            return matches!(
+                section,
+                "video"
+                    | "audio"
+                    | "controls"
+                    | "firmware"
+                    | "directories"
+                    | "enhancements"
+                    | "hotkeys"
+                    | "retroachievements"
+            )
+            .then(|| Self::ResetSectionDefaults(section.to_owned()));
         }
         if let Some(action) = value.strip_prefix("hotkey.gamepad.clear:") {
             return matches!(

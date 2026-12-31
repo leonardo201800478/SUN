@@ -148,7 +148,9 @@ export component MainWindow inherits Window {
     in-out property <bool> fullscreen: false;
     in-out property <string> active-menu: "none";
     in property <string> graphics-backend: "Não inicializado";
-    in-out property <string> graphics-mode: "vulkan";
+    in-out property <string> graphics-mode: "opengl";
+    in-out property <bool> vulkan-available: true;
+    in-out property <bool> dx12-available: true;
     in-out property <string> firmware-directory: "";
     in-out property <string> roms-directory: "";
     in-out property <string> save-state-directory: "";
@@ -394,6 +396,8 @@ export component MainWindow inherits Window {
                     selected-system: root.selected-system;
                     graphics-backend: root.graphics-backend;
                     graphics-mode: root.graphics-mode;
+                    vulkan-available: root.vulkan-available;
+                    dx12-available: root.dx12-available;
                     firmware-directory: root.firmware-directory;
                     roms-directory: root.roms-directory;
                     save-state-directory: root.save-state-directory;

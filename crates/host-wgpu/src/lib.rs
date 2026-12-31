@@ -6,4 +6,4 @@ mod shader;
 mod video;
 
 pub use shader::{ShaderConfig, ShaderPreset};
-pub use video::{Rgba8Frame, VideoOutputError, WgpuVideoOutput};
+pub use video::{Rgba8Frame, VideoOutputError, WgpuVideoOutput, detect_supported_gpu_apis};

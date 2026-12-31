@@ -140,7 +140,9 @@ export component MenuBar inherits Rectangle {
         width: root.open-menu == "help" ? 310px : (root.open-menu == "file" ? 286px : 244px);
         height: root.open-menu == "file"
             ? 262px
-            : (root.open-menu == "view" ? 202px : (root.open-menu == "help" ? 248px : 152px));
+            : (root.open-menu == "view"
+                ? 172px
+                : (root.open-menu == "help" ? 248px : 264px));
         close-policy: close-on-click-outside;
 
         Rectangle {
@@ -218,31 +220,22 @@ export component MenuBar inherits Rectangle {
             }
             if root.open-menu == "system": VerticalLayout {
                 padding: 8px;
-                spacing: 5px;
+                spacing: 4px;
                 Button {
-                    text: "Master System I (SMS1)";
+                    text: "Master System (SMS)";
+                    primary: true;
                     clicked => {
-                        root.command-requested("firmware.console:Master System I (SMS1)");
+                        root.command-requested("system.sms1");
                         root.open-menu = "none";
                         menu-popup.close();
                     }
                 }
-                Button {
-                    text: "Master System II (SMS2)";
-                    clicked => {
-                        root.command-requested("firmware.console:Master System II (SMS2)");
-                        root.open-menu = "none";
-                        menu-popup.close();
-                    }
-                }
-                Button {
-                    text: "Samsung Gam*Boy II";
-                    clicked => {
-                        root.command-requested("firmware.console:Samsung Gam*Boy II");
-                        root.open-menu = "none";
-                        menu-popup.close();
-                    }
-                }
+                Button { text: "SG-1000 · em breve"; enabled: false; }
+                Button { text: "Game Gear · em breve"; enabled: false; }
+                Button { text: "Mega Drive · em breve"; enabled: false; }
+                Button { text: "Sega CD · em breve"; enabled: false; }
+                Button { text: "Sega 32X · em breve"; enabled: false; }
+                Button { text: "Sega CD 32X · em breve"; enabled: false; }
             }
             if root.open-menu == "view": VerticalLayout {
                 padding: 8px;
