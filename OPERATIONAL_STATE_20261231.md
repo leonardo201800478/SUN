@@ -2,9 +2,9 @@
 
 **Data:** 31/12/2026
 **Branch de referência:** `main`
-**SHA de referência:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c`
+**SHA de referência:** `718d667caeae5aea2a844ab3332e7a98f4b12f5f`
 **Release:** SUN 0.3.0-beta.1
-**Escopo:** integrações confirmadas até a PR #2257. Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
+**Escopo:** integrações confirmadas até a PR #2260 (inclui #2257 SG-1000 e #2259 Game Gear). Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
 
 ## 1. Resumo executivo
 
@@ -54,20 +54,27 @@ O SUN representa o Samsung Gam*Boy como variante coreana da família SMS. O esfo
 
 Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, Nemesis e Janggun. Não fundir variantes apenas por serem comercializadas na Coreia. A classificação de software e a regra de paginação não constituem identificação de placa física.
 
-## 4. Game Gear — próxima fase
+## 4. Game Gear — PR #2259 integrada
 
-O início do Game Gear está autorizado para a próxima etapa. A implementação deve preservar os componentes realmente compartilháveis (Z80, CHRONOS, partes do barramento e pipeline de áudio onde o contrato permitir), mas estabelecer contratos próprios para:
-- VDP e pipeline LCD, incluindo diferenças de raster/viewport;
-- CRAM/paleta e formatos de cor;
-- áudio estéreo e roteamento de canais;
-- portas de I/O e periféricos;
-- mapa de memória, cartucho e detecção de mídia;
-- input portátil e estados de energia/controle que forem pertinentes;
-- snapshots, replay, apresentação e integração desktop.
+**FACT:** a PR #2259 foi integrada em `8972a61d504755e42c0a9917b80fa5a2abe42cc7`.
 
-Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fatia vertical executável e testes discriminantes.
+- `crates/gg-machine` fornece máquina dedicada, com perfil/estado próprios.
+- VDP/LCD de 160×144, CRAM de 12 bits/64 bytes e portas de I/O `$00..$06`.
+- PSG estéreo com submissão PCM estéreo real; BIOS opcional de 1 KiB.
+- Proporções PAR por sistema/região, worker/runtime desktop, snapshots e entrada.
+- A integração automatizada não comprova compatibilidade universal de jogos; manter validação por ROM/perfil e evidência de gameplay separada.
 
-## 5. Recursos desktop e RetroAchievements — estado informado em 31/12/2026
+## 5. Observabilidade e Diagnósticos — PR #2260 integrada
+
+**FACT:** a PR #2260 foi integrada no SHA de referência `718d667caeae5aea2a844ab3332e7a98f4b12f5f`.
+
+- Crate `crates/observability` e dependência `sun-observability` no desktop.
+- Níveis: `full` (diagnóstico detalhado), `basic` (padrão, eventos e métricas resumidos) e `zero` (sem coleta operacional rotineira; preserva panic/relatório fatal).
+- Logs mantidos em RAM durante a sessão e persistidos pelo worker assíncrono, com encerramento ordenado e retenção limitada.
+- Interface Diagnósticos: nível de monitoramento, diretório, abrir pasta, contagem e limpeza segura de logs do SUN.
+- A telemetria não deve introduzir I/O síncrono, bloqueio de CHRONOS/Z80 ou log por instrução. Overhead e comportamento sob encerramento abrupto continuam sujeitos a validação operacional.
+
+## 6. Recursos desktop e RetroAchievements — estado informado em 31/12/2026
 
 **FACT — estado de produto informado pelo responsável:**
 - Os menus e as opções de configuração são separados/adaptados por máquina; cada sistema apresenta controles pertinentes às suas capacidades.
@@ -80,7 +87,7 @@ Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fati
 
 **Limite de evidência:** este registro documenta o estado informado do produto; não substitui testes por backend/API, por sistema, nem validação oficial de Hardcore.
 
-## 6. Invariantes arquiteturais
+## 7. Invariantes arquiteturais
 
 1. CHRONOS é a única autoridade temporal virtual; execução serial e determinística.
 2. CPU, memória, barramento, mapper, VDP, PSG/FM, IRQ, snapshots, replay e tempo virtual pertencem ao backend Rust.
@@ -91,7 +98,7 @@ Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fati
 7. `legacy/v1/` é referência histórica, não dependência de produção.
 8. Não versionar ROMs, BIOS ou dumps protegidos.
 
-## 7. Gates e linguagem de estado
+## 8. Gates e linguagem de estado
 
 - Validar cada PR no SHA exato; distinguir PASS, FAIL, BLOCKED, NOT RUN e SKIPPED. SKIPPED nunca é PASS.
 - Não transferir sucesso de um SHA anterior para um HEAD novo.
@@ -100,7 +107,7 @@ Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fati
 - E8/ZEXDOC/ZEXALL permanecem sujeitos aos pré-requisitos de E7 e ao uso de ROMs locais autorizadas. PR #2050 permanece HOLD conforme a governança vigente.
 - UNKNOWN permanece UNKNOWN até evidência aceita.
 
-## 8. Fontes canônicas
+## 9. Fontes canônicas
 
 - `README.md`: apresentação do produto.
 - `PROJECT_INSTRUCTIONS.md`: regras permanentes.

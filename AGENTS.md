@@ -3,7 +3,7 @@
 - Estado operacional corrente: [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
 - Baseline: `4d4b8d6dd92c8f1a57b990bc081f2092822b887c` (PR #2257; SUN 0.3.0-beta.1).
 - Plataformas integradas: SG-1000 dedicado; SMS1/SMS2; variante regional Samsung Gam*Boy e mappers coreanos, incluindo 11 variantes de multicart.
-- Game Gear é a próxima plataforma, com arquitetura própria; não antecipar compatibilidade GG antes da validação.
+- Game Gear possui máquina dedicada integrada; manter a distinção entre runtime integrado e compatibilidade validada por jogo.
 - Preservar as instruções normativas abaixo, exceto quando contradisserem a prioridade atual descrita neste cabeçalho e no ROADMAP. Checkpoints antigos são históricos.
 
 ---
@@ -19,7 +19,7 @@
 ## Arquitetura
 
 - Backend de emulação: 100% Rust.
-- GUI: Slint 1.18.x.
+- GUI: Slint 1.19.1 (manifesto `apps/desktop/Cargo.toml`; `compat-1-18` é feature de compatibilidade, não a versão do crate).
 - Vídeo: WGPU 30.x, Vulkan no Windows x64.
 - Áudio físico: CPAL 0.18.2.
 - Input SDL3 somente após auditoria.
@@ -42,7 +42,7 @@
 
 ## Escopo e fidelidade
 
-- Plataformas atuais: SG-1000 dedicado e família SMS (SMS1/SMS2, regiões e variantes coreanas). Game Gear é a próxima plataforma, implementada como sistema próprio.
+- Plataformas integradas: SG-1000 dedicado, família SMS (SMS1/SMS2, regiões e variantes coreanas) e Game Gear dedicado. Não converter integração de runtime em compatibilidade universal.
 - Implementar hardware e comportamentos exigidos por jogos e testes de compatibilidade.
 - Classificar evidências como FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN.
 - Emuladores de referência são comparação, não prova isolada.
@@ -54,6 +54,13 @@
 R0, R1, R2, R4 e R5 permanecem conforme seus documentos normativos; R3 foi encerrado sem candidato selecionado. A PR #2223 integrou a primeira fatia executável Z80/CHRONOS/Bus/SMS, e PRs #2240/#2243/#2244 ampliaram compatibilidade SMS1, VDP/regiões/mappers/SMS2 e áudio PSG/DSP. F1 é uma fatia limitada concluída; F2/cobertura ampliada e gameplay representativo permanecem separados. Não usar checkpoints anteriores como status atual.
 
 Nenhum código de produção deve ignorar os contratos e gates aprovados. Consulte os documentos normativos antes de alterar CHRONOS.
+
+## Observabilidade e Diagnósticos
+
+- Usar `sun-observability` como infraestrutura compartilhada de logs. Os níveis disponíveis são `full`, `basic` (padrão) e `zero` (somente panic/erro fatal).
+- Preservar coleta RAM-first e persistência por worker assíncrono; nunca fazer I/O síncrono ou formatação pesada no caminho crítico de CHRONOS/Z80.
+- O panic hook precisa continuar ativo em `zero`; não confundir ausência de telemetria operacional com ausência de relatório fatal.
+- Manter retenção limitada, backpressure observável e limpeza restrita aos arquivos de log pertencentes ao SUN.
 
 ## Build e validação
 
