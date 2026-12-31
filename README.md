@@ -63,12 +63,14 @@ O desenvolvimento do **Game Gear** começa na sequência da versão 0.3.0. Será
 ## Recursos da aplicação
 
 - **CPU Z80:** execução integrada ao scheduler temporal, com caminhos especializados.
-- **Vídeo:** seleção de backend gráfico Vulkan, Direct3D 12 ou OpenGL, conforme suporte do ambiente; shaders NTSC/CRT em duas etapas, controles de imagem e HDR.
-- **Áudio:** PSG SN76489, YM2413 nos perfis compatíveis, DSP e saída host.
+- **Vídeo:** seleção de backend gráfico Vulkan, Direct3D 12 ou OpenGL. Antes de iniciar, o SUN consulta a disponibilidade da API no ambiente e considera apenas backends suportados; shaders NTSC/CRT em duas etapas, controles de imagem e HDR.
+- **Áudio:** opções de som e processamento DSP variam conforme os recursos de cada sistema; PSG SN76489, YM2413 nos perfis SMS compatíveis e saída host.
 - **Controles:** teclado e gamepads, com configuração de comandos e atalhos.
 - **Recursos de sessão:** save states, avanço rápido, rewind e run-ahead.
-- **RetroAchievements:** integração com conquistas e acompanhamento de progresso.
+- **RetroAchievements:** integração com conquistas e HUD. O modo Hardcore já bloqueia recursos de assistência como Save State, avanço rápido e rewind. **Pendente:** registrar/cadastrar o SUN como emulador reconhecido pelo serviço; atualmente o Hardcore ainda pode identificar o SUN como emulador desconhecido.
 - **SRAM:** persistência de memória de cartucho para identidades e mappers admitidos.
+- **Menus por máquina:** opções e organização da interface são adaptadas ao sistema em execução, evitando expor configurações que não pertencem àquela máquina.
+- **HUD em jogo:** exibição de FPS e notificações/estado de conquistas RetroAchievements, integrada à apresentação do jogo.
 - **Experiência desktop:** interface Slint, ROMs recentes, diretórios configuráveis e preferências persistentes.
 - **ROMs compactadas:** carregamento de ROM em ZIP no fluxo desktop.
 
