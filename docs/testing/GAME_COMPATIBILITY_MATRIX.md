@@ -1,4 +1,4 @@
-> **Atualização de estado — 31/12/2026:** a matriz continua sendo o formato normativo de registro. SMS1/SMS2 e o runtime SG-1000 dedicado estão integrados (PR #2257); o probe 2048-SMS foi integrado pela PR #2240. Isso não estabelece compatibilidade geral nem atualiza automaticamente os resultados de Road Rash, Kenseiden ou outros títulos. Cada entrada precisa de execução/revalidação própria no SHA atual e ROM local autorizada.
+> **Atualização de estado — 31/12/2026:** SMS1/SMS2 e o runtime SG-1000 dedicado estão integrados (PR #2257); o probe 2048-SMS foi integrado pela PR #2240. Esta matriz registra evidência por jogo, perfil, mapper e hash de ROM. A integração de máquinas e os testes sintéticos não estabelecem compatibilidade universal nem atualizam automaticamente resultados antigos; cada cenário precisa de execução/revalidação própria no SHA atual e ROM local autorizada.
 
 ---
 
