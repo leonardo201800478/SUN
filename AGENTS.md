@@ -1,10 +1,10 @@
-# Nota de atualização documental — 30/12/2026
+# Nota de atualização documental — 31/12/2026
 
-- Estado operacional corrente: [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md).
-- Hierarquia e inventário documental: [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
-- O SHA de referência desta atualização é `08183570a31a9e1313272566b73561b952dc3096`; não reutilizar checkpoints anteriores como estado atual.
-- PRs #2240, #2243 e #2244 estão integradas na main. PR #2134 permanece Draft e não constitui integração YM2413/FM.
-- As instruções e decisões técnicas existentes abaixo permanecem válidas quando compatíveis com ADRs e contratos normativos; os resumos operacionais antigos devem ser lidos como histórico.
+- Estado operacional corrente: [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
+- Baseline: `4d4b8d6dd92c8f1a57b990bc081f2092822b887c` (PR #2257; SUN 0.3.0-beta.1).
+- Plataformas integradas: SG-1000 dedicado; SMS1/SMS2; variante regional Samsung Gam*Boy e mappers coreanos, incluindo 11 variantes de multicart.
+- Game Gear é a próxima plataforma, com arquitetura própria; não antecipar compatibilidade GG antes da validação.
+- Preservar as instruções normativas abaixo, exceto quando contradisserem a prioridade atual descrita neste cabeçalho e no ROADMAP. Checkpoints antigos são históricos.
 
 ---
 
@@ -42,12 +42,12 @@
 
 ## Escopo e fidelidade
 
-- Prioridade: Sega Master System. SG-1000 somente após estabilização do SMS.
+- Plataformas atuais: SG-1000 dedicado e família SMS (SMS1/SMS2, regiões e variantes coreanas). Game Gear é a próxima plataforma, implementada como sistema próprio.
 - Implementar hardware e comportamentos exigidos por jogos e testes de compatibilidade.
 - Classificar evidências como FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN.
 - Emuladores de referência são comparação, não prova isolada.
 - Não copiar código V1 automaticamente. A V1 pode orientar pesquisa, vetores e comparação; qualquer reimplementação deve ter proveniência e testes próprios.
-- Não antecipar sistemas futuros (Game Gear, Mega Drive, Sega CD, 32X) sem gate e evidência.
+- Game Gear é a próxima fase autorizada; implementar com contratos próprios e gates específicos. Mega Drive, Sega CD e 32X continuam fora da fase atual.
 
 ## Gates e estado
 
