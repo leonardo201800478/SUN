@@ -2,12 +2,13 @@
 
 **Fonte operacional canônica:** [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
 **Índice documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
-**Baseline:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c` (PR #2257; SUN 0.3.0-beta.1).
+**Baseline:** `718d667caeae5aea2a844ab3332e7a98f4b12f5f` (PR #2260; inclui #2257 SG-1000, #2259 Game Gear e #2260 Observabilidade).
 
 - **Plataformas integradas:** SG-1000 com máquina dedicada; SMS1/SMS2 e perfis regionais; Samsung Gam*Boy documentado como variante coreana da família SMS.
 - **Mappers coreanos:** Korean mapper convencional, famílias MSX/Zemina/Nemesis/Janggun e 11 variantes de Korean multi-cartridge. Não confundir classificação CRC32 de software com identidade física da placa.
-- **Game Gear:** próxima fase autorizada, com início imediato após a baseline 0.3.0; arquitetura e perfil próprios, sem reutilizar o SMS como máquina GG.
+- **Game Gear:** máquina dedicada `sun-gg-machine` integrada pela PR #2259; contratos próprios de LCD/VDP 160×144, CRAM 12-bit, I/O, BIOS opcional, áudio PSG estéreo, PAR, runtime e snapshots. Compatibilidade continua dependente de jogo/perfil.
 - **Áudio:** opções de som e DSP variam por máquina; PSG SN76489 nas plataformas compatíveis; YM2413 somente nos perfis SMS que o admitem, conforme contrato.
+- **Observabilidade:** crate `sun-observability` integrada pela PR #2260; níveis `full`, `basic` (padrão) e `zero` (somente panic), retenção RAM-first, worker assíncrono, persistência ao encerrar e painel Diagnósticos.
 - **Desktop:** menus/configurações adaptados a cada máquina; shaders e backends OpenGL/Vulkan/Direct3D 12, com verificação de disponibilidade da API antes da inicialização.
 - **HUD:** FPS e informações de conquistas RetroAchievements. O SUN bloqueia Save State, avanço rápido e rewind em Hardcore; bloquear fast-forward é uma política local mais restritiva que a regra oficial. O User-Agent ainda precisa ser reconhecido por RAdmin, e a aprovação Hardcore é uma etapa separada.
 - **Z80/CHRONOS:** manter os gates e limitações de cobertura documentados; F1 limitada não equivale à cobertura total do Z80.
