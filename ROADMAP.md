@@ -1,42 +1,30 @@
-## Estado documental vigente — 30/12/2026
+## Estado documental vigente — 31/12/2026
 
-**Fonte operacional canônica:** [OPERATIONAL_STATE_20261230.md](OPERATIONAL_STATE_20261230.md).
+**Fonte operacional canônica:** [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
+**Baseline:** `4d4b8d6dd92c8f1a57b990bc081f2092822b887c` — PR #2257, SG-1000 runtime e desktop integrados.
 
-**Índice e hierarquia documental:** [docs/PROJECT_DOCUMENTATION_INDEX.md](docs/PROJECT_DOCUMENTATION_INDEX.md).
-
-- **Baseline de código do estado abaixo:** `08183570a31a9e1313272566b73561b952dc3096` (PR #2244); a PR documental #2245 foi integrada por squash em `7dbaad7584cf7f7b3f2c8df62e5d44e37abc04f0`.
-- **Integração de plataforma SMS:** PR #2243 MERGED — opções de perfil SMS1/SMS2/região, boot por BIOS/BIOS-only, mappers e caminhos VDP 192/224/240. Auditoria de 30/12 encontrou contexto/modelo SMS1 hardcoded para todos os perfis; isolamento de I/O SMS2/regional e clock por perfil não estão validados. Zoom horizontal permanece bloqueado.
-- **Áudio/DSP:** PR #2244 MERGED — otimizações do caminho PSG/DSP e controles de DSP na GUI. O processamento permanece downstream dos snapshots PSG confirmados por CHRONOS; não altera o tempo virtual.
-- **Compatibilidade de software:** PR #2240 MERGED — probe de gameplay 2048-SMS aceito em CI e correções de compatibilidade SMS1. Isso não equivale a compatibilidade ampla de catálogo.
-- **Z80:** F1 é uma fatia executável limitada concluída, não cobertura integral das sete spaces nem conclusão de E7/gameplay geral. F2 e cobertura ampliada permanecem trabalho separado.
-- **YM2413/FM:** a PR #2134 continua Draft e não integrada; o core isolado não constitui suporte FM no runtime. Não declarar FM funcional até existir integração autorizada com CHRONOS, I/O, mixer e GUI.
-- **Evidência:** distinguir FACT, OBSERVATION, HYPOTHESIS/INFERENCE e UNKNOWN. Checkpoints antigos abaixo são histórico e não substituem o estado canônico acima.
+- **SG-1000:** máquina dedicada, TMS9918A, PSG, padrões NTSC/PAL, runtime desktop e ROM ZIP integrados.
+- **SMS1/SMS2:** runtime e caminhos de perfil/região integrados; compatibilidade de software continua sendo avaliada por jogo, mapper e firmware.
+- **Samsung Gam*Boy/Coreia:** variante regional SMS. O mapper coreano e 11 variantes de Korean multi-cartridge estão implementados; não se trata de Nintendo Game Boy.
+- **Game Gear:** próxima plataforma, início imediato após a baseline 0.3.0; máquina própria e contratos separados para VDP/LCD, CRAM, áudio estéreo, I/O, memória/cartucho, input e snapshots.
+- **Z80/CHRONOS:** manter gates existentes e não converter suporte de runtime em alegação de cobertura integral.
+- **Estado detalhado:** ver [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
 
 ---
 
-# Prioridades vigentes após as integrações de 30/12/2026
+# Prioridades vigentes após SUN 0.3.0-beta.1
 
-1. **Isolamento de perfil e clock:** corrigir o hardcode de ProfileIdentity/DeviceModelIdentity SMS1 em todos os perfis; provar que SMS2/Export/Brazil/PAL não herdam o registry SMS1. Definir evidência para a razão CHRONOS por perfil antes de afirmar clock regional correto.
-2. **Z80 F2 / E7:** concluir cobertura ampliada e fechar os critérios de E7 antes de liberar E8, ZEXDOC ou ZEXALL. F1 está concluída somente na fatia delimitada pela PR #2223.
-3. **YM2413 V2:** desenvolver o core independente no workspace, com vetores e benchmarks determinísticos. A integração no runtime exige contrato por perfil para clock/timestamp, portas, causalidade CHRONOS, composição PSG/FM, snapshot/replay e validação de saída. PR #2134 não é integração funcional.
-4. **SMS gameplay:** executar e registrar testes representativos com ROMs locais autorizadas, perfis e mappers explícitos. O probe 2048-SMS é evidência pontual, não compatibilidade geral; Kenseiden e Road Rash precisam de reexecução no estado atual.
-5. **VDP:** manter 315-5124/315-5246 separados; concluir diferenciais de máscaras/flags/sprites. Zoom horizontal permanece bloqueado (SMS1 UNKNOWN; SMS2 documentado, ainda não implementado no renderer). H/V live, raster IRQ e mid-scanline timing exigem contrato/evidência próprios.
-6. **Performance:** medir workloads reais e perfis de gargalo no SHA atual. Não usar NOP/probes sintéticos como FPS de gameplay; otimizar somente gargalos medidos.
-7. **Estabilização do SMS:** consolidar BIOS/mapper/GUI/áudio, determinismo e replay antes de ampliar para SG-1000.
+1. **Game Gear — iniciar a fatia vertical:** inventariar diferenças de hardware e contratos; estabelecer identidade/perfil, memória/cartucho, VDP/LCD, CRAM, áudio estéreo, I/O, input, snapshots e runtime. Compartilhar componentes somente quando a equivalência contratual estiver demonstrada. A primeira entrega deve ser executável e testável, não apenas documentação.
+2. **SMS regional e coreano:** manter regressões discriminantes para Korean mapper, MSX/Zemina, Nemesis, Janggun e as 11 variantes de multicart; ampliar catálogo de ROMs com hashes e cenários locais reproduzíveis. Não inferir identidade física por CRC.
+3. **SG-1000:** estabilizar a máquina dedicada com testes e gameplay representativo, incluindo mappers/RAM especiais e padrões NTSC/PAL. Não confundir os testes sintéticos da máquina com compatibilidade de catálogo.
+4. **SMS1/SMS2:** preservar diferenciais de VDP, I/O, firmware, região e mapper; reabrir gaps somente com hipótese ou regressão nova. Zoom horizontal e demais UNKNOWNs permanecem sob seus contratos específicos.
+5. **Z80 F2 / E7:** continuar cobertura ampliada; manter E8/ZEXDOC/ZEXALL bloqueados até fechamento dos pré-requisitos de E7.
+6. **YM2413 V2:** manter integração nos perfis SMS admitidos e aprofundar validação de áudio; não aplicar FM a SG-1000 ou GG sem evidência/contrato.
+7. **Performance e estabilidade:** medir workloads reais por sistema, perfil e SHA; não usar probes sintéticos como FPS de gameplay.
 
 ## Arquivo de checkpoints históricos
 
-Os checkpoints datados abaixo preservam decisões, SHAs, resultados e planos das sprints anteriores. Foram mantidos por proveniência, mas não são tarefas abertas nem estado atual. Em caso de divergência, prevalecem as prioridades acima, OPERATIONAL_STATE_20261230.md, ADRs e contratos normativos.
-
-## Checkpoint operacional — 29/12/2026 (F1 Z80 direct execution — FECHADA)
-
-- Main após PR #2223: `fba4e0168314bc166c3906cbb8aa64c28692a502`; PR #2223 integrada por squash.
-- HEAD validado da PR: `e4abd6fe3f2dc0069b8bf693178b798b36042941`; CI #52603240359 SUCCESS. Change-impact, SMS targeted, workspace fmt/Clippy/testes, Release e A08-5 = PASS. Gates condicionais SKIPPED permanecem SKIPPED.
-- F1 bounded first real instruction slice COMPLETE: batching interno com horizonte CHRONOS (#2199), dispatch BASE register/relative (#2219), I/O SMS real com snapshots/receipts (#2220), e INC B + leitura/escrita de RAM na composição SmsMachine/CHRONOS/Bus, com equivalência contínua/particionada e snapshot durante transações pendentes (#2223).
-- Limite: F1 não significa cobertura total das sete spaces, E7 fechado, gameplay, frame apresentado, áudio físico ou ganho de desempenho. F2 e aceitação do produto SMS continuam separados.
-- CHRONOS permanece autoridade temporal única; WAIT, SAMPLE/COMMIT, identidades de transação, receipts, snapshot e replay preservados. E8/ZEXDOC/ZEXALL seguem bloqueados até E7; PR #2050 permanece HOLD.
-
----
+Os checkpoints datados abaixo preservam decisões, SHAs, resultados e planos anteriores. Não são tarefas abertas nem estado atual. Em caso de divergência, prevalecem as prioridades acima, OPERATIONAL_STATE_20261231.md, ADRs e contratos normativos.
 
 ## Contrato global de processamento de áudio — ADR-0014 / PR #2222
 
