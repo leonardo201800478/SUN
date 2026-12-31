@@ -66,7 +66,20 @@ O início do Game Gear está autorizado para a próxima etapa. A implementação
 
 Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fatia vertical executável e testes discriminantes.
 
-## 5. Invariantes arquiteturais
+## 5. Recursos desktop e RetroAchievements — estado informado em 31/12/2026
+
+**FACT — estado de produto informado pelo responsável:**
+- Os menus e as opções de configuração são separados/adaptados por máquina; cada sistema apresenta controles pertinentes às suas capacidades.
+- A camada gráfica oferece shaders e backends OpenGL, Vulkan e Direct3D 12. Antes da inicialização, o SUN consulta se o ambiente suporta a API selecionada/disponível.
+- As opções de áudio e DSP variam por sistema, respeitando os recursos de cada máquina.
+- O HUD em jogo apresenta FPS e informações/notificações de conquistas RetroAchievements.
+- A integração RetroAchievements já está presente no produto. O modo Hardcore desabilita recursos de assistência, incluindo Save State, avanço rápido e rewind.
+
+**PENDENTE — RetroAchievements:** o SUN ainda precisa ser registrado/reconhecido pelo serviço como emulador. No estado relatado, ao ativar Hardcore, o serviço pode classificar o SUN como **emulador desconhecido**. Não declarar a elegibilidade Hardcore plenamente reconhecida até concluir esse cadastro e validar a identificação com o serviço. Isso é distinto da existência do runtime de conquistas e do HUD.
+
+**Limite de evidência:** este registro documenta o estado informado do produto; não substitui testes por backend/API, por sistema, nem validação oficial de Hardcore.
+
+## 6. Invariantes arquiteturais
 
 1. CHRONOS é a única autoridade temporal virtual; execução serial e determinística.
 2. CPU, memória, barramento, mapper, VDP, PSG/FM, IRQ, snapshots, replay e tempo virtual pertencem ao backend Rust.
@@ -77,7 +90,7 @@ Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fati
 7. `legacy/v1/` é referência histórica, não dependência de produção.
 8. Não versionar ROMs, BIOS ou dumps protegidos.
 
-## 6. Gates e linguagem de estado
+## 7. Gates e linguagem de estado
 
 - Validar cada PR no SHA exato; distinguir PASS, FAIL, BLOCKED, NOT RUN e SKIPPED. SKIPPED nunca é PASS.
 - Não transferir sucesso de um SHA anterior para um HEAD novo.
@@ -86,7 +99,7 @@ Não copiar o SMS como bloco e não afirmar compatibilidade GG antes de uma fati
 - E8/ZEXDOC/ZEXALL permanecem sujeitos aos pré-requisitos de E7 e ao uso de ROMs locais autorizadas. PR #2050 permanece HOLD conforme a governança vigente.
 - UNKNOWN permanece UNKNOWN até evidência aceita.
 
-## 7. Fontes canônicas
+## 8. Fontes canônicas
 
 - `README.md`: apresentação do produto.
 - `PROJECT_INSTRUCTIONS.md`: regras permanentes.
