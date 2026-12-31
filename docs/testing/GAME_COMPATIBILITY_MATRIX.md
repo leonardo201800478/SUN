@@ -47,10 +47,10 @@ Only entries with evidence in current SUN documentation are populated. The inven
 
 | Test ID | Target | Artifact | Purpose / required behavior | Priority | Current status | Evidence / limitation |
 |---|---|---|---|---|---|---|
-| SMS-GAME-0001 | Master System | Road Rash (SMS) | Autonomous title progression; VDP line-counter/reload behavior; separate Pause/NMI validation | P0 | SPECIFIED / BLOCKED FOR EXECUTION | [SMS_GAME_COMPATIBILITY_REGRESSIONS.md](SMS_GAME_COMPATIBILITY_REGRESSIONS.md). ROM SHA/profile still need recording; integrated SMS V2 machine not available. |
+| SMS-GAME-0001 | Master System | Road Rash (SMS) | Autonomous title progression; VDP line-counter/reload behavior; separate Pause/NMI validation | P0 | SPECIFIED / BLOCKED FOR EXECUTION | [SMS_GAME_COMPATIBILITY_REGRESSIONS.md](SMS_GAME_COMPATIBILITY_REGRESSIONS.md). ROM SHA/profile and execution record still need recording; the SMS V2 machine is integrated. |
 | SMS-DIAG-0001 | Master System / SMS1 profile | SmsVdpTest v1.31 | Discriminating VDP tests for counters, IRQ, status, TH, scroll, CRAM and sprite behavior | P0/P1 by test subset | SPECIFIED / NOT REEXECUTED ON CURRENT SHA | [VDP_OBSERVABLE_BOUNDARIES.md](../architecture/VDP_OBSERVABLE_BOUNDARIES.md). Test ROM and subset hashes/conditions must be recorded before execution. |
-| SMS-KR-0001 | SMS / Samsung Gam*Boy regional software | Korean mapper and Korean multi-cartridge catalog | Exercise bank selection and register decode across 11 Korean multicart variants | P1 | IMPLEMENTED / GAMEPLAY VALIDATION PER ROM | [SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md](../architecture/SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md) and [sms-memory README](../../crates/sms-memory/README.md). CRC classification is not physical board identity. |
-| SG-DIAG-0001 | SG-1000 | Synthetic SG-1000 machine fixture | Boot, TMS9918A frame, VBlank IRQ, PSG capture, snapshot/restore determinism | P0 | AUTOMATED MACHINE TESTS INTEGRATED | [sg1000-machine](../../crates/sg1000-machine/). Synthetic fixture does not establish commercial-game compatibility. |
+| SMS-KR-0001 | SMS / Samsung Gam*Boy regional software | Korean mapper and Korean multi-cartridge catalog | Exercise bank selection and register decode across 11 Korean multicart variants | P1 | NOT RUN | [SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md](../architecture/SMS_REGIONAL_SYSTEMS_AND_KOREAN_PLATFORM_PLAN_20261226.md) and [sms-memory README](../../crates/sms-memory/README.md). CRC classification is not physical board identity. |
+| SG-DIAG-0001 | SG-1000 | Synthetic SG-1000 machine fixture | Boot, TMS9918A frame, VBlank IRQ, PSG capture, snapshot/restore determinism | P0 | PASS | Automated tests included in PR #2257; baseline SHA `4d4b8d6dd92c8f1a57b990bc081f2092822b887c`. [sg1000-machine](../../crates/sg1000-machine/). Synthetic fixture does not establish commercial-game compatibility. |
 
 No other game is promoted into the initial inventory without a source, reproducible artifact identity and a clear compatibility question.
 
@@ -66,7 +66,7 @@ Prioritize representative software and regression cases across SMS1, SMS2, regio
 
 Maintain a separate corpus for standard cartridges and special RAM mappings (The Castle, Othello and supported Taiwan adapter profiles), video standards, TMS9918A modes, VBlank IRQ, PSG and input. Do not merge SG-1000 results into SMS acceptance.
 
-### 4.3 SMS first
+### 4.3 Additional SMS compatibility dimensions
 
 Prioritize:
 - representative commercial games that exercise the standard SMS machine;
@@ -90,7 +90,7 @@ A candidate is selected because it adds a meaningful test or user-facing compati
 
 ### 4.5 Future systems
 
-Game Gear is the next authorized platform and requires its own profile and compatibility inventory. Mega Drive/Genesis, Sega CD and 32X remain phase-gated. Do not mix system-specific hardware behavior into SMS or SG-1000 acceptance corpora. Do not mix system-specific hardware behavior into the SMS acceptance corpus.
+Game Gear is the next authorized platform and requires its own profile and compatibility inventory. Mega Drive/Genesis, Sega CD and 32X remain phase-gated. Do not mix system-specific hardware behavior into SMS or SG-1000 acceptance corpora.
 
 ## 5. Status vocabulary
 
