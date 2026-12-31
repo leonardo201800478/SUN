@@ -11,7 +11,7 @@ Em caso de divergência, aplicar esta ordem:
 
 1. **ADRs aceitas** e contratos normativos de hardware/tempo/segurança para decisões arquiteturais.
 2. **`PROJECT_INSTRUCTIONS.md`** para regras permanentes de execução, arquitetura e governança.
-3. **`OPERATIONAL_STATE_20261231.md`** para o estado de código confirmado na baseline `718d667caeae5aea2a844ab3332e7a98f4b12f5f` (PRs #2257, #2259 e #2260).
+3. **`OPERATIONAL_STATE_20261231.md`** para o estado de código confirmado na baseline `8e50c392ed78e49b7ceae006bdf6014259a6f0aa` (PRs #2257, #2259, #2260 e #2263).
 4. **`ROADMAP.md`** para prioridades e sequência futura.
 5. **`README.md`** para apresentação e navegação do projeto.
 6. Documentos de subsistema, testes, auditorias e sprints para evidências específicas.

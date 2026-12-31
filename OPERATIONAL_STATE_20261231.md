@@ -4,7 +4,7 @@
 **Branch de referência:** `main`
 **SHA de referência:** `8e50c392ed78e49b7ceae006bdf6014259a6f0aa`
 **Release:** SUN 0.4.0
-**Escopo:** integrações confirmadas até a PR #2260 (inclui #2257 SG-1000 e #2259 Game Gear). Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
+**Escopo:** baseline `8e50c392ed78e49b7ceae006bdf6014259a6f0aa`, após PR #2263; inclui #2257 SG-1000, #2259 Game Gear, #2260 Observabilidade e #2263 Light Phaser/DualSense. Este documento substitui o checkpoint de 30/12 como resumo operacional corrente; não altera nem apaga evidências históricas.
 
 ## 1. Resumo executivo
 
