@@ -15,7 +15,7 @@ use sun_sms_firmware::{
     FirmwareImage, SmsFirmwareCatalogEntry, SmsFirmwareMapping, SmsFirmwareModel,
 };
 use sun_sms_machine::{
-    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
+    DeviceModelIdentity, SmsMachine, SmsMachineContext,
     SmsMachineContextAuthority, SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
 };
 use sun_sms_memory::{
