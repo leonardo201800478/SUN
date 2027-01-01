@@ -1514,11 +1514,8 @@ mod tests {
             SMS2_PAL_EUROPE,
         ];
         for (idx, profile) in profiles.into_iter().enumerate() {
-            let media = SmsRuntimeMedia::from_bytes(
-                "profile-smoke.sms",
-                vec![0x00; 0x8000],
-            )
-            .unwrap();
+            let media =
+                SmsRuntimeMedia::from_bytes("profile-smoke.sms", vec![0x00; 0x8000]).unwrap();
             let runtime =
                 SmsRuntime::from_media_for_profile(media, profile, 0x5052_0001 + idx as u64)
                     .unwrap();
