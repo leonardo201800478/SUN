@@ -499,6 +499,11 @@ pub struct SmsMachine {
     sdsc_last_control: u8,
     /// Latched when SDSC control command `$01` (suspend/finish) is written.
     sdsc_finished: bool,
+    /// Most recent byte sampled by the CPU from the memory bus (opcode or
+    /// operand fetch). On SMS1 profiles this is the open-bus byte returned
+    /// by reads in the low I/O window `$00-$3F`; see
+    /// `docs/compatibility/SMS_IO_LOW_PORT_READ_WINDOW_20270101.md`.
+    last_memory_sampled_byte: u8,
     export_th_readback: bool,
     controller_input: SmsControllerInput,
     light_phaser: SmsLightPhaserState,
@@ -587,6 +592,7 @@ impl SmsMachine {
             sdsc_data_capture: Vec::new(),
             sdsc_last_control: 0,
             sdsc_finished: false,
+            last_memory_sampled_byte: 0xFF,
             export_th_readback: false,
             controller_input: SmsControllerInput::default(),
             light_phaser: SmsLightPhaserState::default(),
@@ -703,6 +709,13 @@ impl SmsMachine {
     /// Whether SDSC control command `$01` (suspend/finish) has been written.
     pub const fn sdsc_finished(&self) -> bool {
         self.sdsc_finished
+    }
+
+    /// Most recent byte sampled by the CPU from the memory bus (opcode or
+    /// operand fetch). On SMS1 profiles this is the open-bus byte returned
+    /// by reads in the low I/O window `$00-$3F`.
+    pub const fn last_memory_sampled_byte(&self) -> u8 {
+        self.last_memory_sampled_byte
     }
 
     #[inline]
@@ -833,6 +846,13 @@ impl SmsMachine {
                             "sms1.fm.audio-control-read",
                             0x00F2,
                             0x00FF,
+                            IoReadEffectDisposition::NoStateMutation,
+                            IoReadDriveDisposition::FullByteDriven,
+                        ),
+                        SmsIoReadTarget::LowPortWindow => (
+                            self.low_port_read_operation(),
+                            0x0000,
+                            0x00C0,
                             IoReadEffectDisposition::NoStateMutation,
                             IoReadDriveDisposition::FullByteDriven,
                         ),
@@ -978,6 +998,17 @@ impl SmsMachine {
                     )
         })
         .unwrap_or(SMS1_NTSC_JAPAN)
+    }
+
+    /// Operation ID for the low I/O read window `$00-$3F`, selected by the
+    /// declared console model: SMS1 profiles sample the open-bus byte,
+    /// SMS2 profiles sample `$FF`. See
+    /// `docs/compatibility/SMS_IO_LOW_PORT_READ_WINDOW_20270101.md`.
+    fn low_port_read_operation(&self) -> &'static str {
+        match self.software_profile().console() {
+            SmsConsoleModel::MasterSystem2 => "sms1.io.low-port-read-ff",
+            SmsConsoleModel::MasterSystem1 => "sms1.io.low-port-read-open-bus",
+        }
     }
 }
 
@@ -1216,6 +1247,7 @@ impl SmsMachine {
         self.sdsc_data_capture.clear();
         self.sdsc_last_control = 0;
         self.sdsc_finished = false;
+        self.last_memory_sampled_byte = 0xFF;
         #[cfg(test)]
         {
             self.io_commit_authorization = None;
@@ -2006,6 +2038,10 @@ impl SmsMachine {
                                 .saturating_add(1);
                             match fast_cycle {
                                 FastMCycle::M1 { opcode, .. } => {
+                                    // Fast M-cycle commits bypass the per-T-state
+                                    // sample path; keep the open-bus tracker in
+                                    // sync with the byte just sampled.
+                                    self.last_memory_sampled_byte = opcode;
                                     self.performance_counters.memory_read_transactions = self
                                         .performance_counters
                                         .memory_read_transactions
@@ -2014,7 +2050,8 @@ impl SmsMachine {
                                         self.observe_deep_opcode_sample(opcode);
                                     }
                                 }
-                                FastMCycle::MemoryRead { .. } => {
+                                FastMCycle::MemoryRead { value, .. } => {
+                                    self.last_memory_sampled_byte = value;
                                     self.performance_counters.memory_read_transactions = self
                                         .performance_counters
                                         .memory_read_transactions
@@ -2805,6 +2842,13 @@ impl SmsMachine {
                                 IoReadEffectDisposition::NoStateMutation,
                                 IoReadDriveDisposition::FullByteDriven,
                             ),
+                            SmsIoReadTarget::LowPortWindow => (
+                                self.low_port_read_operation(),
+                                0x0000,
+                                0x00C0,
+                                IoReadEffectDisposition::NoStateMutation,
+                                IoReadDriveDisposition::FullByteDriven,
+                            ),
                         };
                         let operation = IoOperationId::new(operation_name)
                             .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
@@ -3166,6 +3210,9 @@ impl SmsMachine {
                     self.bridge.sample_read(grant, value)
                 })
                 .map_err(SmsMachineError::Bridge)?;
+            // Track the last byte driven on the memory data bus: this is the
+            // open-bus byte sampled by SMS1 low-port I/O reads ($00-$3F).
+            self.last_memory_sampled_byte = value;
             if opcode_sample {
                 input.opcode_sample = Some(sample);
             } else {
@@ -3320,6 +3367,19 @@ impl SmsMachine {
                     self.light_phaser.h_counter_reads =
                         self.light_phaser.h_counter_reads.saturating_add(1);
                     let value = self.light_phaser.latched_h_counter;
+                    self.profile_recorder
+                        .measure_work(ProfileMetric::BusIo, 1, || {
+                            self.bridge.sample_read(grant, value)
+                        })
+                        .map_err(SmsMachineError::Bridge)?
+                }
+                Some(SmsIoReadTarget::LowPortWindow) => {
+                    // SMS2 profiles drive $FF; SMS1 profiles leave the bus
+                    // undriven, so the CPU samples the last memory byte.
+                    let value = match self.software_profile().console() {
+                        SmsConsoleModel::MasterSystem2 => 0xFF,
+                        SmsConsoleModel::MasterSystem1 => self.last_memory_sampled_byte,
+                    };
                     self.profile_recorder
                         .measure_work(ProfileMetric::BusIo, 1, || {
                             self.bridge.sample_read(grant, value)

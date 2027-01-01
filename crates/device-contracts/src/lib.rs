@@ -1286,6 +1286,22 @@ const SMS_SDSC_DEBUG_CONSOLE_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     ),
 };
 
+/// Dedicated evidence for the admitted SMS I/O read window `$00-$3F`:
+/// open bus on SMS1 profiles, `$FF` on SMS2 profiles.
+const SMS_IO_LOW_PORT_READ_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        16, 199, 142, 31, 241, 176, 102, 253, 62, 52, 76, 69, 222, 220, 4, 49, 119, 151, 155, 78,
+        132, 206, 118, 254, 54, 112, 79, 206, 147, 75, 137, 169,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS_IO_LOW_PORT_READ_WINDOW_20270101.md",
+    source_revision: "SMS-IO-LOW-PORT-READ-20270101-r1",
+    observation_scenario: Some(
+        "SMS I/O reads $00-$3F: SMS1 profiles sample the open-bus byte (last memory byte sampled by the CPU); SMS2 profiles sample $FF",
+    ),
+};
+
 /// Dedicated evidence for the admitted SMS1 PSG output decode window.
 const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
@@ -1354,6 +1370,13 @@ const SMS1_CONTROLLER_PORT_A: PortMatch = PortMatch {
 const SMS1_CONTROLLER_PORT_B: PortMatch = PortMatch {
     value: 0x00C1,
     mask: 0x00C1,
+};
+/// Low I/O read window `$00-$3F` (memory-control / I/O-port-control reads):
+/// open bus on SMS1 profiles, `$FF` on SMS2 profiles. See
+/// `SMS_IO_LOW_PORT_READ_EVIDENCE`.
+const SMS1_LOW_PORT_READ_WINDOW: PortMatch = PortMatch {
+    value: 0x0000,
+    mask: 0x00C0,
 };
 
 /// Separate software-only registry; the physical nine-field registry above
@@ -2119,7 +2142,7 @@ static SMS_REGIONAL_WRITE_REGISTRY: [AuthorizationRecord; 78] = [
     ),
 ];
 
-static SMS_REGIONAL_READ_REGISTRY: [IoReadAuthorizationRecord; 7 * 6] = [
+static SMS_REGIONAL_READ_REGISTRY: [IoReadAuthorizationRecord; 7 * 7] = [
     // VDP status read ($BF mirrored): stateful, software-compatibility byte
     sms_read_record(
         SMS_PROFILE_IDS[0],
@@ -2488,6 +2511,65 @@ static SMS_REGIONAL_READ_REGISTRY: [IoReadAuthorizationRecord; 7 * 6] = [
         IoReadEffectDisposition::NoStateMutation,
         IoReadDriveDisposition::FullByteDriven,
         SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    // Low I/O read window $00-$3F: SMS1 profiles sample the open-bus byte
+    // (last memory byte sampled by the CPU); SMS2 profiles sample $FF.
+    // See SMS_IO_LOW_PORT_READ_EVIDENCE.
+    sms_read_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.io.low-port-read-open-bus",
+        SMS1_LOW_PORT_READ_WINDOW,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS_IO_LOW_PORT_READ_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.io.low-port-read-open-bus",
+        SMS1_LOW_PORT_READ_WINDOW,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS_IO_LOW_PORT_READ_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.io.low-port-read-open-bus",
+        SMS1_LOW_PORT_READ_WINDOW,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS_IO_LOW_PORT_READ_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.io.low-port-read-open-bus",
+        SMS1_LOW_PORT_READ_WINDOW,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS_IO_LOW_PORT_READ_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.io.low-port-read-ff",
+        SMS1_LOW_PORT_READ_WINDOW,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS_IO_LOW_PORT_READ_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.io.low-port-read-ff",
+        SMS1_LOW_PORT_READ_WINDOW,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS_IO_LOW_PORT_READ_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.io.low-port-read-ff",
+        SMS1_LOW_PORT_READ_WINDOW,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS_IO_LOW_PORT_READ_EVIDENCE,
     ),
 ];
 
@@ -4385,6 +4467,131 @@ mod tests {
         );
         assert_eq!(
             resolve_software_compatibility_io_commit_authorization(mismatched, runtime),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn low_port_read_window_is_admitted_per_console_model_and_fail_closed_elsewhere() {
+        let runtime = IoCommitRuntimeIdentity::new(37, 7).unwrap();
+        let device =
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap();
+        // (profile, admitted operation): SMS1 profiles sample the open-bus
+        // byte, SMS2 profiles sample $FF. See SMS_IO_LOW_PORT_READ_EVIDENCE.
+        let admitted: [(&str, &str, &str); 7] = [
+            (
+                "sms1-ntsc-japan",
+                "sms1.io.low-port-read-open-bus",
+                "sms1.io.low-port-read-ff",
+            ),
+            (
+                "sms1-ntsc-export",
+                "sms1.io.low-port-read-open-bus",
+                "sms1.io.low-port-read-ff",
+            ),
+            (
+                "sms1-pal-europe",
+                "sms1.io.low-port-read-open-bus",
+                "sms1.io.low-port-read-ff",
+            ),
+            (
+                "sms1-pal-m-brazil",
+                "sms1.io.low-port-read-open-bus",
+                "sms1.io.low-port-read-ff",
+            ),
+            (
+                "sms2-ntsc-export",
+                "sms1.io.low-port-read-ff",
+                "sms1.io.low-port-read-open-bus",
+            ),
+            (
+                "sms2-pal-europe",
+                "sms1.io.low-port-read-ff",
+                "sms1.io.low-port-read-open-bus",
+            ),
+            (
+                "sms2-pal-m-brazil",
+                "sms1.io.low-port-read-ff",
+                "sms1.io.low-port-read-open-bus",
+            ),
+        ];
+        let selector_for = |profile_id: &'static str, operation: &'static str| {
+            IoReadAuthorizationSelector::new(
+                ProfileIdentity::new(profile_id, 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new(profile_id, 1, 1).unwrap(),
+                device,
+                IoOperationId::new(operation).unwrap(),
+                PortMatch::new(0x0000, 0x00C0).unwrap(),
+                IoReadOperationContract::new(
+                    IoReadSampleBoundary::T3Inference,
+                    IoReadEffectDisposition::NoStateMutation,
+                    IoReadDriveDisposition::FullByteDriven,
+                ),
+            )
+        };
+        for (profile_id, admitted_op, sibling_op) in admitted {
+            let authorization = resolve_software_compatibility_io_read_authorization(
+                selector_for(profile_id, admitted_op),
+                runtime,
+            )
+            .unwrap_or_else(|error| {
+                panic!("{profile_id} {admitted_op} must be admitted: {error:?}")
+            });
+            assert_eq!(
+                authorization.basis(),
+                IoAuthorizationBasis::SoftwareCompatibility
+            );
+            assert_eq!(
+                authorization.evidence_digest(),
+                SMS_IO_LOW_PORT_READ_EVIDENCE.digest
+            );
+            // Any low-byte mirror in $00-$3F, any high byte.
+            for port in [0x0000_u16, 0x0001, 0x002A, 0x003F, 0xAB00, 0xAB3F, 0xFF00] {
+                assert!(
+                    authorization.authorizes_port_read(port),
+                    "{profile_id} {admitted_op} must authorize read {port:#06X}"
+                );
+            }
+            // The neighbouring windows keep their own decodes.
+            for port in [0x0040_u16, 0x0080, 0x00BF, 0x00C0, 0x00DC] {
+                assert!(
+                    !authorization.authorizes_port_read(port),
+                    "{profile_id} {admitted_op} must not authorize read {port:#06X}"
+                );
+            }
+            // The other console model's operation stays closed for this profile.
+            assert_eq!(
+                resolve_software_compatibility_io_read_authorization(
+                    selector_for(profile_id, sibling_op),
+                    runtime
+                ),
+                Err(AuthorizationError::Blocked),
+                "{profile_id}: {sibling_op} must fail closed"
+            );
+        }
+        // Unknown profile, profile/model mismatch and wrong port mask fail closed.
+        assert_eq!(
+            resolve_software_compatibility_io_read_authorization(
+                selector_for("sms-unknown-region", "sms1.io.low-port-read-open-bus"),
+                runtime
+            ),
+            Err(AuthorizationError::Blocked)
+        );
+        let mismatched = IoReadAuthorizationSelector::new(
+            ProfileIdentity::new("sms2-pal-europe", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            device,
+            IoOperationId::new("sms1.io.low-port-read-open-bus").unwrap(),
+            PortMatch::new(0x0000, 0x00C0).unwrap(),
+            IoReadOperationContract::new(
+                IoReadSampleBoundary::T3Inference,
+                IoReadEffectDisposition::NoStateMutation,
+                IoReadDriveDisposition::FullByteDriven,
+            ),
+        );
+        assert_eq!(
+            resolve_software_compatibility_io_read_authorization(mismatched, runtime),
             Err(AuthorizationError::Blocked)
         );
     }
