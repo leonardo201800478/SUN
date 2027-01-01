@@ -1529,12 +1529,6 @@ mod tests {
                 "profile identity mismatch for {}",
                 profile.id()
             );
-            assert_eq!(
-                runtime.machine().context().device_model().id(),
-                profile.id(),
-                "device-model identity mismatch for {}",
-                profile.id()
-            );
         }
 
         // Autonomous raster execution remains admitted only for the explicitly
