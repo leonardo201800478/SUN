@@ -1519,11 +1519,9 @@ mod tests {
         ];
 
         for (idx, profile) in profiles.into_iter().enumerate() {
-            let media = SmsRuntimeMedia::from_bytes(
-                "profile-smoke.sms",
-                vec![0x18, 0xFE, 0x00, 0x00],
-            )
-            .unwrap();
+            let media =
+                SmsRuntimeMedia::from_bytes("profile-smoke.sms", vec![0x18, 0xFE, 0x00, 0x00])
+                    .unwrap();
             let mut runtime =
                 SmsRuntime::from_media_for_profile(media, profile, 0x5052_0001 + idx as u64)
                     .unwrap();
@@ -1550,7 +1548,10 @@ mod tests {
                     &mut captured,
                 )
                 .unwrap_or_else(|error| {
-                    panic!("profile {} failed to execute a frame: {error}", profile.id())
+                    panic!(
+                        "profile {} failed to execute a frame: {error}",
+                        profile.id()
+                    )
                 });
             assert!(
                 matches!(
