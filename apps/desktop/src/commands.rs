@@ -771,6 +771,33 @@ mod tests {
     }
 
     #[test]
+    fn fm_modes_and_zero_gain_are_accepted_with_bounded_values() {
+        assert_eq!(
+            CommandId::parse("audio.fm.mode:off"),
+            Some(CommandId::SetAudioFmMode("off".to_owned()))
+        );
+        assert_eq!(
+            CommandId::parse("audio.fm.mode:auto"),
+            Some(CommandId::SetAudioFmMode("auto".to_owned()))
+        );
+        assert_eq!(
+            CommandId::parse("audio.fm.mode:on"),
+            Some(CommandId::SetAudioFmMode("on".to_owned()))
+        );
+        assert_eq!(
+            CommandId::parse("audio.fm.gain:0"),
+            Some(CommandId::SetAudioFmGain(0))
+        );
+        assert_eq!(
+            CommandId::parse("audio.fm.gain:200"),
+            Some(CommandId::SetAudioFmGain(200))
+        );
+        assert_eq!(CommandId::parse("audio.fm.gain:201"), None);
+        assert_eq!(CommandId::parse("audio.fm.gain:invalid"), None);
+        assert_eq!(CommandId::parse("audio.fm.mode:unknown"), None);
+    }
+
+    #[test]
     fn recent_media_command_preserves_windows_paths_and_rejects_empty_paths() {
         let path = r"C:\Jogos\Superação.sms";
         assert_eq!(
