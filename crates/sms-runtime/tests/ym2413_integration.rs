@@ -139,10 +139,17 @@ fn z80_detects_ym2413_via_f2_readback_and_plays_fm_note_through_chronos() {
 }
 
 #[test]
-fn fm_works_for_admitted_sms1_japan_profile_with_deterministic_snapshot_replay() {
-    // YM2413 I/O is admitted only by the SMS1 Japan software contract.
-    let profiles: [(SmsSoftwareProfile, u8, &str); 1] =
-        [(SMS1_NTSC_JAPAN, 0x30, "SMS1 NTSC-J")];
+fn fm_works_across_all_regional_and_console_profiles_with_deterministic_snapshot_replay() {
+    // YM2413 software compatibility is independent of SMS region and console generation.
+    let profiles: [(SmsSoftwareProfile, u8, &str); 7] = [
+        (SMS1_NTSC_JAPAN, 0x30, "SMS1 NTSC-J"),
+        (SMS1_NTSC_EXPORT, 0x40, "SMS1 NTSC Export"),
+        (SMS1_PAL_EUROPE, 0x40, "SMS1 PAL Europe"),
+        (SMS1_PAL_M_BRAZIL, 0x40, "SMS1 PAL-M Brazil"),
+        (SMS2_NTSC_EXPORT, 0x40, "SMS2 NTSC Export"),
+        (SMS2_PAL_EUROPE, 0x40, "SMS2 PAL Europe"),
+        (SMS2_PAL_M_BRAZIL, 0x40, "SMS2 PAL-M Brazil"),
+    ];
 
     for (idx, (profile, region_byte, label)) in profiles.into_iter().enumerate() {
         let owner = 1_000 + idx as u64;
@@ -194,7 +201,7 @@ fn fm_works_for_admitted_sms1_japan_profile_with_deterministic_snapshot_replay()
             }
         }
 
-        // FM is detected and audible for the explicitly admitted SMS1 Japan profile.
+        // FM is detected and audible across all seven software profiles.
         assert_eq!(
             continuous.machine().bridge().cpu().registers().bc >> 8,
             0x03,
@@ -236,54 +243,11 @@ fn fm_works_for_admitted_sms1_japan_profile_with_deterministic_snapshot_replay()
 }
 
 #[test]
-fn fm_io_remains_blocked_for_profiles_without_an_admitted_contract() {
-    let profiles = [
-        (SMS1_NTSC_EXPORT, "SMS1 NTSC Export"),
-        (SMS1_PAL_EUROPE, "SMS1 PAL Europe"),
-        (SMS1_PAL_M_BRAZIL, "SMS1 PAL-M Brazil"),
-        (SMS2_NTSC_EXPORT, "SMS2 NTSC Export"),
-        (SMS2_PAL_EUROPE, "SMS2 PAL Europe"),
-        (SMS2_PAL_M_BRAZIL, "SMS2 PAL-M Brazil"),
-    ];
-
-    for (idx, (profile, label)) in profiles.into_iter().enumerate() {
-        let mut runtime = build_runtime(
-            FM_DETECT_AND_PLAY_ROM,
-            profile,
-            1_500 + idx as u64,
-            FmDeviceMode::Auto,
-            true,
-            0x40,
-        );
-        let mut samples = vec![empty_sample(); 512];
-        runtime
-            .run_sms_until_with_psg_capture(
-                AdvanceConstraints::new(MachineTime::from_ticks(12_000)),
-                4000,
-                &mut samples,
-                inactive_software_wait,
-            )
-            .unwrap();
-
-        assert_eq!(runtime.fm_audio_control(), 0, "{label}: FM control must remain disabled");
-        assert!(
-            !runtime.fm_usage_observation().fm_usage_confirmed(),
-            "{label}: SMS1 Japan-only FM contract must not authorize this profile"
-        );
-        assert_eq!(
-            runtime.machine().ym2413().unwrap().register(0x30),
-            0,
-            "{label}: unadmitted profile must not commit YM2413 register writes"
-        );
-    }
-}
-
-#[test]
 fn rom_hack_and_homebrew_work_without_hash_catalog_in_auto_and_manual_on_modes() {
-    // 1. Synthetic ROM hack under the admitted SMS1 Japan profile with a modified/non-standard header byte (0xFF).
+    // 1. Synthetic ROM hack under SMS1 PAL-M with a modified/non-standard header byte (0xFF).
     let mut hack = build_runtime(
         FM_DETECT_AND_PLAY_ROM,
-        SMS1_NTSC_JAPAN,
+        SMS1_PAL_M_BRAZIL,
         2001,
         FmDeviceMode::Auto,
         true,
@@ -310,7 +274,7 @@ fn rom_hack_and_homebrew_work_without_hash_catalog_in_auto_and_manual_on_modes()
     // 2. Synthetic Homebrew without any "TMR SEGA" header, writing $F0/$F1 directly under manual On mode.
     let mut homebrew = build_runtime(
         DIRECT_HOMEBREW_FM_ROM,
-        SMS1_NTSC_JAPAN,
+        SMS2_PAL_EUROPE,
         2002,
         FmDeviceMode::On,
         false,
