@@ -580,7 +580,7 @@ export component ConfigurationPanel inherits Rectangle {
                                 Text { text: root.audio-fm-gain + "%"; color: root.audio-fm-mode == "off" ? #8197aa : #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
                             }
                             Slider {
-                                minimum: 50;
+                                minimum: 0;
                                 maximum: 200;
                                 step: 5;
                                 value: root.audio-fm-gain;
@@ -589,7 +589,7 @@ export component ConfigurationPanel inherits Rectangle {
                             }
                             Text {
                                 text: root.session-active
-                                    ? "Ganho FM e todos os controles DSP abaixo atuam ao vivo. Trocar Desligado ↔ Automático/Ativado exige Reset do jogo para a ROM refazer a detecção FM no boot."
+                                    ? "Modo FM e ganho FM aplicados ao vivo. Auto detecta uso real do protocolo; Ativado força FM; Desligado mantém somente PSG."
                                     : "Automático: ativa FM em ROMs com suporte ($F2) em qualquer região e usa somente PSG nas demais. Ativado: força FM+PSG híbrido.";
                                 color: root.session-active ? #9fb1c2 : #8197aa;
                                 font-size: 10px;

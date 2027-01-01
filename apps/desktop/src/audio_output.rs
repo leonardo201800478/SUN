@@ -29,7 +29,7 @@ pub struct AudioDspSettings {
     pub muted: bool,
     /// YM2413 (OPLL) FM Sound Unit mode: `"off"`, `"auto"`, or `"on"`.
     pub fm_mode: String,
-    /// Relative FM mix gain percentage (50..=200; 100 = 1.0x).
+    /// Relative FM mix gain percentage (0..=200; 0 silences FM, 100 = 1.0x).
     pub fm_gain_percent: u16,
     /// `"ares_v148"`, `"sn76489_2db_unipolar"`, or `"sn76489_2db_bipolar"`.
     pub transfer_curve: String,

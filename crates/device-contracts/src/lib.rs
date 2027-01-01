@@ -1211,6 +1211,22 @@ const SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceId
     ),
 };
 
+/// Accepted owner-approved cross-region YM2413 software-compatibility evidence.
+/// SHA-256 of docs/compatibility/SMS_YM2413_CROSS_REGION_SOFTWARE_COMPATIBILITY_20270101.md.
+const SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        55, 37, 232, 66, 78, 219, 56, 206, 147, 203, 85, 50, 132, 119, 207, 132, 12, 5, 234, 113,
+        219, 86, 52, 227, 192, 131, 48, 160, 161, 47, 205, 14,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS_YM2413_CROSS_REGION_SOFTWARE_COMPATIBILITY_20270101.md",
+    source_revision: "SMS-YM2413-CROSS-REGION-20270101-r1",
+    observation_scenario: Some(
+        "owner-approved virtual YM2413 software interface across all seven SMS profiles; physical identity remains UNKNOWN",
+    ),
+};
+
 const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
         18, 3, 243, 68, 53, 94, 174, 2, 137, 36, 127, 101, 242, 204, 72, 104, 133, 219, 206, 67,
@@ -1327,6 +1343,140 @@ const SMS1_CONTROLLER_PORT_B: PortMatch = PortMatch {
 
 /// Separate software-only registry; the physical nine-field registry above
 /// remains empty and unchanged.
+// YM2413 is a software-visible optional device for every declared SMS software profile.
+// These records preserve each profile/model identity and do not assert physical chip presence.
+const SMS_FM_PROFILE_IDS: [&str; 7] = [
+    "sms1-ntsc-japan",
+    "sms1-ntsc-export",
+    "sms1-pal-europe",
+    "sms1-pal-m-brazil",
+    "sms2-ntsc-export",
+    "sms2-pal-europe",
+    "sms2-pal-m-brazil",
+];
+
+const fn fm_profile_identity(id: &'static str) -> ProfileIdentity {
+    match ProfileIdentity::new(id, 1, 1) {
+        Some(identity) => identity,
+        None => panic!("invalid static SMS FM profile identity"),
+    }
+}
+
+const fn fm_software_model_identity(id: &'static str) -> SoftwareDeviceModelIdentity {
+    match SoftwareDeviceModelIdentity::new(id, 1, 1) {
+        Some(identity) => identity,
+        None => panic!("invalid static SMS FM software model identity"),
+    }
+}
+
+const fn fm_write_record(
+    profile_id: &'static str,
+    operation: &'static str,
+    port: u16,
+) -> AuthorizationRecord {
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector::new(
+            fm_profile_identity(profile_id),
+            fm_software_model_identity(profile_id),
+            SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            IoOperationId(operation),
+            PortMatch {
+                value: port,
+                mask: 0x00FF,
+            },
+            IoDirection::Write,
+        ),
+        evidence: SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    }
+}
+
+const fn fm_read_record(profile_id: &'static str) -> IoReadAuthorizationRecord {
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: fm_profile_identity(profile_id),
+            software_model: fm_software_model_identity(profile_id),
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.fm.audio-control-read"),
+            port: PortMatch {
+                value: 0x00F2,
+                mask: 0x00FF,
+            },
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition: IoReadEffectDisposition::NoStateMutation,
+                drive_disposition: IoReadDriveDisposition::FullByteDriven,
+            },
+        },
+        evidence: SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE,
+    }
+}
+
+static SMS_FM_WRITE_REGISTRY: [AuthorizationRecord; 21] = [
+    fm_write_record(
+        SMS_FM_PROFILE_IDS[0],
+        "sms1.fm.ym2413-address-write",
+        0x00F0,
+    ),
+    fm_write_record(SMS_FM_PROFILE_IDS[0], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_FM_PROFILE_IDS[0], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(
+        SMS_FM_PROFILE_IDS[1],
+        "sms1.fm.ym2413-address-write",
+        0x00F0,
+    ),
+    fm_write_record(SMS_FM_PROFILE_IDS[1], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_FM_PROFILE_IDS[1], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(
+        SMS_FM_PROFILE_IDS[2],
+        "sms1.fm.ym2413-address-write",
+        0x00F0,
+    ),
+    fm_write_record(SMS_FM_PROFILE_IDS[2], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_FM_PROFILE_IDS[2], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(
+        SMS_FM_PROFILE_IDS[3],
+        "sms1.fm.ym2413-address-write",
+        0x00F0,
+    ),
+    fm_write_record(SMS_FM_PROFILE_IDS[3], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_FM_PROFILE_IDS[3], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(
+        SMS_FM_PROFILE_IDS[4],
+        "sms1.fm.ym2413-address-write",
+        0x00F0,
+    ),
+    fm_write_record(SMS_FM_PROFILE_IDS[4], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_FM_PROFILE_IDS[4], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(
+        SMS_FM_PROFILE_IDS[5],
+        "sms1.fm.ym2413-address-write",
+        0x00F0,
+    ),
+    fm_write_record(SMS_FM_PROFILE_IDS[5], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_FM_PROFILE_IDS[5], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(
+        SMS_FM_PROFILE_IDS[6],
+        "sms1.fm.ym2413-address-write",
+        0x00F0,
+    ),
+    fm_write_record(SMS_FM_PROFILE_IDS[6], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_FM_PROFILE_IDS[6], "sms1.fm.audio-control-write", 0x00F2),
+];
+
+static SMS_FM_READ_REGISTRY: [IoReadAuthorizationRecord; 7] = [
+    fm_read_record(SMS_FM_PROFILE_IDS[0]),
+    fm_read_record(SMS_FM_PROFILE_IDS[1]),
+    fm_read_record(SMS_FM_PROFILE_IDS[2]),
+    fm_read_record(SMS_FM_PROFILE_IDS[3]),
+    fm_read_record(SMS_FM_PROFILE_IDS[4]),
+    fm_read_record(SMS_FM_PROFILE_IDS[5]),
+    fm_read_record(SMS_FM_PROFILE_IDS[6]),
+];
+
 const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
     AuthorizationRecord {
         selector: IoCommitAuthorizationSelector {
@@ -1426,7 +1576,7 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             },
             direction: IoDirection::Write,
         },
-        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        evidence: SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE,
         boundary: CompatibilityBoundary::CompletedIoWriteOperation,
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     },
@@ -1444,7 +1594,7 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             },
             direction: IoDirection::Write,
         },
-        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        evidence: SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE,
         boundary: CompatibilityBoundary::CompletedIoWriteOperation,
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     },
@@ -1462,7 +1612,7 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             },
             direction: IoDirection::Write,
         },
-        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        evidence: SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE,
         boundary: CompatibilityBoundary::CompletedIoWriteOperation,
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     },
@@ -1684,7 +1834,7 @@ const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
                 drive_disposition: IoReadDriveDisposition::FullByteDriven,
             },
         },
-        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        evidence: SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE,
     },
     IoReadAuthorizationRecord {
         selector: IoReadAuthorizationSelector {
@@ -1744,6 +1894,11 @@ pub fn resolve_software_compatibility_io_commit_authorization(
     let record = SOFTWARE_COMPATIBILITY_REGISTRY
         .iter()
         .find(|record| record.selector == selector)
+        .or_else(|| {
+            SMS_FM_WRITE_REGISTRY
+                .iter()
+                .find(|record| record.selector == selector)
+        })
         .ok_or(AuthorizationError::Blocked)?;
     build_static_authorization(record, IoAuthorizationBasis::SoftwareCompatibility, runtime)
 }
@@ -1785,6 +1940,11 @@ pub fn resolve_software_compatibility_io_read_authorization(
     let record = SOFTWARE_COMPATIBILITY_READ_REGISTRY
         .iter()
         .find(|record| record.selector == selector)
+        .or_else(|| {
+            SMS_FM_READ_REGISTRY
+                .iter()
+                .find(|record| record.selector == selector)
+        })
         .ok_or(AuthorizationError::Blocked)?;
     build_static_io_read_authorization(record, IoAuthorizationBasis::SoftwareCompatibility, runtime)
 }
@@ -2806,6 +2966,91 @@ mod tests {
         assert!(authorization.authorizes_port_write(0x12DF));
         assert!(!authorization.authorizes_port_write(0x00E0));
         assert!(!authorization.authorizes_port_write(0x00F0));
+    }
+
+    #[test]
+    fn ym2413_software_io_is_admitted_for_all_seven_sms_profiles_only() {
+        let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
+        let profiles = [
+            "sms1-ntsc-japan",
+            "sms1-ntsc-export",
+            "sms1-pal-europe",
+            "sms1-pal-m-brazil",
+            "sms2-ntsc-export",
+            "sms2-pal-europe",
+            "sms2-pal-m-brazil",
+        ];
+        let operations = [
+            ("sms1.fm.ym2413-address-write", 0x00F0),
+            ("sms1.fm.ym2413-data-write", 0x00F1),
+            ("sms1.fm.audio-control-write", 0x00F2),
+        ];
+
+        for profile_id in profiles {
+            let profile = ProfileIdentity::new(profile_id, 1, 1).unwrap();
+            let model = SoftwareDeviceModelIdentity::new(profile_id, 1, 1).unwrap();
+            let device =
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap();
+
+            for (operation, port) in operations {
+                let selector = IoCommitAuthorizationSelector::new(
+                    profile,
+                    model,
+                    device,
+                    IoOperationId::new(operation).unwrap(),
+                    PortMatch::new(port, 0x00FF).unwrap(),
+                    IoDirection::Write,
+                );
+                let authorization =
+                    resolve_software_compatibility_io_commit_authorization(selector, runtime)
+                        .unwrap();
+                assert_eq!(authorization.profile(), profile);
+                assert_eq!(authorization.software_model(), model);
+                assert_eq!(
+                    authorization.basis(),
+                    IoAuthorizationBasis::SoftwareCompatibility
+                );
+                assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
+                assert!(authorization.authorizes_port_write(port));
+            }
+
+            let read_selector = IoReadAuthorizationSelector::new(
+                profile,
+                model,
+                device,
+                IoOperationId::new("sms1.fm.audio-control-read").unwrap(),
+                PortMatch::new(0x00F2, 0x00FF).unwrap(),
+                IoReadOperationContract::new(
+                    IoReadSampleBoundary::T3Inference,
+                    IoReadEffectDisposition::NoStateMutation,
+                    IoReadDriveDisposition::FullByteDriven,
+                ),
+            );
+            let read = resolve_software_compatibility_io_read_authorization(read_selector, runtime)
+                .unwrap();
+            assert_eq!(read.profile(), profile);
+            assert_eq!(read.software_model(), model);
+            assert_eq!(read.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+            assert_eq!(read.device().revision(), DeviceRevision::Unknown);
+            assert!(read.authorizes_port_read(0x00F2));
+        }
+
+        let unknown = ProfileIdentity::new("sms-unknown-region", 1, 1).unwrap();
+        let unknown_model = SoftwareDeviceModelIdentity::new("sms-unknown-region", 1, 1).unwrap();
+        let unknown_selector = IoCommitAuthorizationSelector::new(
+            unknown,
+            unknown_model,
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.fm.audio-control-write").unwrap(),
+            PortMatch::new(0x00F2, 0x00FF).unwrap(),
+            IoDirection::Write,
+        );
+        assert_eq!(
+            resolve_software_compatibility_io_commit_authorization(unknown_selector, runtime),
+            Err(AuthorizationError::Blocked)
+        );
     }
 
     #[test]

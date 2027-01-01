@@ -86,7 +86,7 @@ impl SmsSoftwareProfile {
 
     /// Convert this software profile into the compatibility registry identity.
     pub const fn profile_identity(self) -> Option<ProfileIdentity> {
-        ProfileIdentity::new("sms1-ntsc-japan", self.revision, self.contract_revision)
+        ProfileIdentity::new(self.id, self.revision, self.contract_revision)
     }
 }
 
@@ -171,6 +171,31 @@ pub const SMS2_PAL_EUROPE: SmsSoftwareProfile = SmsSoftwareProfile {
 mod tests {
     use super::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket};
     use sun_sms_vdp::{DisplayHeight, VdpRegion};
+
+    #[test]
+    fn every_sms_software_profile_preserves_its_own_identity() {
+        use super::{
+            SMS1_NTSC_EXPORT, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT,
+            SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL,
+        };
+
+        let profiles = [
+            (SMS1_NTSC_JAPAN, "sms1-ntsc-japan"),
+            (SMS1_NTSC_EXPORT, "sms1-ntsc-export"),
+            (SMS1_PAL_M_BRAZIL, "sms1-pal-m-brazil"),
+            (SMS1_PAL_EUROPE, "sms1-pal-europe"),
+            (SMS2_NTSC_EXPORT, "sms2-ntsc-export"),
+            (SMS2_PAL_M_BRAZIL, "sms2-pal-m-brazil"),
+            (SMS2_PAL_EUROPE, "sms2-pal-europe"),
+        ];
+
+        for (profile, expected_id) in profiles {
+            assert_eq!(
+                profile.profile_identity().map(|identity| identity.id()),
+                Some(expected_id)
+            );
+        }
+    }
 
     #[test]
     fn sms1_reset_policy_keeps_undocumented_extension_state_unknown() {

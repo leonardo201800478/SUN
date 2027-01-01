@@ -654,8 +654,12 @@ impl SmsDesktopWorker {
         let _ = self.commands.send(WorkerCommand::SetMuted(muted));
     }
 
-    pub fn set_audio_dsp(&self, settings: AudioDspSettings) {
-        let _ = self.commands.send(WorkerCommand::SetAudioDsp(settings));
+    /// Queue live DSP settings for the active session.
+    /// Returns false when the worker has already stopped and cannot accept updates.
+    pub fn set_audio_dsp(&self, settings: AudioDspSettings) -> bool {
+        self.commands
+            .send(WorkerCommand::SetAudioDsp(settings))
+            .is_ok()
     }
 
     pub fn set_sprite_limit_mode(&self, mode: SpriteLimitMode) {
@@ -2691,7 +2695,7 @@ fn apply_audio_dsp_to_session<S: PcmSink>(
         _ => crate::audio_output::FmDeviceMode::Auto,
     };
     session.set_fm_mode(fm_mode);
-    let _ = session.set_fm_gain(f32::from(dsp.fm_gain_percent.clamp(50, 200)) / 100.0);
+    let _ = session.set_fm_gain(f32::from(dsp.fm_gain_percent.clamp(0, 200)) / 100.0);
     session.set_transfer(dsp.build_transfer());
     if let Some(output_rate) = session.output_rate() {
         let sample_rate_hz = u32::try_from(output_rate.numerator()).unwrap_or(48_000);
