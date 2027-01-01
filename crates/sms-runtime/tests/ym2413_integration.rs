@@ -476,6 +476,27 @@ const ORDINARY_IO_ROM: &[u8] = &[
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 ];
 
+/// Synthetic Z80 program exercising the SDSC Debug Console ports that blocked
+/// ZEXDOC/ZEXALL (`OUT $FC <- $02`): clear console (`$FC=2`), text bytes to
+/// `$FD`, a mirrored control write through high byte `$02` (`$02FC`), then the
+/// suspend/finish command (`$FC=1`). Ends in a NOP sled so a full frame
+/// completes. No SDSC read is performed (write-only ports).
+const SDSC_DEBUG_ROM: &[u8] = &[
+    0x3E, 0x02, 0xD3, 0xFC, // LD A,2 (clear console); OUT ($FC), A
+    0x3E, b'S', 0xD3, 0xFD, // 'S' -> $FD
+    0x3E, b'U', 0xD3, 0xFD, // 'U' -> $FD
+    0x3E, b'N', 0xD3, 0xFD, // 'N' -> $FD
+    0x3E, b'\n', 0xD3, 0xFD, // newline -> $FD
+    // Mirrored control write: BC=$02FC, so OUT (C),A presents port $02FC
+    // exactly as in the field failure (OUT $FC with high byte $02).
+    0x06, 0x02, // LD B, 0x02
+    0x0E, 0xFC, // LD C, 0xFC
+    0x3E, 0x03, // LD A, 3 (set attribute command; recorded, no clear)
+    0xED, 0x79, // OUT (C), A  -> port $02FC
+    0x3E, 0x01, 0xD3, 0xFC, // LD A,1 (suspend/finish); OUT ($FC), A
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // NOP sled
+];
+
 #[test]
 fn ordinary_io_chain_executes_for_all_seven_profiles_with_frame_and_replay() {
     let profiles = [
@@ -559,5 +580,96 @@ fn ordinary_io_chain_executes_for_all_seven_profiles_with_frame_and_replay() {
         let snap = partitioned.snapshot().unwrap();
         partitioned.restore_snapshot(&snap).unwrap();
         assert_eq!(partitioned.machine().context().profile().id(), profile.id());
+    }
+}
+
+#[test]
+fn sdsc_debug_console_chain_executes_for_all_seven_profiles_with_frame_and_replay() {
+    let profiles = [
+        SMS1_NTSC_JAPAN,
+        SMS1_NTSC_EXPORT,
+        SMS1_PAL_EUROPE,
+        SMS1_PAL_M_BRAZIL,
+        SMS2_NTSC_EXPORT,
+        SMS2_PAL_EUROPE,
+        SMS2_PAL_M_BRAZIL,
+    ];
+
+    for (idx, profile) in profiles.into_iter().enumerate() {
+        let owner = 11_000 + idx as u64;
+        let build = |owner: u64| {
+            let mut rom = vec![0x00u8; 0x8000];
+            rom[..SDSC_DEBUG_ROM.len()].copy_from_slice(SDSC_DEBUG_ROM);
+            rom[0x7FF0..0x7FF8].copy_from_slice(b"TMR SEGA");
+            rom[0x7FFF] = 0x40;
+            let media = SmsRuntimeMedia::from_bytes("sdsc-debug.sms", rom).unwrap();
+            SmsRuntime::from_media_for_profile(media, profile, owner).unwrap()
+        };
+
+        let mut continuous = build(owner);
+        let mut scratch = vec![empty_sample(); 8192];
+        let mut captured: Vec<SmsPsgCaptureSample> = Vec::new();
+        let outcome = continuous
+            .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                0,
+                &mut scratch,
+                &mut captured,
+            )
+            .unwrap_or_else(|error| {
+                panic!(
+                    "{}: SDSC frame must complete without BlockUnresolved: {error}",
+                    profile.id()
+                )
+            });
+        assert!(
+            matches!(
+                outcome,
+                sun_sms_runtime::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+            ),
+            "{}: frame did not complete: outcome={outcome:?}",
+            profile.id()
+        );
+        assert_eq!(continuous.machine().context().profile().id(), profile.id());
+        // The diagnostic sink captured the streamed text, the mirrored
+        // control write ($02FC) and the finish command.
+        assert_eq!(
+            continuous.machine().sdsc_data_capture(),
+            b"SUN\n",
+            "{}: SDSC text capture diverged",
+            profile.id()
+        );
+        assert_eq!(continuous.machine().sdsc_last_control(), 0x01);
+        assert!(continuous.machine().sdsc_finished());
+
+        // Replay from an identical fresh runtime must be deterministic,
+        // including the SDSC diagnostic state.
+        let mut partitioned = build(owner);
+        let mut part_captured: Vec<SmsPsgCaptureSample> = Vec::new();
+        let mut part_scratch = vec![empty_sample(); 8192];
+        let outcome2 = partitioned
+            .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                0,
+                &mut part_scratch,
+                &mut part_captured,
+            )
+            .unwrap();
+        assert!(matches!(
+            outcome2,
+            sun_sms_runtime::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+        ));
+        assert_eq!(captured, part_captured);
+        assert_eq!(
+            partitioned.machine().sdsc_data_capture(),
+            continuous.machine().sdsc_data_capture()
+        );
+
+        // Snapshot/restore round-trips the SDSC diagnostic state.
+        let snap = partitioned.snapshot().unwrap();
+        assert_eq!(snap.machine().sdsc_data_capture(), b"SUN\n");
+        assert!(snap.machine().sdsc_finished());
+        partitioned.restore_snapshot(&snap).unwrap();
+        assert_eq!(partitioned.machine().sdsc_data_capture(), b"SUN\n");
+        assert_eq!(partitioned.machine().sdsc_last_control(), 0x01);
+        assert!(partitioned.machine().sdsc_finished());
     }
 }
