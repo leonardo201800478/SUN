@@ -155,6 +155,9 @@ pub(crate) enum SmsIoReadTarget {
     ControllerPortA,
     ControllerPortB,
     FmAudioControl,
+    /// Low I/O read window `$00-$3F`: open bus on SMS1 profiles, `$FF` on
+    /// SMS2 profiles (see `docs/compatibility/SMS_IO_LOW_PORT_READ_WINDOW_20270101.md`).
+    LowPortWindow,
 }
 
 /// Decode SMS I/O reads using the hardware-visible A7/A6/A0 lines.
@@ -163,6 +166,7 @@ pub(crate) const fn decode_sms_io_read(port: u16) -> Option<SmsIoReadTarget> {
     match decode_vdp_port(port) {
         Some(VdpPort::Data) => Some(SmsIoReadTarget::VdpData),
         Some(VdpPort::Control) => Some(SmsIoReadTarget::VdpStatus),
+        None if (port as u8) & 0xC0 == 0x00 => Some(SmsIoReadTarget::LowPortWindow),
         None => match (port as u8) & 0xC1 {
             0x40 => Some(SmsIoReadTarget::VdpVCounter),
             0x41 => Some(SmsIoReadTarget::VdpHCounter),
@@ -399,6 +403,16 @@ mod tests {
                 decode_sms_io_read(0xAB00 | u16::from(low)),
                 Some(SmsIoReadTarget::ControllerPortB),
                 "controller B mirror={low:#04X}"
+            );
+        }
+        // Low read window $00-$3F (memory-control / I/O-port-control reads):
+        // open bus on SMS1, $FF on SMS2; the value is selected by profile in
+        // the machine layer, the decode only identifies the window.
+        for low in 0x00_u8..=0x3F {
+            assert_eq!(
+                decode_sms_io_read(0xAB00 | u16::from(low)),
+                Some(SmsIoReadTarget::LowPortWindow),
+                "low-port read window mirror={low:#04X}"
             );
         }
         for low in [0xF0_u8, 0xF1, 0xF2] {

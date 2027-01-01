@@ -3095,17 +3095,22 @@ mod tests {
             }
         }
 
-        // 2) Unadmitted $00 port read must report IoReadDecodeUnresolved, not WaitObservationMissing.
-        let mut hcounter_rom = vec![0u8; 0x8000];
-        hcounter_rom[..2].copy_from_slice(&[0xDB, 0x00]);
-        let hcounter_session = make_test_worker_session(11_002, hcounter_rom);
+        // 2) Low-port window read ($00) is admitted since the SMS I/O read
+        // window slice: `IN A, ($00)` samples the open-bus byte on SMS1
+        // profiles (or $FF on SMS2) and the frame completes — it must never
+        // stop with IoReadDecodeUnresolved/WaitObservationMissing. This is
+        // the exact instruction that blocked the TV Colosso ROM in the GUI.
+        let mut low_port_rom = vec![0u8; 0x8000];
+        low_port_rom[..2].copy_from_slice(&[0xDB, 0x00]);
+        let low_port_session = make_test_worker_session(11_002, low_port_rom);
         let (cmd_tx, cmd_rx) = mpsc::channel();
-        let (frame_tx, _frame_rx) = mpsc::sync_channel(1);
+        let (frame_tx, frame_rx) = mpsc::sync_channel(1);
         let (status_tx, status_rx) = mpsc::channel();
+        cmd_tx.send(WorkerCommand::StepFrame).unwrap();
         let handle = std::thread::spawn(move || {
             run_sms_worker_loop_with_sram(
-                hcounter_session,
-                Some(std::path::PathBuf::from("worker-unmapped-port.sms")),
+                low_port_session,
+                Some(std::path::PathBuf::from("worker-low-port-read.sms")),
                 None,
                 sun_sms_runtime::SpriteLimitMode::HardwareLimit,
                 cmd_rx,
@@ -3115,27 +3120,17 @@ mod tests {
                 |_, _, _| Ok(()),
             );
         });
-        let mut saw_real_block = None;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while std::time::Instant::now() < deadline {
-            if let Ok(WorkerStatus::Stopped(diag)) =
-                status_rx.recv_timeout(std::time::Duration::from_millis(100))
-            {
-                saw_real_block = Some(diag);
-                break;
-            }
-        }
+        let packet = frame_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("IN A, ($00) must complete Frame 0 after low-port read admission");
         cmd_tx.send(WorkerCommand::Stop).unwrap();
         handle.join().unwrap();
-        let diag = saw_real_block.expect("expected structured stop diagnostic for IN A, ($00)");
-        assert!(
-            diag.error_kind.contains("IoReadDecodeUnresolved")
-                || diag.error_kind.contains("IoReadAuthorizationMissing"),
-            "expected structured I/O read block, got {diag:?}"
-        );
-        assert!(!diag.error_kind.contains("WaitObservationMissing"));
-        assert_eq!(diag.pc, Some(0x0002));
-        assert_eq!(diag.port, Some(0x0000));
+        assert_eq!(packet.runtime_performance.frames_completed, 1);
+        while let Ok(status) = status_rx.try_recv() {
+            if let WorkerStatus::Stopped(diag) = status {
+                panic!("unexpected stop diagnostic for admitted IN A, ($00): {diag:?}");
+            }
+        }
     }
 
     #[test]

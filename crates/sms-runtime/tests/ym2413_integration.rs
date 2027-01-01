@@ -497,6 +497,45 @@ const SDSC_DEBUG_ROM: &[u8] = &[
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // NOP sled
 ];
 
+/// Synthetic Z80 program exercising the low I/O read window `$00-$3F` that
+/// blocked `Aventuras da TV Colosso (Brazil).sms` at `IN $00`
+/// (`IoReadDecodeUnresolved`, PC `$2A3D`). It mirrors the ROM's own
+/// model-detection idiom (`IN A,($00)`; `RRCA`; `AND $40`; `XOR $40`):
+/// on SMS1 profiles the read samples the open-bus byte (the operand `$00`,
+/// bit 7 = 0); on SMS2 profiles it samples `$FF` (bit 7 = 1). The detected
+/// model bit is reported as ASCII (`0`/`1`) through the SDSC data port and
+/// the run finishes with `$FC=1`. A mirrored read (`$AB2A`) and an
+/// `IN A,(C)` read (`$00` via BC=`$0000`) cover the window mirrors.
+const LOW_PORT_READ_ROM: &[u8] = &[
+    0xDB, 0x00, // IN A, ($00)  -> open-bus $00 (SMS1) / $FF (SMS2)
+    0x0F, // RRCA        -> bit7 lands in bit6
+    0xE6, 0x40, // AND $40
+    0xEE, 0x40, // XOR $40     -> $40 on SMS1, $00 on SMS2
+    0xC6, 0x30, // ADD $30     -> 'p' ($70) on SMS1, '0' ($30) on SMS2
+    0xD3, 0xFD, // OUT ($FD), A (SDSC data)
+    0x3E, b'\n', 0xD3, 0xFD, // newline -> $FD
+    // Mirrored low-window read through high byte $AB.
+    0xDB, 0x2A, // IN A, ($2A)
+    0x0F, // RRCA
+    0xE6, 0x40, // AND $40
+    0xEE, 0x40, // XOR $40
+    0xC6, 0x30, // ADD $30     -> 'p' on SMS1, '0' on SMS2
+    0xD3, 0xFD, // OUT ($FD), A
+    0x3E, b'\n', 0xD3, 0xFD, // newline -> $FD
+    // IN A,(C) with BC=$0000 presents port $0000 (low window).
+    0x06, 0x00, // LD B, 0
+    0x0E, 0x00, // LD C, 0
+    0xED, 0x78, // IN A, (C) -> port $0000
+    0x0F, // RRCA
+    0xE6, 0x40, // AND $40
+    0xEE, 0x40, // XOR $40
+    0xC6, 0x30, // ADD $30     -> 'p' on SMS1, '0' on SMS2
+    0xD3, 0xFD, // OUT ($FD), A
+    0x3E, b'\n', 0xD3, 0xFD, // newline -> $FD
+    0x3E, 0x01, 0xD3, 0xFC, // LD A,1 (suspend/finish); OUT ($FC), A
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // NOP sled
+];
+
 #[test]
 fn ordinary_io_chain_executes_for_all_seven_profiles_with_frame_and_replay() {
     let profiles = [
@@ -669,6 +708,101 @@ fn sdsc_debug_console_chain_executes_for_all_seven_profiles_with_frame_and_repla
         assert!(snap.machine().sdsc_finished());
         partitioned.restore_snapshot(&snap).unwrap();
         assert_eq!(partitioned.machine().sdsc_data_capture(), b"SUN\n");
+        assert_eq!(partitioned.machine().sdsc_last_control(), 0x01);
+        assert!(partitioned.machine().sdsc_finished());
+    }
+}
+
+#[test]
+fn low_port_read_window_chain_executes_for_all_seven_profiles_with_model_values() {
+    // (profile, expected SDSC capture): SMS1 profiles read the open-bus byte
+    // ($00 operand, detected char 'p'); SMS2 profiles read $FF (detected
+    // char '0'). Three reads (direct, mirrored, IN A,(C)) per profile.
+    let cases = [
+        (SMS1_NTSC_JAPAN, b"p\np\np\n".as_slice()),
+        (SMS1_NTSC_EXPORT, b"p\np\np\n".as_slice()),
+        (SMS1_PAL_EUROPE, b"p\np\np\n".as_slice()),
+        (SMS1_PAL_M_BRAZIL, b"p\np\np\n".as_slice()),
+        (SMS2_NTSC_EXPORT, b"0\n0\n0\n".as_slice()),
+        (SMS2_PAL_EUROPE, b"0\n0\n0\n".as_slice()),
+        (SMS2_PAL_M_BRAZIL, b"0\n0\n0\n".as_slice()),
+    ];
+
+    for (idx, (profile, expected_capture)) in cases.into_iter().enumerate() {
+        let owner = 13_000 + idx as u64;
+        let build = |owner: u64| {
+            let mut rom = vec![0x00u8; 0x8000];
+            rom[..LOW_PORT_READ_ROM.len()].copy_from_slice(LOW_PORT_READ_ROM);
+            rom[0x7FF0..0x7FF8].copy_from_slice(b"TMR SEGA");
+            rom[0x7FFF] = 0x40;
+            let media = SmsRuntimeMedia::from_bytes("low-port-read.sms", rom).unwrap();
+            SmsRuntime::from_media_for_profile(media, profile, owner).unwrap()
+        };
+
+        let mut continuous = build(owner);
+        let mut scratch = vec![empty_sample(); 8192];
+        let mut captured: Vec<SmsPsgCaptureSample> = Vec::new();
+        let outcome = continuous
+            .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                0,
+                &mut scratch,
+                &mut captured,
+            )
+            .unwrap_or_else(|error| {
+                panic!(
+                    "{}: low-port read frame must complete without BlockUnresolved: {error}",
+                    profile.id()
+                )
+            });
+        assert!(
+            matches!(
+                outcome,
+                sun_sms_runtime::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+            ),
+            "{}: frame did not complete: outcome={outcome:?}",
+            profile.id()
+        );
+        assert_eq!(continuous.machine().context().profile().id(), profile.id());
+        // The model-detection idiom observed the per-model read value.
+        assert_eq!(
+            continuous.machine().sdsc_data_capture(),
+            expected_capture,
+            "{}: low-port read model value diverged",
+            profile.id()
+        );
+        assert_eq!(continuous.machine().sdsc_last_control(), 0x01);
+        assert!(continuous.machine().sdsc_finished());
+
+        // Replay from an identical fresh runtime must be deterministic.
+        let mut partitioned = build(owner);
+        let mut part_captured: Vec<SmsPsgCaptureSample> = Vec::new();
+        let mut part_scratch = vec![empty_sample(); 8192];
+        let outcome2 = partitioned
+            .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                0,
+                &mut part_scratch,
+                &mut part_captured,
+            )
+            .unwrap();
+        assert!(matches!(
+            outcome2,
+            sun_sms_runtime::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+        ));
+        assert_eq!(captured, part_captured);
+        assert_eq!(
+            partitioned.machine().sdsc_data_capture(),
+            expected_capture,
+            "{}: replay capture diverged",
+            profile.id()
+        );
+
+        // Snapshot/restore round-trips the diagnostic sink and the open-bus
+        // tracker (the last memory byte sampled before the final NOP sled).
+        let snap = partitioned.snapshot().unwrap();
+        assert_eq!(snap.machine().sdsc_data_capture(), expected_capture);
+        assert_eq!(snap.machine().last_memory_sampled_byte(), 0x00);
+        partitioned.restore_snapshot(&snap).unwrap();
+        assert_eq!(partitioned.machine().sdsc_data_capture(), expected_capture);
         assert_eq!(partitioned.machine().sdsc_last_control(), 0x01);
         assert!(partitioned.machine().sdsc_finished());
     }

@@ -99,6 +99,7 @@ pub struct SmsMachineSnapshotV3 {
     sdsc_data_capture: Vec<u8>,
     sdsc_last_control: u8,
     sdsc_finished: bool,
+    last_memory_sampled_byte: u8,
     controller_input: SmsControllerInput,
     light_phaser: SmsLightPhaserState,
     active_instruction_id: Option<u64>,
@@ -180,6 +181,10 @@ impl SmsMachineSnapshotV3 {
         self.sdsc_finished
     }
 
+    pub const fn last_memory_sampled_byte(&self) -> u8 {
+        self.last_memory_sampled_byte
+    }
+
     pub const fn bridge(&self) -> Z80ChronosBridgeSnapshot {
         self.bridge
     }
@@ -248,6 +253,7 @@ impl SmsMachine {
             sdsc_data_capture: self.sdsc_data_capture.clone(),
             sdsc_last_control: self.sdsc_last_control,
             sdsc_finished: self.sdsc_finished,
+            last_memory_sampled_byte: self.last_memory_sampled_byte,
             controller_input: self.controller_input,
             light_phaser: self.light_phaser,
             active_instruction_id: self.active_instruction_id,
@@ -418,6 +424,7 @@ impl SmsMachine {
         self.sdsc_data_capture = snapshot.sdsc_data_capture.clone();
         self.sdsc_last_control = snapshot.sdsc_last_control;
         self.sdsc_finished = snapshot.sdsc_finished;
+        self.last_memory_sampled_byte = snapshot.last_memory_sampled_byte;
         self.controller_input = snapshot.controller_input;
         self.light_phaser = snapshot.light_phaser;
         self.active_instruction_id = snapshot.active_instruction_id;
