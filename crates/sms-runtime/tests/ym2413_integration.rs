@@ -170,19 +170,19 @@ fn fm_works_across_all_regional_and_console_profiles_with_deterministic_snapshot
             region_byte,
         );
 
-        let mut cont_samples = vec![empty_sample(); 512];
+        let mut cont_samples = vec![empty_sample(); 1024];
         let cont_rep = continuous
             .run_sms_until_with_psg_capture(
-                AdvanceConstraints::new(MachineTime::from_ticks(12_000)),
-                4000,
+                AdvanceConstraints::new(MachineTime::from_ticks(48_000)),
+                16_000,
                 &mut cont_samples,
                 inactive_software_wait,
             )
             .unwrap();
 
         let mut part_samples = Vec::new();
-        for (step_idx, &target) in [1_500u128, 4_500, 8_100, 12_000].iter().enumerate() {
-            let mut slice = vec![empty_sample(); 256];
+        for (step_idx, &target) in [6_000u128, 18_000, 32_400, 48_000].iter().enumerate() {
+            let mut slice = vec![empty_sample(); 512];
             let rep = partitioned
                 .run_sms_until_with_psg_capture(
                     AdvanceConstraints::new(MachineTime::from_ticks(target)),
@@ -253,11 +253,11 @@ fn rom_hack_and_homebrew_work_without_hash_catalog_in_auto_and_manual_on_modes()
         true,
         0xFF,
     );
-    let mut hack_samples = vec![empty_sample(); 512];
+    let mut hack_samples = vec![empty_sample(); 1024];
     let hack_rep = hack
         .run_sms_until_with_psg_capture(
-            AdvanceConstraints::new(MachineTime::from_ticks(24_000)),
-            8000,
+            AdvanceConstraints::new(MachineTime::from_ticks(48_000)),
+            16_000,
             &mut hack_samples,
             inactive_software_wait,
         )
