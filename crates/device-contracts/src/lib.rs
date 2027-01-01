@@ -1345,7 +1345,7 @@ const SMS1_CONTROLLER_PORT_B: PortMatch = PortMatch {
 /// remains empty and unchanged.
 // YM2413 is a software-visible optional device for every declared SMS software profile.
 // These records preserve each profile/model identity and do not assert physical chip presence.
-const SMS_FM_PROFILE_IDS: [&str; 7] = [
+const SMS_PROFILE_IDS: [&str; 7] = [
     "sms1-ntsc-japan",
     "sms1-ntsc-export",
     "sms1-pal-europe",
@@ -1355,14 +1355,14 @@ const SMS_FM_PROFILE_IDS: [&str; 7] = [
     "sms2-pal-m-brazil",
 ];
 
-const fn fm_profile_identity(id: &'static str) -> ProfileIdentity {
+const fn sms_profile_identity(id: &'static str) -> ProfileIdentity {
     match ProfileIdentity::new(id, 1, 1) {
         Some(identity) => identity,
         None => panic!("invalid static SMS FM profile identity"),
     }
 }
 
-const fn fm_software_model_identity(id: &'static str) -> SoftwareDeviceModelIdentity {
+const fn sms_software_model_identity(id: &'static str) -> SoftwareDeviceModelIdentity {
     match SoftwareDeviceModelIdentity::new(id, 1, 1) {
         Some(identity) => identity,
         None => panic!("invalid static SMS FM software model identity"),
@@ -1376,8 +1376,8 @@ const fn fm_write_record(
 ) -> AuthorizationRecord {
     AuthorizationRecord {
         selector: IoCommitAuthorizationSelector::new(
-            fm_profile_identity(profile_id),
-            fm_software_model_identity(profile_id),
+            sms_profile_identity(profile_id),
+            sms_software_model_identity(profile_id),
             SMS_PHYSICAL_IDENTITY_UNRESOLVED,
             IoOperationId(operation),
             PortMatch {
@@ -1395,8 +1395,8 @@ const fn fm_write_record(
 const fn fm_read_record(profile_id: &'static str) -> IoReadAuthorizationRecord {
     IoReadAuthorizationRecord {
         selector: IoReadAuthorizationSelector {
-            profile: fm_profile_identity(profile_id),
-            software_model: fm_software_model_identity(profile_id),
+            profile: sms_profile_identity(profile_id),
+            software_model: sms_software_model_identity(profile_id),
             device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
             sms_hardware_profile: None,
             hardware_requirements: None,
@@ -1415,66 +1415,946 @@ const fn fm_read_record(profile_id: &'static str) -> IoReadAuthorizationRecord {
     }
 }
 
+const fn sms_write_record(
+    profile_id: &'static str,
+    operation: &'static str,
+    port: PortMatch,
+    evidence: EvidenceIdentity,
+) -> AuthorizationRecord {
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector::new(
+            sms_profile_identity(profile_id),
+            sms_software_model_identity(profile_id),
+            SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            IoOperationId(operation),
+            port,
+            IoDirection::Write,
+        ),
+        evidence,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    }
+}
+
+const fn sms_read_record(
+    profile_id: &'static str,
+    operation: &'static str,
+    port: PortMatch,
+    effect_disposition: IoReadEffectDisposition,
+    drive_disposition: IoReadDriveDisposition,
+    evidence: EvidenceIdentity,
+) -> IoReadAuthorizationRecord {
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: sms_profile_identity(profile_id),
+            software_model: sms_software_model_identity(profile_id),
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId(operation),
+            port,
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition,
+                drive_disposition,
+            },
+        },
+        evidence,
+    }
+}
+
+const fn sms_intack_record(profile_id: &'static str) -> InterruptAcknowledgeAuthorizationRecord {
+    InterruptAcknowledgeAuthorizationRecord {
+        selector: InterruptAcknowledgeAuthorizationSelector {
+            profile: sms_profile_identity(profile_id),
+            software_model: sms_software_model_identity(profile_id),
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            operation: IoOperationId("sms1.vdp.interrupt-acknowledge"),
+        },
+        evidence: SMS1_INTACK_COMPATIBILITY_EVIDENCE,
+        vector_disposition: InterruptAcknowledgeVectorDisposition::IgnoredByIm1,
+        effect_disposition: InterruptAcknowledgeEffectDisposition::None,
+    }
+}
+
 static SMS_FM_WRITE_REGISTRY: [AuthorizationRecord; 21] = [
-    fm_write_record(
-        SMS_FM_PROFILE_IDS[0],
-        "sms1.fm.ym2413-address-write",
-        0x00F0,
-    ),
-    fm_write_record(SMS_FM_PROFILE_IDS[0], "sms1.fm.ym2413-data-write", 0x00F1),
-    fm_write_record(SMS_FM_PROFILE_IDS[0], "sms1.fm.audio-control-write", 0x00F2),
-    fm_write_record(
-        SMS_FM_PROFILE_IDS[1],
-        "sms1.fm.ym2413-address-write",
-        0x00F0,
-    ),
-    fm_write_record(SMS_FM_PROFILE_IDS[1], "sms1.fm.ym2413-data-write", 0x00F1),
-    fm_write_record(SMS_FM_PROFILE_IDS[1], "sms1.fm.audio-control-write", 0x00F2),
-    fm_write_record(
-        SMS_FM_PROFILE_IDS[2],
-        "sms1.fm.ym2413-address-write",
-        0x00F0,
-    ),
-    fm_write_record(SMS_FM_PROFILE_IDS[2], "sms1.fm.ym2413-data-write", 0x00F1),
-    fm_write_record(SMS_FM_PROFILE_IDS[2], "sms1.fm.audio-control-write", 0x00F2),
-    fm_write_record(
-        SMS_FM_PROFILE_IDS[3],
-        "sms1.fm.ym2413-address-write",
-        0x00F0,
-    ),
-    fm_write_record(SMS_FM_PROFILE_IDS[3], "sms1.fm.ym2413-data-write", 0x00F1),
-    fm_write_record(SMS_FM_PROFILE_IDS[3], "sms1.fm.audio-control-write", 0x00F2),
-    fm_write_record(
-        SMS_FM_PROFILE_IDS[4],
-        "sms1.fm.ym2413-address-write",
-        0x00F0,
-    ),
-    fm_write_record(SMS_FM_PROFILE_IDS[4], "sms1.fm.ym2413-data-write", 0x00F1),
-    fm_write_record(SMS_FM_PROFILE_IDS[4], "sms1.fm.audio-control-write", 0x00F2),
-    fm_write_record(
-        SMS_FM_PROFILE_IDS[5],
-        "sms1.fm.ym2413-address-write",
-        0x00F0,
-    ),
-    fm_write_record(SMS_FM_PROFILE_IDS[5], "sms1.fm.ym2413-data-write", 0x00F1),
-    fm_write_record(SMS_FM_PROFILE_IDS[5], "sms1.fm.audio-control-write", 0x00F2),
-    fm_write_record(
-        SMS_FM_PROFILE_IDS[6],
-        "sms1.fm.ym2413-address-write",
-        0x00F0,
-    ),
-    fm_write_record(SMS_FM_PROFILE_IDS[6], "sms1.fm.ym2413-data-write", 0x00F1),
-    fm_write_record(SMS_FM_PROFILE_IDS[6], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(SMS_PROFILE_IDS[0], "sms1.fm.ym2413-address-write", 0x00F0),
+    fm_write_record(SMS_PROFILE_IDS[0], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_PROFILE_IDS[0], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(SMS_PROFILE_IDS[1], "sms1.fm.ym2413-address-write", 0x00F0),
+    fm_write_record(SMS_PROFILE_IDS[1], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_PROFILE_IDS[1], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(SMS_PROFILE_IDS[2], "sms1.fm.ym2413-address-write", 0x00F0),
+    fm_write_record(SMS_PROFILE_IDS[2], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_PROFILE_IDS[2], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(SMS_PROFILE_IDS[3], "sms1.fm.ym2413-address-write", 0x00F0),
+    fm_write_record(SMS_PROFILE_IDS[3], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_PROFILE_IDS[3], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(SMS_PROFILE_IDS[4], "sms1.fm.ym2413-address-write", 0x00F0),
+    fm_write_record(SMS_PROFILE_IDS[4], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_PROFILE_IDS[4], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(SMS_PROFILE_IDS[5], "sms1.fm.ym2413-address-write", 0x00F0),
+    fm_write_record(SMS_PROFILE_IDS[5], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_PROFILE_IDS[5], "sms1.fm.audio-control-write", 0x00F2),
+    fm_write_record(SMS_PROFILE_IDS[6], "sms1.fm.ym2413-address-write", 0x00F0),
+    fm_write_record(SMS_PROFILE_IDS[6], "sms1.fm.ym2413-data-write", 0x00F1),
+    fm_write_record(SMS_PROFILE_IDS[6], "sms1.fm.audio-control-write", 0x00F2),
 ];
 
 static SMS_FM_READ_REGISTRY: [IoReadAuthorizationRecord; 7] = [
-    fm_read_record(SMS_FM_PROFILE_IDS[0]),
-    fm_read_record(SMS_FM_PROFILE_IDS[1]),
-    fm_read_record(SMS_FM_PROFILE_IDS[2]),
-    fm_read_record(SMS_FM_PROFILE_IDS[3]),
-    fm_read_record(SMS_FM_PROFILE_IDS[4]),
-    fm_read_record(SMS_FM_PROFILE_IDS[5]),
-    fm_read_record(SMS_FM_PROFILE_IDS[6]),
+    fm_read_record(SMS_PROFILE_IDS[0]),
+    fm_read_record(SMS_PROFILE_IDS[1]),
+    fm_read_record(SMS_PROFILE_IDS[2]),
+    fm_read_record(SMS_PROFILE_IDS[3]),
+    fm_read_record(SMS_PROFILE_IDS[4]),
+    fm_read_record(SMS_PROFILE_IDS[5]),
+    fm_read_record(SMS_PROFILE_IDS[6]),
+];
+
+/// Cross-region software-compatibility records for the ordinary SMS I/O
+/// operations. Each record preserves the selected profile/model identity;
+/// physical identity remains `SMS_PHYSICAL_IDENTITY_UNRESOLVED`. Evidence is
+/// the owner-authorized SMS software-compatibility contract (OBSERVATION),
+/// not a claim about physical silicon in any region.
+static SMS_REGIONAL_WRITE_REGISTRY: [AuthorizationRecord; 64] = [
+    // PSG data write ($40-$7F window)
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.psg.data-write",
+        SMS1_PSG_PORT_WINDOW,
+        SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.psg.data-write",
+        SMS1_PSG_PORT_WINDOW,
+        SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.psg.data-write",
+        SMS1_PSG_PORT_WINDOW,
+        SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.psg.data-write",
+        SMS1_PSG_PORT_WINDOW,
+        SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.psg.data-write",
+        SMS1_PSG_PORT_WINDOW,
+        SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.psg.data-write",
+        SMS1_PSG_PORT_WINDOW,
+        SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.psg.data-write",
+        SMS1_PSG_PORT_WINDOW,
+        SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    // High-port no-effect write ($C0-$DF)
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.io.high-port-write-no-effect",
+        SMS1_HIGH_PORT_NO_EFFECT_WINDOW,
+        SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.io.high-port-write-no-effect",
+        SMS1_HIGH_PORT_NO_EFFECT_WINDOW,
+        SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.io.high-port-write-no-effect",
+        SMS1_HIGH_PORT_NO_EFFECT_WINDOW,
+        SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.io.high-port-write-no-effect",
+        SMS1_HIGH_PORT_NO_EFFECT_WINDOW,
+        SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.io.high-port-write-no-effect",
+        SMS1_HIGH_PORT_NO_EFFECT_WINDOW,
+        SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.io.high-port-write-no-effect",
+        SMS1_HIGH_PORT_NO_EFFECT_WINDOW,
+        SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.io.high-port-write-no-effect",
+        SMS1_HIGH_PORT_NO_EFFECT_WINDOW,
+        SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
+    ),
+    // FM ports without YM2413 attached (no-effect)
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F0,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F1,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F2,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F0,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F1,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F2,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F0,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F1,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F2,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F0,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F1,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F2,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F0,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F1,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F2,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F0,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F1,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F2,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F0,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F1,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.fm.port-write-no-effect-without-ym2413",
+        PortMatch {
+            value: 0x00F2,
+            mask: 0x00FF,
+        },
+        SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE,
+    ),
+    // VDP data/control writes (mirrored decode)
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.vdp.data-write",
+        SMS1_VDP_DATA_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.vdp.data-write",
+        SMS1_VDP_DATA_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.vdp.data-write",
+        SMS1_VDP_DATA_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.vdp.data-write",
+        SMS1_VDP_DATA_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.vdp.data-write",
+        SMS1_VDP_DATA_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.vdp.data-write",
+        SMS1_VDP_DATA_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.vdp.data-write",
+        SMS1_VDP_DATA_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.vdp.control-write",
+        SMS1_VDP_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.vdp.control-write",
+        SMS1_VDP_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.vdp.control-write",
+        SMS1_VDP_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.vdp.control-write",
+        SMS1_VDP_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.vdp.control-write",
+        SMS1_VDP_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.vdp.control-write",
+        SMS1_VDP_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.vdp.control-write",
+        SMS1_VDP_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    // Memory control ($3E, mirrored) and controller port control ($3F, mirrored)
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.memory-control.ram-and-io-enable",
+        SMS1_MEMORY_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.memory-control.ram-and-io-enable",
+        SMS1_MEMORY_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.memory-control.ram-and-io-enable",
+        SMS1_MEMORY_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.memory-control.ram-and-io-enable",
+        SMS1_MEMORY_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.memory-control.ram-and-io-enable",
+        SMS1_MEMORY_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.memory-control.ram-and-io-enable",
+        SMS1_MEMORY_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.memory-control.ram-and-io-enable",
+        SMS1_MEMORY_CONTROL_PORT,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.controller.port-control-write",
+        SMS1_CONTROLLER_PORT_CONTROL,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.controller.port-control-write",
+        SMS1_CONTROLLER_PORT_CONTROL,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.controller.port-control-write",
+        SMS1_CONTROLLER_PORT_CONTROL,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.controller.port-control-write",
+        SMS1_CONTROLLER_PORT_CONTROL,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.controller.port-control-write",
+        SMS1_CONTROLLER_PORT_CONTROL,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.controller.port-control-write",
+        SMS1_CONTROLLER_PORT_CONTROL,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.controller.port-control-write",
+        SMS1_CONTROLLER_PORT_CONTROL,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    // GG high-port no-effect window (shared software registry entry, kept for GG/SG reuse)
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "gg.io.high-port-write-no-effect",
+        PortMatch {
+            value: 0x00C0,
+            mask: 0x00C0,
+        },
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+];
+
+static SMS_REGIONAL_READ_REGISTRY: [IoReadAuthorizationRecord; 7 * 6] = [
+    // VDP status read ($BF mirrored): stateful, software-compatibility byte
+    sms_read_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.vdp.status-read",
+        SMS1_VDP_CONTROL_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.status-read"),
+        },
+        IoReadDriveDisposition::SoftwareCompatibilityByte,
+        SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.vdp.status-read",
+        SMS1_VDP_CONTROL_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.status-read"),
+        },
+        IoReadDriveDisposition::SoftwareCompatibilityByte,
+        SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.vdp.status-read",
+        SMS1_VDP_CONTROL_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.status-read"),
+        },
+        IoReadDriveDisposition::SoftwareCompatibilityByte,
+        SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.vdp.status-read",
+        SMS1_VDP_CONTROL_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.status-read"),
+        },
+        IoReadDriveDisposition::SoftwareCompatibilityByte,
+        SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.vdp.status-read",
+        SMS1_VDP_CONTROL_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.status-read"),
+        },
+        IoReadDriveDisposition::SoftwareCompatibilityByte,
+        SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.vdp.status-read",
+        SMS1_VDP_CONTROL_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.status-read"),
+        },
+        IoReadDriveDisposition::SoftwareCompatibilityByte,
+        SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.vdp.status-read",
+        SMS1_VDP_CONTROL_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.status-read"),
+        },
+        IoReadDriveDisposition::SoftwareCompatibilityByte,
+        SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE,
+    ),
+    // VDP data read ($BE mirrored): stateful
+    sms_read_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.vdp.data-read",
+        SMS1_VDP_DATA_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.data-read"),
+        },
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.vdp.data-read",
+        SMS1_VDP_DATA_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.data-read"),
+        },
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.vdp.data-read",
+        SMS1_VDP_DATA_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.data-read"),
+        },
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.vdp.data-read",
+        SMS1_VDP_DATA_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.data-read"),
+        },
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.vdp.data-read",
+        SMS1_VDP_DATA_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.data-read"),
+        },
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.vdp.data-read",
+        SMS1_VDP_DATA_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.data-read"),
+        },
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.vdp.data-read",
+        SMS1_VDP_DATA_PORT,
+        IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId("sms1.vdp.data-read"),
+        },
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    // VCounter read ($7E mirrored)
+    sms_read_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.vdp.v-counter-read",
+        SMS1_VCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.vdp.v-counter-read",
+        SMS1_VCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.vdp.v-counter-read",
+        SMS1_VCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.vdp.v-counter-read",
+        SMS1_VCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.vdp.v-counter-read",
+        SMS1_VCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.vdp.v-counter-read",
+        SMS1_VCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.vdp.v-counter-read",
+        SMS1_VCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    // HCounter read ($7F mirrored)
+    sms_read_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.vdp.h-counter-read",
+        SMS1_HCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.vdp.h-counter-read",
+        SMS1_HCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.vdp.h-counter-read",
+        SMS1_HCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.vdp.h-counter-read",
+        SMS1_HCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.vdp.h-counter-read",
+        SMS1_HCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.vdp.h-counter-read",
+        SMS1_HCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.vdp.h-counter-read",
+        SMS1_HCOUNTER_PORT,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    // Controller port A/B reads ($DC/$DD mirrored)
+    sms_read_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.controller.port-a-read",
+        SMS1_CONTROLLER_PORT_A,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.controller.port-a-read",
+        SMS1_CONTROLLER_PORT_A,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.controller.port-a-read",
+        SMS1_CONTROLLER_PORT_A,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.controller.port-a-read",
+        SMS1_CONTROLLER_PORT_A,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.controller.port-a-read",
+        SMS1_CONTROLLER_PORT_A,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.controller.port-a-read",
+        SMS1_CONTROLLER_PORT_A,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.controller.port-a-read",
+        SMS1_CONTROLLER_PORT_A,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.controller.port-b-read",
+        SMS1_CONTROLLER_PORT_B,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.controller.port-b-read",
+        SMS1_CONTROLLER_PORT_B,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.controller.port-b-read",
+        SMS1_CONTROLLER_PORT_B,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.controller.port-b-read",
+        SMS1_CONTROLLER_PORT_B,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.controller.port-b-read",
+        SMS1_CONTROLLER_PORT_B,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.controller.port-b-read",
+        SMS1_CONTROLLER_PORT_B,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    sms_read_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.controller.port-b-read",
+        SMS1_CONTROLLER_PORT_B,
+        IoReadEffectDisposition::NoStateMutation,
+        IoReadDriveDisposition::FullByteDriven,
+        SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+];
+
+static SMS_REGIONAL_INTACK_REGISTRY: [InterruptAcknowledgeAuthorizationRecord; 7] = [
+    sms_intack_record(SMS_PROFILE_IDS[0]),
+    sms_intack_record(SMS_PROFILE_IDS[1]),
+    sms_intack_record(SMS_PROFILE_IDS[2]),
+    sms_intack_record(SMS_PROFILE_IDS[3]),
+    sms_intack_record(SMS_PROFILE_IDS[4]),
+    sms_intack_record(SMS_PROFILE_IDS[5]),
+    sms_intack_record(SMS_PROFILE_IDS[6]),
 ];
 
 const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
@@ -1899,6 +2779,11 @@ pub fn resolve_software_compatibility_io_commit_authorization(
                 .iter()
                 .find(|record| record.selector == selector)
         })
+        .or_else(|| {
+            SMS_REGIONAL_WRITE_REGISTRY
+                .iter()
+                .find(|record| record.selector == selector)
+        })
         .ok_or(AuthorizationError::Blocked)?;
     build_static_authorization(record, IoAuthorizationBasis::SoftwareCompatibility, runtime)
 }
@@ -1945,6 +2830,11 @@ pub fn resolve_software_compatibility_io_read_authorization(
                 .iter()
                 .find(|record| record.selector == selector)
         })
+        .or_else(|| {
+            SMS_REGIONAL_READ_REGISTRY
+                .iter()
+                .find(|record| record.selector == selector)
+        })
         .ok_or(AuthorizationError::Blocked)?;
     build_static_io_read_authorization(record, IoAuthorizationBasis::SoftwareCompatibility, runtime)
 }
@@ -1956,16 +2846,23 @@ pub fn resolve_software_compatibility_interrupt_acknowledge_authorization(
     selector: InterruptAcknowledgeAuthorizationSelector,
     runtime: IoCommitRuntimeIdentity,
 ) -> Result<InterruptAcknowledgeAuthorization, AuthorizationError> {
-    if selector.profile != SMS1_COMPATIBILITY_PROFILE
-        || selector.software_model != SMS1_COMPATIBILITY_MODEL
-        || selector.device != SMS_PHYSICAL_IDENTITY_UNRESOLVED
+    if selector.device != SMS_PHYSICAL_IDENTITY_UNRESOLVED
         || selector.operation.0 != "sms1.vdp.interrupt-acknowledge"
+        || !SMS_PROFILE_IDS.iter().any(|id| {
+            selector.profile == sms_profile_identity(id)
+                && selector.software_model == sms_software_model_identity(id)
+        })
     {
         return Err(AuthorizationError::Blocked);
     }
     let record = SOFTWARE_COMPATIBILITY_INTERRUPT_ACK_REGISTRY
         .iter()
         .find(|record| record.selector == selector)
+        .or_else(|| {
+            SMS_REGIONAL_INTACK_REGISTRY
+                .iter()
+                .find(|record| record.selector == selector)
+        })
         .ok_or(AuthorizationError::Blocked)?;
     if record.vector_disposition == InterruptAcknowledgeVectorDisposition::Unknown
         || record.effect_disposition == InterruptAcknowledgeEffectDisposition::Unknown
@@ -3049,6 +3946,190 @@ mod tests {
         );
         assert_eq!(
             resolve_software_compatibility_io_commit_authorization(unknown_selector, runtime),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn ordinary_sms_io_is_admitted_for_all_seven_profiles_and_fail_closed_elsewhere() {
+        let runtime = IoCommitRuntimeIdentity::new(23, 5).unwrap();
+        let profiles = [
+            "sms1-ntsc-japan",
+            "sms1-ntsc-export",
+            "sms1-pal-europe",
+            "sms1-pal-m-brazil",
+            "sms2-ntsc-export",
+            "sms2-pal-europe",
+            "sms2-pal-m-brazil",
+        ];
+
+        // (operation, port value, mask, evidence class check via resolution success)
+        let writes: [(&str, u16, u16); 9] = [
+            ("sms1.psg.data-write", 0x0040, 0x00C0),
+            ("sms1.io.high-port-write-no-effect", 0x00C0, 0x00E0),
+            ("sms1.vdp.data-write", 0x0080, 0x00C1),
+            ("sms1.vdp.control-write", 0x0081, 0x00C1),
+            ("sms1.memory-control.ram-and-io-enable", 0x0000, 0x00C1),
+            ("sms1.controller.port-control-write", 0x0001, 0x00C1),
+            (
+                "sms1.fm.port-write-no-effect-without-ym2413",
+                0x00F0,
+                0x00FF,
+            ),
+            (
+                "sms1.fm.port-write-no-effect-without-ym2413",
+                0x00F1,
+                0x00FF,
+            ),
+            (
+                "sms1.fm.port-write-no-effect-without-ym2413",
+                0x00F2,
+                0x00FF,
+            ),
+        ];
+
+        for profile_id in profiles {
+            let profile = ProfileIdentity::new(profile_id, 1, 1).unwrap();
+            let model = SoftwareDeviceModelIdentity::new(profile_id, 1, 1).unwrap();
+            let device =
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap();
+
+            for (operation, value, mask) in writes {
+                let selector = IoCommitAuthorizationSelector::new(
+                    profile,
+                    model,
+                    device,
+                    IoOperationId::new(operation).unwrap(),
+                    PortMatch::new(value, mask).unwrap(),
+                    IoDirection::Write,
+                );
+                let authorization =
+                    resolve_software_compatibility_io_commit_authorization(selector, runtime)
+                        .unwrap_or_else(|error| {
+                            panic!("{profile_id} write {operation} must be admitted: {error:?}")
+                        });
+                assert_eq!(authorization.profile(), profile);
+                assert_eq!(authorization.software_model(), model);
+                assert_eq!(
+                    authorization.basis(),
+                    IoAuthorizationBasis::SoftwareCompatibility
+                );
+            }
+
+            // Mirrored ports must be authorized by the same decode windows.
+            let vdp_data = IoCommitAuthorizationSelector::new(
+                profile,
+                model,
+                device,
+                IoOperationId::new("sms1.vdp.data-write").unwrap(),
+                PortMatch::new(0x0080, 0x00C1).unwrap(),
+                IoDirection::Write,
+            );
+            let auth =
+                resolve_software_compatibility_io_commit_authorization(vdp_data, runtime).unwrap();
+            assert!(auth.authorizes_port_write(0x50BF ^ 0x01)); // $BE mirror
+            assert!(!auth.authorizes_port_write(0x50BF)); // $BF is control, not data
+
+            // Reads: (operation, value, mask, stateful?)
+            let reads: [(&str, u16, u16, bool); 6] = [
+                ("sms1.vdp.status-read", 0x0081, 0x00C1, true),
+                ("sms1.vdp.data-read", 0x0080, 0x00C1, true),
+                ("sms1.vdp.v-counter-read", 0x0040, 0x00C1, false),
+                ("sms1.vdp.h-counter-read", 0x0041, 0x00C1, false),
+                ("sms1.controller.port-a-read", 0x00C0, 0x00C1, false),
+                ("sms1.controller.port-b-read", 0x00C1, 0x00C1, false),
+            ];
+            for (operation, value, mask, stateful) in reads {
+                let effect = if stateful {
+                    IoReadEffectDisposition::StatefulSample {
+                        effect: IoReadEffectId::new(operation).unwrap(),
+                    }
+                } else {
+                    IoReadEffectDisposition::NoStateMutation
+                };
+                let drive = if operation == "sms1.vdp.status-read" {
+                    IoReadDriveDisposition::SoftwareCompatibilityByte
+                } else {
+                    IoReadDriveDisposition::FullByteDriven
+                };
+                let selector = IoReadAuthorizationSelector::new(
+                    profile,
+                    model,
+                    device,
+                    IoOperationId::new(operation).unwrap(),
+                    PortMatch::new(value, mask).unwrap(),
+                    IoReadOperationContract::new(IoReadSampleBoundary::T3Inference, effect, drive),
+                );
+                let authorization =
+                    resolve_software_compatibility_io_read_authorization(selector, runtime)
+                        .unwrap_or_else(|error| {
+                            panic!("{profile_id} read {operation} must be admitted: {error:?}")
+                        });
+                assert_eq!(authorization.profile(), profile);
+                assert_eq!(authorization.software_model(), model);
+            }
+
+            // INTACK (IM1 ignored vector) for every admitted profile.
+            let intack = InterruptAcknowledgeAuthorizationSelector::new(
+                profile,
+                model,
+                device,
+                IoOperationId::new("sms1.vdp.interrupt-acknowledge").unwrap(),
+            );
+            let token =
+                resolve_software_compatibility_interrupt_acknowledge_authorization(intack, runtime)
+                    .unwrap_or_else(|error| {
+                        panic!("{profile_id} INTACK must be admitted: {error:?}")
+                    });
+            assert!(token.authorizes_mode(1));
+        }
+
+        // Fail-closed: unknown profile must be blocked for ordinary operations.
+        let unknown = ProfileIdentity::new("sms-unknown-region", 1, 1).unwrap();
+        let unknown_model = SoftwareDeviceModelIdentity::new("sms-unknown-region", 1, 1).unwrap();
+        let device =
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap();
+        for (operation, value, mask) in writes {
+            let selector = IoCommitAuthorizationSelector::new(
+                unknown,
+                unknown_model,
+                device,
+                IoOperationId::new(operation).unwrap(),
+                PortMatch::new(value, mask).unwrap(),
+                IoDirection::Write,
+            );
+            assert_eq!(
+                resolve_software_compatibility_io_commit_authorization(selector, runtime),
+                Err(AuthorizationError::Blocked),
+                "unknown profile must fail closed for {operation}"
+            );
+        }
+        // Cross-profile mismatch (profile of one region, model of another) fails closed.
+        let mismatched = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-pal-europe", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            device,
+            IoOperationId::new("sms1.vdp.data-write").unwrap(),
+            PortMatch::new(0x0080, 0x00C1).unwrap(),
+            IoDirection::Write,
+        );
+        assert_eq!(
+            resolve_software_compatibility_io_commit_authorization(mismatched, runtime),
+            Err(AuthorizationError::Blocked)
+        );
+        // Wrong port window fails closed.
+        let wrong_port = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-pal-europe", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-pal-europe", 1, 1).unwrap(),
+            device,
+            IoOperationId::new("sms1.vdp.data-write").unwrap(),
+            PortMatch::new(0x0081, 0x00C1).unwrap(),
+            IoDirection::Write,
+        );
+        assert_eq!(
+            resolve_software_compatibility_io_commit_authorization(wrong_port, runtime),
             Err(AuthorizationError::Blocked)
         );
     }

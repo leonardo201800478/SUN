@@ -209,9 +209,7 @@ impl SmsMachine {
         let cursor = self
             .vdp_raster_cursor
             .ok_or(VdpRasterDispatchError::NotConfigured)?;
-        if self.context.profile.id() != crate::SMS1_NTSC_JAPAN.id()
-            || self.context.device_model.id() != crate::SMS1_NTSC_JAPAN.id()
-        {
+        if !self.is_sms1_software_compatibility_context() {
             return Err(VdpRasterDispatchError::SoftwareRasterProfileMismatch);
         }
         if cursor.identity.owner != self.context.z80_owner()

@@ -916,6 +916,33 @@ impl SmsMachine {
     fn is_sms1_software_compatibility_context(&self) -> bool {
         self.is_sms1_software_compat
     }
+
+    /// Resolve the declared software profile for this machine context.
+    /// Returns the matching admitted profile; falls back to SMS1_NTSC_JAPAN
+    /// only when no declared profile matches (unreachable for admitted
+    /// software-compatibility contexts, which are validated at construction).
+    fn software_profile(&self) -> SmsSoftwareProfile {
+        [
+            SMS1_NTSC_JAPAN,
+            SMS1_NTSC_EXPORT,
+            SMS1_PAL_EUROPE,
+            SMS1_PAL_M_BRAZIL,
+            SMS2_NTSC_EXPORT,
+            SMS2_PAL_EUROPE,
+            SMS2_PAL_M_BRAZIL,
+        ]
+        .into_iter()
+        .find(|profile| {
+            profile.profile_identity() == Some(self.context.profile)
+                && self.context.device_model.contract_identity()
+                    == SoftwareDeviceModelIdentity::new(
+                        profile.id(),
+                        profile.revision(),
+                        profile.contract_revision(),
+                    )
+        })
+        .unwrap_or(SMS1_NTSC_JAPAN)
+    }
 }
 
 fn compute_is_sms1_software_compatibility_context(context: &SmsMachineContext) -> bool {
@@ -1125,12 +1152,10 @@ impl SmsMachine {
         &mut self,
         authority: &mut SmsMachineContextAuthority,
     ) -> Result<Z80BridgeResetReceipt, SmsMachineError> {
-        let expected_profile = SMS1_NTSC_JAPAN
-            .profile_identity()
-            .ok_or(SmsMachineError::ResetProfileUnsupported)?;
-        if self.context.profile != expected_profile {
+        if !self.is_sms1_software_compatibility_context() {
             return Err(SmsMachineError::ResetProfileUnsupported);
         }
+        let reset_profile = self.software_profile();
 
         let new_generation = authority.next_generation_for_reset(&self.context)?;
         let cpu_identity = self.bridge.cpu().snapshot();
@@ -1139,7 +1164,7 @@ impl SmsMachine {
         {
             return Err(SmsMachineError::Bridge(BridgeError::IdentityMismatch));
         }
-        let receipt = self.bridge.reset_cpu(SMS1_NTSC_JAPAN.z80_reset_policy())?;
+        let receipt = self.bridge.reset_cpu(reset_profile.z80_reset_policy())?;
 
         self.context.generation = new_generation;
         self.refresh_cached_io_write_authorizations();
@@ -4350,6 +4375,23 @@ mod tests {
         let _ = authority.next_context(profile, model, hardware).unwrap();
         let context = authority.next_context(profile, model, hardware).unwrap();
         (authority, context)
+    }
+
+    fn software_context_for(profile: SmsSoftwareProfile) -> SmsMachineContext {
+        SmsMachineContext::new(
+            profile.profile_identity().unwrap(),
+            DeviceModelIdentity::new(
+                profile.id(),
+                profile.revision(),
+                profile.contract_revision(),
+            )
+            .unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            7,
+            3,
+        )
+        .unwrap()
     }
 
     fn software_compatibility_context() -> SmsMachineContext {
@@ -9797,6 +9839,101 @@ mod tests {
         let terminal = whole.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));
         assert_eq!(terminal.commit_effect_id(0), Some(3));
+    }
+
+    #[test]
+    fn every_regional_profile_resolves_ordinary_io_and_intack() {
+        let profiles = [
+            SMS1_NTSC_JAPAN,
+            SMS1_NTSC_EXPORT,
+            SMS1_PAL_EUROPE,
+            SMS1_PAL_M_BRAZIL,
+            SMS2_NTSC_EXPORT,
+            SMS2_PAL_EUROPE,
+            SMS2_PAL_M_BRAZIL,
+        ];
+        let writes: [(&str, u16, u16); 9] = [
+            ("sms1.psg.data-write", 0x0040, 0x00C0),
+            ("sms1.io.high-port-write-no-effect", 0x00C0, 0x00E0),
+            ("sms1.vdp.data-write", 0x0080, 0x00C1),
+            ("sms1.vdp.control-write", 0x0081, 0x00C1),
+            ("sms1.memory-control.ram-and-io-enable", 0x0000, 0x00C1),
+            ("sms1.controller.port-control-write", 0x0001, 0x00C1),
+            (
+                "sms1.fm.port-write-no-effect-without-ym2413",
+                0x00F0,
+                0x00FF,
+            ),
+            (
+                "sms1.fm.port-write-no-effect-without-ym2413",
+                0x00F1,
+                0x00FF,
+            ),
+            (
+                "sms1.fm.port-write-no-effect-without-ym2413",
+                0x00F2,
+                0x00FF,
+            ),
+        ];
+        for profile in profiles {
+            let machine = synthetic_machine_with_context(
+                vec![0x00],
+                0,
+                Z80Registers::default(),
+                software_context_for(profile),
+            );
+            assert!(
+                machine.is_sms1_software_compatibility_context(),
+                "{} must be admitted software context",
+                profile.id()
+            );
+            for (operation, value, mask) in writes {
+                let authorization = machine
+                    .resolve_io_write_authorization(
+                        IoOperationId::new(operation).unwrap(),
+                        PortMatch::new(value, mask).unwrap(),
+                    )
+                    .unwrap_or_else(|error| {
+                        panic!("{} write {operation} must resolve: {error:?}", profile.id())
+                    });
+                assert_eq!(authorization.profile().id(), profile.id());
+                assert_eq!(
+                    authorization.basis(),
+                    IoAuthorizationBasis::SoftwareCompatibility
+                );
+            }
+            // Mirrors: $50BE is VDP data, $50BF is VDP control (reported failure).
+            let data_auth = machine
+                .resolve_io_write_authorization(
+                    IoOperationId::new("sms1.vdp.data-write").unwrap(),
+                    PortMatch::new(0x0080, 0x00C1).unwrap(),
+                )
+                .unwrap();
+            assert!(data_auth.authorizes_port_write(0x50BE));
+            assert!(!data_auth.authorizes_port_write(0x50BF));
+            let control_auth = machine
+                .resolve_io_write_authorization(
+                    IoOperationId::new("sms1.vdp.control-write").unwrap(),
+                    PortMatch::new(0x0081, 0x00C1).unwrap(),
+                )
+                .unwrap();
+            assert!(control_auth.authorizes_port_write(0x50BF));
+            // Reads via public resolver use StatefulSample effect; status-read
+            // requires SoftwareCompatibilityByte drive, exercised through the
+            // full execution test in sms-runtime. Here data-read must resolve.
+            let read = machine
+                .resolve_io_read_authorization(
+                    IoOperationId::new("sms1.vdp.data-read").unwrap(),
+                    PortMatch::new(0x0080, 0x00C1).unwrap(),
+                )
+                .unwrap();
+            assert!(read.authorizes_port_read(0x50BE));
+            // INTACK IM1 for every admitted profile.
+            let intack = machine
+                .resolve_interrupt_acknowledge_authorization(1)
+                .unwrap();
+            assert!(intack.authorizes_mode(1));
+        }
     }
 
     #[test]
