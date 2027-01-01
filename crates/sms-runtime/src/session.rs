@@ -16,7 +16,7 @@ use sun_sms_firmware::{
 };
 use sun_sms_machine::{
     DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
-    SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
+    SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError, SMS1_NTSC_JAPAN,
 };
 use sun_sms_memory::{
     BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError, CartridgeSramSize,
