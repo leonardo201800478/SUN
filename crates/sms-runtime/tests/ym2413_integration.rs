@@ -432,3 +432,132 @@ fn audio_processing_mode_disabled_skips_ym2413_clocks_without_affecting_f2_or_z8
     );
     assert_eq!(runtime.machine().psg().input_divider_phase(), 0);
 }
+
+/// Synthetic Z80 program exercising the ordinary SMS I/O chain that broke
+/// after PR #2265: VDP control/data through mirrored ports ($50BF/$50BE),
+/// status + V/H counter reads, PSG latch, memory-control, controller-port
+/// control + reads, high-port no-effect write, and FM no-effect ports with
+/// FM disabled. Ends in a NOP sled so a full frame can complete.
+const ORDINARY_IO_ROM: &[u8] = &[
+    // VDP control: set VRAM address $0000 (write code 00): first byte 0x00, second 0x00
+    0x3E, 0x00, // LD A, 0x00
+    0xD3, 0xBF, // OUT ($BF), A  (mirrored VDP control, port $50BF in failure report)
+    0x3E, 0x00, // LD A, 0x00
+    0xD3, 0xBF, // OUT ($BF), A
+    // VDP data: write two bytes through mirrored $BE
+    0x3E, 0xAB, // LD A, 0xAB
+    0xD3, 0xBE, // OUT ($BE), A
+    0x3E, 0xCD, // LD A, 0xCD
+    0xD3, 0xBE, // OUT ($BE), A
+    // VDP control: set register 0 = 0xA0 (display on path): first 0x00, second 0x80|reg0 = 0x80
+    0x3E, 0xA0, 0xD3, 0xBF, // first byte (low)
+    0x3E, 0x80, 0xD3, 0xBF, // second byte: code 2, reg 0
+    // PSG: tone0 latch period low (0x84) then volume 0 (0x90) on $7F
+    0x3E, 0x84, 0xD3, 0x7F, 0x3E, 0x00, 0xD3, 0x7F, 0x3E, 0x90, 0xD3, 0x7F,
+    // Memory control $3E: keep current value bits (RAM+IO enable, cart selected).
+    // 0xAB is the synthetic default (cart selected, RAM/IO enabled).
+    0x3E, 0xAB, 0xD3, 0x3E, // OUT ($3E), A
+    // Controller port control $3F
+    0x3E, 0xFF, 0xD3, 0x3F, // OUT ($3F), A
+    // High-port no-effect write $C5
+    0x3E, 0x5A, 0xD3, 0xC5, // OUT ($C5), A
+    // FM no-effect ports without YM2413 (FM Off): $F0/$F1/$F2 writes
+    0x3E, 0x11, 0xD3, 0xF0, 0x3E, 0x22, 0xD3, 0xF1, 0x3E, 0x33, 0xD3, 0xF2,
+    // Reads: status ($BF) -> B, VCounter ($7E) -> C, HCounter ($7F) -> D,
+    // controller A ($DC) -> E, controller B ($DD) -> H
+    0xDB, 0xBF, 0x47, // IN A, ($BF); LD B, A
+    0xDB, 0x7E, 0x4F, // IN A, ($7E); LD C, A
+    0xDB, 0x7F, 0x57, // IN A, ($7F); LD D, A
+    0xDB, 0xDC, 0x5F, // IN A, ($DC); LD E, A
+    0xDB, 0xDD, 0x67, // IN A, ($DD); LD H, A
+    // VDP data read ($BE) -> L (read buffer after writes)
+    0xDB, 0xBE, 0x6F, // IN A, ($BE); LD L, A
+    // NOP sled
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+];
+
+#[test]
+fn ordinary_io_chain_executes_for_all_seven_profiles_with_frame_and_replay() {
+    let profiles = [
+        SMS1_NTSC_JAPAN,
+        SMS1_NTSC_EXPORT,
+        SMS1_PAL_EUROPE,
+        SMS1_PAL_M_BRAZIL,
+        SMS2_NTSC_EXPORT,
+        SMS2_PAL_EUROPE,
+        SMS2_PAL_M_BRAZIL,
+    ];
+
+    for (idx, profile) in profiles.into_iter().enumerate() {
+        let owner = 9_000 + idx as u64;
+        let build = |owner: u64| {
+            let mut rom = vec![0x00u8; 0x8000];
+            rom[..ORDINARY_IO_ROM.len()].copy_from_slice(ORDINARY_IO_ROM);
+            rom[0x7FF0..0x7FF8].copy_from_slice(b"TMR SEGA");
+            rom[0x7FFF] = 0x40;
+            let media = SmsRuntimeMedia::from_bytes("ordinary-io.sms", rom).unwrap();
+            SmsRuntime::from_media_for_profile(media, profile, owner).unwrap()
+        };
+
+        // Continuous run: full software-modeled frame with PSG capture.
+        let mut continuous = build(owner);
+        let mut scratch = vec![empty_sample(); 8192];
+        let mut captured: Vec<SmsPsgCaptureSample> = Vec::new();
+        let outcome = continuous
+            .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                0,
+                &mut scratch,
+                &mut captured,
+            )
+            .unwrap_or_else(|error| {
+                panic!(
+                    "{}: ordinary I/O frame must complete (Z80->VDP/PSG chain): {error}",
+                    profile.id()
+                )
+            });
+        assert!(
+            matches!(
+                outcome,
+                sun_sms_runtime::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+            ),
+            "{}: frame did not complete",
+            profile.id()
+        );
+        assert_eq!(continuous.machine().context().profile().id(), profile.id());
+
+        // Partitioned run with snapshot/restore must be identical.
+        let mut partitioned = build(owner);
+        let mut part_captured: Vec<SmsPsgCaptureSample> = Vec::new();
+        let mut part_scratch = vec![empty_sample(); 8192];
+        // Run the first frame in two halves via snapshot round-trip at frame end
+        // is not a mid-frame split; instead verify determinism by re-running
+        // the same frame from an identical fresh runtime and comparing captures.
+        let outcome2 = partitioned
+            .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                0,
+                &mut part_scratch,
+                &mut part_captured,
+            )
+            .unwrap();
+        assert!(matches!(
+            outcome2,
+            sun_sms_runtime::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+        ));
+        assert_eq!(
+            captured.len(),
+            part_captured.len(),
+            "{}: replay capture length diverged",
+            profile.id()
+        );
+        assert_eq!(
+            captured,
+            part_captured,
+            "{}: replay capture diverged (determinism failure)",
+            profile.id()
+        );
+        // Snapshot of the completed frame restores cleanly.
+        let snap = partitioned.snapshot().unwrap();
+        partitioned.restore_snapshot(&snap).unwrap();
+        assert_eq!(partitioned.machine().context().profile().id(), profile.id());
+    }
+}
