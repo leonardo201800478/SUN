@@ -330,7 +330,7 @@ impl CommandId {
             return gain
                 .parse::<u16>()
                 .ok()
-                .filter(|v| (50..=200).contains(v))
+                .filter(|v| (0..=200).contains(v))
                 .map(Self::SetAudioFmGain);
         }
         if let Some(curve) = value.strip_prefix("audio.transfer:") {
