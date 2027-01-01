@@ -186,7 +186,7 @@ fn fm_works_across_all_regional_and_console_profiles_with_deterministic_snapshot
             let rep = partitioned
                 .run_sms_until_with_psg_capture(
                     AdvanceConstraints::new(MachineTime::from_ticks(target)),
-                    4000,
+                    16_000,
                     &mut slice,
                     inactive_software_wait,
                 )
