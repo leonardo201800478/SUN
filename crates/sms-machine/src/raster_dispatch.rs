@@ -263,7 +263,7 @@ impl SmsMachine {
         }
     }
 
-    /// Enable the admitted integer raster cadence for the selected SMS1 software profile.
+    /// Enable the admitted integer raster cadence for the selected SMS software profile.
     ///
     /// NTSC and PAL line counts come from the explicit cursor region (262/313).
     /// Each line is 228 Z80 T-states at three common ticks per T-state. CHRONOS
@@ -277,11 +277,6 @@ impl SmsMachine {
             .vdp_raster_cursor
             .ok_or(VdpRasterDispatchError::NotConfigured)?;
         if cursor.next_scanline_index != 0 || self.last_vdp_boundary_at.is_some() {
-            return Err(VdpRasterDispatchError::SoftwareRasterProfileMismatch);
-        }
-        if self.context.profile.id() != crate::SMS1_NTSC_JAPAN.id()
-            || self.context.device_model.id() != crate::SMS1_NTSC_JAPAN.id()
-        {
             return Err(VdpRasterDispatchError::SoftwareRasterProfileMismatch);
         }
         if self.vdp.part_number() == VdpPartNumber::Sms3155124

@@ -15,8 +15,8 @@ use sun_sms_firmware::{
     FirmwareImage, SmsFirmwareCatalogEntry, SmsFirmwareMapping, SmsFirmwareModel,
 };
 use sun_sms_machine::{
-    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
-    SmsMachineContextAuthority, SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
+    DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+    SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
 };
 use sun_sms_memory::{
     BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError, CartridgeSramSize,
@@ -483,15 +483,13 @@ impl SmsRuntime {
         machine.set_export_th_readback(!profile.is_japanese_th());
         let mut runtime = Self::new_with_context_authority(machine, raster_cursor, authority)
             .map_err(SmsRuntimeSessionError::Raster)?;
-        // Autonomous raster cadence is currently admitted only for the
-        // SMS1 Japan/NTSC software-compatibility profile. Other declared
-        // regional profiles still compose with their own identity, but leave
-        // raster scheduling to an explicitly supplied boundary stream.
-        if profile.id() == SMS1_NTSC_JAPAN.id() {
-            runtime
-                .enable_software_modeled_raster()
-                .map_err(SmsRuntimeSessionError::SoftwareRaster)?;
-        }
+        // The desktop runtime advances every declared SMS software profile
+        // through this deterministic software raster schedule. The profile
+        // selects its NTSC/PAL cadence; this is a software-compatibility
+        // contract, not a claim about physical raster circuitry or identity.
+        runtime
+            .enable_software_modeled_raster()
+            .map_err(SmsRuntimeSessionError::SoftwareRaster)?;
         Ok(runtime)
     }
 
@@ -1504,7 +1502,7 @@ mod tests {
     }
 
     #[test]
-    fn all_sms1_sms2_regional_profiles_compose_with_their_own_identity() {
+    fn all_sms1_sms2_regional_profiles_preserve_identity_and_execute_frames() {
         use sun_sms_machine::{
             SMS1_NTSC_EXPORT, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT,
             SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL,
@@ -1519,10 +1517,12 @@ mod tests {
             SMS2_PAL_M_BRAZIL,
             SMS2_PAL_EUROPE,
         ];
+
         for (idx, profile) in profiles.into_iter().enumerate() {
             let media =
-                SmsRuntimeMedia::from_bytes("profile-smoke.sms", vec![0x00; 0x8000]).unwrap();
-            let runtime =
+                SmsRuntimeMedia::from_bytes("profile-smoke.sms", vec![0x18, 0xFE, 0x00, 0x00])
+                    .unwrap();
+            let mut runtime =
                 SmsRuntime::from_media_for_profile(media, profile, 0x5052_0001 + idx as u64)
                     .unwrap();
 
@@ -1532,32 +1532,35 @@ mod tests {
                 "profile identity mismatch for {}",
                 profile.id()
             );
-        }
 
-        // Autonomous raster execution remains admitted only for the explicitly
-        // authorized SMS1 Japan/NTSC software-compatibility profile. Regional
-        // identity preservation must not silently widen that hardware contract.
-        let media = SmsRuntimeMedia::from_bytes("profile-smoke.sms", vec![0x18, 0xFE]).unwrap();
-        let mut runtime =
-            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 0x5052_FF01).unwrap();
-        let mut scratch = [sun_sms_machine::SmsPsgCaptureSample::psg_only(
-            MachineTime::ZERO,
-            sun_sms_psg::PsgDigitalOutput {
-                channel_logic_levels: [false; 4],
-                attenuation: [15; 4],
-            },
-        ); 64];
-        let mut captured = Vec::new();
-        let outcome = runtime
-            .run_software_modeled_frame_with_psg_capture_and_software_wait(
-                0,
-                &mut scratch,
-                &mut captured,
-            )
-            .unwrap();
-        assert!(matches!(
-            outcome,
-            crate::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
-        ));
+            let mut scratch = [sun_sms_machine::SmsPsgCaptureSample::psg_only(
+                MachineTime::ZERO,
+                sun_sms_psg::PsgDigitalOutput {
+                    channel_logic_levels: [false; 4],
+                    attenuation: [15; 4],
+                },
+            ); 64];
+            let mut captured = Vec::new();
+            let outcome = runtime
+                .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                    0,
+                    &mut scratch,
+                    &mut captured,
+                )
+                .unwrap_or_else(|error| {
+                    panic!(
+                        "profile {} failed to execute a frame: {error}",
+                        profile.id()
+                    )
+                });
+            assert!(
+                matches!(
+                    outcome,
+                    crate::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+                ),
+                "profile {} did not complete a frame",
+                profile.id()
+            );
+        }
     }
 }
