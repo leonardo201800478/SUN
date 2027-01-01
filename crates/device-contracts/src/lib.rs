@@ -1380,7 +1380,10 @@ const fn fm_write_record(
             fm_software_model_identity(profile_id),
             SMS_PHYSICAL_IDENTITY_UNRESOLVED,
             IoOperationId(operation),
-            PortMatch { value: port, mask: 0x00FF },
+            PortMatch {
+                value: port,
+                mask: 0x00FF,
+            },
             IoDirection::Write,
         ),
         evidence: SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE,
@@ -1398,7 +1401,10 @@ const fn fm_read_record(profile_id: &'static str) -> IoReadAuthorizationRecord {
             sms_hardware_profile: None,
             hardware_requirements: None,
             operation: IoOperationId("sms1.fm.audio-control-read"),
-            port: PortMatch { value: 0x00F2, mask: 0x00FF },
+            port: PortMatch {
+                value: 0x00F2,
+                mask: 0x00FF,
+            },
             contract: IoReadOperationContract {
                 sample_boundary: IoReadSampleBoundary::T3Inference,
                 effect_disposition: IoReadEffectDisposition::NoStateMutation,
