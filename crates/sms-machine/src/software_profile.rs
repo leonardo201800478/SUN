@@ -190,7 +190,10 @@ mod tests {
         ];
 
         for (profile, expected_id) in profiles {
-            assert_eq!(profile.profile_identity().map(|identity| identity.id()), Some(expected_id));
+            assert_eq!(
+                profile.profile_identity().map(|identity| identity.id()),
+                Some(expected_id)
+            );
         }
     }
 
