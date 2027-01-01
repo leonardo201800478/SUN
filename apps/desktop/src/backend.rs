@@ -657,7 +657,9 @@ impl SmsDesktopWorker {
     /// Queue live DSP settings for the active session.
     /// Returns false when the worker has already stopped and cannot accept updates.
     pub fn set_audio_dsp(&self, settings: AudioDspSettings) -> bool {
-        self.commands.send(WorkerCommand::SetAudioDsp(settings)).is_ok()
+        self.commands
+            .send(WorkerCommand::SetAudioDsp(settings))
+            .is_ok()
     }
 
     pub fn set_sprite_limit_mode(&self, mode: SpriteLimitMode) {
