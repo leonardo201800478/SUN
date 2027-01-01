@@ -61,6 +61,10 @@ pub(crate) enum SmsIoWriteTarget {
     VdpControl,
     MemoryControlRamAndIoEnable,
     ControllerPortControl,
+    /// SDSC Debug Console control port (`$FC`, write-only diagnostic sink).
+    SdscControl,
+    /// SDSC Debug Console data port (`$FD`, write-only diagnostic sink).
+    SdscData,
 }
 
 impl SmsIoWriteTarget {
@@ -77,6 +81,8 @@ impl SmsIoWriteTarget {
             Self::VdpControl => "sms1.vdp.control-write",
             Self::MemoryControlRamAndIoEnable => "sms1.memory-control.ram-and-io-enable",
             Self::ControllerPortControl => "sms1.controller.port-control-write",
+            Self::SdscControl => "sms1.sdsc.control-write",
+            Self::SdscData => "sms1.sdsc.data-write",
         }
     }
 
@@ -93,6 +99,8 @@ impl SmsIoWriteTarget {
                 | Self::VdpControl
                 | Self::MemoryControlRamAndIoEnable
                 | Self::ControllerPortControl
+                | Self::SdscControl
+                | Self::SdscData
         )
     }
 }
@@ -117,6 +125,16 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
     }
     if low >= 0xF0 && low <= 0xF2 {
         return Some(SmsIoWriteTarget::FmPortNoEffectWithoutYm2413);
+    }
+    // SDSC Debug Console (write-only): $FC control, $FD data. The high
+    // address byte is ignored, matching the other SMS low-byte decodes.
+    // No SDSC read operation is admitted; reads keep the pre-existing
+    // controller-window decode in decode_sms_io_read (unchanged by this slice).
+    if low == 0xFC {
+        return Some(SmsIoWriteTarget::SdscControl);
+    }
+    if low == 0xFD {
+        return Some(SmsIoWriteTarget::SdscData);
     }
     if low >= 0xC0 && low <= 0xDF {
         return Some(SmsIoWriteTarget::HighPortWriteNoEffect);
@@ -211,7 +229,7 @@ mod tests {
             );
         }
         for low in 0xE0_u8..=0xFF {
-            if (0xF0..=0xF2).contains(&low) {
+            if (0xF0..=0xF2).contains(&low) || matches!(low, 0xFC | 0xFD) {
                 continue;
             }
             assert_eq!(
@@ -252,6 +270,41 @@ mod tests {
                 "low port={low:#04X}"
             );
         }
+    }
+
+    #[test]
+    fn sdsc_debug_console_ports_decode_write_only_in_any_mirror() {
+        // $FC control / $FD data, high byte ignored (e.g. $02FC in the field
+        // failure). Neighbouring unadmitted ports stay unresolved.
+        for high in [0x0000_u16, 0x0200, 0xAB00, 0xFF00] {
+            assert_eq!(
+                decode_sms_io_write(high | 0xFC, 0x02),
+                Some(SmsIoWriteTarget::SdscControl),
+                "control mirror={high:#06X}"
+            );
+            assert_eq!(
+                decode_sms_io_write(high | 0xFD, b'Z'),
+                Some(SmsIoWriteTarget::SdscData),
+                "data mirror={high:#06X}"
+            );
+        }
+        for low in [0xFA_u8, 0xFB, 0xFE, 0xFF] {
+            assert_eq!(
+                decode_sms_io_write(u16::from(low), 0x5A),
+                None,
+                "low port={low:#04X} must stay unresolved"
+            );
+        }
+        assert_eq!(
+            SmsIoWriteTarget::SdscControl.operation_id(),
+            "sms1.sdsc.control-write"
+        );
+        assert_eq!(
+            SmsIoWriteTarget::SdscData.operation_id(),
+            "sms1.sdsc.data-write"
+        );
+        assert!(SmsIoWriteTarget::SdscControl.is_software_compatibility());
+        assert!(SmsIoWriteTarget::SdscData.is_software_compatibility());
     }
 
     #[test]

@@ -96,6 +96,9 @@ pub struct SmsMachineSnapshotV3 {
     fm_audio_control: u8,
     fm_usage: FmUsageObservation,
     controller_port_3f: u8,
+    sdsc_data_capture: Vec<u8>,
+    sdsc_last_control: u8,
+    sdsc_finished: bool,
     controller_input: SmsControllerInput,
     light_phaser: SmsLightPhaserState,
     active_instruction_id: Option<u64>,
@@ -165,6 +168,18 @@ impl SmsMachineSnapshotV3 {
         self.controller_input
     }
 
+    pub fn sdsc_data_capture(&self) -> &[u8] {
+        &self.sdsc_data_capture
+    }
+
+    pub const fn sdsc_last_control(&self) -> u8 {
+        self.sdsc_last_control
+    }
+
+    pub const fn sdsc_finished(&self) -> bool {
+        self.sdsc_finished
+    }
+
     pub const fn bridge(&self) -> Z80ChronosBridgeSnapshot {
         self.bridge
     }
@@ -230,6 +245,9 @@ impl SmsMachine {
             fm_audio_control: self.fm_audio_control,
             fm_usage: self.fm_usage,
             controller_port_3f: self.controller_port_3f,
+            sdsc_data_capture: self.sdsc_data_capture.clone(),
+            sdsc_last_control: self.sdsc_last_control,
+            sdsc_finished: self.sdsc_finished,
             controller_input: self.controller_input,
             light_phaser: self.light_phaser,
             active_instruction_id: self.active_instruction_id,
@@ -397,6 +415,9 @@ impl SmsMachine {
         self.fm_audio_control = snapshot.fm_audio_control;
         self.fm_usage = snapshot.fm_usage;
         self.controller_port_3f = snapshot.controller_port_3f;
+        self.sdsc_data_capture = snapshot.sdsc_data_capture.clone();
+        self.sdsc_last_control = snapshot.sdsc_last_control;
+        self.sdsc_finished = snapshot.sdsc_finished;
         self.controller_input = snapshot.controller_input;
         self.light_phaser = snapshot.light_phaser;
         self.active_instruction_id = snapshot.active_instruction_id;

@@ -1271,6 +1271,21 @@ const SMS1_FM_PORT_NO_EFFECT_WITHOUT_YM2413_EVIDENCE: EvidenceIdentity = Evidenc
     ),
 };
 
+/// Dedicated evidence for the admitted SDSC Debug Console write-only ports.
+const SMS_SDSC_DEBUG_CONSOLE_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        153, 33, 165, 166, 140, 26, 215, 116, 180, 182, 22, 95, 41, 33, 89, 3, 153, 170, 121, 89,
+        83, 142, 21, 196, 201, 164, 63, 23, 239, 178, 132, 41,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS_SDSC_DEBUG_CONSOLE_20270101.md",
+    source_revision: "SMS-SDSC-DEBUG-CONSOLE-20270101-r1",
+    observation_scenario: Some(
+        "SDSC Debug Console: $FC control and $FD data are write-only diagnostic sink ports for the seven admitted SMS software profiles",
+    ),
+};
+
 /// Dedicated evidence for the admitted SMS1 PSG output decode window.
 const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
@@ -1516,7 +1531,7 @@ static SMS_FM_READ_REGISTRY: [IoReadAuthorizationRecord; 7] = [
 /// physical identity remains `SMS_PHYSICAL_IDENTITY_UNRESOLVED`. Evidence is
 /// the owner-authorized SMS software-compatibility contract (OBSERVATION),
 /// not a claim about physical silicon in any region.
-static SMS_REGIONAL_WRITE_REGISTRY: [AuthorizationRecord; 64] = [
+static SMS_REGIONAL_WRITE_REGISTRY: [AuthorizationRecord; 78] = [
     // PSG data write ($40-$7F window)
     sms_write_record(
         SMS_PROFILE_IDS[0],
@@ -1962,6 +1977,135 @@ static SMS_REGIONAL_WRITE_REGISTRY: [AuthorizationRecord; 64] = [
         "sms1.controller.port-control-write",
         SMS1_CONTROLLER_PORT_CONTROL,
         SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    ),
+    // SDSC Debug Console write-only ports ($FC control / $FD data), captured
+    // as diagnostic sink state. Same software-compatibility basis as the
+    // ordinary operations above; no physical identity is asserted.
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.sdsc.control-write",
+        PortMatch {
+            value: 0x00FC,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[0],
+        "sms1.sdsc.data-write",
+        PortMatch {
+            value: 0x00FD,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.sdsc.control-write",
+        PortMatch {
+            value: 0x00FC,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[1],
+        "sms1.sdsc.data-write",
+        PortMatch {
+            value: 0x00FD,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.sdsc.control-write",
+        PortMatch {
+            value: 0x00FC,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[2],
+        "sms1.sdsc.data-write",
+        PortMatch {
+            value: 0x00FD,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.sdsc.control-write",
+        PortMatch {
+            value: 0x00FC,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[3],
+        "sms1.sdsc.data-write",
+        PortMatch {
+            value: 0x00FD,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.sdsc.control-write",
+        PortMatch {
+            value: 0x00FC,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[4],
+        "sms1.sdsc.data-write",
+        PortMatch {
+            value: 0x00FD,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.sdsc.control-write",
+        PortMatch {
+            value: 0x00FC,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[5],
+        "sms1.sdsc.data-write",
+        PortMatch {
+            value: 0x00FD,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.sdsc.control-write",
+        PortMatch {
+            value: 0x00FC,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
+    ),
+    sms_write_record(
+        SMS_PROFILE_IDS[6],
+        "sms1.sdsc.data-write",
+        PortMatch {
+            value: 0x00FD,
+            mask: 0x00FF,
+        },
+        SMS_SDSC_DEBUG_CONSOLE_EVIDENCE,
     ),
     // GG high-port no-effect window (shared software registry entry, kept for GG/SG reuse)
     sms_write_record(
@@ -4130,6 +4274,117 @@ mod tests {
         );
         assert_eq!(
             resolve_software_compatibility_io_commit_authorization(wrong_port, runtime),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn sdsc_debug_console_writes_are_admitted_for_all_seven_profiles_and_fail_closed_elsewhere() {
+        let runtime = IoCommitRuntimeIdentity::new(31, 7).unwrap();
+        let profiles = [
+            "sms1-ntsc-japan",
+            "sms1-ntsc-export",
+            "sms1-pal-europe",
+            "sms1-pal-m-brazil",
+            "sms2-ntsc-export",
+            "sms2-pal-europe",
+            "sms2-pal-m-brazil",
+        ];
+        let operations: [(&str, u16); 2] = [
+            ("sms1.sdsc.control-write", 0x00FC),
+            ("sms1.sdsc.data-write", 0x00FD),
+        ];
+        for profile_id in profiles {
+            let profile = ProfileIdentity::new(profile_id, 1, 1).unwrap();
+            let model = SoftwareDeviceModelIdentity::new(profile_id, 1, 1).unwrap();
+            let device =
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap();
+            for (operation, port) in operations {
+                let selector = IoCommitAuthorizationSelector::new(
+                    profile,
+                    model,
+                    device,
+                    IoOperationId::new(operation).unwrap(),
+                    PortMatch::new(port, 0x00FF).unwrap(),
+                    IoDirection::Write,
+                );
+                let authorization =
+                    resolve_software_compatibility_io_commit_authorization(selector, runtime)
+                        .unwrap_or_else(|error| {
+                            panic!("{profile_id} {operation} must be admitted: {error:?}")
+                        });
+                assert_eq!(authorization.profile(), profile);
+                assert_eq!(authorization.software_model(), model);
+                assert_eq!(
+                    authorization.basis(),
+                    IoAuthorizationBasis::SoftwareCompatibility
+                );
+                assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
+                assert_eq!(
+                    authorization.evidence_digest(),
+                    SMS_SDSC_DEBUG_CONSOLE_EVIDENCE.digest
+                );
+                // Any high-byte mirror, including the reported $02FC.
+                assert!(authorization.authorizes_port_write(port));
+                assert!(authorization.authorizes_port_write(0x0200 | port));
+                assert!(authorization.authorizes_port_write(0xAB00 | port));
+                // Neighbouring ports and the sibling SDSC port stay closed.
+                let sibling = if port == 0x00FC { 0x00FD } else { 0x00FC };
+                assert!(!authorization.authorizes_port_write(sibling));
+                assert!(!authorization.authorizes_port_write(0x00FB));
+                assert!(!authorization.authorizes_port_write(0x00FE));
+            }
+            // SDSC ports are write-only: a read selector must fail closed.
+            let read_selector = IoReadAuthorizationSelector::new(
+                profile,
+                model,
+                device,
+                IoOperationId::new("sms1.sdsc.data-write").unwrap(),
+                PortMatch::new(0x00FD, 0x00FF).unwrap(),
+                IoReadOperationContract::new(
+                    IoReadSampleBoundary::T3Inference,
+                    IoReadEffectDisposition::NoStateMutation,
+                    IoReadDriveDisposition::FullByteDriven,
+                ),
+            );
+            assert_eq!(
+                resolve_software_compatibility_io_read_authorization(read_selector, runtime),
+                Err(AuthorizationError::Blocked),
+                "{profile_id}: SDSC read must fail closed"
+            );
+        }
+        // Unknown profile and cross-profile mismatch fail closed.
+        let unknown = ProfileIdentity::new("sms-unknown-region", 1, 1).unwrap();
+        let unknown_model = SoftwareDeviceModelIdentity::new("sms-unknown-region", 1, 1).unwrap();
+        let device =
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap();
+        for (operation, port) in operations {
+            let selector = IoCommitAuthorizationSelector::new(
+                unknown,
+                unknown_model,
+                device,
+                IoOperationId::new(operation).unwrap(),
+                PortMatch::new(port, 0x00FF).unwrap(),
+                IoDirection::Write,
+            );
+            assert_eq!(
+                resolve_software_compatibility_io_commit_authorization(selector, runtime),
+                Err(AuthorizationError::Blocked),
+                "unknown profile must fail closed for {operation}"
+            );
+        }
+        let mismatched = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms2-pal-europe", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            device,
+            IoOperationId::new("sms1.sdsc.control-write").unwrap(),
+            PortMatch::new(0x00FC, 0x00FF).unwrap(),
+            IoDirection::Write,
+        );
+        assert_eq!(
+            resolve_software_compatibility_io_commit_authorization(mismatched, runtime),
             Err(AuthorizationError::Blocked)
         );
     }

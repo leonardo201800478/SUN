@@ -474,6 +474,11 @@ impl FmUsageObservation {
     }
 }
 
+/// Maximum number of SDSC data-port (`$FD`) bytes retained by the diagnostic
+/// capture. Writes beyond the cap still complete normally; only retention
+/// stops, so a runaway stream cannot grow machine state without bound.
+pub const SDSC_CAPTURE_CAPACITY_BYTES: usize = 64 * 1024;
+
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -486,6 +491,14 @@ pub struct SmsMachine {
     fm_audio_control: u8,
     fm_usage: FmUsageObservation,
     controller_port_3f: u8,
+    /// SDSC Debug Console diagnostic sink: raw bytes written to `$FD`.
+    /// Bounded by [`SDSC_CAPTURE_CAPACITY_BYTES`]; diagnostic-only state,
+    /// never a peripheral effect. See `docs/compatibility/SMS_SDSC_DEBUG_CONSOLE_20270101.md`.
+    sdsc_data_capture: Vec<u8>,
+    /// Most recent byte written to the SDSC control port `$FC`.
+    sdsc_last_control: u8,
+    /// Latched when SDSC control command `$01` (suspend/finish) is written.
+    sdsc_finished: bool,
     export_th_readback: bool,
     controller_input: SmsControllerInput,
     light_phaser: SmsLightPhaserState,
@@ -571,6 +584,9 @@ impl SmsMachine {
             fm_usage: FmUsageObservation::default(),
             // SMS1_NTSC_JAPAN software-profile all-input default; not a universal physical reset claim.
             controller_port_3f: 0xFF,
+            sdsc_data_capture: Vec::new(),
+            sdsc_last_control: 0,
+            sdsc_finished: false,
             export_th_readback: false,
             controller_input: SmsControllerInput::default(),
             light_phaser: SmsLightPhaserState::default(),
@@ -667,6 +683,26 @@ impl SmsMachine {
 
     pub const fn fm_audio_control(&self) -> u8 {
         self.fm_audio_control
+    }
+
+    /// Raw bytes captured from the SDSC Debug Console data port (`$FD`).
+    ///
+    /// Diagnostic sink only: test ROMs such as ZEXDOC/ZEXALL stream their
+    /// results here. The capture is bounded (see
+    /// [`SDSC_CAPTURE_CAPACITY_BYTES`]); once full, further bytes still
+    /// complete the I/O transaction but are no longer retained.
+    pub fn sdsc_data_capture(&self) -> &[u8] {
+        &self.sdsc_data_capture
+    }
+
+    /// Most recent byte written to the SDSC control port (`$FC`).
+    pub const fn sdsc_last_control(&self) -> u8 {
+        self.sdsc_last_control
+    }
+
+    /// Whether SDSC control command `$01` (suspend/finish) has been written.
+    pub const fn sdsc_finished(&self) -> bool {
+        self.sdsc_finished
     }
 
     #[inline]
@@ -1177,6 +1213,9 @@ impl SmsMachine {
         self.pending_io_read_authorization = None;
         self.pending_mapper_write_authorization = None;
         self.last_mapper_write_receipt = None;
+        self.sdsc_data_capture.clear();
+        self.sdsc_last_control = 0;
+        self.sdsc_finished = false;
         #[cfg(test)]
         {
             self.io_commit_authorization = None;
@@ -3312,6 +3351,9 @@ impl SmsMachine {
                 ym2413,
                 fm_audio_control,
                 fm_usage,
+                sdsc_data_capture,
+                sdsc_last_control,
+                sdsc_finished,
             ) = (
                 &mut self.profile_recorder,
                 &mut self.bridge,
@@ -3321,6 +3363,9 @@ impl SmsMachine {
                 &mut self.ym2413,
                 &mut self.fm_audio_control,
                 &mut self.fm_usage,
+                &mut self.sdsc_data_capture,
+                &mut self.sdsc_last_control,
+                &mut self.sdsc_finished,
             );
             let receipt = match target {
                 SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => profile
@@ -3335,6 +3380,47 @@ impl SmsMachine {
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
                         CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
+                    })?,
+                SmsIoWriteTarget::SdscControl => profile
+                    .measure_work(ProfileMetric::BusIo, 1, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                *sdsc_last_control = data;
+                                match data {
+                                    // SDSC command 2: clear the debug console.
+                                    0x02 => sdsc_data_capture.clear(),
+                                    // SDSC command 1: suspend emulation / finished.
+                                    0x01 => *sdsc_finished = true,
+                                    _ => {}
+                                }
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
+                SmsIoWriteTarget::SdscData => profile
+                    .measure_work(ProfileMetric::BusIo, 1, || {
+                        bridge.commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                if sdsc_data_capture.len() < SDSC_CAPTURE_CAPACITY_BYTES {
+                                    sdsc_data_capture.push(data);
+                                }
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
+                        CommitError::Effect(never) => match never {},
                     })?,
                 SmsIoWriteTarget::VdpData => profile
                     .measure_work(ProfileMetric::BusIo, 1, || {
@@ -3704,6 +3790,8 @@ impl SmsMachine {
                         PortMatch::new(0x00F0, 0x00FF).unwrap(),
                         PortMatch::new(0x00F1, 0x00FF).unwrap(),
                         PortMatch::new(0x00F2, 0x00FF).unwrap(),
+                        PortMatch::new(0x00FC, 0x00FF).unwrap(),
+                        PortMatch::new(0x00FD, 0x00FF).unwrap(),
                     ]
                     .contains(&authorization.port())
                     && matches!(
@@ -3718,6 +3806,8 @@ impl SmsMachine {
                             | "sms1.fm.ym2413-address-write"
                             | "sms1.fm.ym2413-data-write"
                             | "sms1.fm.audio-control-write"
+                            | "sms1.sdsc.control-write"
+                            | "sms1.sdsc.data-write"
                     )
             }
         }
@@ -3750,6 +3840,8 @@ impl SmsMachine {
             SmsIoWriteTarget::FmPortNoEffectWithoutYm2413 => {
                 PortMatch::new(u16::from(port_address as u8), 0x00FF)
             }
+            SmsIoWriteTarget::SdscControl => PortMatch::new(0x00FC, 0x00FF),
+            SmsIoWriteTarget::SdscData => PortMatch::new(0x00FD, 0x00FF),
             SmsIoWriteTarget::MemoryControlRamAndIoEnable => PortMatch::new(0x0000, 0x00C1),
             SmsIoWriteTarget::ControllerPortControl => PortMatch::new(0x0001, 0x00C1),
             SmsIoWriteTarget::VdpData => PortMatch::new(0x0080, 0x00C1),
@@ -3784,7 +3876,9 @@ impl SmsMachine {
             | SmsIoWriteTarget::FmYm2413Address
             | SmsIoWriteTarget::FmYm2413Data
             | SmsIoWriteTarget::FmAudioControl
-            | SmsIoWriteTarget::ControllerPortControl => {
+            | SmsIoWriteTarget::ControllerPortControl
+            | SmsIoWriteTarget::SdscControl
+            | SmsIoWriteTarget::SdscData => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             }
             SmsIoWriteTarget::Psg(io_decode::N02PsgWrite::Tone0VolumeLatch) => {
@@ -9852,13 +9946,15 @@ mod tests {
             SMS2_PAL_EUROPE,
             SMS2_PAL_M_BRAZIL,
         ];
-        let writes: [(&str, u16, u16); 9] = [
+        let writes: [(&str, u16, u16); 11] = [
             ("sms1.psg.data-write", 0x0040, 0x00C0),
             ("sms1.io.high-port-write-no-effect", 0x00C0, 0x00E0),
             ("sms1.vdp.data-write", 0x0080, 0x00C1),
             ("sms1.vdp.control-write", 0x0081, 0x00C1),
             ("sms1.memory-control.ram-and-io-enable", 0x0000, 0x00C1),
             ("sms1.controller.port-control-write", 0x0001, 0x00C1),
+            ("sms1.sdsc.control-write", 0x00FC, 0x00FF),
+            ("sms1.sdsc.data-write", 0x00FD, 0x00FF),
             (
                 "sms1.fm.port-write-no-effect-without-ym2413",
                 0x00F0,
@@ -9918,6 +10014,15 @@ mod tests {
                 )
                 .unwrap();
             assert!(control_auth.authorizes_port_write(0x50BF));
+            // SDSC mirrors: $02FC is control, $02FD is data; siblings closed.
+            let sdsc_control_auth = machine
+                .resolve_io_write_authorization(
+                    IoOperationId::new("sms1.sdsc.control-write").unwrap(),
+                    PortMatch::new(0x00FC, 0x00FF).unwrap(),
+                )
+                .unwrap();
+            assert!(sdsc_control_auth.authorizes_port_write(0x02FC));
+            assert!(!sdsc_control_auth.authorizes_port_write(0x02FD));
             // Reads via public resolver use StatefulSample effect; status-read
             // requires SoftwareCompatibilityByte drive, exercised through the
             // full execution test in sms-runtime. Here data-read must resolve.
