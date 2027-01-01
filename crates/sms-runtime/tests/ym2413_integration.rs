@@ -194,7 +194,7 @@ fn fm_works_for_admitted_sms1_japan_profile_with_deterministic_snapshot_replay()
             }
         }
 
-        // FM detected and audible regardless of region/model!
+        // FM is detected and audible for the explicitly admitted SMS1 Japan profile.
         assert_eq!(
             continuous.machine().bridge().cpu().registers().bc >> 8,
             0x03,
