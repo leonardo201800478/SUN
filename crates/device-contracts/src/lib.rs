@@ -1211,6 +1211,22 @@ const SMS1_VDP_STATUS_READ_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceId
     ),
 };
 
+/// Accepted owner-approved cross-region YM2413 software-compatibility evidence.
+/// SHA-256 of docs/compatibility/SMS_YM2413_CROSS_REGION_SOFTWARE_COMPATIBILITY_20270101.md.
+const SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        55, 37, 232, 66, 78, 219, 56, 206, 147, 203, 85, 50, 132, 119, 207, 132, 12, 5, 234, 113,
+        219, 86, 52, 227, 192, 131, 48, 160, 161, 47, 205, 14,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS_YM2413_CROSS_REGION_SOFTWARE_COMPATIBILITY_20270101.md",
+    source_revision: "SMS-YM2413-CROSS-REGION-20270101-r1",
+    observation_scenario: Some(
+        "owner-approved virtual YM2413 software interface across all seven SMS profiles; physical identity remains UNKNOWN",
+    ),
+};
+
 const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
         18, 3, 243, 68, 53, 94, 174, 2, 137, 36, 127, 101, 242, 204, 72, 104, 133, 219, 206, 67,
@@ -1367,7 +1383,7 @@ const fn fm_write_record(
             PortMatch { value: port, mask: 0x00FF },
             IoDirection::Write,
         ),
-        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        evidence: SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE,
         boundary: CompatibilityBoundary::CompletedIoWriteOperation,
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     }
@@ -1389,7 +1405,7 @@ const fn fm_read_record(profile_id: &'static str) -> IoReadAuthorizationRecord {
                 drive_disposition: IoReadDriveDisposition::FullByteDriven,
             },
         },
-        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        evidence: SMS_YM2413_CROSS_REGION_COMPATIBILITY_EVIDENCE,
     }
 }
 
