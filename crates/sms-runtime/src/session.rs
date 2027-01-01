@@ -15,8 +15,8 @@ use sun_sms_firmware::{
     FirmwareImage, SmsFirmwareCatalogEntry, SmsFirmwareMapping, SmsFirmwareModel,
 };
 use sun_sms_machine::{
-    DeviceModelIdentity, SmsMachine, SmsMachineContext,
-    SmsMachineContextAuthority, SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
+    DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+    SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
 };
 use sun_sms_memory::{
     BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError, CartridgeSramSize,
