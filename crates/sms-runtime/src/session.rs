@@ -1561,4 +1561,5 @@ mod tests {
                 profile.id()
             );
         }
-    }}
+    }
+}
