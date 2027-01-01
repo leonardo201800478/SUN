@@ -3388,11 +3388,15 @@ fn apply_audio_dsp_change(
     message: &str,
 ) {
     apply_audio_dsp_to_window(window, preferences);
-    if let Some(worker) = worker {
-        worker.set_audio_dsp(preferences.audio_dsp_settings());
-    }
+    let runtime_update_queued = worker
+        .map(|worker| worker.set_audio_dsp(preferences.audio_dsp_settings()))
+        .unwrap_or(true);
     if let Err(error) = preferences.save() {
         window.set_status_text(format!("Preferência DSP não salva: {error}").into());
+    } else if !runtime_update_queued {
+        window.set_status_text(
+            "Preferência DSP salva, mas a sessão de emulação não recebeu a alteração; ela será usada na próxima sessão.".into(),
+        );
     } else {
         window.set_status_text(message.into());
     }
