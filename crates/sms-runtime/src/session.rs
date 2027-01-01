@@ -307,7 +307,7 @@ impl SmsRuntime {
             SmsRuntimeSessionError::UnsupportedSoftwareProfile(profile.id()),
         )?;
         let device_model = DeviceModelIdentity::new(
-            "sms1-ntsc-japan",
+            profile.id(),
             profile.revision(),
             profile.contract_revision(),
         )
