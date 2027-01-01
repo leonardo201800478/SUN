@@ -483,9 +483,15 @@ impl SmsRuntime {
         machine.set_export_th_readback(!profile.is_japanese_th());
         let mut runtime = Self::new_with_context_authority(machine, raster_cursor, authority)
             .map_err(SmsRuntimeSessionError::Raster)?;
-        runtime
-            .enable_software_modeled_raster()
-            .map_err(SmsRuntimeSessionError::SoftwareRaster)?;
+        // Autonomous raster cadence is currently admitted only for the
+        // SMS1 Japan/NTSC software-compatibility profile. Other declared
+        // regional profiles still compose with their own identity, but leave
+        // raster scheduling to an explicitly supplied boundary stream.
+        if profile.id() == SMS1_NTSC_JAPAN.id() {
+            runtime
+                .enable_software_modeled_raster()
+                .map_err(SmsRuntimeSessionError::SoftwareRaster)?;
+        }
         Ok(runtime)
     }
 
