@@ -1498,7 +1498,7 @@ mod tests {
     }
 
     #[test]
-    fn all_sms1_sms2_ntsc_pal_and_palm_profiles_compose_and_step_frames() {
+    fn all_sms1_sms2_regional_profiles_compose_with_their_own_identity() {
         use sun_sms_machine::{
             SMS1_NTSC_EXPORT, SMS1_PAL_EUROPE, SMS1_PAL_M_BRAZIL, SMS2_NTSC_EXPORT,
             SMS2_PAL_EUROPE, SMS2_PAL_M_BRAZIL,
@@ -1514,36 +1514,53 @@ mod tests {
             SMS2_PAL_EUROPE,
         ];
         for (idx, profile) in profiles.into_iter().enumerate() {
-            let mut rom = vec![0x00; 0x8000];
-            rom[0] = 0x18;
-            rom[1] = 0xFE; // JR $
-            let media = SmsRuntimeMedia::from_bytes("profile-smoke.sms", rom).unwrap();
-            let mut runtime =
+            let media = SmsRuntimeMedia::from_bytes(
+                "profile-smoke.sms",
+                vec![0x00; 0x8000],
+            )
+            .unwrap();
+            let runtime =
                 SmsRuntime::from_media_for_profile(media, profile, 0x5052_0001 + idx as u64)
                     .unwrap();
-            let mut scratch = [sun_sms_machine::SmsPsgCaptureSample::psg_only(
-                MachineTime::ZERO,
-                sun_sms_psg::PsgDigitalOutput {
-                    channel_logic_levels: [false; 4],
-                    attenuation: [15; 4],
-                },
-            ); 64];
-            let mut captured = Vec::new();
-            let outcome = runtime
-                .run_software_modeled_frame_with_psg_capture_and_software_wait(
-                    0,
-                    &mut scratch,
-                    &mut captured,
-                )
-                .unwrap();
-            assert!(
-                matches!(
-                    outcome,
-                    crate::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
-                ),
-                "profile {} failed to complete frame",
+
+            assert_eq!(
+                runtime.machine().context().profile().id(),
+                profile.id(),
+                "profile identity mismatch for {}",
+                profile.id()
+            );
+            assert_eq!(
+                runtime.machine().context().device_model().id(),
+                profile.id(),
+                "device-model identity mismatch for {}",
                 profile.id()
             );
         }
+
+        // Autonomous raster execution remains admitted only for the explicitly
+        // authorized SMS1 Japan/NTSC software-compatibility profile. Regional
+        // identity preservation must not silently widen that hardware contract.
+        let media = SmsRuntimeMedia::from_bytes("profile-smoke.sms", vec![0x18, 0xFE]).unwrap();
+        let mut runtime =
+            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 0x5052_FF01).unwrap();
+        let mut scratch = [sun_sms_machine::SmsPsgCaptureSample::psg_only(
+            MachineTime::ZERO,
+            sun_sms_psg::PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [15; 4],
+            },
+        ); 64];
+        let mut captured = Vec::new();
+        let outcome = runtime
+            .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                0,
+                &mut scratch,
+                &mut captured,
+            )
+            .unwrap();
+        assert!(matches!(
+            outcome,
+            crate::SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete { .. }
+        ));
     }
 }
