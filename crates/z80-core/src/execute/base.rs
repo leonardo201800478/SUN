@@ -583,8 +583,8 @@ mod tests {
             Ok(true)
         );
         assert_eq!(add.registers.a, 0x80);
-        // F3/F5 are UNKNOWN in this ALU contract and retain their prior value.
-        assert_eq!(add.architectural_state.f, 0xBC);
+        // F3/F5 are copied from the ALU result (0x80).
+        assert_eq!(add.architectural_state.f, 0x94);
         assert_eq!(
             add.execution,
             Execution::InstructionBoundary { opcode: 0x81 }
