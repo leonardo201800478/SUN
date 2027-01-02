@@ -1905,7 +1905,7 @@ mod frame_assembly_tests {
             }
         }
         let first = first.unwrap();
-        let allocation = first.scanlines.as_ptr();
+        let allocation = first.scanlines().as_ptr();
         assert_eq!(assembler.scanlines.capacity(), 0);
 
         assembler.recycle_frame(first).unwrap();
@@ -1924,7 +1924,7 @@ mod frame_assembly_tests {
         }
         let second = second.unwrap();
         assert_eq!(second.scanlines().len(), VDP_MODE4_STATIC_FRAME_LINES);
-        assert_eq!(second.scanlines.as_ptr(), allocation);
+        assert_eq!(second.scanlines().as_ptr(), allocation);
     }
 
     #[test]
