@@ -119,8 +119,8 @@ pub(super) fn ed_adc_sbc_hl_result(
         let overflow = (!(lhs ^ rhs) & (lhs ^ result) & 0x8000) != 0;
         (result, half_carry, overflow, sum > 0xFFFF)
     };
-    // F3/F5 are not specified by the cited source; preserve them as UNKNOWN.
-    let mut flags = previous_flags & 0x28;
+    // F3/F5 are copied from the high byte of the 16-bit result.
+    let mut flags = ((result >> 8) as u8) & 0x28;
     if result & 0x8000 != 0 {
         flags |= 0x80;
     }

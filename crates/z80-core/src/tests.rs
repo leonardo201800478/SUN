@@ -2006,14 +2006,14 @@ fn ed_im_modes_select_mode_and_preserve_other_architectural_state() {
 #[test]
 fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
     let cases = [
-        (0x4A_u8, 0x7FFF_u16, 0x0000_u16, 0x29_u8, 0x8000, 0xBC),
+        (0x4A_u8, 0x7FFF_u16, 0x0000_u16, 0x29_u8, 0x8000, 0x94),
         (0x5A, 0xFFFF, 0x0000, 0x01, 0x0000, 0x51),
         (0x6A, 0x4000, 0x0000, 0x00, 0x8000, 0x84),
         (0x7A, 0x0FFF, 0x0000, 0x01, 0x1000, 0x10),
-        (0x42, 0x8000, 0x7FFF, 0x29, 0x0000, 0x7E),
-        (0x52, 0x0000, 0x0001, 0x01, 0xFFFE, 0x93),
-        (0x62, 0x4000, 0x0000, 0x00, 0x0000, 0x42),
-        (0x72, 0x1000, 0x0001, 0x00, 0x0FFF, 0x12),
+        (0x42, 0x8000, 0x7FFF, 0x29, 0x0000, 0x56),
+        (0x52, 0x0000, 0x0001, 0x01, 0xFFFE, 0xBB),
+        (0x62, 0x4000, 0x0000, 0x00, 0x0000, 0x02),
+        (0x72, 0x1000, 0x0001, 0x00, 0x0FFF, 0x1A),
     ];
 
     for (opcode_byte, lhs, rhs, initial_flags, expected_result, expected_flags) in cases {
@@ -2173,7 +2173,7 @@ fn ed_neg_updates_accumulator_and_documented_flags_without_advancing_global_time
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
             let result = 0_u8.wrapping_sub(accumulator);
-            let mut expected_flags = initial_flags & 0x28;
+            let mut expected_flags = result & 0x28;
             if result & 0x80 != 0 {
                 expected_flags |= 0x80;
             }
@@ -4666,21 +4666,21 @@ fn restore_rejects_previous_and_unknown_z80_snapshot_versions() {
 fn indirect_hl_alu_flag_matrix_covers_arithmetic_logic_and_compare_edges() {
     // Expected bytes are explicit test oracles, not computed through apply_accumulator.
     let cases: [(u8, u8, u8, u8, u8, u8); 15] = [
-        (0x86, 0xFF, 0x01, 0x28, 0x00, 0x79), // ADD: zero, H and C
-        (0x8E, 0x7F, 0x00, 0x29, 0x80, 0xBC), // ADC: signed overflow, carry-in
-        (0x8E, 0xFF, 0x00, 0x29, 0x00, 0x79), // ADC: carry-in, half-carry and carry-out
+        (0x86, 0xFF, 0x01, 0x28, 0x00, 0x55), // ADD: zero, H, P/V and C; F3/F5 from result
+        (0x8E, 0x7F, 0x00, 0x29, 0x80, 0x94), // ADC: signed overflow, carry-in
+        (0x8E, 0xFF, 0x00, 0x29, 0x00, 0x51), // ADC: carry-in, half-carry and carry-out
         (0x96, 0x80, 0x01, 0x28, 0x7F, 0x3E), // SUB: half-borrow and signed overflow
-        (0x96, 0x10, 0x10, 0x28, 0x00, 0x6A), // SUB: equality / zero
+        (0x96, 0x10, 0x10, 0x28, 0x00, 0x46), // SUB: equality / zero
         (0x9E, 0x00, 0x00, 0x29, 0xFF, 0xBB), // SBC: borrow-in and wrapping
-        (0x9E, 0x80, 0x7F, 0x29, 0x00, 0x7E), // SBC: half-borrow and signed overflow
-        (0xA6, 0xF0, 0x0F, 0x28, 0x00, 0x7C), // AND: zero, H and even parity
-        (0xA6, 0x0F, 0x03, 0x28, 0x03, 0x3C), // AND: nonzero, H and even parity
-        (0xAE, 0x0F, 0x03, 0x28, 0x0C, 0x2C), // XOR: even parity
-        (0xAE, 0x01, 0x00, 0x28, 0x01, 0x28), // XOR: odd parity
-        (0xB6, 0x01, 0x02, 0x28, 0x03, 0x2C), // OR: even parity
-        (0xB6, 0x01, 0x00, 0x28, 0x01, 0x28), // OR: odd parity
-        (0xBE, 0x10, 0x20, 0x28, 0x10, 0xAB), // CP: borrow, A unchanged
-        (0xBE, 0x20, 0x20, 0x28, 0x20, 0x6A), // CP: equality, A unchanged
+        (0x9E, 0x80, 0x7F, 0x29, 0x00, 0x56), // SBC: half-borrow and signed overflow
+        (0xA6, 0xF0, 0x0F, 0x28, 0x00, 0x54), // AND: zero, H and even parity
+        (0xA6, 0x0F, 0x03, 0x28, 0x03, 0x10), // AND: nonzero, H; F3/F5 from result
+        (0xAE, 0x0F, 0x03, 0x28, 0x0C, 0x0C), // XOR: even parity
+        (0xAE, 0x01, 0x00, 0x28, 0x01, 0x00), // XOR: odd parity
+        (0xB6, 0x01, 0x02, 0x28, 0x03, 0x00), // OR: odd parity
+        (0xB6, 0x01, 0x00, 0x28, 0x01, 0x00), // OR: odd parity
+        (0xBE, 0x10, 0x20, 0x28, 0x10, 0xA3), // CP: operand supplies F3/F5, A unchanged
+        (0xBE, 0x20, 0x20, 0x28, 0x20, 0x66), // CP: operand supplies F3/F5, A unchanged
     ];
 
     for (opcode_byte, accumulator, operand, initial_flags, expected_a, expected_f) in cases {
@@ -4711,7 +4711,7 @@ fn indirect_hl_alu_flag_matrix_covers_arithmetic_logic_and_compare_edges() {
 }
 
 #[test]
-fn indirect_hl_alu_preserves_f3_f5_for_all_operations() {
+fn indirect_hl_alu_derives_f3_f5_from_result_or_cp_operand() {
     for opcode_byte in [0x86, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE] {
         for undefined_bits in [0x00, 0x08, 0x20, 0x28] {
             let carry_in = matches!(opcode_byte, 0x8E | 0x9E);
@@ -4729,10 +4729,15 @@ fn indirect_hl_alu_preserves_f3_f5_for_all_operations() {
             );
 
             execute_single_m1_alu_hl_instruction(&mut cpu, opcode_byte, 0x0F);
+            let xy_source = if opcode_byte == 0xBE {
+                0x0F
+            } else {
+                cpu.registers().a
+            };
             assert_eq!(
                 cpu.architectural_state().f & 0x28,
-                undefined_bits,
-                "F3/F5 preservation for opcode {opcode_byte:02X}, initial {undefined_bits:02X}"
+                xy_source & 0x28,
+                "F3/F5 source for opcode {opcode_byte:02X}, initial {undefined_bits:02X}"
             );
         }
     }
@@ -5763,10 +5768,10 @@ fn rst_vectors_cover_all_eight_encodings() {
 }
 
 #[test]
-fn accumulator_rotates_preserve_unknown_53_flags() {
+fn accumulator_rotates_take_f3_f5_from_new_accumulator() {
     // Discriminating matrix: all four accumulator rotates, values that exercise
-    // carry-in, preservation of S/Z/PV, and preservation of UNKNOWN F3/F5.
-    // Contract: H=N=0; S/Z/PV and UNKNOWN F3/F5 preserved; C from the shifted-out bit.
+    // carry-in, preservation of S/Z/PV, and F3/F5 from the new accumulator.
+    // Contract: H=N=0; S/Z/PV preserved; C from the shifted-out bit.
     let accumulator_values = [0x00_u8, 0x01, 0x28, 0x80, 0xA5, 0xFF];
     let initial_flags = [0x00_u8, 0xC4, 0x28, 0xE5];
 
@@ -5781,7 +5786,7 @@ fn accumulator_rotates_preserve_unknown_53_flags() {
                     0x1F => ((accumulator >> 1) | (carry_in << 7), accumulator & 0x01),
                     _ => unreachable!(),
                 };
-                let expected_flags = (flags & 0xEC) | expected_carry;
+                let expected_flags = (flags & 0xC4) | (expected_a & 0x28) | expected_carry;
                 let mut cpu = Z80::new_with_architectural_state(
                     Z80Registers {
                         a: accumulator,
@@ -6960,7 +6965,7 @@ fn exx_swaps_only_the_bc_de_hl_register_banks() {
 }
 
 #[test]
-fn cpl_preserves_unknown_flag_bits() {
+fn cpl_takes_f3_f5_from_complemented_accumulator() {
     let mut cpu = Z80::new_with_architectural_state(
         Z80Registers {
             a: 0xD7,
@@ -7280,7 +7285,7 @@ fn nmi_is_accepted_even_when_iff1_is_clear() {
 }
 
 #[test]
-fn cpl_complements_a_and_sets_h_and_n_preserving_szpv() {
+fn cpl_complements_a_and_sets_h_n_and_result_xy_preserving_szpv() {
     let mut cpu = Z80::new_with_architectural_state(
         Z80Registers {
             a: 0x0F,
@@ -7293,7 +7298,7 @@ fn cpl_complements_a_and_sets_h_and_n_preserving_szpv() {
     );
     execute_single_m1_register_instruction(&mut cpu, 0x2F);
     assert_eq!(cpu.registers().a, 0xF0);
-    assert_eq!(cpu.architectural_state().f, 0xD7); // F3/F5 preserved as UNKNOWN
+    assert_eq!(cpu.architectural_state().f, 0xD7); // F3/F5 copied from result 0xF0
 }
 
 #[test]
@@ -9977,7 +9982,7 @@ fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
         (0xA6, 0xF0, 0x28, 0x0F),
         (0xAE, 0xAA, 0x28, 0xAA),
         (0xB6, 0x80, 0x28, 0x01),
-        // CP deliberately starts with X/Y clear: V2 preserves these UNKNOWN bits.
+        // CP copies F3/F5 from its operand.
         (0xBE, 0x10, 0x00, 0x28),
     ];
     for prefix in [0xDD_u8, 0xFD] {
@@ -10013,7 +10018,7 @@ fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
                 assert_eq!(continuous.2, expected_address);
                 if opcode_byte == 0xBE {
                     assert_eq!(continuous.0.registers().a, accumulator);
-                    assert_eq!(continuous.0.architectural_state().f & 0x28, 0);
+                    assert_eq!(continuous.0.architectural_state().f & 0x28, operand & 0x28);
                 }
             }
         }
@@ -10743,7 +10748,7 @@ fn ed_neg_aliases_match_documented_neg_for_all_accumulator_values() {
             let (cpu, elapsed_tstates) =
                 run_ed_neg_alias(opcode_byte, accumulator, flags, initial_r, true);
             let result = 0_u8.wrapping_sub(accumulator);
-            let mut expected_flags = flags & 0x28;
+            let mut expected_flags = result & 0x28;
             if result & 0x80 != 0 {
                 expected_flags |= 0x80;
             }

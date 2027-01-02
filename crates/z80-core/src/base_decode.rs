@@ -132,7 +132,8 @@ pub(super) fn index_add_register_pair_operation(opcode: u8) -> Option<Z80Registe
 pub(super) fn add_hl_flags(previous_flags: u8, lhs: u16, rhs: u16) -> u8 {
     let sum = u32::from(lhs) + u32::from(rhs);
     let half_carry = (lhs & 0x0FFF) + (rhs & 0x0FFF) > 0x0FFF;
-    (previous_flags & 0xEC)
+    (previous_flags & 0xC4)
+        | (((sum as u16 >> 8) as u8) & 0x28)
         | if half_carry { 0x10 } else { 0 }
         | if sum > 0xFFFF { 0x01 } else { 0 }
 }
@@ -366,9 +367,9 @@ mod tests {
     }
 
     #[test]
-    fn add_hl_flags_preserve_unaffected_bits_and_set_half_and_full_carry() {
-        assert_eq!(add_hl_flags(0xFF, 0x0FFF, 0x0001), 0xFC);
-        assert_eq!(add_hl_flags(0xFF, 0xFFFF, 0x0001), 0xFD);
+    fn add_hl_flags_take_xy_from_result_high_byte() {
+        assert_eq!(add_hl_flags(0xFF, 0x0FFF, 0x0001), 0xD4);
+        assert_eq!(add_hl_flags(0xFF, 0xFFFF, 0x0001), 0xD5);
         assert_eq!(add_hl_flags(0x00, 0x0001, 0x0001), 0x00);
     }
 }
