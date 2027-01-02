@@ -16,14 +16,14 @@ pub use memory::GgMemory;
 pub use video::{GG_CRAM_BYTES, GG_LCD_HEIGHT, GG_LCD_WIDTH, GgColorRam};
 
 use sun_audio_policy::AudioProcessingMode;
+use sun_frame_pipeline::CompletedFrame;
 use sun_sms_machine::{SmsControllerInput, SmsPsgCaptureSample};
-use sun_sms_runtime::SmsRuntimeFrame;
-use sun_sms_vdp::SpriteLimitMode;
+use sun_sms_vdp::{SpriteLimitMode, VdpRgbScanline};
 
 /// Output of one completed Game Gear frame step (160×144 RGB8 video + CHRONOS-captured PSG).
 #[derive(Debug, Clone)]
 pub struct GgFrameOutput {
-    pub frame: SmsRuntimeFrame,
+    pub frame: CompletedFrame<VdpRgbScanline>,
     pub psg_samples: Vec<SmsPsgCaptureSample>,
 }
 
@@ -124,7 +124,7 @@ impl GgSession {
             )?
             .ok_or_else(|| "GG render_video=true returned no scanlines".to_owned())?;
         Ok(GgFrameOutput {
-            frame: SmsRuntimeFrame::from_scanlines(frame_idx, scanlines),
+            frame: CompletedFrame::from_scanlines(frame_idx, scanlines),
             psg_samples: self.psg_scratch.clone(),
         })
     }
@@ -142,7 +142,7 @@ impl GgSession {
     }
 
     /// Execute the final speculative Run-Ahead frame without audio (ADR-0014).
-    pub fn run_speculative_frame_without_audio(&mut self) -> Result<SmsRuntimeFrame, String> {
+    pub fn run_speculative_frame_without_audio(&mut self) -> Result<CompletedFrame<VdpRgbScanline>, String> {
         let mut empty = Vec::new();
         let frame_idx = self.machine.frame_index();
         let scanlines = self
@@ -154,7 +154,7 @@ impl GgSession {
                 &mut empty,
             )?
             .ok_or_else(|| "GG speculative render returned no scanlines".to_owned())?;
-        Ok(SmsRuntimeFrame::from_scanlines(frame_idx, scanlines))
+        Ok(CompletedFrame::from_scanlines(frame_idx, scanlines))
     }
 }
 
