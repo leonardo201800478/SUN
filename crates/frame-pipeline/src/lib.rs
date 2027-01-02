@@ -94,10 +94,7 @@ impl<T> LatestFrameSlot<T> {
 
     /// Publish newest frame; return stale ownership to producer for recycling.
     pub fn publish(&self, frame: T) -> PublishOutcome<T> {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
         let replaced = state.latest.replace(frame);
         state.counters.published = state.counters.published.saturating_add(1);
         if replaced.is_some() {
@@ -200,10 +197,8 @@ mod tests {
 
     #[test]
     fn completed_frame_preserves_identity_order_and_releases_payload() {
-        let frame = super::CompletedFrame::from_scanlines(
-            42,
-            vec![10_u8, 20_u8, 30_u8].into_boxed_slice(),
-        );
+        let frame =
+            super::CompletedFrame::from_scanlines(42, vec![10_u8, 20_u8, 30_u8].into_boxed_slice());
         assert_eq!(frame.frame_index(), 42);
         assert_eq!(frame.scanline(1), Some(&20));
         assert_eq!(frame.scanlines(), &[10, 20, 30]);
