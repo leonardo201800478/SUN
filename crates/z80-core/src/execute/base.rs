@@ -1202,7 +1202,10 @@ mod tests {
                     let (a, f) = crate::alu8::decimal_adjust(before_a, before_flags);
                     (a, f)
                 }
-                0x2F => (!before_a, (before_flags & 0xC5) | ((!before_a) & 0x28) | 0x12),
+                0x2F => (
+                    !before_a,
+                    (before_flags & 0xC5) | ((!before_a) & 0x28) | 0x12,
+                ),
                 0x37 => {
                     let xy = (before_a | (0x28 ^ before_flags)) & 0x28;
                     (before_a, (before_flags & 0xC4) | xy | 0x01)
