@@ -140,10 +140,12 @@ Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, 
 
 ## Atualização arquitetural — 02/01/2027 (ADR-0015)
 
-**FACT — auditoria do código na main usada como baseline desta PR:** os crates SG-1000 e Game Gear dependem de crates SMS para contratos/componentes reutilizados. Os dois sistemas importam SmsControllerInput, SmsPsgCaptureSample e SmsRuntimeFrame; o presenter chamado sms-presenter contém caminhos de dimensões Game Gear. A dependência de sistema para sistema confirma contaminação arquitetural, não apenas nomenclatura.
+**FACT — auditoria e primeira migração na PR #2271:** SG-1000 e Game Gear ainda dependem de crates SMS para contratos/componentes reutilizados. Os dois sistemas ainda importam SmsControllerInput e SmsPsgCaptureSample; sun-sms-vdp continua sendo uma fronteira de dispositivo compartilhada e SG instancia SmsVdp apesar da identidade TMS9918A documentada. O presenter sun-sms-presenter contém caminhos de dimensões Game Gear.
+
+**FACT — extração concluída nesta PR:** sun-frame-pipeline agora define CompletedFrame<TScanline>, um envelope universal de frame com identidade e ownership do payload. SmsRuntimeFrame foi preservado como alias de compatibilidade no SMS runtime. SG-1000 e Game Gear usam CompletedFrame diretamente e removeram a dependência Cargo de sun-sms-runtime.
 
 **DECISION:** a hierarquia Universal Core → Reusable Hardware Components → System Implementations → System Models/Profiles → Host/Presentation está definida no ADR-0015. A migração é obrigatória antes do Mega Drive.
 
-**Migração pendente:** contratos neutros de vídeo/frame, input e áudio; extração do SN76489 por identidade de chip; generalização do presenter e sessão de áudio; remoção das dependências de runtime/machine SMS em SG/GG; enforcement automático do grafo.
+**Migração pendente:** contratos neutros de input e captura de áudio; separar núcleo SN76489 de políticas de modelo; separar VDP SMS/TMS9918A/Game Gear; generalizar presenter e sessão de áudio; remover dependências restantes de tipos SMS em SG/GG; enforcement automático do grafo.
 
-**Limite:** o novo crate sun-frame-pipeline adicionado na PR #2271 é o primeiro serviço universal de transporte/recycling, mas ainda não substitui os tipos de frame acoplados ao SMS nem integra todos os sistemas. Não classificar a extração universal como concluída.
+**Limite:** a extração de envelope de frame e remoção de dependência de sms-runtime em SG/GG estão concluídas nesta PR; o payload ainda usa VdpRgbScanline e os contratos de input/áudio continuam acoplados ao sms-machine. A infraestrutura de frame universal não significa migração universal completa.
