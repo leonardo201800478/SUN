@@ -110,10 +110,7 @@ impl<T> LatestFrameSlot<T> {
 
     /// Clear wakeup and take latest frame atomically; later publishes request a new wakeup.
     pub fn take_latest(&self) -> Option<T> {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
         state.wake_pending = false;
         let frame = state.latest.take();
         if frame.is_some() {
