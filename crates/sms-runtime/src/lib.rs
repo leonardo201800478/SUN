@@ -27,6 +27,7 @@ use std::time::Instant;
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
+use sun_frame_pipeline::CompletedFrame;
 pub use sun_sms_machine::VdpRasterDispatchError;
 mod snapshot;
 pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV3};
@@ -1531,38 +1532,11 @@ mod tests {
     }
 }
 
-/// A completed 192-line SMS1 Mode 4 frame assembled from dispatched scanlines.
+/// Compatibility alias for the universal completed-frame envelope with SMS VDP scanlines.
 ///
-/// This is a backend-owned frame value. It does not publish to a window,
-/// schedule raster events, or claim pixel-clock-accurate rendering.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SmsRuntimeFrame {
-    frame_index: u64,
-    scanlines: Box<[VdpRgbScanline]>,
-}
-
-impl SmsRuntimeFrame {
-    /// Construct a completed RGB8 frame from ordered scanlines (shared by SMS and SG-1000 runtimes).
-    pub fn from_scanlines(frame_index: u64, scanlines: Box<[VdpRgbScanline]>) -> Self {
-        Self {
-            frame_index,
-            scanlines,
-        }
-    }
-
-    pub const fn frame_index(&self) -> u64 {
-        self.frame_index
-    }
-
-    /// The complete 192-line active display in display order.
-    pub fn scanlines(&self) -> &[VdpRgbScanline] {
-        &self.scanlines
-    }
-
-    pub fn scanline(&self, index: usize) -> Option<&VdpRgbScanline> {
-        self.scanlines.get(index)
-    }
-}
+/// Frame identity and ordered payload ownership live in sun-frame-pipeline;
+/// the scanline payload remains defined by the selected VDP device.
+pub type SmsRuntimeFrame = sun_frame_pipeline::CompletedFrame<VdpRgbScanline>;
 
 /// Completed result of one software-modeled raster frame.
 ///
@@ -1662,7 +1636,7 @@ impl SmsRuntimeFrameAssembler {
         if self.poisoned || !self.scanlines.is_empty() || self.scanlines.capacity() != 0 {
             return Err(frame);
         }
-        let mut scanlines = frame.scanlines.into_vec();
+        let mut scanlines = frame.into_scanlines().into_vec();
         scanlines.clear();
         self.scanlines = scanlines;
         Ok(())
@@ -1756,10 +1730,10 @@ impl SmsRuntimeFrameAssembler {
             return Ok(None);
         }
 
-        let completed = SmsRuntimeFrame {
-            frame_index: expected_frame,
-            scanlines: core::mem::take(&mut self.scanlines).into_boxed_slice(),
-        };
+        let completed = SmsRuntimeFrame::from_scanlines(
+            expected_frame,
+            core::mem::take(&mut self.scanlines).into_boxed_slice(),
+        );
         self.next_frame_index = expected_frame.checked_add(1);
         self.next_scanline_index = 0;
         self.mode4_lines = 0;
