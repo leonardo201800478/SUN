@@ -8,7 +8,7 @@
 
 ## Contexto
 
-A primeira fatia vertical foi construída para SMS. Durante a evolução, tipos e serviços que não representam hardware exclusivo do Master System passaram a viver em crates com prefixo sms-. SG-1000 e Game Gear passaram a depender desses crates para reutilizar frames, entrada, captura de áudio, PSG ou componentes de vídeo. Isso inverte a direção da dependência: um sistema passa a depender da implementação de outro sistema para obter capacidades comuns.
+A primeira fatia vertical foi construída para SMS. Durante a evolução, tipos e serviços que não representam hardware exclusivo do Master System passaram a viver em crates com prefixo sms-. SG-1000 e Game Gear passaram a depender de crates com namespace SMS para reutilizar contratos de frame, entrada, captura de áudio, PSG ou componentes de vídeo. Isso inverte a direção da dependência: um sistema passa a depender da implementação de outro sistema para obter capacidades comuns.
 
 A reutilização acidental não deve ser confundida com identidade de hardware. Um tipo RGB, uma política de áudio ou um transporte de frames não é um dispositivo SMS. Em sentido inverso, dois sistemas só podem compartilhar uma implementação de chip quando a identidade e a semântica do componente físico forem compatíveis; nomes parecidos ou conveniência de código não bastam.
 
@@ -104,7 +104,7 @@ Não realizar uma migração massiva por rename. Cada extração precisa preserv
 ## Critérios de aceite
 
 - [ ] Nenhum crate universal depende de crate de sistema.
-- [ ] SG-1000 e Game Gear não dependem de sun-sms-runtime ou sun-sms-machine.
+- [ ] SG-1000 e Game Gear não dependem de sun-sms-runtime; a dependência restante de sun-sms-machine está registrada como dívida para extração dos contratos de input e captura de áudio.
 - [ ] Contratos de frame, input e áudio compartilhados não têm prefixo SMS.
 - [ ] SN76489 vive em crate identificado pelo chip e é consumido pelos sistemas compatíveis.
 - [ ] VDP SMS e TMS9918A permanecem dispositivos distintos.
