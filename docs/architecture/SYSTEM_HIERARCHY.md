@@ -1,6 +1,6 @@
 # SUN V2 — Hierarquia arquitetural e propriedade dos componentes
 
-**Norma:** ADR-0015  
+**Norma:** ADR-0015
 **Estado:** arquitetura de destino aprovada; migração incremental obrigatória antes do Mega Drive.
 
 ## 1. Regra fundamental
