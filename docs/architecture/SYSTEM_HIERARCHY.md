@@ -1,0 +1,136 @@
+# SUN V2 — Hierarquia arquitetural e propriedade dos componentes
+
+**Norma:** ADR-0015  
+**Estado:** arquitetura de destino aprovada; migração incremental obrigatória antes do Mega Drive.
+
+## 1. Regra fundamental
+
+O SUN é a plataforma. SMS, SG-1000, Game Gear e Mega Drive são implementações de sistemas dentro dela. Nenhum desses sistemas é a fundação arquitetural dos demais.
+
+A dependência deve apontar para dentro:
+
+    Host / GUI
+        ↓
+    Universal orchestration and presentation services
+        ↓
+    System runtime adapter
+        ↓
+    System implementation
+        ↓
+    Reusable hardware components + Universal Core contracts
+
+A seta representa consumo de contrato/API. Não significa que o Universal Core possa depender da implementação concreta de um sistema.
+
+## 2. Os cinco domínios
+
+### A. SUN Universal Core
+
+Responsável por capacidades transversais que não pertencem ao hardware de um console:
+
+- CHRONOS e contratos temporais;
+- primitives de transação/barramento;
+- ciclo de vida de sessão e comandos coarse-grained;
+- input abstrato, roteamento e mapeamento;
+- política de áudio, captura de áudio e pipeline de processamento;
+- contratos de frame, pixel/scanline neutros e transporte;
+- buffer pools e ownership/recycling;
+- save-state, snapshot/replay e serviços de rewind/run-ahead/fast-forward;
+- telemetria de runtime/apresentação e performance;
+- observabilidade, erros e diagnóstico;
+- políticas de execução compartilhadas e capacidades declaradas.
+
+O Universal Core não conhece portas SMS, registradores VDP, mapas de memória, BIOS, mappers, chips específicos nem nomes de consoles.
+
+### B. Reusable Hardware Components
+
+São implementações de chips/dispositivos reais que podem aparecer em mais de um sistema. Exemplos confirmados no estado atual:
+
+- Z80, compartilhado por SMS, SG-1000 e Game Gear;
+- SN76489, compartilhado por sistemas compatíveis.
+
+A identidade do chip, seus registradores, clocks e comportamento ficam no crate do componente. O sistema consumidor conecta o chip ao seu próprio bus, mapa de I/O e CHRONOS.
+
+A semelhança de interface não autoriza compartilhar hardware. O VDP TMS9918A do SG-1000 e o VDP SMS 315-5124/315-5246 não são o mesmo dispositivo e não devem ser fundidos.
+
+### C. System Implementations
+
+Cada família possui sua própria composição de hardware:
+
+- **SMS:** Z80, VDP SMS, SN76489, memória/mappers SMS, I/O, periféricos SMS, YM2413 quando admitido pelo perfil.
+- **SG-1000:** Z80, TMS9918A, SN76489, memória/mappers e I/O SG-1000.
+- **Game Gear:** Z80, LCD/VDP Game Gear, SN76489 com estéreo, CRAM, I/O, memória/cartucho e BIOS opcional.
+- **Mega Drive:** será composto posteriormente com seus próprios processadores, barramentos, VDP, áudio, memória, I/O e modelos. Não deve importar runtime SMS.
+
+Runtime, sessão e snapshot de cada sistema são específicos quando contêm estado ou semântica própria de hardware. Eles implementam os contratos universais.
+
+### D. System Models and Profiles
+
+Separar rigorosamente:
+
+1. identidade física de modelo/placa;
+2. revisão de silício/dispositivo;
+3. região e configuração de clock/vídeo;
+4. perfil de compatibilidade de software.
+
+O perfil de software pode selecionar comportamentos de compatibilidade, mas não altera nem prova a identidade física. A política fail-closed permanece aplicada às operações não admitidas.
+
+### E. Host / Presentation
+
+GUI, janela, GPU, áudio físico, input OS, filesystem e integração com o sistema operacional. O host consome frames e eventos; não avança ciclos nem executa hardware. A apresentação pode ter adaptadores específicos de backend, mas o contrato de frame é universal.
+
+## 3. Diagnóstico concreto de contaminação identificado
+
+| FACT observado no código | Problema | Destino |
+|---|---|---|
+| sg1000-machine depende de sun-sms-machine, sun-sms-runtime, sun-sms-vdp e sun-sms-psg | SG-1000 depende de implementação SMS para tipos/componentes reutilizados | Extrair contratos e chip comum; manter TMS9918A próprio |
+| gg-machine depende de sun-sms-machine, sun-sms-runtime, sun-sms-vdp e sun-sms-psg | Game Gear depende de runtime SMS | Extrair contratos e chip comum; manter LCD/VDP GG próprio |
+| SG/GG importam SmsControllerInput | Tipo de input transversal nomeado pelo console inicial | sun-input-contracts |
+| SG/GG importam SmsPsgCaptureSample | Captura de áudio compartilhada com tipo SMS | sun-audio-contracts |
+| SG/GG produzem SmsRuntimeFrame | Frame genérico mora dentro de runtime SMS | sun-video-contracts / sun-frame-pipeline |
+| sms-presenter trata alturas de SMS e GG | Presenter com nome SMS já conhece Game Gear | Presenter universal baseado em frame contract |
+| sun-sms-psg é consumido por SG/GG | Nome de console para chip SN76489 compartilhado | sun-sn76489 |
+| sun-sms-vdp é consumido por SG/GG | Mistura semântica de VDPs e primitives de render | manter VDP SMS; extrair apenas pixel/scanline/frame primitives neutras |
+
+Esses pontos são dívida estrutural real. Não são apenas questões de nomenclatura.
+
+## 4. Matriz de propriedade
+
+| Capacidade | Universal | Hardware compartilhado | Sistema | Modelo/perfil |
+|---|---:|---:|---:|---:|
+| Tempo virtual/CHRONOS | Sim | — | Consome | Parâmetros explícitos |
+| Z80 | — | Sim | Integra | Modelo/revisão quando aplicável |
+| SN76489 | — | Sim | Integra e configura roteamento | Variante/configuração do dispositivo |
+| TMS9918A | — | — | SG-1000 | Revisão/configuração quando evidenciada |
+| VDP SMS | — | — | SMS | SMS1/SMS2, revisão e perfil |
+| Frame transport/recycling | Sim | — | Fornece/devolve payload | Capacidades de saída |
+| Input abstraction | Sim | — | Decodifica portas e periféricos | Mapeamento por modelo |
+| Audio processing policy | Sim | — | Aplica ao hardware de áudio | Preferência de sessão |
+| YM2413 | — | componente próprio | Integração SMS | Perfil SMS admitido |
+| Rewind/fast-forward/run-ahead | Serviço | — | Adaptador de snapshot/step | Restrições por capacidade/política |
+| Light Phaser/SegaScope | — | — | SMS | Configuração/calibração |
+| BIOS/firmware | Contrato de carregamento | — | Interpretação por sistema | Imagem/perfil compatível |
+
+## 5. Ordem de migração
+
+1. Extrair sun-video-contracts: pixel RGB, scanline/frame concluído, metadados de frame e ownership.
+2. Migrar SmsRuntimeFrame para o contrato neutro, preservando API temporária de re-export.
+3. Extrair sun-input-contracts e remover tipos Sms* dos contratos de entrada consumidos por SG/GG.
+4. Extrair sun-audio-contracts: amostras/capturas temporizadas e interfaces de sink; política sun-audio-policy permanece universal.
+5. Renomear/mover SN76489 para sun-sn76489; migrar SMS, SG-1000 e Game Gear sem alterar a semântica do chip.
+6. Generalizar presenter e sessão de áudio, mantendo adapters específicos de cada sistema.
+7. Remover dependências de runtime/machine SMS dos crates SG/GG.
+8. Aplicar verificação automática do grafo de dependências.
+9. Revalidar SMS, SG-1000 e Game Gear. Só então abrir a fase Mega Drive.
+
+Cada etapa deve ser uma PR pequena e completa, com testes de comportamento, determinismo, snapshots, frame e áudio. Não fazer renomeação em massa antes de estabelecer os contratos substitutos.
+
+## 6. Restrições de implementação
+
+- Não alterar CHRONOS para acomodar o host ou a apresentação.
+- Não colocar temporização de hardware no Universal Core.
+- Não unificar dispositivos diferentes por compartilharem pixels, registradores semelhantes ou a mesma marca.
+- Não criar um UniversalMachine monolítico com condicionais para cada console.
+- Não colocar todo código em um único crate sun-core; manter crates por responsabilidade e dependências direcionadas.
+- Não quebrar snapshots persistidos sem migração/versionamento explícito.
+- Não remover testes existentes para reduzir o custo da migração.
+- Não iniciar Mega Drive até que os gates definidos no ADR-0015 estejam PASS.
