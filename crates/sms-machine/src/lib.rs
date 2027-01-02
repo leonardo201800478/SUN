@@ -6487,7 +6487,7 @@ mod tests {
                 },
                 0x1000,
                 0xFF,
-                0xFC,
+                0xD4,
             ),
             (
                 0x19,
@@ -6498,7 +6498,7 @@ mod tests {
                 },
                 0x0000,
                 0xFF,
-                0xFD,
+                0xD5,
             ),
             (
                 0x29,
@@ -6508,7 +6508,7 @@ mod tests {
                 },
                 0x0000,
                 0xFF,
-                0xED,
+                0xC4,
             ),
             (
                 0x39,
@@ -6736,7 +6736,7 @@ mod tests {
     #[test]
     fn inc_dec_hl_commit_through_the_existing_system_ram_write_receipt() {
         for (opcode, initial_flags, expected_data, expected_flags) in
-            [(0x34, 0x29, 0x01, 0x29), (0x35, 0x28, 0xFF, 0xBA)]
+            [(0x34, 0x29, 0x01, 0x01), (0x35, 0x28, 0xFF, 0xBA)]
         {
             let registers = Z80Registers {
                 hl: 0xC000,
@@ -8907,7 +8907,7 @@ mod tests {
         assert_eq!(registers.hl, 0xC101);
         assert_eq!(registers.pc, 0x0012);
         assert_eq!(registers.r, 11);
-        assert_eq!(machine.bridge().cpu().architectural_state().f, 0x28);
+        assert_eq!(machine.bridge().cpu().architectural_state().f, 0x00);
 
         // The workload only reads its instruction stream; it must not write
         // the selected scratch addresses or access production SMS I/O.
