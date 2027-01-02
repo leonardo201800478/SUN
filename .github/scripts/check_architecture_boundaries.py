@@ -27,6 +27,7 @@ SYSTEM_PACKAGES = {
     "sun-sms-machine",
     "sun-sms-runtime",
     "sun-sms-firmware",
+    "sun-sms-vdp",
     "sun-sms-audio-session",
     "sun-sms-audio-host",
     "sun-sms-presenter",
