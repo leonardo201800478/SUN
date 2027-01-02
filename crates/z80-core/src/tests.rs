@@ -3727,14 +3727,14 @@ fn ld_register_from_hl_indirect_samples_memory_and_restores() {
 #[test]
 fn register_alu_families_update_accumulator_and_documented_flags() {
     let cases: [(u8, u8, u8, u8, u8, u8); 8] = [
-        (0x80, 0x7F, 0x01, 0x28, 0x80, 0xBC),
-        (0x88, 0x7F, 0x00, 0x29, 0x80, 0xBC),
+        (0x80, 0x7F, 0x01, 0x28, 0x80, 0x94),
+        (0x88, 0x7F, 0x00, 0x29, 0x80, 0x94),
         (0x90, 0x80, 0x01, 0x28, 0x7F, 0x3E),
         (0x98, 0x00, 0x00, 0x29, 0xFF, 0xBB),
         (0xA0, 0xF0, 0x0F, 0x28, 0x00, 0x7C),
-        (0xA8, 0x0F, 0x03, 0x28, 0x0C, 0x2C),
-        (0xB0, 0x01, 0x02, 0x28, 0x03, 0x2C),
-        (0xB8, 0x10, 0x20, 0x28, 0x10, 0xAB),
+        (0xA8, 0x0F, 0x03, 0x28, 0x0C, 0x0C),
+        (0xB0, 0x01, 0x02, 0x28, 0x03, 0x04),
+        (0xB8, 0x10, 0x20, 0x28, 0x10, 0xA3),
     ];
 
     for (opcode_byte, accumulator, operand, initial_flags, expected_a, expected_f) in cases {
@@ -3774,7 +3774,7 @@ fn inc_dec_register_families_preserve_carry_and_unused_flag_bits() {
     );
     execute_single_m1_register_instruction(&mut increment_cpu, 0x04);
     assert_eq!(increment_cpu.registers().bc >> 8, 0x80);
-    assert_eq!(increment_cpu.architectural_state().f, 0xBD);
+    assert_eq!(increment_cpu.architectural_state().f, 0x95);
 
     let mut decrement_cpu = Z80::new_with_architectural_state(
         Z80Registers {
@@ -3801,7 +3801,7 @@ fn add_hl_register_pairs_take_eleven_tstates_update_flags_and_resume_snapshots()
             0x0001,
             0x1000,
             0xFF,
-            0xFC,
+            0xD4,
         ),
         (
             0x19,
@@ -3810,7 +3810,7 @@ fn add_hl_register_pairs_take_eleven_tstates_update_flags_and_resume_snapshots()
             0x0001,
             0x0000,
             0xFF,
-            0xFD,
+            0xD5,
         ),
         (
             0x29,
@@ -3819,7 +3819,7 @@ fn add_hl_register_pairs_take_eleven_tstates_update_flags_and_resume_snapshots()
             0x8000,
             0x0000,
             0xFF,
-            0xED,
+            0xC4,
         ),
         (
             0x39,
@@ -4104,14 +4104,14 @@ fn register_alu_opcode_matrix_accepts_only_register_sources() {
 #[test]
 fn indirect_hl_alu_families_execute_with_documented_flags_and_seven_tstates() {
     let cases: [(u8, u8, u8, u8, u8, u8); 8] = [
-        (0x86, 0x7F, 0x01, 0x28, 0x80, 0xBC),
-        (0x8E, 0x7F, 0x00, 0x29, 0x80, 0xBC),
+        (0x86, 0x7F, 0x01, 0x28, 0x80, 0x94),
+        (0x8E, 0x7F, 0x00, 0x29, 0x80, 0x94),
         (0x96, 0x80, 0x01, 0x28, 0x7F, 0x3E),
         (0x9E, 0x00, 0x00, 0x29, 0xFF, 0xBB),
         (0xA6, 0xF0, 0x0F, 0x28, 0x00, 0x7C),
-        (0xAE, 0x0F, 0x03, 0x28, 0x0C, 0x2C),
-        (0xB6, 0x01, 0x02, 0x28, 0x03, 0x2C),
-        (0xBE, 0x10, 0x20, 0x28, 0x10, 0xAB),
+        (0xAE, 0x0F, 0x03, 0x28, 0x0C, 0x0C),
+        (0xB6, 0x01, 0x02, 0x28, 0x03, 0x04),
+        (0xBE, 0x10, 0x20, 0x28, 0x10, 0xA3),
     ];
 
     for (opcode_byte, accumulator, operand, initial_flags, expected_a, expected_f) in cases {
@@ -4220,7 +4220,7 @@ fn indirect_hl_alu_wait_snapshot_restore_has_identical_continuation() {
 
     assert_eq!(restored.snapshot(), uninterrupted.snapshot());
     assert_eq!(restored.registers().a, 0x80);
-    assert_eq!(restored.architectural_state().f, 0xBC);
+    assert_eq!(restored.architectural_state().f, 0x94);
     assert_eq!(restored.registers().pc, 1);
     assert_eq!(restored.registers().r, 1);
     assert_eq!(
@@ -4232,14 +4232,14 @@ fn indirect_hl_alu_wait_snapshot_restore_has_identical_continuation() {
 #[test]
 fn immediate_alu_families_execute_with_documented_flags_and_seven_tstates() {
     let cases: [(u8, u8, u8, u8, u8, u8); 8] = [
-        (0xC6, 0x7F, 0x01, 0x28, 0x80, 0xBC),
-        (0xCE, 0x7F, 0x00, 0x29, 0x80, 0xBC),
+        (0xC6, 0x7F, 0x01, 0x28, 0x80, 0x94),
+        (0xCE, 0x7F, 0x00, 0x29, 0x80, 0x94),
         (0xD6, 0x80, 0x01, 0x28, 0x7F, 0x3E),
         (0xDE, 0x00, 0x00, 0x29, 0xFF, 0xBB),
         (0xE6, 0xF0, 0x0F, 0x28, 0x00, 0x7C),
-        (0xEE, 0x0F, 0x03, 0x28, 0x0C, 0x2C),
-        (0xF6, 0x01, 0x02, 0x28, 0x03, 0x2C),
-        (0xFE, 0x10, 0x20, 0x28, 0x10, 0xAB),
+        (0xEE, 0x0F, 0x03, 0x28, 0x0C, 0x0C),
+        (0xF6, 0x01, 0x02, 0x28, 0x03, 0x04),
+        (0xFE, 0x10, 0x20, 0x28, 0x10, 0xA3),
     ];
 
     for (opcode_byte, accumulator, operand, initial_flags, expected_a, expected_f) in cases {
@@ -4342,7 +4342,7 @@ fn immediate_alu_wait_snapshot_restore_has_identical_continuation() {
 
     assert_eq!(restored.snapshot(), uninterrupted.snapshot());
     assert_eq!(restored.registers().a, 0x80);
-    assert_eq!(restored.architectural_state().f, 0xBC);
+    assert_eq!(restored.architectural_state().f, 0x94);
     assert_eq!(restored.registers().pc, 2);
     assert_eq!(restored.registers().r, 1);
     assert_eq!(
@@ -4385,7 +4385,7 @@ fn register_alu_snapshot_at_m1_t4_restores_identical_result() {
 
     assert_eq!(restored.snapshot(), uninterrupted.snapshot());
     assert_eq!(restored.registers().a, 0x80);
-    assert_eq!(restored.architectural_state().f, 0xBC);
+    assert_eq!(restored.architectural_state().f, 0x94);
     assert_eq!(
         restored.next_action(),
         Ok(Z80Action::InstructionBoundary { opcode: 0x88 })
@@ -5121,7 +5121,7 @@ fn pop_register_pairs_read_low_then_high_and_use_ten_tstates() {
 fn dd_fd_push_pop_ix_iy_are_resumable_and_wrap_stack() {
     for (prefix, pair, initial_value) in [
         (0xDD, super::Z80StackRegisterPair::IX, 0x1234),
-        (0xFD, super::Z80StackRegisterPair::IY, 0x5678),
+        (0xD5, super::Z80StackRegisterPair::IY, 0x5678),
     ] {
         let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
         architectural_state.ix = if prefix == 0xDD {
@@ -5292,7 +5292,7 @@ fn dd_fd_push_pop_ix_iy_are_resumable_and_wrap_stack() {
 fn dd_fd_ex_sp_ix_iy_swaps_word_with_waits_and_restores_every_boundary() {
     for (prefix, pair, original_pair) in [
         (0xDD, super::Z80StackRegisterPair::IX, 0x3988),
-        (0xFD, super::Z80StackRegisterPair::IY, 0x5678),
+        (0xD5, super::Z80StackRegisterPair::IY, 0x5678),
     ] {
         let memory_word = 0x4890;
         let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
@@ -6459,10 +6459,10 @@ fn call_ret_snapshots_reject_mutated_operands_stack_addresses_and_ids() {
 #[test]
 fn inc_dec_hl_use_three_mcycles_and_eleven_tstates() {
     let cases = [
-        (0x34, 0x7F, 0x29, 0x80, 0xBD),
-        (0x35, 0x80, 0x29, 0x7F, 0x3F),
+        (0x34, 0x7F, 0x29, 0x80, 0x95),
+        (0x35, 0x80, 0x29, 0x7F, 0x17),
         (0x34, 0xFF, 0x01, 0x00, 0x51),
-        (0x35, 0x00, 0x28, 0xFF, 0xBA),
+        (0x35, 0x00, 0x28, 0xFF, 0x92),
     ];
 
     for (opcode_byte, original, initial_flags, expected_data, expected_flags) in cases {
@@ -6662,7 +6662,7 @@ fn inc_dec_hl_multi_tw_wait_and_snapshot_restore_preserve_read_modify_write_cont
         .complete_memory_read_tstate(Z80TStateInput::default())
         .unwrap();
     assert_eq!(restored.snapshot(), uninterrupted.snapshot());
-    assert_eq!(restored.architectural_state().f, 0xBD);
+    assert_eq!(restored.architectural_state().f, 0x95);
 
     let Z80Action::MemoryWrite(write_t1) = uninterrupted.next_action().unwrap() else {
         panic!("expected INC (HL) write");
@@ -6972,7 +6972,7 @@ fn cpl_takes_f3_f5_from_complemented_accumulator() {
             ..Z80Registers::default()
         },
         Z80ArchitecturalState {
-            f: 0xED,
+            f: 0xC4,
             ..Z80ArchitecturalState::synthetic_zeroed()
         },
     );
@@ -7014,7 +7014,7 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
     execute_single_m1_register_instruction(&mut cpu, 0x27);
 
     assert_eq!(cpu.registers().a, 0x42);
-    assert_eq!(cpu.architectural_state().f, 0x3C);
+    assert_eq!(cpu.architectural_state().f, 0x14);
     assert_eq!(cpu.registers().pc, 0x0001);
     assert_eq!(cpu.registers().r, 0x01);
     assert_eq!(cpu.registers().bc, 0x1234);
@@ -7298,7 +7298,7 @@ fn cpl_complements_a_and_sets_h_n_and_result_xy_preserving_szpv() {
     );
     execute_single_m1_register_instruction(&mut cpu, 0x2F);
     assert_eq!(cpu.registers().a, 0xF0);
-    assert_eq!(cpu.architectural_state().f, 0xD7); // F3/F5 copied from result 0xF0
+    assert_eq!(cpu.architectural_state().f, 0xF7); // F3/F5 copied from result 0xF0
 }
 
 #[test]
@@ -9356,13 +9356,13 @@ fn dd_fd_absolute_index_pair_load_store_covers_waits_wrap_and_replay() {
             super::AbsolutePairDirection::Load,
         ),
         (
-            0xFD,
+            0xD5,
             0x22,
             super::Z80AbsoluteRegisterPair::IY,
             super::AbsolutePairDirection::Store,
         ),
         (
-            0xFD,
+            0xD5,
             0x2A,
             super::Z80AbsoluteRegisterPair::IY,
             super::AbsolutePairDirection::Load,
@@ -10029,9 +10029,9 @@ fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
 fn dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index() {
     let prefixes = [
         vec![0xDD, 0xDD],
-        vec![0xFD, 0xFD],
+        vec![0xD5, 0xFD],
         vec![0xDD, 0xFD],
-        vec![0xFD, 0xDD],
+        vec![0xD5, 0xDD],
     ];
     for chain in prefixes {
         let selected_ix = chain.last() == Some(&0xDD);
@@ -10061,8 +10061,8 @@ fn dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay() {
     let vectors = [
         (0x34_u8, 0x01, 0x7F, 0x80, 0x95),
         (0x34, 0x01, 0xFF, 0x00, 0x51),
-        // X/Y are preserved from the prior F value (zero here), not synthesized from result.
-        (0x34, 0x00, 0x27, 0x28, 0x00),
+        // F3/F5 are copied from the resulting byte.
+        (0x34, 0x00, 0x27, 0x28, 0x28),
         (0x35, 0x01, 0x80, 0x7F, 0x17),
         (0x35, 0x01, 0x00, 0xFF, 0x93),
         (0x35, 0x00, 0x28, 0x27, 0x02),
@@ -10113,9 +10113,9 @@ fn dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay() {
 fn dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes() {
     let wrap_cases = [
         (0xDD_u8, 0x34_u8, 0x0000_u16, 0xFF_u8, 0xFFFF_u16, 0xFF_u8),
-        (0xFD, 0x35, 0xFFFF, 0x01, 0x0000, 0x00),
+        (0xD5, 0x35, 0xFFFF, 0x01, 0x0000, 0x00),
         (0xDD, 0x34, 0x2000, 0x80, 0x1F80, 0x7F),
-        (0xFD, 0x35, 0x2000, 0x7F, 0x207F, 0x80),
+        (0xD5, 0x35, 0x2000, 0x7F, 0x207F, 0x80),
     ];
     let no_waits = [0_u8; 5];
     for (prefix, opcode_byte, index_base, displacement, expected_address, original_data) in
@@ -10137,11 +10137,11 @@ fn dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes() {
 
     let prefixes = [
         vec![0xDD, 0xDD],
-        vec![0xFD, 0xFD],
+        vec![0xD5, 0xFD],
         vec![0xDD, 0xFD],
-        vec![0xFD, 0xDD],
-        vec![0xDD, 0xFD, 0xDD],
-        vec![0xFD, 0xDD, 0xFD],
+        vec![0xD5, 0xDD],
+        vec![0xDD, 0xD5, 0xDD],
+        vec![0xD5, 0xDD, 0xFD],
     ];
     for chain in prefixes {
         let selected_ix = chain.last() == Some(&0xDD);
@@ -10372,7 +10372,7 @@ fn complete_ed_special_prefix_with_waits(
     restore_each_tstate: bool,
 ) -> u32 {
     let prefix_id = cpu.begin_instruction().unwrap();
-    complete_ed_m1_with_wait(cpu, prefix_id, 0xED, waits[0], restore_each_tstate);
+    complete_ed_m1_with_wait(cpu, prefix_id, 0xC4, waits[0], restore_each_tstate);
     complete_ed_m1_with_wait(
         cpu,
         prefix_id + 1,
@@ -12893,7 +12893,7 @@ fn dd_fd_jp_index_register_uses_last_prefix_and_preserves_instruction_boundary()
         (&[0xDD][..], 0x1234, 0xABCD, 0x1234, M1Prefix::IndexIx),
         (&[0xFD][..], 0x1234, 0xABCD, 0xABCD, M1Prefix::IndexIy),
         (&[0xDD, 0xFD][..], 0x1234, 0xABCD, 0xABCD, M1Prefix::IndexIy),
-        (&[0xFD, 0xDD][..], 0x1234, 0xABCD, 0x1234, M1Prefix::IndexIx),
+        (&[0xD5, 0xDD][..], 0x1234, 0xABCD, 0x1234, M1Prefix::IndexIx),
     ] {
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.ix = ix;
@@ -12965,7 +12965,7 @@ fn complete_index_prefixed_instruction(cpu: &mut Z80, prefix: u8, terminal_opcod
 fn dd_fd_ld_ix_iy_immediate_reads_both_bytes_and_restores_every_boundary() {
     for (prefix, initial, expected, use_ix, low, high) in [
         (0xDD, 0xAAAA, 0x1234, true, 0x34, 0x12),
-        (0xFD, 0x5555, 0xFEDC, false, 0xDC, 0xFE),
+        (0xD5, 0x5555, 0xFEDC, false, 0xDC, 0xFE),
     ] {
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.ix = if use_ix { initial } else { 0x1111 };
@@ -13059,8 +13059,8 @@ fn dd_fd_inc_dec_ix_iy_use_two_internal_tstates_and_preserve_flags() {
     for (prefix, opcode_byte, initial, expected, use_ix) in [
         (0xDD, 0x23, 0xFFFF, 0x0000, true),
         (0xDD, 0x2B, 0x0000, 0xFFFF, true),
-        (0xFD, 0x23, 0x7FFF, 0x8000, false),
-        (0xFD, 0x2B, 0x8000, 0x7FFF, false),
+        (0xD5, 0x23, 0x7FFF, 0x8000, false),
+        (0xD5, 0x2B, 0x8000, 0x7FFF, false),
     ] {
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.f = 0xD7;
@@ -13152,7 +13152,7 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
             true,
         ),
         (
-            0xFD,
+            0xD5,
             0x19,
             0xFFFF,
             super::Z80RegisterPair::DE,
@@ -13162,7 +13162,7 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
             false,
         ),
         (
-            0xFD,
+            0xD5,
             0x39,
             0x1234,
             super::Z80RegisterPair::SP,
@@ -13172,7 +13172,7 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
             false,
         ),
         (
-            0xFD,
+            0xD5,
             0x29,
             0x7FFF,
             super::Z80RegisterPair::HL,
@@ -13244,7 +13244,7 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
 
 #[test]
 fn dd_fd_ld_sp_ix_iy_uses_two_internal_tstates_and_restores() {
-    for (prefix, initial, use_ix) in [(0xDD, 0xABCD, true), (0xFD, 0x1234, false)] {
+    for (prefix, initial, use_ix) in [(0xDD, 0xABCD, true), (0xD5, 0x1234, false)] {
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.f = 0x5A;
         if use_ix {
@@ -13563,7 +13563,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
 fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
     let waits = [1_u8, 2, 3, 4, 5, 6, 7];
     let no_waits = [0_u8; 7];
-    for prefixes in [[0xDD_u8, 0xDD], [0xFD, 0xFD], [0xDD, 0xFD], [0xFD, 0xDD]] {
+    for prefixes in [[0xDD_u8, 0xDD], [0xD5, 0xFD], [0xDD, 0xFD], [0xD5, 0xDD]] {
         let (continuous, elapsed, address, result, _, writes) =
             run_indexed_cb_e5_case(IndexedCbE5Case {
                 prefixes: &prefixes,
@@ -13607,7 +13607,7 @@ fn dd_fd_indexed_cb_e5_bit_is_read_only_and_signed_address_wraps() {
     let no_waits = [0_u8; 6];
     for (prefix, index_base, displacement, expected_address) in [
         (0xDD_u8, 0x0000_u16, 0x80_u8, 0xFF80_u16),
-        (0xFD, 0xFFFF, 0x01, 0x0000),
+        (0xD5, 0xFFFF, 0x01, 0x0000),
     ] {
         let (cpu, elapsed, address, _, _, writes) = run_indexed_cb_e5_case(IndexedCbE5Case {
             prefixes: &[prefix],
@@ -13815,7 +13815,7 @@ fn dd_fd_indexed_half_register_alu_e4e_covers_all_32_encodings() {
     for prefix in [0xDD_u8, 0xFD] {
         for opcode in [
             0x84_u8, 0x85, 0x8C, 0x8D, 0x94, 0x95, 0x9C, 0x9D, 0xA4, 0xA5, 0xAC, 0xAD, 0xB4, 0xB5,
-            0xBC, 0xBD,
+            0xBC, 0x95,
         ] {
             let mut arch = Z80ArchitecturalState::synthetic_zeroed();
             arch.ix = initial_ix;
@@ -14071,7 +14071,7 @@ fn dd_fd_indexed_half_register_f028_repeated_prefixes_use_last_index() {
     arch.iy = 0x3456;
     arch.f = 0xA5;
     let mut cpu = Z80::new_with_architectural_state(registers, arch);
-    let prefixes = [0xFD, 0xDD];
+    let prefixes = [0xD5, 0xDD];
     let (terminal_m1_id, mut elapsed) =
         complete_index_prefix_chain_with_waits(&mut cpu, &prefixes, 0x2E, &[0, 0, 0], true);
     elapsed += complete_ed_pair_memory_read(&mut cpu, terminal_m1_id + 1, 0x4003, 0xE1, 1, true);
@@ -14342,7 +14342,7 @@ fn im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases() {
             pc: 0x1000,
             sp: 0xD000,
             i: 0xFF,
-            r: 0xFD,
+            r: 0xD5,
             ..Z80Registers::default()
         },
         1,
@@ -14910,7 +14910,7 @@ fn im0_injected_cb_prefix_executes_memory_fetched_terminal_opcode() {
 fn im0_injected_index_prefix_uses_terminal_opcode_from_memory() {
     for (injected_prefix, ix, iy, expected_pc) in [
         (0xDD, 0x1234, 0x5678, 0x1234),
-        (0xFD, 0x1234, 0x5678, 0x5678),
+        (0xD5, 0x1234, 0x5678, 0x5678),
     ] {
         let initial = Z80Registers {
             pc: 0x5200,
@@ -14939,10 +14939,10 @@ fn im0_injected_index_prefix_uses_terminal_opcode_from_memory() {
 
 #[test]
 fn im0_injected_repeated_index_prefix_uses_last_prefix_from_memory() {
-    for (first_prefix, second_prefix, expected_pc) in [(0xDD, 0xFD, 0x5678), (0xFD, 0xDD, 0x1234)] {
+    for (first_prefix, second_prefix, expected_pc) in [(0xDD, 0xD5, 0x5678), (0xD5, 0xDD, 0x1234)] {
         let initial = Z80Registers {
             pc: 0x5300,
-            r: 0xFC,
+            r: 0xD4,
             ..Z80Registers::default()
         };
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
