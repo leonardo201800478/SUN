@@ -1,3 +1,7 @@
+# Regra arquitetural normativa — ADR-0015 (02/01/2027)
+
+O SUN é a plataforma; SMS, SG-1000, Game Gear e Mega Drive são sistemas pares. Nenhum sistema pode ser a fundação de outro. Universal Core não importa crates de sistemas; sistemas não importam runtime/machine de outro sistema; componentes de hardware compartilhados são identificados pelo chip. Frame, input, áudio, lifecycle, snapshots/replay, transporte, buffer recycling e políticas de execução são contratos universais. Modelos/revisões físicas e perfis de software permanecem distintos. VDP SMS e TMS9918A não são fundidos. O Mega Drive está bloqueado até os gates do ADR-0015 passarem. Ver docs/decisions/ADR-0015-universal-system-model-host-hierarchy.md e docs/architecture/SYSTEM_HIERARCHY.md.
+
 # Nota de atualização documental — 31/12/2026
 
 - Estado operacional corrente: [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
