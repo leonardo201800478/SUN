@@ -10137,9 +10137,9 @@ fn dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes() {
 
     let prefixes = [
         vec![0xDD, 0xDD],
-        vec![0xD5, 0xFD],
+        vec![0xFD, 0xFD],
         vec![0xDD, 0xFD],
-        vec![0xD5, 0xDD],
+        vec![0xFD, 0xDD],
         vec![0xDD, 0xFD, 0xDD],
         vec![0xFD, 0xDD, 0xFD],
     ];
@@ -14071,7 +14071,7 @@ fn dd_fd_indexed_half_register_f028_repeated_prefixes_use_last_index() {
     arch.iy = 0x3456;
     arch.f = 0xA5;
     let mut cpu = Z80::new_with_architectural_state(registers, arch);
-    let prefixes = [0xD5, 0xDD];
+    let prefixes = [0xFD, 0xDD];
     let (terminal_m1_id, mut elapsed) =
         complete_index_prefix_chain_with_waits(&mut cpu, &prefixes, 0x2E, &[0, 0, 0], true);
     elapsed += complete_ed_pair_memory_read(&mut cpu, terminal_m1_id + 1, 0x4003, 0xE1, 1, true);
@@ -14910,7 +14910,7 @@ fn im0_injected_cb_prefix_executes_memory_fetched_terminal_opcode() {
 fn im0_injected_index_prefix_uses_terminal_opcode_from_memory() {
     for (injected_prefix, ix, iy, expected_pc) in [
         (0xDD, 0x1234, 0x5678, 0x1234),
-        (0xD5, 0x1234, 0x5678, 0x5678),
+        (0xFD, 0x1234, 0x5678, 0x5678),
     ] {
         let initial = Z80Registers {
             pc: 0x5200,
@@ -14939,7 +14939,7 @@ fn im0_injected_index_prefix_uses_terminal_opcode_from_memory() {
 
 #[test]
 fn im0_injected_repeated_index_prefix_uses_last_prefix_from_memory() {
-    for (first_prefix, second_prefix, expected_pc) in [(0xDD, 0xD5, 0x5678), (0xD5, 0xDD, 0x1234)] {
+    for (first_prefix, second_prefix, expected_pc) in [(0xDD, 0xFD, 0x5678), (0xFD, 0xDD, 0x1234)] {
         let initial = Z80Registers {
             pc: 0x5300,
             r: 0xD4,
