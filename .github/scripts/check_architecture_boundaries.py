@@ -36,14 +36,17 @@ SYSTEM_PACKAGES = {
 TRANSITIONAL_CROSS_SYSTEM_EDGES = {
     ("sun-sg1000-machine", "sun-sms-machine"),
     ("sun-sg1000-machine", "sun-sms-runtime"),
+    ("sun-sg1000-machine", "sun-sms-vdp"),
     ("sun-gg-machine", "sun-sms-machine"),
     ("sun-gg-machine", "sun-sms-runtime"),
+    ("sun-gg-machine", "sun-sms-vdp"),
 }
 
 SYSTEM_OWNERS = {
     "sun-sms-machine": "sms",
     "sun-sms-runtime": "sms",
     "sun-sms-firmware": "sms",
+    "sun-sms-vdp": "sms",
     "sun-sg1000-machine": "sg1000",
     "sun-gg-machine": "gamegear",
 }
