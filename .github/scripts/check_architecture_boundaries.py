@@ -39,10 +39,8 @@ SYSTEM_PACKAGES = {
 # New edges are rejected. Remove each allowlist entry when its contract is extracted.
 TRANSITIONAL_CROSS_SYSTEM_EDGES = {
     ("sun-sg1000-machine", "sun-sms-machine"),
-    ("sun-sg1000-machine", "sun-sms-runtime"),
     ("sun-sg1000-machine", "sun-sms-vdp"),
     ("sun-gg-machine", "sun-sms-machine"),
-    ("sun-gg-machine", "sun-sms-runtime"),
     ("sun-gg-machine", "sun-sms-vdp"),
 }
 
