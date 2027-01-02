@@ -1,8 +1,8 @@
 //! Documented 8-bit Z80 ALU flag behavior for register-source instructions.
 //!
-//! ZiLOG UM008001-1000 defines S/Z/H/P/V/N/C. It describes F bits 3 and 5
-//! as unused; SUN preserves those bits verbatim rather than inventing a
-//! silicon-specific behavior for them.
+//! ZiLOG UM008001-1000 defines S/Z/H/P/V/N/C. F3/F5 follow the Z80's
+//! undocumented result-source behavior: ALU results (or the CP operand) supply
+//! these bits; they are not preserved from the previous flags register.
 
 const FLAG_S: u8 = 0x80;
 const FLAG_Z: u8 = 0x40;
@@ -53,14 +53,7 @@ pub(crate) fn apply_accumulator(
             let overflow = (!(accumulator ^ operand) & (accumulator ^ result) & FLAG_S) != 0;
             Alu8Result {
                 accumulator: Some(result),
-                flags: compose_flags(
-                    result,
-                    previous_flags,
-                    half_carry,
-                    overflow,
-                    false,
-                    sum > 0xFF,
-                ),
+                flags: compose_flags(result, result, half_carry, overflow, false, sum > 0xFF),
             }
         }
         Alu8Operation::Sub | Alu8Operation::Sbc | Alu8Operation::Compare => {
@@ -77,7 +70,11 @@ pub(crate) fn apply_accumulator(
                 accumulator: (operation != Alu8Operation::Compare).then_some(result),
                 flags: compose_flags(
                     result,
-                    previous_flags,
+                    if operation == Alu8Operation::Compare {
+                        operand
+                    } else {
+                        result
+                    },
                     half_borrow,
                     overflow,
                     true,
@@ -96,7 +93,7 @@ pub(crate) fn apply_accumulator(
                 accumulator: Some(result),
                 flags: compose_flags(
                     result,
-                    previous_flags,
+                    result,
                     operation == Alu8Operation::And,
                     parity_even(result),
                     false,
@@ -112,28 +109,20 @@ pub(crate) fn decimal_adjust(accumulator: u8, previous_flags: u8) -> (u8, u8) {
     let carry_in = previous_flags & FLAG_C != 0;
     let half_in = previous_flags & FLAG_H != 0;
 
-    let correction = if subtract {
-        (if half_in { 0x06 } else { 0 }) | (if carry_in { 0x60 } else { 0 })
-    } else {
-        let adjust_low = half_in || (accumulator & 0x0F) > 0x09;
-        let adjust_high = carry_in || accumulator > 0x99;
-        (if adjust_low { 0x06 } else { 0 }) | (if adjust_high { 0x60 } else { 0 })
-    };
+    let adjust_low = half_in || (accumulator & 0x0F) > 0x09;
+    let adjust_high = carry_in || accumulator > 0x99;
+    let correction = (if adjust_low { 0x06 } else { 0 }) | (if adjust_high { 0x60 } else { 0 });
 
     let result = if subtract {
         accumulator.wrapping_sub(correction)
     } else {
         accumulator.wrapping_add(correction)
     };
-    let carry_out = if subtract {
-        carry_in
-    } else {
-        carry_in || accumulator > 0x99
-    };
+    let carry_out = adjust_high;
     let half_out = (accumulator ^ result) & FLAG_H != 0;
     let flags = compose_flags(
         result,
-        previous_flags,
+        result,
         half_out,
         parity_even(result),
         subtract,
@@ -146,7 +135,7 @@ pub(crate) fn increment(value: u8, previous_flags: u8) -> (u8, u8) {
     let result = value.wrapping_add(1);
     let flags = compose_flags(
         result,
-        previous_flags,
+        result,
         value & 0x0F == 0x0F,
         value == 0x7F,
         false,
@@ -159,7 +148,7 @@ pub(crate) fn decrement(value: u8, previous_flags: u8) -> (u8, u8) {
     let result = value.wrapping_sub(1);
     let flags = compose_flags(
         result,
-        previous_flags,
+        result,
         value & 0x0F == 0,
         value == 0x80,
         true,
@@ -170,13 +159,13 @@ pub(crate) fn decrement(value: u8, previous_flags: u8) -> (u8, u8) {
 
 fn compose_flags(
     result: u8,
-    previous_flags: u8,
+    xy_source: u8,
     half: bool,
     parity_or_overflow: bool,
     subtract: bool,
     carry: bool,
 ) -> u8 {
-    let mut flags = previous_flags & UNDEFINED_FLAG_MASK;
+    let mut flags = xy_source & UNDEFINED_FLAG_MASK;
     if result & FLAG_S != 0 {
         flags |= FLAG_S;
     }
@@ -207,18 +196,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn daa_adjusts_documented_bcd_addition_and_preserves_unknown_xy() {
+    fn daa_adjusts_documented_bcd_addition_and_takes_xy_from_result() {
         // ZiLOG UM008011-0816 p.174: 15 + 27 -> binary 3C -> packed BCD 42.
         let (a, flags) = decimal_adjust(0x3C, 0x38); // H=1, N=0, C=0, X/Y=1
         assert_eq!(a, 0x42);
-        assert_eq!(flags, 0x3C); // H=1, even parity, X/Y retained
+        assert_eq!(flags, 0x14); // H and even parity; F3/F5 from result 0x42
     }
 
     #[test]
     fn daa_adjusts_bcd_subtraction_without_changing_n_or_c() {
         let (a, flags) = decimal_adjust(0x1B, 0x3A); // H=1, N=1, C=0, X/Y=1
         assert_eq!(a, 0x15);
-        assert_eq!(flags, 0x2A); // N retained; H cleared by bit-4 transition
+        assert_eq!(flags, 0x02); // N retained; H cleared; F3/F5 from result
     }
 
     #[test]
@@ -232,28 +221,28 @@ mod tests {
     fn daa_subtraction_preserves_carry_and_subtract_flag() {
         let (a, flags) = decimal_adjust(0xFF, 0x3B); // H/N/C and X/Y
         assert_eq!(a, 0x99);
-        assert_eq!(flags, 0xAF); // S, P/V, N, C and X/Y; H cleared
+        assert_eq!(flags, 0x8F); // S, F3, P/V, N, C from result
     }
 
     #[test]
     fn add_sets_signed_overflow_and_half_carry_without_carry() {
         let result = apply_accumulator(Alu8Operation::Add, 0x7F, 0x28, 0x01);
         assert_eq!(result.accumulator, Some(0x80));
-        assert_eq!(result.flags, 0xBC);
+        assert_eq!(result.flags, 0x94);
     }
 
     #[test]
     fn add_sets_zero_half_carry_and_carry_on_unsigned_wrap() {
         let result = apply_accumulator(Alu8Operation::Add, 0xFF, 0x28, 0x01);
         assert_eq!(result.accumulator, Some(0x00));
-        assert_eq!(result.flags, 0x79);
+        assert_eq!(result.flags, 0x51);
     }
 
     #[test]
-    fn adc_consumes_carry_in_and_preserves_unused_flag_bits() {
+    fn adc_consumes_carry_in_and_takes_xy_from_result() {
         let result = apply_accumulator(Alu8Operation::Adc, 0x7F, 0x29, 0x00);
         assert_eq!(result.accumulator, Some(0x80));
-        assert_eq!(result.flags, 0xBC);
+        assert_eq!(result.flags, 0x94);
     }
 
     #[test]
@@ -274,45 +263,65 @@ mod tests {
     fn sbc_detects_signed_overflow_with_borrow_in() {
         let result = apply_accumulator(Alu8Operation::Sbc, 0x80, 0x29, 0x7F);
         assert_eq!(result.accumulator, Some(0x00));
-        assert_eq!(result.flags, 0x7E);
+        assert_eq!(result.flags, 0x56);
     }
 
     #[test]
     fn and_sets_half_carry_and_even_parity() {
         let result = apply_accumulator(Alu8Operation::And, 0xF0, 0x28, 0x0F);
         assert_eq!(result.accumulator, Some(0x00));
-        assert_eq!(result.flags, 0x7C);
+        assert_eq!(result.flags, 0x54);
     }
 
     #[test]
     fn xor_and_or_use_even_parity_and_clear_arithmetic_flags() {
         let xor = apply_accumulator(Alu8Operation::Xor, 0x0F, 0x28, 0x03);
         assert_eq!(xor.accumulator, Some(0x0C));
-        assert_eq!(xor.flags, 0x2C);
+        assert_eq!(xor.flags, 0x0C);
 
         let or = apply_accumulator(Alu8Operation::Or, 0x01, 0x28, 0x02);
         assert_eq!(or.accumulator, Some(0x03));
-        assert_eq!(or.flags, 0x2C);
+        assert_eq!(or.flags, 0x04);
 
         let or_odd = apply_accumulator(Alu8Operation::Or, 0x01, 0x28, 0x00);
         assert_eq!(or_odd.accumulator, Some(0x01));
-        assert_eq!(or_odd.flags, 0x28);
+        assert_eq!(or_odd.flags, 0x00);
     }
 
     #[test]
     fn compare_updates_flags_without_writing_accumulator() {
         let result = apply_accumulator(Alu8Operation::Compare, 0x10, 0x28, 0x20);
         assert_eq!(result.accumulator, None);
-        assert_eq!(result.flags, 0xAB);
+        assert_eq!(result.flags, 0xA3);
     }
 
     #[test]
     fn increment_sets_overflow_and_preserves_carry_and_unused_bits() {
-        assert_eq!(increment(0x7F, 0x29), (0x80, 0xBD));
+        assert_eq!(increment(0x7F, 0x29), (0x80, 0x95));
     }
 
     #[test]
     fn decrement_sets_overflow_and_preserves_carry_and_unused_bits() {
         assert_eq!(decrement(0x80, 0x29), (0x7F, 0x3F));
+    }
+    #[test]
+    fn daa_subtraction_ignores_non_bcd_low_nibble_without_half_carry() {
+        let (a, flags) = decimal_adjust(0x1A, FLAG_N);
+        assert_eq!(a, 0x14);
+        assert_eq!(flags & (FLAG_N | FLAG_H | FLAG_C), FLAG_N);
+    }
+
+    #[test]
+    fn daa_subtraction_ignores_non_bcd_high_value_without_carry_in() {
+        let (a, flags) = decimal_adjust(0xA0, FLAG_N);
+        assert_eq!(a, 0x40);
+        assert_eq!(flags & (FLAG_N | FLAG_C), FLAG_N | FLAG_C);
+    }
+
+    #[test]
+    fn compare_takes_undocumented_flags_from_operand_not_difference() {
+        let result = apply_accumulator(Alu8Operation::Compare, 0x10, 0x00, 0x28);
+        assert_eq!(result.accumulator, None);
+        assert_eq!(result.flags & UNDEFINED_FLAG_MASK, 0x28);
     }
 }

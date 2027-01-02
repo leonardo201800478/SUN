@@ -458,7 +458,7 @@ mod tests {
                     "opcode {opcode:#04X}, A={accumulator:#04X}"
                 );
                 let result = 0_u8.wrapping_sub(accumulator);
-                let mut expected_flags = initial_flags & 0x28;
+                let mut expected_flags = result & 0x28;
                 if result & 0x80 != 0 {
                     expected_flags |= 0x80;
                 }

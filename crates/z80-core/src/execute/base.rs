@@ -311,7 +311,7 @@ pub(crate) fn dispatch_m1_t4(
                 _ => ((accumulator >> 1) | (carry_in << 7), accumulator & 0x01),
             };
             cpu.registers.a = result;
-            cpu.write_flags((cpu.architectural_state.f & 0xEC) | carry_out);
+            cpu.write_flags((cpu.architectural_state.f & 0xC4) | (result & 0x28) | carry_out);
             cpu.registers.pc = next_pc;
             cpu.registers.r = m1.refresh_after_m1;
             cpu.execution = Execution::InstructionBoundary { opcode };
@@ -381,8 +381,9 @@ pub(crate) fn dispatch_m1_t4(
         }
         0x2F => {
             let previous_flags = cpu.architectural_state.f;
-            cpu.registers.a = !cpu.registers.a;
-            cpu.write_flags((previous_flags & 0xED) | 0x12);
+            let result = !cpu.registers.a;
+            cpu.registers.a = result;
+            cpu.write_flags((previous_flags & 0xC5) | (result & 0x28) | 0x12);
             cpu.registers.pc = next_pc;
             cpu.registers.r = m1.refresh_after_m1;
             cpu.execution = Execution::InstructionBoundary { opcode };
@@ -582,8 +583,8 @@ mod tests {
             Ok(true)
         );
         assert_eq!(add.registers.a, 0x80);
-        // F3/F5 are UNKNOWN in this ALU contract and retain their prior value.
-        assert_eq!(add.architectural_state.f, 0xBC);
+        // F3/F5 are copied from the ALU result (0x80).
+        assert_eq!(add.architectural_state.f, 0x94);
         assert_eq!(
             add.execution,
             Execution::InstructionBoundary { opcode: 0x81 }
@@ -1201,7 +1202,10 @@ mod tests {
                     let (a, f) = crate::alu8::decimal_adjust(before_a, before_flags);
                     (a, f)
                 }
-                0x2F => (!before_a, (before_flags & 0xED) | 0x12),
+                0x2F => (
+                    !before_a,
+                    (before_flags & 0xC5) | ((!before_a) & 0x28) | 0x12,
+                ),
                 0x37 => {
                     let xy = (before_a | (0x28 ^ before_flags)) & 0x28;
                     (before_a, (before_flags & 0xC4) | xy | 0x01)
@@ -1351,6 +1355,35 @@ mod tests {
             assert_eq!(cpu.registers.pc, 0x4001);
             assert_eq!(cpu.registers.r, 0x82);
             assert_eq!(cpu.execution, Execution::InstructionBoundary { opcode });
+        }
+    }
+
+    #[test]
+    fn accumulator_rotate_and_cpl_take_f3_f5_from_new_accumulator() {
+        for (opcode, accumulator, initial_flags, expected_a, expected_flags) in [
+            (0x07, 0x14, 0xC4, 0x28, 0xEC),
+            (0x0F, 0x28, 0xC4, 0x14, 0xC4),
+            (0x17, 0x94, 0xC4, 0x28, 0xED),
+            (0x1F, 0x28, 0xC4, 0x14, 0xC4),
+            (0x2F, 0xD7, 0xC4, 0x28, 0xFE),
+        ] {
+            let mut cpu = cpu_with_registers(
+                Z80Registers {
+                    a: accumulator,
+                    ..Z80Registers::default()
+                },
+                initial_flags,
+            );
+            assert_eq!(
+                dispatch_m1_t4(&mut cpu, sampled_base_m1(opcode), opcode, 0x4001, true),
+                Ok(true),
+                "opcode {opcode:#04X}"
+            );
+            assert_eq!(cpu.registers.a, expected_a, "opcode {opcode:#04X}");
+            assert_eq!(
+                cpu.architectural_state.f, expected_flags,
+                "opcode {opcode:#04X}"
+            );
         }
     }
 

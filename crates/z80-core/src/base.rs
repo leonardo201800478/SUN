@@ -468,7 +468,7 @@ mod tests {
             assert_eq!(prepared.result, expected, "{opcode:02X}");
             assert_eq!(
                 prepared.result_flags,
-                expected_flags | (0xC4 & 0xEC),
+                expected_flags | 0xC4 | (((expected >> 8) as u8) & 0x28),
                 "{opcode:02X}"
             );
             assert_eq!(registers, before, "dispatch must not commit early");
