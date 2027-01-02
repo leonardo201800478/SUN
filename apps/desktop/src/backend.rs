@@ -2380,39 +2380,38 @@ fn run_sms_worker_loop_with_sram<S, R>(
         }
 
         if rewind_active && enhancements.rewind_enabled && !enhancements.ra_hardcore {
-            let Some(snap) = rewind_buffer.back() else {
-                rewind_active = false;
-                next_frame_deadline = None;
-                let _ = statuses.send(WorkerStatus::HudNotice(
-                    "Rebobinagem chegou ao início do histórico disponível.".to_owned(),
-                ));
-                continue;
-            };
+            let preview_result = restore_and_consume_latest_rewind_snapshot(
+                &mut rewind_buffer,
+                |snapshot| {
+                    session.restore_snapshot(snapshot).map_err(|error| {
+                        (
+                            true,
+                            format!("falha ao restaurar snapshot: {error:?}"),
+                        )
+                    })?;
 
-            if let Err(error) = session.restore_snapshot(snap) {
-                rewind_active = false;
-                paused = true;
-                next_frame_deadline = None;
-                let _ = statuses.send(WorkerStatus::HudNotice(format!(
-                    "Rebobinagem interrompida: falha ao restaurar snapshot ({error:?}). A sessão foi pausada; use Reset se necessário."
-                )));
-                continue;
-            }
+                    let preview = session.run_speculative_frame_without_audio();
+                    session.restore_snapshot(snapshot).map_err(|error| {
+                        (
+                            true,
+                            format!("falha ao restaurar estado após preview: {error:?}"),
+                        )
+                    })?;
 
-            let preview_result = session.run_speculative_frame_without_audio();
-            if let Err(error) = session.restore_snapshot(snap) {
-                rewind_active = false;
-                paused = true;
-                next_frame_deadline = None;
-                let _ = statuses.send(WorkerStatus::HudNotice(format!(
-                    "Rebobinagem interrompida: falha ao restaurar o estado após o preview ({error:?}). A sessão foi pausada; use Reset se necessário."
-                )));
-                continue;
-            }
+                    let preview_frame = preview
+                        .map_err(|error| (false, format!("falha ao gerar preview: {error:?}")))?
+                        .ok_or_else(|| {
+                            (
+                                false,
+                                "o frame de preview não foi concluído".to_owned(),
+                            )
+                        })?;
+                    Ok(preview_frame)
+                },
+            );
 
             match preview_result {
                 Ok(Some(preview_frame)) => {
-                    rewind_buffer.pop_back();
                     let packet = DesktopFramePacket {
                         frame: preview_frame,
                         audio: session.counters(),
@@ -2448,14 +2447,20 @@ fn run_sms_worker_loop_with_sram<S, R>(
                     rewind_active = false;
                     next_frame_deadline = None;
                     let _ = statuses.send(WorkerStatus::HudNotice(
-                        "Rebobinagem interrompida: o frame de preview não foi concluído.".to_owned(),
+                        "Rebobinagem chegou ao início do histórico disponível.".to_owned(),
                     ));
                 }
-                Err(error) => {
+                Err((restore_failed, error)) => {
                     rewind_active = false;
+                    paused = restore_failed;
                     next_frame_deadline = None;
                     let _ = statuses.send(WorkerStatus::HudNotice(format!(
-                        "Rebobinagem interrompida durante o preview: {error:?}"
+                        "Rebobinagem interrompida: {error}.{}",
+                        if restore_failed {
+                            " A sessão foi pausada; use Reset se necessário."
+                        } else {
+                            ""
+                        }
                     )));
                 }
             }
