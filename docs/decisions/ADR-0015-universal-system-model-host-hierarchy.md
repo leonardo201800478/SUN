@@ -31,7 +31,7 @@ O SUN V2 adota quatro domínios de propriedade, além da camada host:
 - Crates universais não recebem prefixos de console. Nomes como SmsRuntimeFrame, SmsControllerInput, SmsPsgCaptureSample ou SmsWgpuPresenter não podem ser contratos de uso cruzado.
 - Crates de hardware devem usar nomes da identidade do componente quando compartilhado, por exemplo sn76489, e não o primeiro console em que foi integrado.
 - Crates sms-* permanecem válidos quando o comportamento é realmente específico do SMS: Mode 4/VDP SMS, SegaScope, Light Phaser, mappers SMS, YM2413 em perfis SMS e runtime SMS.
-- Não unificar VDPs diferentes por semelhança superficial. TMS9918A do SG-1000 e VDP SMS 315-5124/315-5246 mantêm implementações de hardware distintas; podem compartilhar somente primitives de vídeo sem semântica de dispositivo.
+- Não unificar VDPs diferentes por semelhança superficial. TMS9918A do SG-1000 e VDP SMS 315-5124/315-5246 são identidades de dispositivo distintas. **FACT da auditoria atual:** ambos estão expostos pelo crate sun-sms-vdp e SG-1000 consome SmsVdp/SmsVdpSnapshotV3; a separação física ainda não está refletida na fronteira dos crates. A migração deve separar os dispositivos e compartilhar somente primitives de vídeo sem semântica de dispositivo.
 - Reuso de pixel/frame, input, áudio, telemetria, transporte e ciclo de vida deve ser expresso por contratos universais e adapters finos.
 - Recursos universais devem estar disponíveis a todos os sistemas, mas cada sistema pode declarar capacidades não suportadas por hardware. Disponibilidade universal da função não significa que todo dispositivo tenha a mesma capacidade física.
 
@@ -79,7 +79,7 @@ O SUN V2 adota quatro domínios de propriedade, além da camada host:
 | SmsPsgCaptureSample | Universal audio capture contract, com payloads de fonte tipados | Extrair; não amarrar captura ao SMS |
 | SmsRuntimeFrame | Universal completed-frame contract | Extrair; scanline/pixel base não pode depender de sms-runtime |
 | sun-sms-psg / SmsPsg | Hardware SN76489 compartilhado | Renomear para identidade do chip e migrar todos os sistemas |
-| sun-sms-vdp | Hardware VDP SMS específico | Manter SMS-specific; extrair apenas primitives realmente genéricas |
+| sun-sms-vdp | Fronteira atual mistura VDP SMS e caminho TMS9918A usado por SG | Separar VDP SMS e TMS9918A; extrair primitives neutras |
 | sun-sms-runtime | System Implementation — SMS | Manter exclusivo do SMS |
 | sun-sms-audio-session | Hoje acoplado ao SMS; pipeline de sessão deve ser universal | Separar core genérico do adapter/session SMS |
 | sun-sms-presenter | Host video presentation | Generalizar para contratos de frame universais; não conter semântica SMS |
