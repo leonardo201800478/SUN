@@ -82,11 +82,11 @@ GUI, janela, GPU, áudio físico, input OS, filesystem e integração com o sist
 
 | FACT observado no código | Problema | Destino |
 |---|---|---|
-| sg1000-machine depende de sun-sms-machine, sun-sms-runtime, sun-sms-vdp e sun-sms-psg | SG-1000 depende de implementação SMS para tipos/componentes reutilizados | Extrair contratos e chip comum; manter TMS9918A próprio |
-| gg-machine depende de sun-sms-machine, sun-sms-runtime, sun-sms-vdp e sun-sms-psg | Game Gear depende de runtime SMS | Extrair contratos e chip comum; manter LCD/VDP GG próprio |
+| sg1000-machine depende de sun-sms-machine, sun-sms-vdp e sun-sms-psg; a dependência de sun-sms-runtime foi removida nesta PR | SG-1000 ainda depende de tipos SMS de input/áudio e da fronteira VDP compartilhada | Extrair contratos e separar TMS9918A; manter o núcleo SN76489 com política de modelo explícita |
+| gg-machine depende de sun-sms-machine, sun-sms-vdp e sun-sms-psg; a dependência de sun-sms-runtime foi removida nesta PR | Game Gear ainda depende de tipos SMS de input/áudio e da fronteira VDP compartilhada | Extrair contratos e separar LCD/VDP GG; manter o núcleo SN76489 com roteamento estéreo próprio |
 | SG/GG importam SmsControllerInput | Tipo de input transversal nomeado pelo console inicial | sun-input-contracts |
 | SG/GG importam SmsPsgCaptureSample | Captura de áudio compartilhada com tipo SMS | sun-audio-contracts |
-| SG/GG produzem SmsRuntimeFrame | Frame genérico mora dentro de runtime SMS | sun-video-contracts / sun-frame-pipeline |
+| SG/GG usavam SmsRuntimeFrame; agora produzem CompletedFrame<VdpRgbScanline> de sun-frame-pipeline | O envelope de frame era propriedade do runtime SMS | Extração do envelope concluída; payload/scanline e metadados de VDP ainda exigem separação |
 | sms-presenter trata alturas de SMS e GG | Presenter com nome SMS já conhece Game Gear | Presenter universal baseado em frame contract |
 | sun-sms-psg é consumido por SG/GG | Núcleo SN76489 e política de modelo SMS estão acoplados no mesmo crate | separar núcleo do chip e adapters/políticas por modelo |
 | sun-sms-vdp é consumido por SG/GG; SG instancia SmsVdp/SmsVdpSnapshotV3 apesar de ser documentado como TMS9918A | Fronteira de crate mistura identidades de dispositivo distintas | separar TMS9918A e VDP SMS; extrair pixel/scanline/frame primitives neutras |
@@ -112,15 +112,15 @@ Esses pontos são dívida estrutural real. Não são apenas questões de nomencl
 
 ## 5. Ordem de migração
 
-1. Extrair sun-video-contracts: pixel RGB, scanline/frame concluído, metadados de frame e ownership.
-2. Migrar SmsRuntimeFrame para o contrato neutro, preservando API temporária de re-export.
-3. Extrair sun-input-contracts e remover tipos Sms* dos contratos de entrada consumidos por SG/GG.
-4. Extrair sun-audio-contracts: amostras/capturas temporizadas e interfaces de sink; política sun-audio-policy permanece universal.
-5. Extrair um núcleo sun-sn76489 e manter políticas de variante/SMS em adapters; migrar SMS, SG-1000 e Game Gear com testes de equivalência específicos por modelo.
-6. Generalizar presenter e sessão de áudio, mantendo adapters específicos de cada sistema.
-7. Remover dependências de runtime/machine SMS dos crates SG/GG.
-8. Aplicar verificação automática do grafo de dependências.
-9. Revalidar SMS, SG-1000 e Game Gear. Só então abrir a fase Mega Drive.
+1. **CONCLUÍDO nesta PR:** criar CompletedFrame<TScanline> em sun-frame-pipeline e migrar SmsRuntimeFrame para alias de compatibilidade.
+2. **CONCLUÍDO nesta PR:** SG-1000 e Game Gear passam a usar CompletedFrame diretamente; removida a dependência de sun-sms-runtime dos dois sistemas.
+3. Extrair sun-input-contracts com estado de controles genérico (botões/axes) e adapters para o mapa de portas de cada sistema.
+4. Extrair sun-audio-contracts para capturas temporizadas e interfaces de sink; remover SmsPsgCaptureSample de sun-sms-machine.
+5. Separar o núcleo SN76489 das políticas de variante/SMS e migrar SMS, SG-1000 e Game Gear com testes de equivalência específicos por modelo.
+6. Separar VDP SMS, TMS9918A e VDP Game Gear por identidade de dispositivo; compartilhar apenas primitives de pixel/scanline/frame.
+7. Generalizar presenter e sessão de áudio, mantendo adapters específicos de cada sistema.
+8. Remover dependências restantes de machine/device SMS em SG/GG quando forem apenas contratos transversais.
+9. Revalidar SMS, SG-1000 e Game Gear e fazer passar o gate arquitetural. Só então abrir a fase Mega Drive.
 
 Cada etapa deve ser uma PR pequena e completa, com testes de comportamento, determinismo, snapshots, frame e áudio. Não fazer renomeação em massa antes de estabelecer os contratos substitutos.
 
