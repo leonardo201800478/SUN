@@ -1,0 +1,13 @@
+[package]
+name = "sun-frame-pipeline"
+version = "0.1.0"
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = "warn"
