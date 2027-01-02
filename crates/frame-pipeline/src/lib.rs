@@ -1,4 +1,5 @@
 //! Universal, system-independent frame transport and buffer recycling.
+
 #![forbid(unsafe_code)]
 
 use std::sync::Mutex;
@@ -25,7 +26,10 @@ pub struct CompletedFrame<TScanline> {
 impl<TScanline> CompletedFrame<TScanline> {
     /// Build a completed frame from ordered scanline payloads.
     pub fn from_scanlines(frame_index: u64, scanlines: Box<[TScanline]>) -> Self {
-        Self { frame_index, scanlines }
+        Self {
+            frame_index,
+            scanlines,
+        }
     }
 
     /// Stable system-local frame sequence number.
@@ -64,28 +68,36 @@ struct State<T> {
 }
 
 /// Single-element overwrite-latest transport for any system's completed-frame type.
+///
 /// Frame and wakeup state share one short lock, preventing lost wakeups.
 pub struct LatestFrameSlot<T> {
     state: Mutex<State<T>>,
 }
 
 impl<T> Default for LatestFrameSlot<T> {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl<T> LatestFrameSlot<T> {
     /// Create an empty slot.
     pub fn new() -> Self {
-        Self { state: Mutex::new(State {
-            latest: None,
-            wake_pending: false,
-            counters: LatestFrameCounters::default(),
-        }) }
+        Self {
+            state: Mutex::new(State {
+                latest: None,
+                wake_pending: false,
+                counters: LatestFrameCounters::default(),
+            }),
+        }
     }
 
     /// Publish newest frame; return stale ownership to producer for recycling.
     pub fn publish(&self, frame: T) -> PublishOutcome<T> {
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let replaced = state.latest.replace(frame);
         state.counters.published = state.counters.published.saturating_add(1);
         if replaced.is_some() {
@@ -93,12 +105,18 @@ impl<T> LatestFrameSlot<T> {
         }
         let wake_consumer = !state.wake_pending;
         state.wake_pending = true;
-        PublishOutcome { replaced, wake_consumer }
+        PublishOutcome {
+            replaced,
+            wake_consumer,
+        }
     }
 
     /// Clear wakeup and take latest frame atomically; later publishes request a new wakeup.
     pub fn take_latest(&self) -> Option<T> {
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         state.wake_pending = false;
         let frame = state.latest.take();
         if frame.is_some() {
@@ -109,12 +127,18 @@ impl<T> LatestFrameSlot<T> {
 
     /// Return a consistent counter snapshot.
     pub fn counters(&self) -> LatestFrameCounters {
-        self.state.lock().unwrap_or_else(|e| e.into_inner()).counters
+        self.state
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .counters
     }
 
     /// Check whether a consumer wakeup is outstanding.
     pub fn wakeup_pending(&self) -> bool {
-        self.state.lock().unwrap_or_else(|e| e.into_inner()).wake_pending
+        self.state
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .wake_pending
     }
 }
 
@@ -127,29 +151,45 @@ pub struct BoundedBufferPool<T> {
 impl<T> BoundedBufferPool<T> {
     /// Preallocate storage for at most capacity buffers.
     pub fn with_capacity(capacity: usize) -> Self {
-        Self { buffers: Mutex::new(Vec::with_capacity(capacity)), capacity }
+        Self {
+            buffers: Mutex::new(Vec::with_capacity(capacity)),
+            capacity,
+        }
     }
 
     /// Store buffer or return it intact if full.
     pub fn recycle(&self, buffer: T) -> Result<(), T> {
-        let mut buffers = self.buffers.lock().unwrap_or_else(|e| e.into_inner());
-        if buffers.len() >= self.capacity { return Err(buffer); }
+        let mut buffers = self
+            .buffers
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if buffers.len() >= self.capacity {
+            return Err(buffer);
+        }
         buffers.push(buffer);
         Ok(())
     }
 
     /// Take a reusable buffer.
     pub fn take(&self) -> Option<T> {
-        self.buffers.lock().unwrap_or_else(|e| e.into_inner()).pop()
+        self.buffers
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .pop()
     }
 
     /// Number of pooled buffers.
     pub fn len(&self) -> usize {
-        self.buffers.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.buffers
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .len()
     }
 
     /// Whether the pool is empty.
-    pub fn is_empty(&self) -> bool { self.len() == 0 }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
 }
 
 #[cfg(test)]
@@ -176,13 +216,19 @@ mod tests {
         let first = slot.publish(1);
         assert!(first.wake_consumer);
         assert_eq!(first.replaced, None);
+
         let second = slot.publish(2);
         assert!(!second.wake_consumer);
         assert_eq!(second.replaced, Some(1));
         assert_eq!(slot.take_latest(), Some(2));
-        assert_eq!(slot.counters(), super::LatestFrameCounters {
-            published: 2, consumed: 1, coalesced: 1,
-        });
+        assert_eq!(
+            slot.counters(),
+            super::LatestFrameCounters {
+                published: 2,
+                consumed: 1,
+                coalesced: 1,
+            }
+        );
     }
 
     #[test]
@@ -198,7 +244,9 @@ mod tests {
         let slot = Arc::new(LatestFrameSlot::new());
         let producer_slot = Arc::clone(&slot);
         let producer = thread::spawn(move || {
-            for frame in 0..20_000 { let _ = producer_slot.publish(frame); }
+            for frame in 0..20_000 {
+                let _ = producer_slot.publish(frame);
+            }
         });
         producer.join().expect("producer completes");
         assert!(slot.wakeup_pending());
