@@ -1034,11 +1034,18 @@ fn run_sg1000_worker(
                 }
                 Ok(WorkerCommand::SetFastForwardActive(active)) => {
                     fast_forward_active = active && !enhancements.ra_hardcore;
+                    if fast_forward_active {
+                        rewind_active = false;
+                    }
                     next_frame_deadline = None;
                 }
                 Ok(WorkerCommand::SetRewindActive(active)) => {
-                    rewind_active =
-                        active && enhancements.rewind_enabled && !enhancements.ra_hardcore;
+                    rewind_active = requested_rewind_active(
+                        active,
+                        enhancements.rewind_enabled,
+                        enhancements.ra_hardcore,
+                        &mut fast_forward_active,
+                    );
                     next_frame_deadline = None;
                 }
                 Ok(WorkerCommand::SetEnhancements(cfg)) => {
@@ -1071,8 +1078,26 @@ fn run_sg1000_worker(
 
         let frame_started = Instant::now();
 
-        if rewind_active && let Some(prev_snap) = rewind_buffer.pop_back() {
-            let _ = session.restore_snapshot(&prev_snap);
+        if rewind_active {
+            let Some(prev_snap) = rewind_buffer.back() else {
+                rewind_active = false;
+                next_frame_deadline = None;
+                let _ = statuses.send(WorkerStatus::HudNotice(
+                    "Rebobinagem chegou ao início do histórico disponível.".to_owned(),
+                ));
+                continue;
+            };
+            if let Err(error) = session.restore_snapshot(prev_snap) {
+                rewind_active = false;
+                paused = true;
+                next_frame_deadline = None;
+                let _ = statuses.send(WorkerStatus::RuntimeError(sg_diag(
+                    "Sg1000RewindRestoreError",
+                    format!("Não foi possível restaurar o snapshot de rebobinagem: {error:?}"),
+                )));
+                continue;
+            }
+            rewind_buffer.pop_back();
         } else if enhancements.rewind_enabled && !enhancements.ra_hardcore {
             let max_frames = usize::from(enhancements.rewind_seconds.clamp(3, 5)) * 60;
             if rewind_buffer.len() >= max_frames {
@@ -1517,11 +1542,18 @@ fn run_gg_worker(
                 }
                 Ok(WorkerCommand::SetFastForwardActive(active)) => {
                     fast_forward_active = active && !enhancements.ra_hardcore;
+                    if fast_forward_active {
+                        rewind_active = false;
+                    }
                     next_frame_deadline = None;
                 }
                 Ok(WorkerCommand::SetRewindActive(active)) => {
-                    rewind_active =
-                        active && enhancements.rewind_enabled && !enhancements.ra_hardcore;
+                    rewind_active = requested_rewind_active(
+                        active,
+                        enhancements.rewind_enabled,
+                        enhancements.ra_hardcore,
+                        &mut fast_forward_active,
+                    );
                     next_frame_deadline = None;
                 }
                 Ok(WorkerCommand::SetEnhancements(cfg)) => {
@@ -1554,8 +1586,26 @@ fn run_gg_worker(
 
         let frame_started = Instant::now();
 
-        if rewind_active && let Some(prev_snap) = rewind_buffer.pop_back() {
-            let _ = session.restore_snapshot(&prev_snap);
+        if rewind_active {
+            let Some(prev_snap) = rewind_buffer.back() else {
+                rewind_active = false;
+                next_frame_deadline = None;
+                let _ = statuses.send(WorkerStatus::HudNotice(
+                    "Rebobinagem chegou ao início do histórico disponível.".to_owned(),
+                ));
+                continue;
+            };
+            if let Err(error) = session.restore_snapshot(prev_snap) {
+                rewind_active = false;
+                paused = true;
+                next_frame_deadline = None;
+                let _ = statuses.send(WorkerStatus::RuntimeError(gg_diag(
+                    "GgRewindRestoreError",
+                    format!("Não foi possível restaurar o snapshot de rebobinagem: {error:?}"),
+                )));
+                continue;
+            }
+            rewind_buffer.pop_back();
         } else if enhancements.rewind_enabled && !enhancements.ra_hardcore {
             let max_frames = usize::from(enhancements.rewind_seconds.clamp(3, 5)) * 60;
             if rewind_buffer.len() >= max_frames {
@@ -1869,6 +1919,21 @@ fn run_sms_worker(
             )
         },
     );
+}
+
+/// Keep rewind and fast-forward mutually exclusive and reject rewind when
+/// disabled or prohibited by RetroAchievements Hardcore.
+fn requested_rewind_active(
+    requested: bool,
+    enabled: bool,
+    ra_hardcore: bool,
+    fast_forward_active: &mut bool,
+) -> bool {
+    let active = requested && enabled && !ra_hardcore;
+    if active {
+        *fast_forward_active = false;
+    }
+    active
 }
 
 fn next_deadline_miss_count(
@@ -2238,8 +2303,11 @@ fn run_sms_worker_loop_with_sram<S, R>(
                     ));
                 } else {
                     fast_forward_active = active;
-                    next_frame_deadline = None;
+                    if fast_forward_active {
+                        rewind_active = false;
+                    }
                 }
+                next_frame_deadline = None;
                 continue;
             }
             Ok(WorkerCommand::SetRewindActive(active)) => {
@@ -2255,6 +2323,9 @@ fn run_sms_worker_loop_with_sram<S, R>(
                     ));
                 } else {
                     rewind_active = active;
+                    if rewind_active {
+                        fast_forward_active = false;
+                    }
                     next_frame_deadline = None;
                 }
                 continue;
@@ -2288,48 +2359,87 @@ fn run_sms_worker_loop_with_sram<S, R>(
         }
 
         if rewind_active && enhancements.rewind_enabled && !enhancements.ra_hardcore {
-            if let Some(snap) = rewind_buffer.pop_back() {
-                if session.restore_snapshot(&snap).is_ok() {
-                    if let Ok(Some(preview_frame)) = session.run_speculative_frame_without_audio() {
-                        let _ = session.restore_snapshot(&snap);
-                        let packet = DesktopFramePacket {
-                            frame: preview_frame,
-                            audio: session.counters(),
-                            sink: session.sink_stats(),
-                            emulation_time: Duration::ZERO,
-                            profile: session.profile_snapshot(),
-                            machine_performance: session.machine_performance_counters(),
-                            runtime_performance: session.runtime_performance_counters(),
-                            chronos_ticks: session.current_time().ticks(),
-                            pending_psg_samples: 0,
-                            pending_bus_transaction: session.has_pending_bus_transaction(),
-                            backend_frame_time_ns: None,
-                            integrated_frame_time_ns: None,
-                            produced_frames,
-                            mode4_frames,
-                            unconfigured_frames,
-                            last_unconfigured_lines: 0,
-                            last_mode4_lines: 192,
-                            last_total_lines: 262,
-                            dropped_frames,
-                            deadline_misses,
-                            sega_scope_active: session.is_sega_scope_active(),
-                            sega_scope_eye: session.sega_scope_eye(),
-                            light_phaser_detected: session.light_phaser_h_counter_reads() > 0,
-                        };
-                        if frames.try_send(packet).is_ok()
-                            && let Some(wake) = frame_wakeup.as_ref()
-                        {
-                            wake();
-                        }
-                    }
-                    thread::sleep(Duration::from_millis(45));
-                    continue;
-                }
-            } else {
+            let Some(snap) = rewind_buffer.back() else {
                 rewind_active = false;
                 next_frame_deadline = None;
+                let _ = statuses.send(WorkerStatus::HudNotice(
+                    "Rebobinagem chegou ao início do histórico disponível.".to_owned(),
+                ));
+                continue;
+            };
+
+            if let Err(error) = session.restore_snapshot(snap) {
+                rewind_active = false;
+                paused = true;
+                next_frame_deadline = None;
+                let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                    "Rebobinagem interrompida: falha ao restaurar snapshot ({error:?}). A sessão foi pausada; use Reset se necessário."
+                )));
+                continue;
             }
+
+            let preview_result = session.run_speculative_frame_without_audio();
+            if let Err(error) = session.restore_snapshot(snap) {
+                rewind_active = false;
+                paused = true;
+                next_frame_deadline = None;
+                let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                    "Rebobinagem interrompida: falha ao restaurar o estado após o preview ({error:?}). A sessão foi pausada; use Reset se necessário."
+                )));
+                continue;
+            }
+
+            match preview_result {
+                Ok(Some(preview_frame)) => {
+                    rewind_buffer.pop_back();
+                    let packet = DesktopFramePacket {
+                        frame: preview_frame,
+                        audio: session.counters(),
+                        sink: session.sink_stats(),
+                        emulation_time: Duration::ZERO,
+                        profile: session.profile_snapshot(),
+                        machine_performance: session.machine_performance_counters(),
+                        runtime_performance: session.runtime_performance_counters(),
+                        chronos_ticks: session.current_time().ticks(),
+                        pending_psg_samples: 0,
+                        pending_bus_transaction: session.has_pending_bus_transaction(),
+                        backend_frame_time_ns: None,
+                        integrated_frame_time_ns: None,
+                        produced_frames,
+                        mode4_frames,
+                        unconfigured_frames,
+                        last_unconfigured_lines: 0,
+                        last_mode4_lines: 192,
+                        last_total_lines: 262,
+                        dropped_frames,
+                        deadline_misses,
+                        sega_scope_active: session.is_sega_scope_active(),
+                        sega_scope_eye: session.sega_scope_eye(),
+                        light_phaser_detected: session.light_phaser_h_counter_reads() > 0,
+                    };
+                    if frames.try_send(packet).is_ok()
+                        && let Some(wake) = frame_wakeup.as_ref()
+                    {
+                        wake();
+                    }
+                }
+                Ok(None) => {
+                    rewind_active = false;
+                    next_frame_deadline = None;
+                    let _ = statuses.send(WorkerStatus::HudNotice(
+                        "Rebobinagem interrompida: o frame de preview não foi concluído.".to_owned(),
+                    ));
+                }
+                Err(error) => {
+                    rewind_active = false;
+                    next_frame_deadline = None;
+                    let _ = statuses.send(WorkerStatus::HudNotice(format!(
+                        "Rebobinagem interrompida durante o preview: {error:?}"
+                    )));
+                }
+            }
+            thread::sleep(Duration::from_millis(45));
+            continue;
         }
 
         let frame_start_chronos_ticks = session.current_time().ticks();
@@ -2749,6 +2859,21 @@ fn reset_session(
 #[cfg(test)]
 mod tests {
     use super::{BackendCapabilities, NEXT_SESSION_OWNER, next_deadline_miss_count};
+
+    #[test]
+    fn rewind_activation_is_mutually_exclusive_with_fast_forward() {
+        let mut fast_forward_active = true;
+        assert!(super::requested_rewind_active(true, true, false, &mut fast_forward_active));
+        assert!(!fast_forward_active);
+
+        let mut fast_forward_active = true;
+        assert!(!super::requested_rewind_active(true, false, false, &mut fast_forward_active));
+        assert!(fast_forward_active);
+
+        let mut fast_forward_active = true;
+        assert!(!super::requested_rewind_active(true, true, true, &mut fast_forward_active));
+        assert!(fast_forward_active);
+    }
 
     #[test]
     fn deadline_miss_counter_uses_strict_backend_frame_budget_and_is_cumulative() {
