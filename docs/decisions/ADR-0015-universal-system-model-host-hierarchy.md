@@ -29,7 +29,7 @@ O SUN V2 adota quatro domínios de propriedade, além da camada host:
 - Um crate de sistema não importa o runtime, a máquina ou o modelo de outro sistema.
 - Um componente de hardware compartilhado não depende de um sistema. A composição do componente com o mapa e a temporização da máquina pertence ao crate do sistema.
 - Crates universais não recebem prefixos de console. Nomes como SmsRuntimeFrame, SmsControllerInput, SmsPsgCaptureSample ou SmsWgpuPresenter não podem ser contratos de uso cruzado.
-- Crates de hardware devem usar nomes da identidade do componente quando compartilhado, por exemplo sn76489, e não o primeiro console em que foi integrado.
+- Crates de hardware devem usar nomes da identidade do componente quando compartilhado, por exemplo sn76489, e não o primeiro console em que foi integrado. A extração deve separar o núcleo de registradores/contadores SN76489 das políticas de compatibilidade específicas do SMS; não é permitido renomear o crate atual e presumir que todos os modelos têm comportamento idêntico.
 - Crates sms-* permanecem válidos quando o comportamento é realmente específico do SMS: Mode 4/VDP SMS, SegaScope, Light Phaser, mappers SMS, YM2413 em perfis SMS e runtime SMS.
 - Não unificar VDPs diferentes por semelhança superficial. TMS9918A do SG-1000 e VDP SMS 315-5124/315-5246 são identidades de dispositivo distintas. **FACT da auditoria atual:** ambos estão expostos pelo crate sun-sms-vdp e SG-1000 consome SmsVdp/SmsVdpSnapshotV3; a separação física ainda não está refletida na fronteira dos crates. A migração deve separar os dispositivos e compartilhar somente primitives de vídeo sem semântica de dispositivo.
 - Reuso de pixel/frame, input, áudio, telemetria, transporte e ciclo de vida deve ser expresso por contratos universais e adapters finos.
@@ -78,7 +78,7 @@ O SUN V2 adota quatro domínios de propriedade, além da camada host:
 | SmsControllerInput | Universal input contract | Extrair e migrar consumidores |
 | SmsPsgCaptureSample | Universal audio capture contract, com payloads de fonte tipados | Extrair; não amarrar captura ao SMS |
 | SmsRuntimeFrame | Universal completed-frame contract | Extrair; scanline/pixel base não pode depender de sms-runtime |
-| sun-sms-psg / SmsPsg | Hardware SN76489 compartilhado | Renomear para identidade do chip e migrar todos os sistemas |
+| sun-sms-psg / SmsPsg | Implementação SN76489 com políticas/observações SMS | Separar core do chip de políticas de modelo; adapters por sistema |
 | sun-sms-vdp | Fronteira atual mistura VDP SMS e caminho TMS9918A usado por SG | Separar VDP SMS e TMS9918A; extrair primitives neutras |
 | sun-sms-runtime | System Implementation — SMS | Manter exclusivo do SMS |
 | sun-sms-audio-session | Hoje acoplado ao SMS; pipeline de sessão deve ser universal | Separar core genérico do adapter/session SMS |
@@ -93,7 +93,7 @@ Esta tabela é um mapa de destino, não autorização para renomear componentes 
 A migração é incremental, por contratos, preservando comportamento e snapshots existentes:
 
 1. **Universal contracts:** introduzir contratos neutros para frame/scanline/pixel, input, captura de áudio e ciclo de vida; atualizar dependências sem alterar comportamento de hardware.
-2. **Shared hardware:** extrair SN76489 do namespace SMS e migrar SMS, SG-1000 e Game Gear para o mesmo componente, mantendo adapters e snapshots versionados.
+2. **Shared hardware:** separar o núcleo SN76489 das políticas de compatibilidade SMS e migrar cada sistema para o núcleo compartilhado com seu perfil explícito, mantendo adapters e snapshots versionados.
 3. **Universal session/presentation services:** separar transporte de frame, pool de buffers, rewind/fast-forward/run-ahead, telemetria e presenter de runtime específico.
 4. **System dependency cleanup:** remover dependências de runtime/machine SMS dos crates SG-1000 e Game Gear, exceto dependências justificadas por um componente físico compartilhado e renomeado.
 5. **Architecture enforcement:** adicionar verificação automatizada de dependências proibidas e garantir que novos sistemas usem somente Universal Core, hardware compartilhado e seus próprios componentes.
