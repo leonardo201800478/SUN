@@ -46,9 +46,9 @@ O Universal Core não conhece portas SMS, registradores VDP, mapas de memória, 
 São implementações de chips/dispositivos reais que podem aparecer em mais de um sistema. Exemplos confirmados no estado atual:
 
 - Z80, compartilhado por SMS, SG-1000 e Game Gear;
-- SN76489, compartilhado por sistemas compatíveis.
+- SN76489, componente de hardware presente em sistemas compatíveis; as políticas de clock/ruído e compatibilidade podem variar por modelo/perfil e não devem ser presumidas idênticas.
 
-A identidade do chip, seus registradores, clocks e comportamento ficam no crate do componente. O sistema consumidor conecta o chip ao seu próprio bus, mapa de I/O e CHRONOS.
+A identidade do chip e os mecanismos comuns de registradores/contadores ficam no crate do componente. Políticas de variante, clock/ruído e compatibilidade ficam explícitas nos modelos/adapters de sistema. O sistema consumidor conecta o chip ao seu próprio bus, mapa de I/O e CHRONOS.
 
 A semelhança de interface não autoriza compartilhar hardware. O VDP TMS9918A do SG-1000 e o VDP SMS 315-5124/315-5246 não são o mesmo dispositivo. **FACT da auditoria:** hoje ambos passam pelo crate sun-sms-vdp e SG-1000 usa SmsVdp; separar a implementação por identidade de dispositivo é parte da migração, não algo já concluído.
 
@@ -57,8 +57,8 @@ A semelhança de interface não autoriza compartilhar hardware. O VDP TMS9918A d
 Cada família possui sua própria composição de hardware:
 
 - **SMS:** Z80, VDP SMS, SN76489, memória/mappers SMS, I/O, periféricos SMS, YM2413 quando admitido pelo perfil.
-- **SG-1000:** Z80, TMS9918A, SN76489, memória/mappers e I/O SG-1000.
-- **Game Gear:** Z80, LCD/VDP Game Gear, SN76489 com estéreo, CRAM, I/O, memória/cartucho e BIOS opcional.
+- **SG-1000:** Z80, TMS9918A, SN76489 com política de modelo explícita, memória/mappers e I/O SG-1000.
+- **Game Gear:** Z80, LCD/VDP Game Gear, SN76489 com roteamento estéreo próprio, CRAM, I/O, memória/cartucho e BIOS opcional.
 - **Mega Drive:** será composto posteriormente com seus próprios processadores, barramentos, VDP, áudio, memória, I/O e modelos. Não deve importar runtime SMS.
 
 Runtime, sessão e snapshot de cada sistema são específicos quando contêm estado ou semântica própria de hardware. Eles implementam os contratos universais.
@@ -88,7 +88,7 @@ GUI, janela, GPU, áudio físico, input OS, filesystem e integração com o sist
 | SG/GG importam SmsPsgCaptureSample | Captura de áudio compartilhada com tipo SMS | sun-audio-contracts |
 | SG/GG produzem SmsRuntimeFrame | Frame genérico mora dentro de runtime SMS | sun-video-contracts / sun-frame-pipeline |
 | sms-presenter trata alturas de SMS e GG | Presenter com nome SMS já conhece Game Gear | Presenter universal baseado em frame contract |
-| sun-sms-psg é consumido por SG/GG | Nome de console para chip SN76489 compartilhado | sun-sn76489 |
+| sun-sms-psg é consumido por SG/GG | Núcleo SN76489 e política de modelo SMS estão acoplados no mesmo crate | separar núcleo do chip e adapters/políticas por modelo |
 | sun-sms-vdp é consumido por SG/GG; SG instancia SmsVdp/SmsVdpSnapshotV3 apesar de ser documentado como TMS9918A | Fronteira de crate mistura identidades de dispositivo distintas | separar TMS9918A e VDP SMS; extrair pixel/scanline/frame primitives neutras |
 
 Esses pontos são dívida estrutural real. Não são apenas questões de nomenclatura.
@@ -116,7 +116,7 @@ Esses pontos são dívida estrutural real. Não são apenas questões de nomencl
 2. Migrar SmsRuntimeFrame para o contrato neutro, preservando API temporária de re-export.
 3. Extrair sun-input-contracts e remover tipos Sms* dos contratos de entrada consumidos por SG/GG.
 4. Extrair sun-audio-contracts: amostras/capturas temporizadas e interfaces de sink; política sun-audio-policy permanece universal.
-5. Renomear/mover SN76489 para sun-sn76489; migrar SMS, SG-1000 e Game Gear sem alterar a semântica do chip.
+5. Extrair um núcleo sun-sn76489 e manter políticas de variante/SMS em adapters; migrar SMS, SG-1000 e Game Gear com testes de equivalência específicos por modelo.
 6. Generalizar presenter e sessão de áudio, mantendo adapters específicos de cada sistema.
 7. Remover dependências de runtime/machine SMS dos crates SG/GG.
 8. Aplicar verificação automática do grafo de dependências.
