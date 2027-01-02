@@ -1151,6 +1151,21 @@ where
         self.runtime.performance_counters()
     }
 
+    /// Return a completed video frame's scanline allocation to the runtime.
+    ///
+    /// Recycling is accepted only after the audio session has released its
+    /// pending completed frame. This operation is host-side storage ownership
+    /// transfer and does not advance CHRONOS or touch PSG/DSP state.
+    pub fn recycle_completed_frame(
+        &mut self,
+        frame: SmsRuntimeFrame,
+    ) -> Result<(), SmsRuntimeFrame> {
+        if self.pending_frame.is_some() {
+            return Err(frame);
+        }
+        self.runtime.recycle_completed_frame(frame)
+    }
+
     pub const fn runtime(&self) -> &SmsRuntime {
         &self.runtime
     }
@@ -1472,6 +1487,44 @@ mod tests {
         assert_eq!(disabled_machine.psg_input_clocks_advanced, 0);
         assert_eq!(disabled.counters, SmsAudioCounters::default());
         assert!(disabled.sink.samples.is_empty());
+    }
+
+    #[test]
+    fn completed_frame_recycling_through_audio_session_reuses_scanline_allocation() {
+        let mut session = make_frame_session(994, MachineTime::ZERO, 0);
+        let first = match session
+            .run_software_modeled_frame_with_software_wait_latched_scroll()
+            .unwrap()
+        {
+            SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => frame,
+            _ => panic!("first frame did not complete"),
+        };
+        let first = match first {
+            SmsRuntimeCompletedFrame::Mode4(frame) => frame,
+            SmsRuntimeCompletedFrame::Unconfigured { .. } => {
+                panic!("synthetic test frame must be Mode 4")
+            }
+        };
+        let allocation = first.scanlines().as_ptr();
+
+        session
+            .recycle_completed_frame(first)
+            .expect("completed frame allocation should return to the idle assembler");
+
+        let second = match session
+            .run_software_modeled_frame_with_software_wait_latched_scroll()
+            .unwrap()
+        {
+            SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => frame,
+            _ => panic!("second frame did not complete"),
+        };
+        let second = match second {
+            SmsRuntimeCompletedFrame::Mode4(frame) => frame,
+            SmsRuntimeCompletedFrame::Unconfigured { .. } => {
+                panic!("synthetic test frame must be Mode 4")
+            }
+        };
+        assert_eq!(second.scanlines().as_ptr(), allocation);
     }
 
     fn make_frame_session(

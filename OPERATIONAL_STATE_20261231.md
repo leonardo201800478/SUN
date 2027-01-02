@@ -136,3 +136,16 @@ Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, 
 - `docs/PROJECT_DOCUMENTATION_INDEX.md`: hierarquia documental.
 - ADRs, contratos de subsistema e matriz de compatibilidade: fontes técnicas específicas.
 - `OPERATIONAL_STATE_20261230.md` e anteriores: histórico, não estado atual.
+
+
+## Atualização arquitetural — 02/01/2027 (ADR-0015)
+
+**FACT — auditoria e primeira migração na PR #2271:** SG-1000 e Game Gear ainda dependem de crates SMS para contratos/componentes reutilizados. Os dois sistemas ainda importam SmsControllerInput e SmsPsgCaptureSample; sun-sms-vdp continua sendo uma fronteira de dispositivo compartilhada e SG instancia SmsVdp apesar da identidade TMS9918A documentada. O presenter sun-sms-presenter contém caminhos de dimensões Game Gear.
+
+**FACT — extração concluída nesta PR:** sun-frame-pipeline agora define CompletedFrame<TScanline>, um envelope universal de frame com identidade e ownership do payload. SmsRuntimeFrame foi preservado como alias de compatibilidade no SMS runtime. SG-1000 e Game Gear usam CompletedFrame diretamente e removeram a dependência Cargo de sun-sms-runtime.
+
+**DECISION:** a hierarquia Universal Core → Reusable Hardware Components → System Implementations → System Models/Profiles → Host/Presentation está definida no ADR-0015. A migração é obrigatória antes do Mega Drive.
+
+**Migração pendente:** contratos neutros de input e captura de áudio; separar núcleo SN76489 de políticas de modelo; separar VDP SMS/TMS9918A/Game Gear; generalizar presenter e sessão de áudio; remover dependências restantes de tipos SMS em SG/GG; enforcement automático do grafo.
+
+**Limite:** a extração de envelope de frame e remoção de dependência de sms-runtime em SG/GG estão concluídas nesta PR; o payload ainda usa VdpRgbScanline e os contratos de input/áudio continuam acoplados ao sms-machine. A infraestrutura de frame universal não significa migração universal completa.

@@ -1,6 +1,6 @@
 # Índice e governança da documentação SUN V2
 
-**Atualizado em:** 31/12/2026
+**Atualizado em:** 02/01/2027
 **Baseline corrente:** `8e50c392ed78e49b7ceae006bdf6014259a6f0aa` (main após PR #2263; versão do desktop `0.4.0`).
 **Workspace ativo:** raiz do repositório
 **Legado:** `legacy/v1/` — somente histórico/referência; não é documentação normativa da V2.
@@ -29,12 +29,14 @@ Este índice não revoga contratos técnicos. Um resumo operacional não pode al
 | `ROADMAP.md` | Prioridades, sequência e critérios de conclusão | Atualizar após mudança real de prioridade ou gate |
 | `OPERATIONAL_STATE_20261231.md` | Snapshot operacional corrente | Criar novo snapshot datado quando o estado confirmado mudar materialmente |
 | `AGENTS.md` | Regras locais para agentes e automação | Manter curto e consistente com as fontes acima |
+| `docs/decisions/ADR-0015-universal-system-model-host-hierarchy.md` | Hierarquia universal, componentes compartilhados, sistemas, modelos e gate pré-Mega Drive | Decisão arquitetural; acompanhar extrações e critérios de aceite |
+| `docs/architecture/SYSTEM_HIERARCHY.md` | Mapa de propriedade, contaminações identificadas e sequência de migração | Atualizar a cada extração estrutural concluída |
 | `CONTRIBUTING.md` | Política de contribuição/licenciamento | Não misturar política legal com instruções técnicas |
 
 ## 3. Documentação técnica por domínio
 
 - `docs/desktop/`: configuração e integração host-side da GUI desktop, incluindo diretórios gerenciados.
-- `docs/architecture/`: arquitetura, identidade física, perfis de software, decisões de preservação e limites de hardware. Os documentos SMS regionais e coreanos descrevem perfis e mappers; a matriz de compatibilidade registra evidências por jogo. A auditoria `SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md` permanece evidência histórica e só deve ser tratada como gap atual após revalidação no código corrente.
+- `docs/architecture/`: arquitetura, identidade física, perfis de software, decisões de preservação e limites de hardware. `SYSTEM_HIERARCHY.md` é o mapa de destino da separação Universal Core / Hardware Components / System Implementations / Models and Profiles / Host. Os documentos SMS regionais e coreanos descrevem perfis e mappers; a matriz de compatibilidade registra evidências por jogo. A auditoria `SMS_SOFTWARE_PROFILE_CONTEXT_AND_CLOCK_AUDIT_20261230.md` permanece evidência histórica e só deve ser tratada como gap atual após revalidação no código corrente.
 - `docs/adr/` e `docs/decisions/`: decisões aceitas e contratos globais.
 - `docs/temporal-core/`: CHRONOS, gates R0–R5, auditorias e evidências temporais.
 - `docs/z80/`: contrato Z80/CHRONOS, matrizes e acompanhamento de cobertura.
@@ -83,4 +85,4 @@ Antes de concluir uma PR documental:
 
 ## 7. Estado da documentação
 
-O checkpoint `OPERATIONAL_STATE_20261231.md` é a referência operacional corrente da versão 0.4.0 (baseline `8e50c392ed78e49b7ceae006bdf6014259a6f0aa`). Os checkpoints anteriores e planos de sprint preservam contexto histórico; não devem ser usados isoladamente para inferir o estado atual da main.
+O checkpoint `OPERATIONAL_STATE_20261231.md` descreve a baseline `8e50c392ed78e49b7ceae006bdf6014259a6f0aa`. A PR #2271 propõe ADR-0015 e iniciou a extração do contrato universal de frame; enquanto não for integrada, a hierarquia nova é estado de migração em branch, não arquitetura já presente na main. Os checkpoints anteriores e planos de sprint preservam contexto histórico; não devem ser usados isoladamente para inferir o estado atual da main.

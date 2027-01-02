@@ -214,7 +214,7 @@ impl SmsRuntime {
                 || assembler.unconfigured_lines != 0
                 || !assembler.scanlines.is_empty()
                 || assembler.scanlines.capacity() != 0
-                || assembler.next_frame_index != frame.frame_index.checked_add(1)
+                || assembler.next_frame_index != frame.frame_index().checked_add(1)
             {
                 return Err(SmsRuntimeSnapshotError::PendingFrameMismatch);
             }
@@ -472,7 +472,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(actual, expected);
-        assert_eq!(actual.scanlines.len(), VDP_MODE4_STATIC_FRAME_LINES);
+        assert_eq!(actual.scanlines().len(), VDP_MODE4_STATIC_FRAME_LINES);
     }
 
     #[test]

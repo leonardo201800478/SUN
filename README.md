@@ -87,19 +87,24 @@ Recursos integrados não significam que toda combinação de jogo, firmware, map
 
 ## Arquitetura
 
-| Camada | Tecnologia / responsabilidade |
+A hierarquia do SUN é independente da ordem em que os consoles foram integrados. SMS, SG-1000, Game Gear e Mega Drive são implementações de sistemas; nenhum deles é a fundação dos demais. A arquitetura normativa e o mapa de migração estão em [ADR-0015](docs/decisions/ADR-0015-universal-system-model-host-hierarchy.md) e [SYSTEM_HIERARCHY.md](docs/architecture/SYSTEM_HIERARCHY.md).
+
+| Domínio | Responsabilidade |
 |---|---|
-| Backend | Rust, workspace modular |
-| CPU | Z80 compartilhado |
-| Tempo virtual | CHRONOS — autoridade temporal única |
-| SMS | Máquina, memória/mappers, VDP, PSG e runtime |
-| SG-1000 | Máquina dedicada, TMS9918A e PSG |
-| Game Gear | Máquina dedicada, LCD 160×144, CRAM 12-bit e PSG estéreo |
-| Áudio | PSG SN76489, YM2413 por perfil, DSP e saída host |
-| Interface | Slint 1.19.1 |
-| Renderização host | WGPU e backends gráficos disponíveis |
-| Entrada | Teclado, gamepads SDL3 e periféricos específicos por máquina |
-| Conquistas | Integração RetroAchievements |
+| SUN Universal Core | CHRONOS, contratos de barramento, lifecycle, input abstrato, áudio, vídeo/frame, transporte, snapshots/replay, rewind/fast-forward/run-ahead, observabilidade e telemetria |
+| Hardware reutilizável | Chips identificados por dispositivo, como Z80 e SN76489; sem dependência de console |
+| Sistemas | Composição própria de CPU, memória, mappers, VDP, áudio, I/O, periféricos e runtime |
+| Modelos e perfis | Identidade física/revisão, região/configuração e compatibilidade de software mantidas separadas |
+| Host / Presentation | GUI, SO, GPU, endpoints de áudio e dispositivos físicos; sem autoridade temporal |
+
+| Sistema | Implementação de hardware |
+|---|---|
+| SMS | VDP SMS, mappers, I/O e periféricos SMS; YM2413 apenas nos perfis admitidos |
+| SG-1000 | TMS9918A, memória/mappers e I/O SG-1000 |
+| Game Gear | LCD/VDP Game Gear, CRAM, I/O e memória/cartucho próprios |
+| Mega Drive | Implementação independente futura, consumindo os contratos universais |
+
+Componentes com identidade física diferente não são fundidos por conveniência: o VDP SMS e o TMS9918A são dispositivos distintos. Tipos genéricos de frame, input e captura de áudio não podem permanecer nomeados ou alojados no runtime SMS apenas porque o SMS foi o primeiro sistema.
 
 ### Princípios técnicos
 

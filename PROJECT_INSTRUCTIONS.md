@@ -1,3 +1,16 @@
+## Regra arquitetural normativa — ADR-0015 (02/01/2027)
+
+A hierarquia do SUN é: (1) Universal Core, (2) componentes de hardware reutilizáveis por identidade de chip, (3) implementações de sistemas, (4) modelos/revisões/perfis e (5) Host/Presentation. O SMS não é camada-base dos outros sistemas.
+
+- Universal Core não depende de crates de console.
+- SG-1000, Game Gear e futuros sistemas não podem depender de runtime/machine SMS.
+- Contratos universais de frame, input, áudio, lifecycle, snapshots, replay, transporte, buffer recycling, rewind, fast-forward e run-ahead não podem usar tipos com prefixo SMS.
+- Componentes de hardware compartilhados são nomeados pela identidade do chip (ex.: SN76489), não pelo primeiro console integrado.
+- VDP SMS e TMS9918A permanecem dispositivos distintos.
+- Modelos/revisões físicas, região/configuração e perfis de compatibilidade de software são identidades separadas.
+- O início do Mega Drive fica bloqueado até os critérios de aceite do ADR-0015 estarem PASS.
+- Consulte [ADR-0015](docs/decisions/ADR-0015-universal-system-model-host-hierarchy.md) e [SYSTEM_HIERARCHY.md](docs/architecture/SYSTEM_HIERARCHY.md).
+
 ## Estado documental vigente — 31/12/2026
 
 **Fonte operacional canônica:** [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).

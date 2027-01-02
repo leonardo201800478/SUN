@@ -12,6 +12,7 @@ members = [
     "crates/z80-chronos-bridge",
     "crates/observability",
     "crates/performance",
+    "crates/frame-pipeline",
     "crates/sms-firmware",
     "crates/sms-memory",
     "crates/sms-vdp",
