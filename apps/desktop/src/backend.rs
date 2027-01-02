@@ -2380,35 +2380,24 @@ fn run_sms_worker_loop_with_sram<S, R>(
         }
 
         if rewind_active && enhancements.rewind_enabled && !enhancements.ra_hardcore {
-            let preview_result = restore_and_consume_latest_rewind_snapshot(
-                &mut rewind_buffer,
-                |snapshot| {
+            let preview_result =
+                restore_and_consume_latest_rewind_snapshot(&mut rewind_buffer, |snapshot| {
                     session.restore_snapshot(snapshot).map_err(|error| {
-                        (
-                            true,
-                            format!("falha ao restaurar snapshot: {error:?}"),
-                        )
+                        (true, format!("falha ao restaurar snapshot: {error:?}"))
                     })?;
 
                     let preview = session.run_speculative_frame_without_audio();
                     session.restore_snapshot(snapshot).map_err(|error| {
-                        (
-                            true,
-                            format!("falha ao restaurar estado após preview: {error:?}"),
-                        )
+                        (true, format!("falha ao restaurar estado após preview: {error:?}"))
                     })?;
 
                     let preview_frame = preview
                         .map_err(|error| (false, format!("falha ao gerar preview: {error:?}")))?
                         .ok_or_else(|| {
-                            (
-                                false,
-                                "o frame de preview não foi concluído".to_owned(),
-                            )
+                            (false, "o frame de preview não foi concluído".to_owned())
                         })?;
                     Ok(preview_frame)
-                },
-            );
+                });
 
             match preview_result {
                 Ok(Some(preview_frame)) => {
@@ -2889,21 +2878,18 @@ mod tests {
     #[test]
     fn rewind_snapshot_is_consumed_only_after_successful_restore() {
         let mut history = std::collections::VecDeque::from([10_u8, 20_u8]);
-        let failed = super::restore_and_consume_latest_rewind_snapshot(
-            &mut history,
-            |_| Err("restore failed"),
-        );
+        let failed = super::restore_and_consume_latest_rewind_snapshot(&mut history, |_| {
+            Err("restore failed")
+        });
         assert_eq!(failed, Err("restore failed"));
         assert_eq!(history.len(), 2);
         assert_eq!(history.back(), Some(&20));
 
-        let restored = super::restore_and_consume_latest_rewind_snapshot(
-            &mut history,
-            |snapshot| {
+        let restored =
+            super::restore_and_consume_latest_rewind_snapshot(&mut history, |snapshot| {
                 assert_eq!(*snapshot, 20);
                 Ok::<(), &'static str>(())
-            },
-        );
+            });
         assert_eq!(restored, Ok(true));
         assert_eq!(history.len(), 1);
         assert_eq!(history.back(), Some(&10));
@@ -2918,15 +2904,30 @@ mod tests {
     #[test]
     fn rewind_activation_is_mutually_exclusive_with_fast_forward() {
         let mut fast_forward_active = true;
-        assert!(super::requested_rewind_active(true, true, false, &mut fast_forward_active));
+        assert!(super::requested_rewind_active(
+            true,
+            true,
+            false,
+            &mut fast_forward_active
+        ));
         assert!(!fast_forward_active);
 
         let mut fast_forward_active = true;
-        assert!(!super::requested_rewind_active(true, false, false, &mut fast_forward_active));
+        assert!(!super::requested_rewind_active(
+            true,
+            false,
+            false,
+            &mut fast_forward_active
+        ));
         assert!(fast_forward_active);
 
         let mut fast_forward_active = true;
-        assert!(!super::requested_rewind_active(true, true, true, &mut fast_forward_active));
+        assert!(!super::requested_rewind_active(
+            true,
+            true,
+            true,
+            &mut fast_forward_active
+        ));
         assert!(fast_forward_active);
     }
 
