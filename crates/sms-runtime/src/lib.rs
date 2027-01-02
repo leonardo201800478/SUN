@@ -2212,6 +2212,27 @@ impl SmsRuntime {
         Ok(())
     }
 
+    /// Return a completed frame's scanline allocation to the active assembler.
+    ///
+    /// The frame must have been returned by this runtime and the assembler must
+    /// be between completed frames. Rejected frames are returned unchanged so
+    /// callers retain ownership and may drop or pool them explicitly.
+    ///
+    /// This is a host-side ownership transfer only: it does not advance CHRONOS,
+    /// alter raster position, or modify emulated machine state.
+    pub fn recycle_completed_frame(
+        &mut self,
+        frame: SmsRuntimeFrame,
+    ) -> Result<(), SmsRuntimeFrame> {
+        if self.pending_completed_frame.is_some() {
+            return Err(frame);
+        }
+        let Some(assembler) = self.frame_assembler.as_mut() else {
+            return Err(frame);
+        };
+        assembler.recycle_frame(frame)
+    }
+
     /// Run one complete software-modeled raster frame under CHRONOS.
     ///
     /// Active lines 0..191 are rendered and assembled; the remaining NTSC/PAL
