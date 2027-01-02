@@ -1095,8 +1095,8 @@ fn run_sg1000_worker(
                     rewind_active = false;
                     paused = true;
                     next_frame_deadline = None;
-                    let _ = statuses.send(WorkerStatus::RuntimeError(gg_diag(
-                        "GgRewindRestoreError",
+                    let _ = statuses.send(WorkerStatus::RuntimeError(sg_diag(
+                        "Sg1000RewindRestoreError",
                         format!("Não foi possível restaurar o snapshot de rebobinagem: {error:?}"),
                     )));
                     continue;
