@@ -82,6 +82,8 @@ O SUN V2 adota quatro domínios de propriedade, além da camada host:
 | sun-sms-vdp | Fronteira atual mistura VDP SMS e caminho TMS9918A usado por SG | Separar VDP SMS e TMS9918A; extrair primitives neutras |
 | sun-sms-runtime | System Implementation — SMS | Manter exclusivo do SMS |
 | sun-sms-audio-session | Hoje acoplado ao SMS; pipeline de sessão deve ser universal | Separar core genérico do adapter/session SMS |
+| sun-sms-audio-dsp | Mistura blocos genéricos com alias/semântica de fontes SMS PSG/FM | Extrair mixer/DSP host-independent e manter adapters de fonte por chip |
+| sun-sms-audio-host | Adapter WASAPI recebe captura SMS/PSG | Generalizar contrato de sink/endpoint e manter conversores por fonte |
 | sun-sms-presenter | Host video presentation | Generalizar para contratos de frame universais; não conter semântica SMS |
 | sun-sg1000-machine, sun-gg-machine | System Implementations | Remover dependências de runtime/machine SMS |
 | sun-host-* | Host / Presentation | Manter sem autoridade temporal |
