@@ -11,6 +11,7 @@ sun-device-contracts = { path = "../device-contracts" }
 sun-chronos-coordinator = { path = "../chronos-coordinator" }
 sun-chronos-time = { path = "../chronos-time" }
 sun-sms-machine = { path = "../sms-machine" }
+sun-frame-pipeline = { path = "../frame-pipeline" }
 sun-sms-psg = { path = "../sms-psg" }
 sun-sms-vdp = { path = "../sms-vdp" }
 sun-sms-memory = { path = "../sms-memory" }
