@@ -1082,8 +1082,8 @@ fn run_sg1000_worker(
             match restore_and_consume_latest_rewind_snapshot(&mut rewind_buffer, |snapshot| {
                 session.restore_snapshot(snapshot)
             }) {
-                Ok(true) => {}
-                Ok(false) => {
+                Ok(Some(())) => {}
+                Ok(None) => {
                     rewind_active = false;
                     next_frame_deadline = None;
                     let _ = statuses.send(WorkerStatus::HudNotice(
@@ -1930,16 +1930,16 @@ fn run_sms_worker(
 }
 
 /// Restore the newest rewind snapshot and consume it only after success.
-fn restore_and_consume_latest_rewind_snapshot<T, E>(
+fn restore_and_consume_latest_rewind_snapshot<T, R, E>(
     history: &mut VecDeque<T>,
-    restore: impl FnOnce(&T) -> Result<(), E>,
-) -> Result<bool, E> {
+    restore: impl FnOnce(&T) -> Result<R, E>,
+) -> Result<Option<R>, E> {
     let Some(snapshot) = history.back() else {
-        return Ok(false);
+        return Ok(None);
     };
-    restore(snapshot)?;
+    let restored = restore(snapshot)?;
     let _ = history.pop_back();
-    Ok(true)
+    Ok(Some(restored))
 }
 
 /// Keep rewind and fast-forward mutually exclusive and reject rewind when
