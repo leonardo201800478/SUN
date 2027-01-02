@@ -11,9 +11,9 @@ sun-chronos-coordinator = { path = "../chronos-coordinator" }
 sun-chronos-time = { path = "../chronos-time" }
 sun-device-contracts = { path = "../device-contracts" }
 sun-performance = { path = "../performance" }
+sun-frame-pipeline = { path = "../frame-pipeline" }
 sun-sms-machine = { path = "../sms-machine" }
 sun-sms-psg = { path = "../sms-psg" }
-sun-sms-runtime = { path = "../sms-runtime" }
 sun-sms-vdp = { path = "../sms-vdp" }
 sun-z80-bus-adapter = { path = "../z80-bus-adapter" }
 sun-z80-chronos-bridge = { path = "../z80-chronos-bridge" }
