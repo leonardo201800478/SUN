@@ -52,6 +52,8 @@ jobs:
       - name: Test fail-closed path classifier
         if: github.event_name != 'workflow_dispatch'
         run: python3 .github/scripts/test_classify_change_impact.py
+      - name: Enforce SUN universal/system dependency boundaries
+        run: python3 .github/scripts/check_architecture_boundaries.py
       - name: Check patch whitespace
         if: github.event_name != 'workflow_dispatch'
         env:
