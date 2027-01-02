@@ -136,3 +136,14 @@ Também existem caminhos distintos para Korean mapper convencional, MSX/Zemina, 
 - `docs/PROJECT_DOCUMENTATION_INDEX.md`: hierarquia documental.
 - ADRs, contratos de subsistema e matriz de compatibilidade: fontes técnicas específicas.
 - `OPERATIONAL_STATE_20261230.md` e anteriores: histórico, não estado atual.
+
+
+## Atualização arquitetural — 02/01/2027 (ADR-0015)
+
+**FACT — auditoria do código na main usada como baseline desta PR:** os crates SG-1000 e Game Gear dependem de crates SMS para contratos/componentes reutilizados. Os dois sistemas importam SmsControllerInput, SmsPsgCaptureSample e SmsRuntimeFrame; o presenter chamado sms-presenter contém caminhos de dimensões Game Gear. A dependência de sistema para sistema confirma contaminação arquitetural, não apenas nomenclatura.
+
+**DECISION:** a hierarquia Universal Core → Reusable Hardware Components → System Implementations → System Models/Profiles → Host/Presentation está definida no ADR-0015. A migração é obrigatória antes do Mega Drive.
+
+**Migração pendente:** contratos neutros de vídeo/frame, input e áudio; extração do SN76489 por identidade de chip; generalização do presenter e sessão de áudio; remoção das dependências de runtime/machine SMS em SG/GG; enforcement automático do grafo.
+
+**Limite:** o novo crate sun-frame-pipeline adicionado na PR #2271 é o primeiro serviço universal de transporte/recycling, mas ainda não substitui os tipos de frame acoplados ao SMS nem integra todos os sistemas. Não classificar a extração universal como concluída.
