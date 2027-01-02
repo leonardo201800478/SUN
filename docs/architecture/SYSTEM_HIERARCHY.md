@@ -88,6 +88,8 @@ GUI, janela, GPU, áudio físico, input OS, filesystem e integração com o sist
 | SG/GG importam SmsPsgCaptureSample | Captura de áudio compartilhada com tipo SMS | sun-audio-contracts |
 | SG/GG usavam SmsRuntimeFrame; agora produzem CompletedFrame<VdpRgbScanline> de sun-frame-pipeline | O envelope de frame era propriedade do runtime SMS | Extração do envelope concluída; payload/scanline e metadados de VDP ainda exigem separação |
 | sms-presenter trata alturas de SMS e GG | Presenter com nome SMS já conhece Game Gear | Presenter universal baseado em frame contract |
+| sun-sms-audio-dsp mistura AudioBlock genérico com PsgDigitalFrame e fontes PSG/FM SMS | DSP/mixer e adapters de chip estão acoplados por namespace | Extrair mixer/DSP universal e adapters de fonte por chip |
+| sun-sms-audio-host consome SmsPsgCaptureSample e PsgPcmPipeline | Host endpoint está acoplado a captura SMS | Generalizar sink/endpoint; manter conversores de fonte específicos |
 | sun-sms-psg é consumido por SG/GG | Núcleo SN76489 e política de modelo SMS estão acoplados no mesmo crate | separar núcleo do chip e adapters/políticas por modelo |
 | sun-sms-vdp é consumido por SG/GG; SG instancia SmsVdp/SmsVdpSnapshotV3 apesar de ser documentado como TMS9918A | Fronteira de crate mistura identidades de dispositivo distintas | separar TMS9918A e VDP SMS; extrair pixel/scanline/frame primitives neutras |
 
