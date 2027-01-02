@@ -53,14 +53,7 @@ pub(crate) fn apply_accumulator(
             let overflow = (!(accumulator ^ operand) & (accumulator ^ result) & FLAG_S) != 0;
             Alu8Result {
                 accumulator: Some(result),
-                flags: compose_flags(
-                    result,
-                    result,
-                    half_carry,
-                    overflow,
-                    false,
-                    sum > 0xFF,
-                ),
+                flags: compose_flags(result, result, half_carry, overflow, false, sum > 0xFF),
             }
         }
         Alu8Operation::Sub | Alu8Operation::Sbc | Alu8Operation::Compare => {
@@ -77,7 +70,11 @@ pub(crate) fn apply_accumulator(
                 accumulator: (operation != Alu8Operation::Compare).then_some(result),
                 flags: compose_flags(
                     result,
-                    if operation == Alu8Operation::Compare { operand } else { result },
+                    if operation == Alu8Operation::Compare {
+                        operand
+                    } else {
+                        result
+                    },
                     half_borrow,
                     overflow,
                     true,
@@ -114,8 +111,7 @@ pub(crate) fn decimal_adjust(accumulator: u8, previous_flags: u8) -> (u8, u8) {
 
     let adjust_low = half_in || (accumulator & 0x0F) > 0x09;
     let adjust_high = carry_in || accumulator > 0x99;
-    let correction = (if adjust_low { 0x06 } else { 0 })
-        | (if adjust_high { 0x60 } else { 0 });
+    let correction = (if adjust_low { 0x06 } else { 0 }) | (if adjust_high { 0x60 } else { 0 });
 
     let result = if subtract {
         accumulator.wrapping_sub(correction)
@@ -328,5 +324,4 @@ mod tests {
         assert_eq!(result.accumulator, None);
         assert_eq!(result.flags & UNDEFINED_FLAG_MASK, 0x28);
     }
-
 }
