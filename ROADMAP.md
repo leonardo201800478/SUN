@@ -1,3 +1,9 @@
+## Bloqueio arquitetural pré-Mega Drive — ADR-0015
+
+Antes de iniciar o Mega Drive, corrigir a hierarquia contaminada pela primeira implementação SMS. A prioridade imediata é extrair contratos universais de frame, input e áudio, separar componentes de hardware compartilhados por identidade de chip, remover dependências de runtime SMS em SG-1000/Game Gear e adicionar gates automáticos do grafo de dependências. Revalidar SMS, SG-1000 e Game Gear após cada extração. Não iniciar a implementação Mega Drive até os critérios de aceite do ADR-0015 estarem PASS.
+
+Referências normativas: [ADR-0015](docs/decisions/ADR-0015-universal-system-model-host-hierarchy.md) e [SYSTEM_HIERARCHY.md](docs/architecture/SYSTEM_HIERARCHY.md).
+
 ## Estado documental vigente — 31/12/2026
 
 **Fonte operacional canônica:** [OPERATIONAL_STATE_20261231.md](OPERATIONAL_STATE_20261231.md).
