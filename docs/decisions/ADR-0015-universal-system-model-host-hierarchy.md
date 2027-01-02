@@ -189,4 +189,3 @@ A estrutura de pastas deve tornar a propriedade e a direção de dependência le
 - [ ] Áudio e controles usam contratos universais e adapters de sistema/periférico; os contratos compartilhados não dependem de tipos SMS.
 - [ ] A estrutura de crates e diretórios reflete Universal Core, hardware, sistemas e host sem migração massiva por rename.
 - [ ] Testes de configuração cobrem leitura, migração, round-trip, defaults e preservação de campos desconhecidos relevantes.
-
