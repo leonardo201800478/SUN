@@ -214,7 +214,7 @@ impl SmsRuntime {
                 || assembler.unconfigured_lines != 0
                 || !assembler.scanlines.is_empty()
                 || assembler.scanlines.capacity() != 0
-                || assembler.next_frame_index != frame.frame_index.checked_add(1)
+                || assembler.next_frame_index != frame.frame_index().checked_add(1)
             {
                 return Err(SmsRuntimeSnapshotError::PendingFrameMismatch);
             }
