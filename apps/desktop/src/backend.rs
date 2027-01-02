@@ -1938,7 +1938,7 @@ fn restore_and_consume_latest_rewind_snapshot<T, E>(
         return Ok(false);
     };
     restore(snapshot)?;
-    history.pop_back();
+    let _ = history.pop_back();
     Ok(true)
 }
 
