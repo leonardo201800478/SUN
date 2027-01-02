@@ -204,4 +204,3 @@ Toda extração deve manter o comportamento observável até que a mudança seja
 7. atualizar documentação, gate arquitetural e matriz de propriedade na mesma PR.
 
 Nunca tratar compilação isolada como prova de equivalência comportamental. Não remover testes, opções persistidas ou funcionalidades existentes para facilitar a reorganização.
-
