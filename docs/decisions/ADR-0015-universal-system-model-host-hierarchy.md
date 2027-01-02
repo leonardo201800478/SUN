@@ -122,3 +122,71 @@ Não realizar uma migração massiva por rename. Cada extração precisa preserv
 - Componentes compartilhados ficam mais fáceis de testar e usar por sistemas futuros.
 - A migração exige mudanças de API e possivelmente versionamento de snapshots; essas mudanças devem ser explícitas.
 - O início do Mega Drive fica bloqueado por gates objetivos, não por uma auditoria indefinida.
+
+## GUI, configurações, áudio e controles
+
+A hierarquia arquitetural também governa a experiência de configuração do SUN. A organização de telas e opções deve refletir a propriedade real de cada configuração, sem transformar a GUI em proprietária da lógica de hardware.
+
+### Hierarquia de configurações apresentada ao usuário
+
+1. **Configurações gerais do SUN:** preferências globais de interface e host, como tema, idioma, escala, janela, backend de apresentação, dispositivos preferidos, volume global, comportamento geral de áudio, atalhos e preferências gerais de controle.
+2. **Configurações do sistema selecionado:** opções que só fazem sentido para uma família, como comportamento de vídeo, periféricos, mapeamento de botões, opções de áudio disponíveis e recursos suportados pelo sistema.
+3. **Configurações do modelo/perfil selecionado:** opções que dependem de uma variante física, revisão, região ou perfil de compatibilidade explicitamente selecionado e admitido.
+4. **Calibração e configuração de periféricos:** parâmetros de um dispositivo concreto, como zona morta, eixo, sensibilidade ou calibração de Light Phaser/SegaScope, sempre limitados às capacidades reais do periférico e do sistema.
+
+A GUI deve manter a separação visual e funcional entre esses níveis. Não se deve duplicar uma opção geral em cada sistema só para facilitar acesso; a tela do sistema pode mostrar o valor efetivo e indicar quando ele herda uma preferência global.
+
+### Precedência e persistência
+
+- Valores gerais fornecem defaults; um sistema pode sobrescrever somente configurações que façam sentido naquele sistema; um modelo/perfil pode sobrescrever somente opções explicitamente dependentes dele.
+- A resolução do valor efetivo deve ser determinística e centralizada em contratos/configuração do backend, não implementada em handlers independentes da GUI.
+- Preferências do host (por exemplo, dispositivo de saída) não podem alterar clocks, ciclos, ordem de eventos ou cadência CHRONOS.
+- Identidade física e perfil de compatibilidade não são preferências intercambiáveis. A GUI não pode apresentar uma escolha de software como se fosse uma revisão física comprovada.
+- Preservar nomes de chaves, defaults, valores e comportamento dos arquivos de configuração existentes. Toda mudança de schema deve ter versão, migração explícita, fallback seguro e testes com arquivos antigos. Nunca descartar silenciosamente opções desconhecidas ou dados existentes.
+- A GUI permanece cliente de configuração: valida apresentação/entrada básica, envia comandos e apresenta o estado efetivo retornado pelo backend. Não passa a implementar regras de hardware.
+
+### Propriedade de áudio
+
+- **Global SUN:** volume/master, mute, dispositivo de saída, política de latência/buffer do host, preferência de mixagem e opções gerais de áudio.
+- **Contrato universal:** amostras/blocos temporizados, origem tipada, formato/canais, política de mixagem, captura, sink e telemetria. Os contratos não devem conter nomes SMS.
+- **Hardware compartilhado:** geração de áudio própria de cada chip (por exemplo, núcleo SN76489), sem depender de um console.
+- **Sistema:** composição das fontes, roteamento, canais, FM/PSG disponíveis, filtros e conexões específicas da máquina.
+- **Modelo/perfil:** clock, variante, roteamento ou comportamento de compatibilidade somente quando suportados por evidência/contrato do dispositivo ou por perfil de software explicitamente identificado.
+- **Host:** conversão e entrega a CPAL/WASAPI/SDL ou outro endpoint. O host não gera áudio emulado nem avança CHRONOS.
+
+O DSP/mixer universal não deve conhecer tipos de captura SMS, frames digitais PSG ou outros tipos específicos de um sistema. Adaptadores de fonte convertem a saída do chip para o contrato universal sem alterar a semântica de hardware.
+
+### Propriedade de controles e periféricos
+
+- **Global SUN:** descoberta de dispositivos, seleção do dispositivo físico, bindings globais, atalhos, preferências de layout e calibração genérica.
+- **Contrato universal de input:** estado normalizado de botões, eixos, hats, eventos e identificação de origem, sem assumir controle de dois botões ou portas SMS.
+- **Sistema:** traduz o estado abstrato para portas, registradores, multiplexação e protocolos do sistema; declara os tipos de periféricos aceitos.
+- **Modelo/perfil:** seleciona capacidades e restrições específicas, sem inventar botões/eixos que o hardware não possui.
+- **Periférico:** implementa protocolo e estado próprios (por exemplo, Light Phaser, SegaScope, paddle, mouse ou controle de seis botões) por adaptador tipado.
+
+Um binding físico pode ser reutilizado entre sistemas, mas o significado lógico é resolvido pelo adapter do sistema. Não se deve armazenar o significado de um botão físico como se fosse universalmente o mesmo registrador/bit em todos os consoles.
+
+## Organização dos crates, diretórios e módulos
+
+A estrutura de pastas deve tornar a propriedade e a direção de dependência legíveis. A organização é por responsabilidade arquitetural e identidade do componente, não pela ordem histórica de implementação.
+
+- Crates universais ficam em crates próprios, pequenos e com dependências direcionadas; não devem importar crates de sistema.
+- Hardware compartilhado tem crate nomeado pelo chip/dispositivo e não depende de sistemas consumidores.
+- Cada sistema mantém seus crates de machine/runtime, composição de dispositivos, mappers, I/O, firmware e adapters específicos.
+- Host/GUI permanece em apps e crates host; não recebe lógica de emulação, semântica de registradores ou autoridade temporal.
+- Dentro de cada crate, separar quando útil contratos/tipos públicos, núcleo/algoritmos independentes, adapters/integrações, model/identidade e política, e testes/fixtures. Não criar camadas vazias ou módulos artificiais só para cumprir nomenclatura.
+- Dependências entre crates devem ser explícitas no Cargo.toml. Re-export temporário pode preservar API, mas não pode perpetuar a dependência invertida na arquitetura final.
+- Não fazer renomeação ou movimentação em massa de diretórios. Primeiro introduzir a nova fronteira e testes, depois migrar um consumidor por vez, manter aliases/adapters de compatibilidade e remover o caminho antigo somente quando nenhum consumidor depender dele.
+- Preservar paths de configuração, IDs persistidos, nomes de comandos, eventos, serialização e referências de recursos da GUI. Mudanças incompatíveis precisam de migração versionada e testes de round-trip.
+- A reorganização deve reduzir acoplamento real e facilitar localização/manutenção do código; contagem menor de diretórios ou nomes mais curtos não é objetivo de arquitetura.
+
+## Critérios adicionais de aceite para GUI e configurações
+
+- [ ] Configurações globais, por sistema e por modelo/perfil têm propriedade e precedência explícitas.
+- [ ] A GUI apresenta esses níveis sem duplicar nem misturar opções de hardware, host e compatibilidade.
+- [ ] Arquivos de configuração anteriores continuam carregando com valores e defaults preservados; migrações são versionadas e testadas.
+- [ ] Nenhuma preferência da GUI/host altera a autoridade temporal CHRONOS ou executa hardware.
+- [ ] Áudio e controles usam contratos universais e adapters de sistema/periférico; os contratos compartilhados não dependem de tipos SMS.
+- [ ] A estrutura de crates e diretórios reflete Universal Core, hardware, sistemas e host sem migração massiva por rename.
+- [ ] Testes de configuração cobrem leitura, migração, round-trip, defaults e preservação de campos desconhecidos relevantes.
+
