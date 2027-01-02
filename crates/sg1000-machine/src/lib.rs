@@ -18,14 +18,14 @@ pub use memory::{
 };
 
 use sun_audio_policy::AudioProcessingMode;
+use sun_frame_pipeline::CompletedFrame;
 use sun_sms_machine::{SmsControllerInput, SmsPsgCaptureSample};
-use sun_sms_runtime::SmsRuntimeFrame;
-use sun_sms_vdp::SpriteLimitMode;
+use sun_sms_vdp::{SpriteLimitMode, VdpRgbScanline};
 
 /// Output of one completed SG-1000 frame step (RGB8 video + CHRONOS-captured PSG samples).
 #[derive(Debug, Clone)]
 pub struct Sg1000FrameOutput {
-    pub frame: SmsRuntimeFrame,
+    pub frame: CompletedFrame<VdpRgbScanline>,
     pub psg_samples: Vec<SmsPsgCaptureSample>,
 }
 
@@ -109,7 +109,7 @@ impl Sg1000Session {
             )?
             .ok_or_else(|| "SG-1000 render_video=true returned no scanlines".to_owned())?;
         Ok(Sg1000FrameOutput {
-            frame: SmsRuntimeFrame::from_scanlines(frame_idx, scanlines),
+            frame: CompletedFrame::from_scanlines(frame_idx, scanlines),
             psg_samples: self.psg_scratch.clone(),
         })
     }
@@ -127,7 +127,7 @@ impl Sg1000Session {
     }
 
     /// Execute the final speculative Run-Ahead frame without audio (ADR-0014).
-    pub fn run_speculative_frame_without_audio(&mut self) -> Result<SmsRuntimeFrame, String> {
+    pub fn run_speculative_frame_without_audio(&mut self) -> Result<CompletedFrame<VdpRgbScanline>, String> {
         let mut empty = Vec::new();
         let frame_idx = self.machine.frame_index();
         let scanlines = self
@@ -139,7 +139,7 @@ impl Sg1000Session {
                 &mut empty,
             )?
             .ok_or_else(|| "SG-1000 speculative render returned no scanlines".to_owned())?;
-        Ok(SmsRuntimeFrame::from_scanlines(frame_idx, scanlines))
+        Ok(CompletedFrame::from_scanlines(frame_idx, scanlines))
     }
 }
 
