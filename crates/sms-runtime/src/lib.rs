@@ -1536,7 +1536,7 @@ mod tests {
 ///
 /// Frame identity and ordered payload ownership live in sun-frame-pipeline;
 /// the scanline payload remains defined by the selected VDP device.
-pub type SmsRuntimeFrame = sun_frame_pipeline::CompletedFrame<VdpRgbScanline>;
+pub type SmsRuntimeFrame = CompletedFrame<VdpRgbScanline>;
 
 /// Completed result of one software-modeled raster frame.
 ///
