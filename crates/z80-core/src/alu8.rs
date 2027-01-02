@@ -311,14 +311,14 @@ mod tests {
         assert_eq!(decrement(0x80, 0x29), (0x7F, 0x3F));
     }
     #[test]
-    fn daa_subtraction_applies_non_bcd_low_adjust_without_half_carry() {
+    fn daa_subtraction_ignores_non_bcd_low_nibble_without_half_carry() {
         let (a, flags) = decimal_adjust(0x1A, FLAG_N);
         assert_eq!(a, 0x1A);
         assert_eq!(flags & (FLAG_N | FLAG_H | FLAG_C), FLAG_N);
     }
 
     #[test]
-    fn daa_subtraction_applies_non_bcd_high_adjust_without_carry_in() {
+    fn daa_subtraction_ignores_non_bcd_high_value_without_carry_in() {
         let (a, flags) = decimal_adjust(0xA0, FLAG_N);
         assert_eq!(a, 0xA0);
         assert_eq!(flags & (FLAG_N | FLAG_C), FLAG_N);
