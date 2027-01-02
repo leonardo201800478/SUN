@@ -241,7 +241,7 @@ mod tests {
     fn add_sets_zero_half_carry_and_carry_on_unsigned_wrap() {
         let result = apply_accumulator(Alu8Operation::Add, 0xFF, 0x28, 0x01);
         assert_eq!(result.accumulator, Some(0x00));
-        assert_eq!(result.flags, 0x55);
+        assert_eq!(result.flags, 0x51);
     }
 
     #[test]
@@ -287,7 +287,7 @@ mod tests {
 
         let or = apply_accumulator(Alu8Operation::Or, 0x01, 0x28, 0x02);
         assert_eq!(or.accumulator, Some(0x03));
-        assert_eq!(or.flags, 0x00);
+        assert_eq!(or.flags, 0x04);
 
         let or_odd = apply_accumulator(Alu8Operation::Or, 0x01, 0x28, 0x00);
         assert_eq!(or_odd.accumulator, Some(0x01));
