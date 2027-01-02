@@ -2388,7 +2388,10 @@ fn run_sms_worker_loop_with_sram<S, R>(
 
                     let preview = session.run_speculative_frame_without_audio();
                     session.restore_snapshot(snapshot).map_err(|error| {
-                        (true, format!("falha ao restaurar estado após preview: {error:?}"))
+                        (
+                            true,
+                            format!("falha ao restaurar estado após preview: {error:?}"),
+                        )
                     })?;
 
                     let preview_frame = preview
