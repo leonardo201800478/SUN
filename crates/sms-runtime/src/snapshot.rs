@@ -472,7 +472,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(actual, expected);
-        assert_eq!(actual.scanlines.len(), VDP_MODE4_STATIC_FRAME_LINES);
+        assert_eq!(actual.scanlines().len(), VDP_MODE4_STATIC_FRAME_LINES);
     }
 
     #[test]
