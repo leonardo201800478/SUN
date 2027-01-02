@@ -159,6 +159,18 @@ mod tests {
     use std::thread;
 
     #[test]
+    fn completed_frame_preserves_identity_order_and_releases_payload() {
+        let frame = super::CompletedFrame::from_scanlines(
+            42,
+            vec![10_u8, 20_u8, 30_u8].into_boxed_slice(),
+        );
+        assert_eq!(frame.frame_index(), 42);
+        assert_eq!(frame.scanline(1), Some(&20));
+        assert_eq!(frame.scanlines(), &[10, 20, 30]);
+        assert_eq!(frame.into_scanlines().into_vec(), vec![10, 20, 30]);
+    }
+
+    #[test]
     fn newest_frame_overwrites_stale_and_counts_exact_coalescing() {
         let slot = LatestFrameSlot::new();
         let first = slot.publish(1);
