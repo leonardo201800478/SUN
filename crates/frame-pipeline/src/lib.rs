@@ -10,6 +10,45 @@ pub struct PublishOutcome<T> {
     pub wake_consumer: bool,
 }
 
+/// A completed frame envelope independent of any console or pixel format.
+///
+/// The system supplies its scanline/payload type. The universal contract owns
+/// only frame identity and ordered payload ownership, allowing runtimes to
+/// return allocations to their creating assembler without importing another
+/// system's runtime.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompletedFrame<TScanline> {
+    frame_index: u64,
+    scanlines: Box<[TScanline]>,
+}
+
+impl<TScanline> CompletedFrame<TScanline> {
+    /// Build a completed frame from ordered scanline payloads.
+    pub fn from_scanlines(frame_index: u64, scanlines: Box<[TScanline]>) -> Self {
+        Self { frame_index, scanlines }
+    }
+
+    /// Stable system-local frame sequence number.
+    pub const fn frame_index(&self) -> u64 {
+        self.frame_index
+    }
+
+    /// Ordered scanline payloads owned by this completed frame.
+    pub fn scanlines(&self) -> &[TScanline] {
+        &self.scanlines
+    }
+
+    /// Return one scanline payload by display-order index.
+    pub fn scanline(&self, index: usize) -> Option<&TScanline> {
+        self.scanlines.get(index)
+    }
+
+    /// Recover the original scanline allocation for runtime-side recycling.
+    pub fn into_scanlines(self) -> Box<[TScanline]> {
+        self.scanlines
+    }
+}
+
 /// Monotonic transport counters.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct LatestFrameCounters {
