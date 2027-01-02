@@ -5121,7 +5121,7 @@ fn pop_register_pairs_read_low_then_high_and_use_ten_tstates() {
 fn dd_fd_push_pop_ix_iy_are_resumable_and_wrap_stack() {
     for (prefix, pair, initial_value) in [
         (0xDD, super::Z80StackRegisterPair::IX, 0x1234),
-        (0xD5, super::Z80StackRegisterPair::IY, 0x5678),
+        (0xFD, super::Z80StackRegisterPair::IY, 0x5678),
     ] {
         let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
         architectural_state.ix = if prefix == 0xDD {
@@ -5292,7 +5292,7 @@ fn dd_fd_push_pop_ix_iy_are_resumable_and_wrap_stack() {
 fn dd_fd_ex_sp_ix_iy_swaps_word_with_waits_and_restores_every_boundary() {
     for (prefix, pair, original_pair) in [
         (0xDD, super::Z80StackRegisterPair::IX, 0x3988),
-        (0xD5, super::Z80StackRegisterPair::IY, 0x5678),
+        (0xFD, super::Z80StackRegisterPair::IY, 0x5678),
     ] {
         let memory_word = 0x4890;
         let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
@@ -9356,13 +9356,13 @@ fn dd_fd_absolute_index_pair_load_store_covers_waits_wrap_and_replay() {
             super::AbsolutePairDirection::Load,
         ),
         (
-            0xD5,
+            0xFD,
             0x22,
             super::Z80AbsoluteRegisterPair::IY,
             super::AbsolutePairDirection::Store,
         ),
         (
-            0xD5,
+            0xFD,
             0x2A,
             super::Z80AbsoluteRegisterPair::IY,
             super::AbsolutePairDirection::Load,
@@ -10029,9 +10029,9 @@ fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
 fn dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index() {
     let prefixes = [
         vec![0xDD, 0xDD],
-        vec![0xD5, 0xFD],
+        vec![0xFD, 0xFD],
         vec![0xDD, 0xFD],
-        vec![0xD5, 0xDD],
+        vec![0xFD, 0xDD],
     ];
     for chain in prefixes {
         let selected_ix = chain.last() == Some(&0xDD);
@@ -10113,9 +10113,9 @@ fn dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay() {
 fn dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes() {
     let wrap_cases = [
         (0xDD_u8, 0x34_u8, 0x0000_u16, 0xFF_u8, 0xFFFF_u16, 0xFF_u8),
-        (0xD5, 0x35, 0xFFFF, 0x01, 0x0000, 0x00),
+        (0xFD, 0x35, 0xFFFF, 0x01, 0x0000, 0x00),
         (0xDD, 0x34, 0x2000, 0x80, 0x1F80, 0x7F),
-        (0xD5, 0x35, 0x2000, 0x7F, 0x207F, 0x80),
+        (0xFD, 0x35, 0x2000, 0x7F, 0x207F, 0x80),
     ];
     let no_waits = [0_u8; 5];
     for (prefix, opcode_byte, index_base, displacement, expected_address, original_data) in
@@ -10140,8 +10140,8 @@ fn dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes() {
         vec![0xD5, 0xFD],
         vec![0xDD, 0xFD],
         vec![0xD5, 0xDD],
-        vec![0xDD, 0xD5, 0xDD],
-        vec![0xD5, 0xDD, 0xFD],
+        vec![0xDD, 0xFD, 0xDD],
+        vec![0xFD, 0xDD, 0xFD],
     ];
     for chain in prefixes {
         let selected_ix = chain.last() == Some(&0xDD);
@@ -12893,7 +12893,7 @@ fn dd_fd_jp_index_register_uses_last_prefix_and_preserves_instruction_boundary()
         (&[0xDD][..], 0x1234, 0xABCD, 0x1234, M1Prefix::IndexIx),
         (&[0xFD][..], 0x1234, 0xABCD, 0xABCD, M1Prefix::IndexIy),
         (&[0xDD, 0xFD][..], 0x1234, 0xABCD, 0xABCD, M1Prefix::IndexIy),
-        (&[0xD5, 0xDD][..], 0x1234, 0xABCD, 0x1234, M1Prefix::IndexIx),
+        (&[0xFD, 0xDD][..], 0x1234, 0xABCD, 0x1234, M1Prefix::IndexIx),
     ] {
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.ix = ix;
@@ -12965,7 +12965,7 @@ fn complete_index_prefixed_instruction(cpu: &mut Z80, prefix: u8, terminal_opcod
 fn dd_fd_ld_ix_iy_immediate_reads_both_bytes_and_restores_every_boundary() {
     for (prefix, initial, expected, use_ix, low, high) in [
         (0xDD, 0xAAAA, 0x1234, true, 0x34, 0x12),
-        (0xD5, 0x5555, 0xFEDC, false, 0xDC, 0xFE),
+        (0xFD, 0x5555, 0xFEDC, false, 0xDC, 0xFE),
     ] {
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.ix = if use_ix { initial } else { 0x1111 };
@@ -13059,8 +13059,8 @@ fn dd_fd_inc_dec_ix_iy_use_two_internal_tstates_and_preserve_flags() {
     for (prefix, opcode_byte, initial, expected, use_ix) in [
         (0xDD, 0x23, 0xFFFF, 0x0000, true),
         (0xDD, 0x2B, 0x0000, 0xFFFF, true),
-        (0xD5, 0x23, 0x7FFF, 0x8000, false),
-        (0xD5, 0x2B, 0x8000, 0x7FFF, false),
+        (0xFD, 0x23, 0x7FFF, 0x8000, false),
+        (0xFD, 0x2B, 0x8000, 0x7FFF, false),
     ] {
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.f = 0xD7;
@@ -13152,7 +13152,7 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
             true,
         ),
         (
-            0xD5,
+            0xFD,
             0x19,
             0xFFFF,
             super::Z80RegisterPair::DE,
@@ -13162,7 +13162,7 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
             false,
         ),
         (
-            0xD5,
+            0xFD,
             0x39,
             0x1234,
             super::Z80RegisterPair::SP,
@@ -13172,7 +13172,7 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
             false,
         ),
         (
-            0xD5,
+            0xFD,
             0x29,
             0x7FFF,
             super::Z80RegisterPair::HL,
@@ -13244,7 +13244,7 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
 
 #[test]
 fn dd_fd_ld_sp_ix_iy_uses_two_internal_tstates_and_restores() {
-    for (prefix, initial, use_ix) in [(0xDD, 0xABCD, true), (0xD5, 0x1234, false)] {
+    for (prefix, initial, use_ix) in [(0xDD, 0xABCD, true), (0xFD, 0x1234, false)] {
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.f = 0x5A;
         if use_ix {
@@ -13563,7 +13563,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
 fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
     let waits = [1_u8, 2, 3, 4, 5, 6, 7];
     let no_waits = [0_u8; 7];
-    for prefixes in [[0xDD_u8, 0xDD], [0xD5, 0xFD], [0xDD, 0xFD], [0xD5, 0xDD]] {
+    for prefixes in [[0xDD_u8, 0xDD], [0xFD, 0xFD], [0xDD, 0xFD], [0xFD, 0xDD]] {
         let (continuous, elapsed, address, result, _, writes) =
             run_indexed_cb_e5_case(IndexedCbE5Case {
                 prefixes: &prefixes,
@@ -13607,7 +13607,7 @@ fn dd_fd_indexed_cb_e5_bit_is_read_only_and_signed_address_wraps() {
     let no_waits = [0_u8; 6];
     for (prefix, index_base, displacement, expected_address) in [
         (0xDD_u8, 0x0000_u16, 0x80_u8, 0xFF80_u16),
-        (0xD5, 0xFFFF, 0x01, 0x0000),
+        (0xFD, 0xFFFF, 0x01, 0x0000),
     ] {
         let (cpu, elapsed, address, _, _, writes) = run_indexed_cb_e5_case(IndexedCbE5Case {
             prefixes: &[prefix],
