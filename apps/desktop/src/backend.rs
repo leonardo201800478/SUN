@@ -1079,25 +1079,29 @@ fn run_sg1000_worker(
         let frame_started = Instant::now();
 
         if rewind_active {
-            let Some(prev_snap) = rewind_buffer.back() else {
-                rewind_active = false;
-                next_frame_deadline = None;
-                let _ = statuses.send(WorkerStatus::HudNotice(
-                    "Rebobinagem chegou ao início do histórico disponível.".to_owned(),
-                ));
-                continue;
-            };
-            if let Err(error) = session.restore_snapshot(prev_snap) {
-                rewind_active = false;
-                paused = true;
-                next_frame_deadline = None;
-                let _ = statuses.send(WorkerStatus::RuntimeError(sg_diag(
-                    "Sg1000RewindRestoreError",
-                    format!("Não foi possível restaurar o snapshot de rebobinagem: {error:?}"),
-                )));
-                continue;
+            match restore_and_consume_latest_rewind_snapshot(&mut rewind_buffer, |snapshot| {
+                session.restore_snapshot(snapshot)
+            }) {
+                Ok(true) => {}
+                Ok(false) => {
+                    rewind_active = false;
+                    next_frame_deadline = None;
+                    let _ = statuses.send(WorkerStatus::HudNotice(
+                        "Rebobinagem chegou ao início do histórico disponível.".to_owned(),
+                    ));
+                    continue;
+                }
+                Err(error) => {
+                    rewind_active = false;
+                    paused = true;
+                    next_frame_deadline = None;
+                    let _ = statuses.send(WorkerStatus::RuntimeError(gg_diag(
+                        "GgRewindRestoreError",
+                        format!("Não foi possível restaurar o snapshot de rebobinagem: {error:?}"),
+                    )));
+                    continue;
+                }
             }
-            rewind_buffer.pop_back();
         } else if enhancements.rewind_enabled && !enhancements.ra_hardcore {
             let max_frames = usize::from(enhancements.rewind_seconds.clamp(3, 5)) * 60;
             if rewind_buffer.len() >= max_frames {
@@ -1923,6 +1927,19 @@ fn run_sms_worker(
 
 /// Keep rewind and fast-forward mutually exclusive and reject rewind when
 /// disabled or prohibited by RetroAchievements Hardcore.
+/// Restore the newest rewind snapshot and consume it only after success.
+fn restore_and_consume_latest_rewind_snapshot<T, E>(
+    history: &mut VecDeque<T>,
+    restore: impl FnOnce(&T) -> Result<(), E>,
+) -> Result<bool, E> {
+    let Some(snapshot) = history.back() else {
+        return Ok(false);
+    };
+    restore(snapshot)?;
+    history.pop_back();
+    Ok(true)
+}
+
 fn requested_rewind_active(
     requested: bool,
     enabled: bool,
@@ -2859,6 +2876,35 @@ fn reset_session(
 #[cfg(test)]
 mod tests {
     use super::{BackendCapabilities, NEXT_SESSION_OWNER, next_deadline_miss_count};
+
+    #[test]
+    fn rewind_snapshot_is_consumed_only_after_successful_restore() {
+        let mut history = std::collections::VecDeque::from([10_u8, 20_u8]);
+        let failed = super::restore_and_consume_latest_rewind_snapshot(
+            &mut history,
+            |_| Err("restore failed"),
+        );
+        assert_eq!(failed, Err("restore failed"));
+        assert_eq!(history.len(), 2);
+        assert_eq!(history.back(), Some(&20));
+
+        let restored = super::restore_and_consume_latest_rewind_snapshot(
+            &mut history,
+            |snapshot| {
+                assert_eq!(*snapshot, 20);
+                Ok::<(), &'static str>(())
+            },
+        );
+        assert_eq!(restored, Ok(true));
+        assert_eq!(history.len(), 1);
+        assert_eq!(history.back(), Some(&10));
+
+        let empty = super::restore_and_consume_latest_rewind_snapshot(
+            &mut std::collections::VecDeque::<u8>::new(),
+            |_| Ok::<(), &'static str>(()),
+        );
+        assert_eq!(empty, Ok(false));
+    }
 
     #[test]
     fn rewind_activation_is_mutually_exclusive_with_fast_forward() {
