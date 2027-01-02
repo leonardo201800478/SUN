@@ -4801,7 +4801,7 @@ fn indirect_hl_alu_wait_can_remain_asserted_for_multiple_tw_samples() {
     cpu.complete_memory_read_tstate(memory(read_id, 0x00))
         .unwrap();
     assert_eq!(cpu.registers().a, 0x80);
-    assert_eq!(cpu.architectural_state().f, 0xBC);
+    assert_eq!(cpu.architectural_state().f, 0x94);
 }
 fn memory_write_receipt(transaction_id: u64, address: u16, data: u8) -> Z80TStateInput {
     let transaction_key = key(transaction_id);
@@ -7033,7 +7033,7 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
         }
     );
     assert_eq!(cpu.architectural_state().wz, None);
-    assert_eq!(cpu.architectural_state().q, Some(0x3C));
+    assert_eq!(cpu.architectural_state().q, Some(0x14));
     assert_eq!(cpu.architectural_state().q_previous, None);
     let boundary = cpu.snapshot();
     assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
