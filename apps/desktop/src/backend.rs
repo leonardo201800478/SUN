@@ -2890,7 +2890,7 @@ mod tests {
                 assert_eq!(*snapshot, 20);
                 Ok::<(), &'static str>(())
             });
-        assert_eq!(restored, Ok(true));
+        assert_eq!(restored, Ok(Some(())));
         assert_eq!(history.len(), 1);
         assert_eq!(history.back(), Some(&10));
 
@@ -2898,7 +2898,7 @@ mod tests {
             &mut std::collections::VecDeque::<u8>::new(),
             |_| Ok::<(), &'static str>(()),
         );
-        assert_eq!(empty, Ok(false));
+        assert_eq!(empty, Ok(None));
     }
 
     #[test]
