@@ -50,7 +50,7 @@ São implementações de chips/dispositivos reais que podem aparecer em mais de 
 
 A identidade do chip, seus registradores, clocks e comportamento ficam no crate do componente. O sistema consumidor conecta o chip ao seu próprio bus, mapa de I/O e CHRONOS.
 
-A semelhança de interface não autoriza compartilhar hardware. O VDP TMS9918A do SG-1000 e o VDP SMS 315-5124/315-5246 não são o mesmo dispositivo e não devem ser fundidos.
+A semelhança de interface não autoriza compartilhar hardware. O VDP TMS9918A do SG-1000 e o VDP SMS 315-5124/315-5246 não são o mesmo dispositivo. **FACT da auditoria:** hoje ambos passam pelo crate sun-sms-vdp e SG-1000 usa SmsVdp; separar a implementação por identidade de dispositivo é parte da migração, não algo já concluído.
 
 ### C. System Implementations
 
@@ -89,7 +89,7 @@ GUI, janela, GPU, áudio físico, input OS, filesystem e integração com o sist
 | SG/GG produzem SmsRuntimeFrame | Frame genérico mora dentro de runtime SMS | sun-video-contracts / sun-frame-pipeline |
 | sms-presenter trata alturas de SMS e GG | Presenter com nome SMS já conhece Game Gear | Presenter universal baseado em frame contract |
 | sun-sms-psg é consumido por SG/GG | Nome de console para chip SN76489 compartilhado | sun-sn76489 |
-| sun-sms-vdp é consumido por SG/GG | Mistura semântica de VDPs e primitives de render | manter VDP SMS; extrair apenas pixel/scanline/frame primitives neutras |
+| sun-sms-vdp é consumido por SG/GG; SG instancia SmsVdp/SmsVdpSnapshotV3 apesar de ser documentado como TMS9918A | Fronteira de crate mistura identidades de dispositivo distintas | separar TMS9918A e VDP SMS; extrair pixel/scanline/frame primitives neutras |
 
 Esses pontos são dívida estrutural real. Não são apenas questões de nomenclatura.
 
